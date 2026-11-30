@@ -9,3 +9,7 @@ supabase/scripts/**/*.ts text eol=lf
 # Static pages: Cloudflare Pages serves them as committed (LF); keep the
 # working tree the same, so the local preview serves the same bytes.
 infra/pages/** text eol=lf
+
+# City list of A11: the app bundles the working copy, so it stays LF also on
+# Windows, byte for byte as tools/geonames/geonames.py writes it.
+app/assets/geo/*.tsv text eol=lf

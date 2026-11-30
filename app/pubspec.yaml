@@ -46,6 +46,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/fonts/OFL.txt
+    # Cities of A11, from GeoNames (tools/geonames/README.md).
+    - assets/geo/cities.tsv
   fonts:
     # Google Sans Flex 5.000, the variable file of the google/fonts
     # repository (ofl/googlesansflex), under the licence in OFL.txt.
