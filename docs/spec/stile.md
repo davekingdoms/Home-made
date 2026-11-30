@@ -154,6 +154,7 @@ Stati per tutti: normale, premuto (livello di stato 10%), focus (10% più anello
 | Banda diagonale | decorazione personalizzata | card in evidenza, card dell'hub | — |
 | Codice QR | `CustomPainter` (pacchetto `qr`) | — | Riquadro bianco con raggio 16 e margine 8, moduli scuri (colori fissi, sezione 2.1); correzione d'errore media, nessuna immagine al centro |
 | Casa dell'hub | `CustomPainter` | vedi sezione 9 | Stanze toccabili |
+| Scena della posizione | `CustomPainter` | — | La scena di A11 (sezione 9.2): casa sulla collina sotto il cielo notturno, luna, stelle e segnaposto sopra il tetto; alta 200, raggio 32, ferma e nascosta al lettore di schermo |
 
 ## 9. Casa dell'hub e cielo
 
@@ -170,6 +171,7 @@ Stati per tutti: normale, premuto (livello di stato 10%), focus (10% più anello
   - **Alba e tramonto:** media in OKLab tra notte e giorno, poi 12% verso #E07A3C.
 - **Ruoli (Teal, notte):** ombra #0A1011 · terra #173B3E · terraFronte #0D2729 · terraLato #0A1F21 · muro #1E3A3D · muroOmbra #162D30 · muroLuce #2B4A4E · cornice #3E6A6F · ringhiera #6E979B · tetto #00666F · tettoOmbra #003D44 · timpano #00525A · buioFondo #1A2A2C · buioLato #152325 · buioPav #203335 · accFondo #2F7177 · accLato #28656B · accPav #3A8A90 · vetroAcceso #D2F7FB · alone #A6EEF6 · arredo #2A4245 · arredoOmbra #203538 · arredoChiaro #3A5558 · arredoLuce #4E6B6E · mobile #0F3337 · mobileScuro #0B2427 · vetroSpento #24393C · vetroScuro #0F2326 · porta #00525A · accento #A6EEF6 · accento2 #7FD4DE · verde #1F5A5F · verdeLuce #2A6E73 · pianta #1F4A4E · cucciaTetto #245A5F · banda1 #00444B · banda2 #005A63 · stelle #C2D6D8.
 - **Cielo notturno:** Teal #111718, Dollari #121712, Soldi mauriziani #141218.
+- **Nel codice** il cielo notturno è un token per palette (`casaNightSky` in `lib/theme/tokens.dart`), portato da `CasaColors` come `nightSky`; un test lo confronta con la riga sopra. Lo usa già la **scena della posizione** (A11), sempre notturna, anche nel tema chiaro, con i ruoli della palette dell'utente: cielo → cielo notturno; stelle e luna → `stelle` (lo spicchio tagliato con il colore del cielo); collina → `terra`; muro → `muro`; tetto → `tetto`; finestra → `vetroAcceso`; porta → `porta`; segnaposto → `accento`, con il foro in `tettoOmbra`. La scena misura 358 × 200 dp e resta a misura fissa e centrata: più larga, cielo e collina si estendono a tutta la larghezza e le stelle si spostano in proporzione; più stretta, la scena si riduce. Ferma, nessuna animazione.
 - Le tabelle delle 9 combinazioni (3 palette × notte, alba, giorno) si generano dalla regola e diventano golden test.
 
 ### 9.3 Fase 1
