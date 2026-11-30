@@ -4,6 +4,9 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Required by local_auth for the biometric prompt. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <!-- Approximate location only, never in the background (A11,
+         docs/spec/accesso.md, section 9): no fine nor background location. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <application
         android:label="@string/app_name"
         android:enableOnBackInvokedCallback="true"

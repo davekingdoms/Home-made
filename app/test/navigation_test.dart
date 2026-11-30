@@ -9,6 +9,7 @@ import 'package:homemade/features/household/household_choice_screen.dart';
 import 'package:homemade/features/household/invite_screen.dart';
 import 'package:homemade/features/household/join_household_screen.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
+import 'package:homemade/features/location/location_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers/fake_auth_repository.dart';
@@ -114,6 +115,9 @@ void main() {
               return;
             case 'A10':
               expect(find.byType(JoinHouseholdScreen), findsOneWidget);
+              return;
+            case 'A11':
+              expect(find.byType(LocationScreen), findsOneWidget);
               return;
             case 'A1':
               // A preview: A1 covers the app from outside the router.

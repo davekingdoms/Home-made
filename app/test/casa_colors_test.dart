@@ -104,6 +104,16 @@ void main() {
       );
     });
 
+    test('the night sky of each palette is the one of section 9.2', () {
+      expect(readNightSky(), {
+        for (final MapEntry(key: palette, value: sky) in casaNightSky.entries)
+          palette.label: sky,
+      });
+      for (final palette in AppPalette.values) {
+        expect(CasaColors.of(palette).nightSky, casaNightSky[palette]);
+      }
+    });
+
     test('Teal at night gives exactly the roles of section 9.2', () {
       final casa = CasaColors.of(AppPalette.teal);
       for (final role in CasaRole.values) {

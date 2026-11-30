@@ -13,6 +13,8 @@ import 'package:homemade/features/device/device_repository.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/household/invite_link.dart';
+import 'package:homemade/features/location/city_list.dart';
+import 'package:homemade/features/location/location_access.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:material_ui/material_ui.dart';
@@ -59,7 +61,8 @@ void usePhoneWindow() {
 /// [households] defaults to a household repository that always succeeds;
 /// [now], when given, is the time of the device for the dates of A8–A10.
 /// [sharedTexts] collects what the app hands to the share sheet; [flavor]
-/// is the flavor of the build, for the invite links.
+/// is the flavor of the build, for the invite links. [locationAccess] and
+/// [cities] default to a permission granted and the invented [testCities].
 Future<GoRouter> pumpApp(
   WidgetTester tester, {
   String location = '/',
@@ -76,6 +79,8 @@ Future<GoRouter> pumpApp(
   DateTime? now,
   List<String>? sharedTexts,
   String? flavor,
+  LocationAccess? locationAccess,
+  CitySource? cities,
 }) async {
   if (window != null) setWindow(tester, window);
   final container = ProviderContainer(
@@ -101,6 +106,10 @@ Future<GoRouter> pumpApp(
       textSharerProvider.overrideWithValue(
         (text) async => sharedTexts?.add(text),
       ),
+      locationAccessProvider.overrideWithValue(
+        locationAccess ?? FakeLocationAccess(),
+      ),
+      citySourceProvider.overrideWithValue(cities ?? FakeCitySource()),
       inviteLinksProvider.overrideWithValue(
         InviteLinks(pagesBaseUrl: config.pagesBaseUrl, flavor: flavor),
       ),

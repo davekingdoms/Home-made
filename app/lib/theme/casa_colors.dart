@@ -19,16 +19,20 @@ enum CasaTime {
 /// and dawn are ready for the variable sky of phase 1b.
 @immutable
 class CasaColors extends ThemeExtension<CasaColors> {
-  const new(this._colors);
+  const new(this._colors, {required this.nightSky});
 
   /// The house colours of [palette] at [time].
   factory of(AppPalette palette, [CasaTime time = CasaTime.night]) =>
       CasaColors({
         for (final role in CasaRole.values)
           role: compute(role, palette, time).toColor(),
-      });
+      }, nightSky: casaNightSky[palette]!);
 
   final Map<CasaRole, Color> _colors;
+
+  /// The night sky of the palette (section 9.2), behind the house at night;
+  /// the variable sky of phase 1b computes the others.
+  final Color nightSky;
 
   /// Below this chroma a role is almost grey and keeps its hue.
   static const double greyChroma = 0.008;
@@ -75,8 +79,8 @@ class CasaColors extends ThemeExtension<CasaColors> {
       night.withLightness(0.20 + 0.80 * night.l).fittedToSrgb();
 
   @override
-  CasaColors copyWith({Map<CasaRole, Color>? colors}) =>
-      CasaColors({..._colors, ...?colors});
+  CasaColors copyWith({Map<CasaRole, Color>? colors, Color? nightSky}) =>
+      CasaColors({..._colors, ...?colors}, nightSky: nightSky ?? this.nightSky);
 
   @override
   CasaColors lerp(CasaColors? other, double t) {
@@ -84,7 +88,7 @@ class CasaColors extends ThemeExtension<CasaColors> {
     return CasaColors({
       for (final role in CasaRole.values)
         role: Color.lerp(this[role], other[role], t)!,
-    });
+    }, nightSky: Color.lerp(nightSky, other.nightSky, t)!);
   }
 }
 

@@ -7,6 +7,7 @@ import 'package:homemade/features/auth/device_lock.dart';
 import 'package:homemade/features/device/device_repository.dart';
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/location/city_list.dart';
+import 'package:homemade/features/location/location_access.dart';
 import 'package:homemade/features/location/location_choice.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
@@ -505,5 +506,28 @@ class FakeCitySource implements CitySource {
     await gate?.future;
     if (error case final error?) throw error;
     return CityList(cities);
+  }
+}
+
+/// [LocationAccess] that answers [result] after [gate], if set.
+class FakeLocationAccess implements LocationAccess {
+  new({this.result = LocationAccessResult.granted});
+
+  LocationAccessResult result;
+
+  /// When set, [request] waits for it.
+  Completer<void>? gate;
+
+  /// How many times the permission was asked for.
+  int requests = 0;
+
+  @override
+  Future<LocationAccessResult> request({
+    void Function(String code)? onError,
+  }) async {
+    requests++;
+    await gate?.future;
+    if (result == LocationAccessResult.failed) onError?.call('test_error');
+    return result;
   }
 }

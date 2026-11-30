@@ -5,6 +5,7 @@ import 'package:homemade/design/cookie.dart';
 import 'package:homemade/design/diagonal_band.dart';
 import 'package:homemade/design/highlight_card.dart';
 import 'package:homemade/design/hub_section_card.dart';
+import 'package:homemade/design/location_scene.dart';
 import 'package:homemade/design/notice_card.dart';
 import 'package:homemade/design/number_tile.dart';
 import 'package:homemade/design/numeric_keypad.dart';
@@ -16,6 +17,7 @@ import 'package:homemade/design/transaction_row.dart';
 import 'package:homemade/theme/app_button_styles.dart';
 import 'package:homemade/theme/app_colors.dart';
 import 'package:homemade/theme/app_text_theme.dart';
+import 'package:homemade/theme/casa_colors.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:homemade/theme/tokens.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -67,6 +69,12 @@ const componentCatalog = <CatalogEntry>[
   CatalogEntry('cookie', 'Biscotto', _cookie),
   CatalogEntry('diagonal_band', 'Banda diagonale', _band, hasText: false),
   CatalogEntry('qr_code', 'Codice QR', _qrCode, hasText: false),
+  CatalogEntry(
+    'location_scene',
+    'Scena della posizione',
+    _locationScene,
+    hasText: false,
+  ),
 ];
 
 // Invented data: example members, merchants and amounts.
@@ -661,6 +669,10 @@ Widget _cookie(BuildContext context) => Wrap(
     ),
   ],
 );
+
+/// The scene of A11, as wide as the column of a phone.
+Widget _locationScene(BuildContext context) =>
+    LocationScene(colors: context.casaColors);
 
 /// The QR of an invented link of an invite, of the size of A9.
 Widget _qrCode(BuildContext context) => const Align(

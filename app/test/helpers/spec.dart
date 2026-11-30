@@ -73,6 +73,17 @@ Map<String, Color> readCasaRoles() {
   };
 }
 
+/// The night sky of section 9.2, by the Italian name of the palette.
+Map<String, Color> readNightSky() {
+  const marker = '**Cielo notturno:** ';
+  final line = _readStyleSpec().firstWhere((line) => line.contains(marker));
+  final list = line.substring(line.indexOf(marker) + marker.length);
+  return {
+    for (final match in RegExp('([^,]+?) (#[0-9A-F]{6})').allMatches(list))
+      match[1]!.trim(): parseSpecColor(match[2]!),
+  };
+}
+
 /// A colour as the specification writes it: `#RRGGBB` or `trasparente`.
 Color parseSpecColor(String value) {
   if (value == 'trasparente') return const Color.fromARGB(0, 0, 0, 0);

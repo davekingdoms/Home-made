@@ -523,3 +523,11 @@ const casaTealNight = <CasaRole, Color>{
 
 /// Colour that dawn and sunset lean towards (section 9.2).
 const casaSunset = Color(0xFFE07A3C);
+
+/// The night sky behind the house, per palette (section 9.2): A11 draws it
+/// now, the hub with the house of phase 1.
+const casaNightSky = <AppPalette, Color>{
+  AppPalette.teal: Color(0xFF111718),
+  AppPalette.dollari: Color(0xFF121712),
+  AppPalette.mauriziani: Color(0xFF141218),
+};
