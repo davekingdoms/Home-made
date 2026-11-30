@@ -73,10 +73,11 @@ void main() {
           final router = await pumpApp(
             tester,
             location: household ? '/household' : location,
-            // Sign-in (A2), first access (A3) and the household (A7–A10)
-            // show only while their step is missing; once done they lead to
-            // the hub.
+            // Sign-in (A2), first access (A3), the household (A7–A10) and
+            // the location (A11) show only while their step is missing; once
+            // done they lead to the hub.
             auth: FakeAuthRepository(signedIn: entry.code != 'A2'),
+            store: MemoryLocalStore(locationChosen: entry.code != 'A11'),
             accounts: FakeAccountRepository(
               status: switch (entry.code) {
                 'A3' => newAccount,

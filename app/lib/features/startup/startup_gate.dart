@@ -11,6 +11,7 @@ import 'package:homemade/features/auth/device_lock.dart';
 import 'package:homemade/features/device/device_registry.dart';
 import 'package:homemade/features/household/invite_link.dart';
 import 'package:homemade/features/household/pending_invite.dart';
+import 'package:homemade/features/location/location_choice.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/startup_state.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -45,6 +46,7 @@ class StartupGate extends ChangeNotifier
   }) : _now = now ?? DateTime.now,
        _clock = clock ?? _stopwatch() {
     _inviteRead = _readPendingInvite();
+    _locationRead = _readLocationChoice();
     _auth.hasSession.addListener(_onSessionChanged);
     _starting = true;
     _onSessionChanged();
@@ -69,6 +71,10 @@ class StartupGate extends ChangeNotifier
   /// Key of the pending invite in the [LocalStore]: a value of the device,
   /// not of the account, so "Esci" keeps it.
   static const pendingInviteKey = 'household.invite';
+
+  /// Key of the choice of the location (A11) in the [LocalStore]: a value of
+  /// the device, not of the account, so "Esci" keeps it.
+  static const locationChoiceKey = 'location.choice';
 
   final AuthRepository _auth;
   final AccountRepository _accounts;
@@ -133,6 +139,18 @@ class StartupGate extends ChangeNotifier
   /// Whether A9 is the next step, after "Crea" of A8. Only in memory: A9
   /// can be skipped, and a cold start never shows it.
   bool _inviting = false;
+
+  /// The choice of A11 on this device; null while the location step is
+  /// missing.
+  LocationChoice? _locationChoice;
+
+  /// The read of the choice saved on the device, started with the gate: the
+  /// first step waits for it.
+  late final Future<void> _locationRead;
+
+  /// Whether the choice changed in this run: the saved one, read late, does
+  /// not replace it.
+  bool _locationChanged = false;
 
   final _notice = ValueNotifier<StartupNotice?>(null);
 
@@ -304,6 +322,22 @@ class StartupGate extends ChangeNotifier
     if (status != null) _set(_stepFor(status));
   }
 
+  /// A11 ended with [choice]: the location step is done, and the gate moves
+  /// on to the hub, or to the screen asked for. The choice is saved on the
+  /// device; if the save fails it holds in memory for this run, so the user
+  /// goes on, and A11 comes back at the next start. It never throws.
+  Future<void> chooseLocation(LocationChoice choice) async {
+    _locationChoice = choice;
+    _locationChanged = true;
+    try {
+      await _store.write(locationChoiceKey, jsonEncode(choice.toJson()));
+    } on Object catch (error) {
+      _log('save location', error);
+    }
+    final status = _status;
+    if (status != null) _set(_stepFor(status));
+  }
+
   /// "Esci": deletes the row of the device (without waiting long for the
   /// network), forgets the device id and the state of the account on this
   /// installation, then closes the session. It never throws.
@@ -341,6 +375,8 @@ class StartupGate extends ChangeNotifier
       _demoChosen = false;
       _pendingInvite = null;
       _inviteChanged = true;
+      _locationChoice = null;
+      _locationChanged = true;
       await _auth.signOut();
     } finally {
       _signingOut = false;
@@ -491,6 +527,7 @@ class StartupGate extends ChangeNotifier
     }
     final demo = await _demoFor(status);
     await _inviteRead;
+    await _locationRead;
     await lockCheck;
     if (generation != _generation) return;
     if (status == null) {
@@ -545,9 +582,23 @@ class StartupGate extends ChangeNotifier
   /// an active member of a household.
   bool _householdDone(AccountStatus status) => status.hasMember;
 
-  /// Location (A11), asked once per device: always done until PR 4.8 reads
-  /// it from the [LocalStore].
-  bool get _locationDone => true;
+  /// Location (A11), asked once per device: done once a choice is there
+  /// (permission granted, a city, or "Salta").
+  bool get _locationDone => _locationChoice != null;
+
+  /// The choice of A11 saved on the device, read once with the gate. A read
+  /// that fails leaves the step missing: A11 shows again, with no harm. One
+  /// that changed in the meantime stays.
+  Future<void> _readLocationChoice() async {
+    LocationChoice? saved;
+    try {
+      final json = await _store.read(locationChoiceKey);
+      saved = json == null ? null : LocationChoice.fromJson(jsonDecode(json));
+    } on Object catch (error) {
+      _log('read location', error);
+    }
+    if (!_locationChanged) _locationChoice = saved;
+  }
 
   Future<AccountStatus?> _saved(String userId) async {
     try {

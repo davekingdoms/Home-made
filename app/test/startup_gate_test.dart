@@ -8,6 +8,7 @@ import 'package:homemade/features/auth/device_lock.dart';
 import 'package:homemade/features/device/device_registry.dart';
 import 'package:homemade/features/household/invite_link.dart';
 import 'package:homemade/features/household/pending_invite.dart';
+import 'package:homemade/features/location/location_choice.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:homemade/features/startup/startup_state.dart';
@@ -24,15 +25,17 @@ class _Harness {
     bool signedIn = true,
     AccountStatus account = readyAccount,
     bool secure = false,
+    bool locationChosen = true,
   }) : auth = FakeAuthRepository(signedIn: signedIn),
        accounts = FakeAccountRepository(status: account),
-       lock = FakeDeviceLock(secure: secure);
+       lock = FakeDeviceLock(secure: secure),
+       store = MemoryLocalStore(locationChosen: locationChosen);
 
   final FakeAuthRepository auth;
   final FakeAccountRepository accounts;
   final FakeDeviceLock lock;
   final devices = FakeDeviceRepository();
-  final store = MemoryLocalStore();
+  final MemoryLocalStore store;
   final clock = FakeClock();
 
   /// Time of the device, for the age of the pending invite.
@@ -604,6 +607,236 @@ void main() {
     });
   });
 
+  group('the location step', () {
+    /// A city of the invented list, chosen on the day of [harness].
+    LocationChoice cityChoice(_Harness harness) => LocationChoice.city(
+      const ChosenCity(
+        id: 1001,
+        name: 'Cittaprova',
+        detail: 'Regione di prova · Italia',
+        latitude: 45.46,
+        longitude: 9.19,
+      ),
+      savedAt: harness.now,
+    );
+
+    test('with a household and no choice on the device is A11', () async {
+      final gate = _Harness(locationChosen: false).start();
+      await flush();
+
+      expect(gate.value, const StartupState.location());
+    });
+
+    test('with a choice on the device is the hub', () async {
+      final at = DateTime(2031, 3, 15);
+      for (final choice in [
+        LocationChoice.device(savedAt: at),
+        LocationChoice.skipped(savedAt: at),
+        cityChoice(_Harness()),
+      ]) {
+        final harness = _Harness(locationChosen: false);
+        harness.store.values[StartupGate.locationChoiceKey] = jsonEncode(
+          choice.toJson(),
+        );
+        final gate = harness.start();
+        await flush();
+
+        expect(gate.value, const StartupState.hub(), reason: '$choice');
+      }
+    });
+
+    test('a choice ends it: saved on the device, then the hub', () async {
+      final harness = _Harness(locationChosen: false);
+      final gate = harness.start();
+      await flush();
+
+      final choice = cityChoice(harness);
+      await gate.chooseLocation(choice);
+
+      expect(gate.value, const StartupState.hub());
+      expect(harness.store.locationChoice, choice);
+    });
+
+    test('after A9 ("Più tardi") comes A11, then the hub', () async {
+      final harness = _Harness(
+        account: noHouseholdAccount,
+        locationChosen: false,
+      );
+      final gate = harness.start();
+      await flush();
+      await gate.householdCreated();
+      expect(gate.value, const StartupState.invite());
+
+      gate.inviteDone();
+      expect(gate.value, const StartupState.location());
+
+      await gate.chooseLocation(LocationChoice.skipped(savedAt: harness.now));
+      expect(gate.value, const StartupState.hub());
+    });
+
+    test('after "Entra" of A10 comes A11, then the hub', () async {
+      final harness = _Harness(
+        account: noHouseholdAccount,
+        locationChosen: false,
+      )..saveInvite();
+      final gate = harness.start();
+      await flush();
+      expect(gate.value, const StartupState.household(joining: true));
+
+      await gate.householdJoined();
+      expect(gate.value, const StartupState.location());
+
+      await gate.chooseLocation(LocationChoice.device(savedAt: harness.now));
+      expect(gate.value, const StartupState.hub());
+    });
+
+    test('a second device of the account goes from sign-in to A11', () async {
+      final harness = _Harness(signedIn: false, locationChosen: false);
+      final gate = harness.start();
+      await flush();
+      expect(gate.value, const StartupState.signIn());
+
+      harness.auth.openSession();
+      await flush();
+
+      // Profile and household are there: no A3 nor A7.
+      expect(gate.value, const StartupState.location());
+    });
+
+    test('"Esci" keeps the choice: the next sign-in opens the hub', () async {
+      final harness = _Harness(locationChosen: false);
+      final gate = harness.start();
+      await flush();
+      await gate.chooseLocation(LocationChoice.skipped(savedAt: harness.now));
+
+      await gate.signOut();
+      expect(harness.store.locationChoice, isNotNull);
+
+      harness.auth.openSession();
+      await flush();
+      expect(gate.value, const StartupState.hub());
+    });
+
+    test('"Elimina account demo" deletes it: A11 comes again', () async {
+      final harness = _Harness(account: demoAccount);
+      final gate = harness.start();
+      await flush();
+      expect(gate.value, const StartupState.hub());
+
+      await gate.deleteDemoAccount();
+      expect(harness.store.locationChoice, isNull);
+
+      harness.auth.openSession();
+      await flush();
+      expect(gate.value, const StartupState.location());
+    });
+
+    test('a read that fails leaves the step missing', () async {
+      final harness = _Harness()..store.locationReadError = Exception('read');
+      final gate = harness.start();
+      await flush();
+
+      expect(gate.value, const StartupState.location());
+    });
+
+    test('a write that fails ends the step for this run only', () async {
+      final harness = _Harness(locationChosen: false)
+        ..store.locationWriteError = Exception('write');
+      final gate = harness.start();
+      await flush();
+
+      await gate.chooseLocation(LocationChoice.skipped(savedAt: harness.now));
+      expect(gate.value, const StartupState.hub());
+      expect(harness.store.locationChoice, isNull);
+
+      // The next start asks again.
+      final again = harness.start();
+      await flush();
+      expect(again.value, const StartupState.location());
+    });
+
+    test('a saved value of another version leaves the step missing', () async {
+      final harness = _Harness(locationChosen: false);
+      harness.store.values[StartupGate.locationChoiceKey] =
+          '{"v":99,"kind":"skipped","savedAt":"2031-03-01T09:00:00.000Z"}';
+      final gate = harness.start();
+      await flush();
+
+      expect(gate.value, const StartupState.location());
+    });
+
+    test('the return to the foreground during A11 does not lock', () async {
+      final harness = _Harness(secure: true, locationChosen: false);
+      final gate = harness.start();
+      await flush();
+      harness.lock.answer(UnlockResult.unlocked);
+      await flush();
+      expect(gate.value, const StartupState.location());
+
+      gate.handleHide();
+      harness.clock.advance(const Duration(minutes: 5));
+      gate.handleResume();
+      await flush();
+
+      expect(gate.value.locked, isFalse);
+    });
+
+    test('a cold start with a session locks above A11', () async {
+      final gate = _Harness(secure: true, locationChosen: false).start();
+      await flush();
+
+      expect(gate.value, const StartupState.location().withLock(locked: true));
+    });
+  });
+
+  group('the saved choice of the location', () {
+    const city = ChosenCity(
+      id: 1003,
+      name: 'Cittaprova Alta in Val di Prova',
+      detail: 'Altra regione di prova · Italia',
+      latitude: 46.5,
+      longitude: 11.35,
+    );
+
+    test('reads what it writes, in its three forms', () {
+      final at = DateTime.utc(2031, 3, 15, 10);
+      for (final choice in [
+        LocationChoice.device(savedAt: at),
+        LocationChoice.skipped(savedAt: at),
+        LocationChoice.city(city, savedAt: at),
+      ]) {
+        final json = jsonDecode(jsonEncode(choice.toJson())) as Map;
+        expect(LocationChoice.fromJson(json), choice);
+        expect(json['v'], LocationChoice.version);
+      }
+    });
+
+    test('the permission keeps no coordinates', () {
+      final json = LocationChoice.device(savedAt: DateTime.utc(2031)).toJson();
+      expect(json.keys, unorderedEquals(['v', 'kind', 'savedAt']));
+    });
+
+    test('never shows the city in a log', () {
+      final choice = LocationChoice.city(city, savedAt: DateTime.utc(2031));
+      expect('$choice', 'LocationChoice(city)');
+      expect('$city', 'ChosenCity()');
+    });
+
+    test('rejects what is not a choice', () {
+      const at = '2031-03-01T09:00:00.000Z';
+      for (final json in [
+        null,
+        'skipped',
+        {'kind': 'skipped', 'savedAt': at},
+        {'v': 1, 'kind': 'other', 'savedAt': at},
+        {'v': 1, 'kind': 'city', 'savedAt': at},
+        {'v': 1, 'kind': 'skipped', 'savedAt': 'yesterday'},
+      ]) {
+        expect(LocationChoice.fromJson(json), isNull, reason: '$json');
+      }
+    });
+  });
+
   group('"Esci"', () {
     test('deletes the device and the saved state, then signs out', () async {
       final harness = _Harness();
@@ -615,7 +848,11 @@ void main() {
       await gate.signOut();
 
       expect(harness.devices.rows, isEmpty);
-      expect(harness.store.values, {'device.location': 'kept'});
+      // The choice of A11 is a value of the device: it stays too.
+      expect(harness.store.values, {
+        'device.location': 'kept',
+        StartupGate.locationChoiceKey: jsonEncode(skippedLocation.toJson()),
+      });
       expect(harness.auth.signOuts, 1);
     });
 
@@ -640,7 +877,10 @@ void main() {
 
       await gate.signOut();
 
-      expect(harness.store.values, {StartupGate.demoChoiceKey: 'true'});
+      expect(harness.store.values, {
+        StartupGate.demoChoiceKey: 'true',
+        StartupGate.locationChoiceKey: jsonEncode(skippedLocation.toJson()),
+      });
     });
   });
 

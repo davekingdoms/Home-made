@@ -1,11 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:homemade/core/storage/local_store.dart';
 import 'package:homemade/features/auth/device_lock.dart';
 import 'package:homemade/features/device/device_repository.dart';
 import 'package:homemade/features/household/household_repository.dart';
+import 'package:homemade/features/location/city_list.dart';
+import 'package:homemade/features/location/location_choice.dart';
 import 'package:homemade/features/startup/account_status.dart';
+import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// An account that has done every step.
@@ -51,15 +55,52 @@ const offline = SocketException('no network');
 /// An answer of Supabase with an error.
 const serverError = PostgrestException(message: 'refused', code: '42501');
 
-/// [LocalStore] in memory.
+/// A choice of A11 saved on a device: "Salta", on an invented day.
+final skippedLocation = LocationChoice.skipped(
+  savedAt: DateTime.utc(2031, 3, 1, 9),
+);
+
+/// [LocalStore] in memory. Like [readyAccount] for the account, by default
+/// it is a device past A11, with [skippedLocation] saved; `locationChosen`
+/// false gives a device that never went through A11.
 class MemoryLocalStore implements LocalStore {
+  new({bool locationChosen = true}) {
+    if (locationChosen) {
+      values[StartupGate.locationChoiceKey] = jsonEncode(
+        skippedLocation.toJson(),
+      );
+    }
+  }
+
   final values = <String, String>{};
 
-  @override
-  Future<String?> read(String key) async => values[key];
+  /// When set, [read] of the choice of A11 throws it.
+  Exception? locationReadError;
+
+  /// When set, [write] of the choice of A11 throws it.
+  Exception? locationWriteError;
+
+  /// The choice of A11 saved, if any.
+  LocationChoice? get locationChoice {
+    final saved = values[StartupGate.locationChoiceKey];
+    return saved == null ? null : LocationChoice.fromJson(jsonDecode(saved));
+  }
 
   @override
-  Future<void> write(String key, String value) async => values[key] = value;
+  Future<String?> read(String key) async {
+    if (key == StartupGate.locationChoiceKey) {
+      if (locationReadError case final error?) throw error;
+    }
+    return values[key];
+  }
+
+  @override
+  Future<void> write(String key, String value) async {
+    if (key == StartupGate.locationChoiceKey) {
+      if (locationWriteError case final error?) throw error;
+    }
+    values[key] = value;
+  }
 
   @override
   Future<void> remove(String key) async => values.remove(key);
@@ -413,4 +454,56 @@ class FakeClock {
   Duration call() => now;
 
   void advance(Duration duration) => now += duration;
+}
+
+/// Invented cities, in order of population: never the real list.
+const testCities = [
+  City(
+    id: 1001,
+    name: 'Cittaprova',
+    region: 'Regione di prova',
+    country: 'Italia',
+    latitude: 45.46,
+    longitude: 9.19,
+  ),
+  City(
+    id: 1002,
+    name: 'Cittaprova Marina',
+    region: 'Regione di prova',
+    country: 'Italia',
+    latitude: 44.1,
+    longitude: 12.4,
+  ),
+  City(
+    id: 1003,
+    name: 'Cittaprova Alta in Val di Prova',
+    region: 'Altra regione di prova',
+    country: 'Italia',
+    latitude: 46.5,
+    longitude: 11.35,
+  ),
+];
+
+/// [CitySource] with [cities]; it can fail, or wait.
+class FakeCitySource implements CitySource {
+  new({this.cities = testCities});
+
+  final List<City> cities;
+
+  /// When set, [load] throws it.
+  Exception? error;
+
+  /// When set, [load] waits for it.
+  Completer<void>? gate;
+
+  /// How many times the list was asked for.
+  int loads = 0;
+
+  @override
+  Future<CityList> load() async {
+    loads++;
+    await gate?.future;
+    if (error case final error?) throw error;
+    return CityList(cities);
+  }
 }
