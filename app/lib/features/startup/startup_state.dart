@@ -23,7 +23,7 @@ enum StartupStep {
   /// memory, so it can be skipped: a cold start never shows it.
   invite,
 
-  /// Location never asked on this device: A11. Turned on by PR 4.8.
+  /// Location never chosen on this device: A11.
   location,
 
   /// Nothing left: the hub, or the screen asked for.
@@ -94,7 +94,7 @@ class StartupState {
   /// The household was just created: A9.
   const new invite() : this._(StartupStep.invite);
 
-  /// Location never asked on this device (A11). Not produced before PR 4.8.
+  /// Location never chosen on this device (A11).
   const new location() : this._(StartupStep.location);
 
   const new hub() : this._(StartupStep.hub);

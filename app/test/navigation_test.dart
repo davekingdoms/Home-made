@@ -9,6 +9,7 @@ import 'package:homemade/features/household/household_choice_screen.dart';
 import 'package:homemade/features/household/invite_screen.dart';
 import 'package:homemade/features/household/join_household_screen.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
+import 'package:homemade/features/location/location_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers/fake_auth_repository.dart';
@@ -73,10 +74,11 @@ void main() {
           final router = await pumpApp(
             tester,
             location: household ? '/household' : location,
-            // Sign-in (A2), first access (A3) and the household (A7–A10)
-            // show only while their step is missing; once done they lead to
-            // the hub.
+            // Sign-in (A2), first access (A3), the household (A7–A10) and
+            // the location (A11) show only while their step is missing; once
+            // done they lead to the hub.
             auth: FakeAuthRepository(signedIn: entry.code != 'A2'),
+            store: MemoryLocalStore(locationChosen: entry.code != 'A11'),
             accounts: FakeAccountRepository(
               status: switch (entry.code) {
                 'A3' => newAccount,
@@ -113,6 +115,9 @@ void main() {
               return;
             case 'A10':
               expect(find.byType(JoinHouseholdScreen), findsOneWidget);
+              return;
+            case 'A11':
+              expect(find.byType(LocationScreen), findsOneWidget);
               return;
             case 'A1':
               // A preview: A1 covers the app from outside the router.

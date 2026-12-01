@@ -113,11 +113,12 @@ void main() {
         final harness = _Harness();
         await harness.registry.sync(_annaId);
         harness.store.values['device.location'] = 'kept';
+        final kept = {...harness.store.values}..remove(DeviceRegistry.storeKey);
 
         await harness.registry.forget();
 
         expect(harness.devices.rows, isEmpty);
-        expect(harness.store.values, {'device.location': 'kept'});
+        expect(harness.store.values, kept);
         expect(await harness.registry.identity(), isNull);
       },
     );

@@ -19,12 +19,11 @@ String? startupStepPath(StartupState startup) => switch (startup.step) {
   StartupStep.hub => null,
 };
 
-/// Paths of the steps the gate checks today: sign-in, first access and the
-/// startup screen. Together with the household ([_householdPath] and its
-/// sub-screens) they are never a destination to return to, and once their
-/// step is done they give way to the screen asked for (or to the hub).
-/// Location joins when PR 4.8 turns its step on; until then its screen is a
-/// placeholder like the others.
+/// Paths of the steps the gate checks: sign-in, first access, location
+/// (A11) and the startup screen. Together with the household
+/// ([_householdPath] and its sub-screens) they are never a destination to
+/// return to, and once their step is done they give way to the screen asked
+/// for (or to the hub).
 ///
 /// The unlock (A1) is not a step: it covers the app from outside the router,
 /// and no redirect leads to `/unlock`, which shows A1 only as a preview.
@@ -32,6 +31,7 @@ final Set<String> _gatePaths = {
   startupPath,
   screenByCode('A2').path!,
   screenByCode('A3').path!,
+  screenByCode('A11').path!,
 };
 
 /// Path of the household step (A7), parent of A8–A10. A9 and A10 are also

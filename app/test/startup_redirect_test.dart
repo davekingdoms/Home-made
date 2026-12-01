@@ -137,7 +137,6 @@ void main() {
         '/finance/transactions',
         '/settings/account',
         '/unlock',
-        '/location',
       ]) {
         expect(_redirect(state, location), isNull, reason: location);
       }
@@ -153,6 +152,7 @@ void main() {
         '/welcome',
         '/household',
         '/household/join',
+        '/location',
       ]) {
         final location = Uri(
           path: '/welcome',
@@ -162,8 +162,10 @@ void main() {
       }
     });
 
-    test('the placeholders of the steps not on yet are destinations', () {
-      expect(_redirect(state, '/start?from=%2Flocation'), '/location');
+    test('A11, a screen of the gate, gives way to the hub', () {
+      expect(_redirect(state, '/location'), '/');
+      expect(_redirect(state, '/start?from=%2Flocation'), '/');
+      expect(_redirect(state, '/location?from=%2Fsettings'), '/settings');
     });
 
     test('the query of the screen asked for comes back too', () {
@@ -240,6 +242,39 @@ void main() {
         '/settings',
       );
       expect(_redirect(const StartupState.hub(), '/household/invite'), '/');
+    });
+  });
+
+  group('with the location never chosen', () {
+    const state = StartupState.location();
+
+    test('the step is A11, from every screen', () {
+      expect(_redirect(state, '/'), '/location');
+      expect(_redirect(state, '/household/invite'), '/location');
+      expect(_redirect(state, '/location'), isNull);
+    });
+
+    test('the screen asked for travels through A11', () {
+      expect(
+        _redirect(state, '/household/invite?from=%2Fsettings'),
+        '/location?from=%2Fsettings',
+      );
+      expect(
+        _redirect(state, '/finance/transactions'),
+        '/location?from=%2Ffinance%2Ftransactions',
+      );
+      expect(
+        _redirect(
+          const StartupState.hub(),
+          '/location?from=%2Ffinance%2Ftransactions',
+        ),
+        '/finance/transactions',
+      );
+    });
+
+    test('A11 is never a destination', () {
+      expect(_redirect(state, '/start?from=%2Flocation'), '/location');
+      expect(_redirect(const StartupState.hub(), '/location'), '/');
     });
   });
 

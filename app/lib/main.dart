@@ -12,6 +12,7 @@ import 'package:homemade/features/device/device_repository.dart';
 import 'package:homemade/features/device/supabase_device_repository.dart';
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/household/supabase_household_repository.dart';
+import 'package:homemade/features/location/city_license.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/supabase_account_repository.dart';
 import 'package:homemade/theme/font_license.dart';
@@ -21,6 +22,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicense();
+  registerCityLicense();
   OrientationPolicy().start();
 
   const config = AppConfig.fromEnvironment;

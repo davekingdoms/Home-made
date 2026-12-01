@@ -1,6 +1,9 @@
 import 'package:go_router/go_router.dart';
-import 'package:homemade/core/router/placeholder_route.dart';
+import 'package:homemade/features/location/location_screen.dart';
 
 /// Location (A11): the last step of the first start, once per device. A
-/// placeholder outside the startup gate until PR 4.8.
-RouteBase locationRoute() => placeholderRoute('A11', path: '/location');
+/// screen of the startup gate, never a destination.
+RouteBase locationRoute() => GoRoute(
+  path: '/location',
+  builder: (context, state) => const LocationScreen(),
+);

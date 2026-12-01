@@ -16,6 +16,7 @@ dependencies:
     sdk: flutter
   flutter_riverpod: ^3.5.0
   freezed_annotation: ^3.1.0
+  geolocator: ^14.1.2
   go_router: ^18.1.4
   google_sign_in: ^7.2.0
   json_annotation: ^4.12.0
@@ -46,6 +47,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/fonts/OFL.txt
+    # Cities of A11, from GeoNames (tools/geonames/README.md).
+    - assets/geo/cities.tsv
   fonts:
     # Google Sans Flex 5.000, the variable file of the google/fonts
     # repository (ofl/googlesansflex), under the licence in OFL.txt.
