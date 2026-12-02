@@ -7,8 +7,9 @@ Una specifica per modulo, da leggere prima di scrivere codice. Descrivono compor
 | [`stile.md`](stile.md) | Colori, carattere, spaziature, componenti, casa dell'hub e cielo, corrispondenza con il tema Flutter | Pronta |
 | [`navigazione.md`](navigazione.md) | Livelli, regole, rotte, tasto indietro, indice delle schermate | Pronta |
 | [`accesso.md`](accesso.md) | Accesso con Google, sblocco, primo accesso, casa, inviti, posizione, primo avvio di Finanze | Pronta |
+| [`hub.md`](hub.md) | Hub: casa notturna, stanze e luce, etichetta, tocco, lettore di schermo | In corso: per ora solo la casa |
 | [`categorie.md`](categorie.md) | Categorie iniziali, gestione delle categorie condivise e personali, righe e quote, flag 730, Differenza di cassa, salvadanai | Pronta |
 | [`schema.md`](schema.md) | Tabelle, colonne, vincoli, policy RLS e funzioni del database | Pronta |
 | [`sincronizzazione.md`](sincronizzazione.md) | Sincronizzazione bancaria lato server con Enable Banking: credenziali, collegamento, grezzo e deduplicazione, normalizzazione, abbinamenti, programmazione, test | Pronta |
 
-In arrivo: hub, riepilogo e saldi, movimenti, dettaglio della transazione, inserimento manuale, analisi, conti, impostazioni.
+In arrivo: riepilogo e saldi, movimenti, dettaglio della transazione, inserimento manuale, analisi, conti, impostazioni.

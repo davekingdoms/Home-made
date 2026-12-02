@@ -153,16 +153,32 @@ Stati per tutti: normale, premuto (livello di stato 10%), focus (10% più anello
 | Biscotto (forma) | `ShapeBorder` personalizzato | avatar, contatore | 12 lobi |
 | Banda diagonale | decorazione personalizzata | card in evidenza, card dell'hub | — |
 | Codice QR | `CustomPainter` (pacchetto `qr`) | — | Riquadro bianco con raggio 16 e margine 8, moduli scuri (colori fissi, sezione 2.1); correzione d'errore media, nessuna immagine al centro |
-| Casa dell'hub | `CustomPainter` | vedi sezione 9 | Stanze toccabili |
+| Casa dell'hub | `CustomPainter` | etichetta a icona (36, 40 nella classe estesa) o a testo, badge | Disegno e colori nella sezione 9, comportamento in [`hub.md`](hub.md); raggio 32, ferma; toccabile solo lo studio |
 | Scena della posizione | `CustomPainter` | — | La scena di A11 (sezione 9.2): casa sulla collina sotto il cielo notturno, luna, stelle e segnaposto sopra il tetto; alta 200, raggio 32, ferma e nascosta al lettore di schermo |
 
 ## 9. Casa dell'hub e cielo
 
 ### 9.1 Casa
-- **Disegno vettoriale** partendo dalla casa del mockup. Studio di riferimento nel mockup: palette, ora, meteo, studio acceso o al buio (15 combinazioni).
-- **Animazioni con Flutter**, nessuna libreria esterna.
-- Un unico sorgente: ogni forma ha un **ruolo colore**, ogni stanza un identificativo e una zona toccabile. **La casa è appoggiata su un prato** con collina dietro, ciuffi d'erba e ombre a terra, tutto in palette.
-- Stanze: studio = Finanze; cucina in cantiere = Dispensa; ingresso con cassettiera = Documenti; cuccia in giardino = Animali; camera libera. **Stanza accesa** (qualcosa da fare): ruoli "acc", vetro acceso, alone (16% di notte, 12% all'alba, 8% di giorno), monitor e lampada in accento. **Al buio:** ruoli "buio", vetro spento, niente alone.
+- **Disegno vettoriale nel codice** (`CustomPainter`), eventuali animazioni con Flutter: nessun file immagine e nessuna libreria esterna. Comportamento, etichette e lettore di schermo in [`hub.md`](hub.md).
+- **Un unico sorgente:** un modello 3D, in unità proprie, da cui vengono forme, stanze, zone toccabili e agganci delle etichette. Ogni forma ha un **ruolo colore**; ogni stanza un identificativo e una zona (il suo rettangolo sulla facciata), e quella di una sezione disponibile anche l'aggancio dell'etichetta.
+- **Casa delle bambole:** la facciata è aperta e si vede di fronte; la profondità va a 45° verso destra e in alto, ridotta a **0,34** (proiezione obliqua). Il punto (x, y, z) del modello si disegna in (x + (56 − z)·0,34, −y − (56 − z)·0,34).
+- **Misure:** interno 200 × 56, muri e tramezzo spessi 8, fondazione alta 6, due piani alti 66 con solai da 8, tramezzo al centro; tetto a due falde a 38° con il colmo lungo la profondità, sporgenza 8 e spessore 5; camino sulla falda di destra.
+- **Stanze:** `studio` (in alto a sinistra) = Finanze; `camera` (in alto a destra) libera; `cucina` (in basso a sinistra); `ingresso` (in basso a destra, con la porta). In giardino la cuccia, senza stato, e due alberi.
+- **Luce = la sezione esiste.** La stanza di una sezione disponibile è **accesa e arredata, sempre**; le altre sono buie e vuote, senza arredi. "Qualcosa da fare" non si vede nella casa: sta nel badge e nei dati rapidi della sezione.
+- **Luce gialla, uguale in tutte le palette:** #FFC94D. Fondo, lato e pavimento della stanza accesa = ruoli `buioFondo`, `buioLato`, `buioPav` mescolati in OKLab con la luce al 50%, 40% e 58%; vetro acceso #FFF0C2; alone della luce al 18%; paralume #FFD978. Monitor e salvadanaio restano in `accento`.
+- **Arredi dello studio:** finestra, tappeto, scrivania con monitor, lampada e salvadanaio, sedia girata verso la scrivania, pianta nell'angolo.
+- **Tocco** solo sulle stanze delle sezioni disponibili. Nella fase 1 nessuna animazione oltre lo stato premuto.
+- **Scena a livelli**, dal fondo: cielo, stelle, luna, collina, alberi lontani, prato, fascia davanti, ciuffi, casa, zone toccabili, etichette. Su una card larga L e alta A (dp):
+  - **Casa:** scalata di s = min((L − 168) / larghezza del corpo, 0,74·A / altezza della casa col giardino), mai negativa; corpo centrato in orizzontale, base della casa a 0,07·A dal fondo. Il corpo è la casa senza alberi e cuccia, con 6 unità per lato.
+  - **Cielo:** disegnato 358 × 300, copre la card ed è centrato; sfumatura dal cielo notturno (in alto) al cielo notturno basso; due bande diagonali a 45° larghe 130: `banda1`, e `banda2` al 70%.
+  - **Stelle** (`stelle`): a densità costante, L · (altezza del cielo sopra la collina) / 7000 arrotondato per difetto; a 10 dp dai lati e dall'alto, 12 sopra la collina, 30 tra loro, lontane dalla luna più di 18 oltre il suo raggio; raggi da 1,1 a 1,6.
+  - **Luna:** agganciata alla card e mai tagliata: centro in (0,74·L, max(40, 0,11·A)), raggio 13·max(1, lato corto/406); disco `accento` con lo spicchio tagliato da un disco `banda1`.
+  - **Terreno:** tre onde da bordo a bordo: collina (`collina`), prato (`terra`), fascia davanti (`terraFronte` al 60%). Ombre a terra al 45%.
+  - **Ciuffi** (`verdeLuce`): uno ogni 2600 dp² di prato arrotondato per difetto, mai dietro la casa, ad almeno 26 dp tra loro. **Alberi lontani** (`pianta`, tronco `mobileScuro`) sulla collina ai due lati della casa, ad almeno 44 dp tra loro, al più max(2, L/130 arrotondato per difetto): quelli che trovano posto.
+  - Le posizioni di stelle, ciuffi e alberi lontani vengono da un generatore deterministico che parte dalla misura della card: stessa misura, stessa scena.
+  - **Etichette** in dp, non scalate con la casa, **fuori dalla stanza**: a sinistra per le stanze di sinistra, a destra per quelle di destra, centrate sull'altezza della stanza e a 8 dp dal muro.
+- **Sotto 180 dp di altezza** la card non disegna nulla.
+- Il disegno si ripensa quando arrivano stanze o moduli nuovi.
 
 ### 9.2 Colori della casa (regola decisa, valori da rifinire)
 - **Base: ruoli Teal notturni.** Le altre combinazioni si **calcolano nel codice**:
@@ -172,11 +188,12 @@ Stati per tutti: normale, premuto (livello di stato 10%), focus (10% più anello
 - **Ruoli (Teal, notte):** ombra #0A1011 · terra #173B3E · terraFronte #0D2729 · terraLato #0A1F21 · collina #162A2C · muro #1E3A3D · muroOmbra #162D30 · muroLuce #2B4A4E · cornice #3E6A6F · ringhiera #6E979B · tetto #00666F · tettoOmbra #003D44 · timpano #00525A · buioFondo #1A2A2C · buioLato #152325 · buioPav #203335 · accFondo #2F7177 · accLato #28656B · accPav #3A8A90 · vetroAcceso #D2F7FB · alone #A6EEF6 · arredo #2A4245 · arredoOmbra #203538 · arredoChiaro #3A5558 · arredoLuce #4E6B6E · mobile #0F3337 · mobileScuro #0B2427 · vetroSpento #24393C · vetroScuro #0F2326 · porta #00525A · accento #A6EEF6 · accento2 #7FD4DE · verde #1F5A5F · verdeLuce #2A6E73 · pianta #1F4A4E · cucciaTetto #245A5F · banda1 #00444B · banda2 #005A63 · stelle #C2D6D8.
 - **Cielo notturno:** Teal #111718, Dollari #121712, Soldi mauriziani #141218.
 - **Cielo notturno basso:** Teal #112629, Dollari #18261A, Soldi mauriziani #231D2D.
-- **Nel codice** il cielo notturno è un token per palette (`casaNightSky` in `lib/theme/tokens.dart`), portato da `CasaColors` come `nightSky`; un test lo confronta con la riga sopra. Lo usa già la **scena della posizione** (A11), sempre notturna, anche nel tema chiaro, con i ruoli della palette dell'utente: cielo → cielo notturno; stelle e luna → `stelle` (lo spicchio tagliato con il colore del cielo); collina → `terra`; muro → `muro`; tetto → `tetto`; finestra → `vetroAcceso`; porta → `porta`; segnaposto → `accento`, con il foro in `tettoOmbra`. La scena misura 358 × 200 dp e resta a misura fissa e centrata: più larga, cielo e collina si estendono a tutta la larghezza e le stelle si spostano in proporzione; più stretta, la scena si riduce. Ferma, nessuna animazione.
+- **Nel codice** il cielo notturno è un token per palette (`casaNightSky` in `lib/theme/tokens.dart`), portato da `CasaColors` come `nightSky`; un test lo confronta con la riga sopra. Lo stesso vale per il cielo notturno basso (`casaNightSkyLow`, portato come `nightSkyLow`). La luce gialla della sezione 9.1 è nei token `casaLight`, `casaLitGlass` e `casaLampShade`, con le quantità `casaLitBackAmount`, `casaLitSideAmount`, `casaLitFloorAmount` e `casaGlowOpacity`; `CasaColors` calcola da lì `litBack`, `litSide` e `litFloor`. Li usa la **casa dell'hub**. Oggi non sono usati dalla casa dell'hub i ruoli `terraLato`, `ringhiera`, `arredo`, `arredoOmbra`, `accFondo`, `accLato`, `accPav`, `vetroAcceso`, `alone` e `vetroScuro`: restano per la regola e per la fase 1b.
+- Il cielo notturno lo usa già la **scena della posizione** (A11), sempre notturna, anche nel tema chiaro, con i ruoli della palette dell'utente: cielo → cielo notturno; stelle e luna → `stelle` (lo spicchio tagliato con il colore del cielo); collina → `terra`; muro → `muro`; tetto → `tetto`; finestra → `vetroAcceso`; porta → `porta`; segnaposto → `accento`, con il foro in `tettoOmbra`. La scena misura 358 × 200 dp e resta a misura fissa e centrata: più larga, cielo e collina si estendono a tutta la larghezza e le stelle si spostano in proporzione; più stretta, la scena si riduce. Ferma, nessuna animazione.
 - Le tabelle delle 9 combinazioni (3 palette × notte, alba, giorno) si generano dalla regola e diventano golden test.
 
 ### 9.3 Fase 1
-La casa è **solo notturna**, anche nel tema chiaro, con le stanze accese o al buio secondo lo stato delle sezioni. Il cielo variabile arriva nella fase 1b. Il permesso di posizione si chiede comunque già dalla fase 1 (sezione 9.4).
+La casa è **solo notturna**, anche nel tema chiaro, con lo studio acceso e arredato e le altre stanze buie e vuote. Il cielo variabile arriva nella fase 1b. Il permesso di posizione si chiede comunque già dalla fase 1 (sezione 9.4).
 
 ### 9.4 Cielo variabile (fase 1b)
 - Il cielo segue l'**ora reale**, non il tema dell'app; cambia all'alba e al tramonto.
