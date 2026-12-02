@@ -14,6 +14,10 @@ List<Color> _tokenColors() => [
   for (final (palette, brightness) in combinations)
     ...tokensOf(palette, brightness).byRole.values,
   ...casaTealNight.values,
+  ...casaNightSkyLow.values,
+  casaLight,
+  casaLitGlass,
+  casaLampShade,
   nastroGiallo,
   nastroNero,
   counterBadgeDark,
@@ -97,7 +101,7 @@ void main() {
 
     test('the roles are those of section 9.2, in order', () {
       expect(CasaRole.values.map((role) => role.name), spec.keys);
-      expect(spec, hasLength(38));
+      expect(spec, hasLength(39));
       expect(
         casaTealNight.map((role, color) => MapEntry(role.name, color)),
         spec,
@@ -111,6 +115,59 @@ void main() {
       });
       for (final palette in AppPalette.values) {
         expect(CasaColors.of(palette).nightSky, casaNightSky[palette]);
+      }
+    });
+
+    test('the bottom of the night sky is the one of section 9.2', () {
+      expect(readNightSkyLow(), {
+        for (final MapEntry(key: palette, value: sky)
+            in casaNightSkyLow.entries)
+          palette.label: sky,
+      });
+      for (final palette in AppPalette.values) {
+        expect(CasaColors.of(palette).nightSkyLow, casaNightSkyLow[palette]);
+      }
+    });
+
+    test('the hill turns with the palette', () {
+      expect(
+        {
+          for (final palette in AppPalette.values)
+            palette: CasaColors.of(palette)[CasaRole.collina],
+        },
+        {
+          AppPalette.teal: const Color(0xFF162A2C),
+          AppPalette.dollari: const Color(0xFF20291D),
+          AppPalette.mauriziani: const Color(0xFF282331),
+        },
+      );
+    });
+
+    test('a lit room is its dark roles under the yellow light', () {
+      const expected = <AppPalette, List<Color>>{
+        AppPalette.teal: [
+          Color(0xFF857645),
+          Color(0xFF6A613C),
+          Color(0xFF9B874C),
+        ],
+        AppPalette.dollari: [
+          Color(0xFF88753B),
+          Color(0xFF6E6032),
+          Color(0xFF9F8641),
+        ],
+        AppPalette.mauriziani: [
+          Color(0xFF8B7248),
+          Color(0xFF725D3F),
+          Color(0xFFA28450),
+        ],
+      };
+      for (final MapEntry(key: palette, value: colors) in expected.entries) {
+        final casa = CasaColors.of(palette);
+        expect(
+          [casa.litBack, casa.litSide, casa.litFloor],
+          colors,
+          reason: palette.name,
+        );
       }
     });
 
@@ -244,6 +301,28 @@ void main() {
       final copy = teal.copyWith(colors: {CasaRole.tetto: Colors.black});
       expect(copy[CasaRole.tetto], Colors.black);
       expect(copy[CasaRole.muro], teal[CasaRole.muro]);
+
+      for (final read in <Color Function(CasaColors)>[
+        (casa) => casa.nightSky,
+        (casa) => casa.nightSkyLow,
+        (casa) => casa.litBack,
+        (casa) => casa.litSide,
+        (casa) => casa.litFloor,
+      ]) {
+        expect(read(teal.lerp(dollari, 0)), read(teal));
+        expect(read(teal.lerp(dollari, 1)), read(dollari));
+        expect(read(copy), read(teal));
+      }
+      final recoloured = teal.copyWith(
+        nightSkyLow: Colors.black,
+        litBack: Colors.red,
+        litSide: Colors.green,
+        litFloor: Colors.blue,
+      );
+      expect(recoloured.nightSkyLow, Colors.black);
+      expect(recoloured.litBack, Colors.red);
+      expect(recoloured.litSide, Colors.green);
+      expect(recoloured.litFloor, Colors.blue);
     });
   });
 }
