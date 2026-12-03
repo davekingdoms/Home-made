@@ -4,8 +4,11 @@ import 'package:homemade/design/chip_arrow_label.dart';
 import 'package:homemade/design/cookie.dart';
 import 'package:homemade/design/diagonal_band.dart';
 import 'package:homemade/design/highlight_card.dart';
+import 'package:homemade/design/hub_feature_card.dart';
+import 'package:homemade/design/hub_header.dart';
 import 'package:homemade/design/hub_house.dart';
 import 'package:homemade/design/hub_section_card.dart';
+import 'package:homemade/design/hub_sections.dart';
 import 'package:homemade/design/location_scene.dart';
 import 'package:homemade/design/notice_card.dart';
 import 'package:homemade/design/number_tile.dart';
@@ -15,11 +18,13 @@ import 'package:homemade/design/qr_code_box.dart';
 import 'package:homemade/design/quick_tiles.dart';
 import 'package:homemade/design/section_rail.dart';
 import 'package:homemade/design/transaction_row.dart';
+import 'package:homemade/features/hub/finance_section.dart';
 import 'package:homemade/theme/app_button_styles.dart';
 import 'package:homemade/theme/app_colors.dart';
 import 'package:homemade/theme/app_text_theme.dart';
 import 'package:homemade/theme/casa_colors.dart';
 import 'package:homemade/theme/dimens.dart';
+import 'package:homemade/theme/text_scale.dart';
 import 'package:homemade/theme/tokens.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -60,7 +65,10 @@ const componentCatalog = <CatalogEntry>[
   CatalogEntry('notice', 'Avviso', _notice),
   CatalogEntry('card', 'Card', _card),
   CatalogEntry('hub_section_card', "Card sezione dell'hub", _hubSectionCard),
-  CatalogEntry('quick_tiles', 'Tessere rapide', _quickTiles),
+  CatalogEntry('hub_feature_card', "Card Finanze dell'hub", _hubFeatureCard),
+  CatalogEntry('quick_tiles', "Tessere dell'hub", _quickTiles),
+  CatalogEntry('hub_sections', "Sezioni dell'hub", _hubSections),
+  CatalogEntry('hub_header', "Intestazione dell'hub", _hubHeader),
   CatalogEntry('number_tile', 'Tessera numerica', _numberTile),
   CatalogEntry('transaction_row', 'Riga movimento', _transactionRow),
   CatalogEntry('balance_bar', 'Barra dei Saldi', _balanceBar),
@@ -542,22 +550,200 @@ Widget _hubSectionCard(BuildContext context) => _Variants([
   const HubSectionCard(icon: Symbols.kitchen_rounded, name: 'Dispensa'),
 ]);
 
-Widget _quickTiles(BuildContext context) => Wrap(
-  spacing: AppSpacing.xs,
-  runSpacing: AppSpacing.xs,
-  children: [
-    const CookieTile(
-      count: _toClassify,
+/// The tiles in cells as wide and as tall as on a phone.
+Widget _quickTiles(BuildContext context) {
+  final colors = context.appColors;
+  PillTile balance(int cents, String caption, {Color? color}) => PillTile(
+    label: 'Il tuo saldo',
+    value: Money(cents).format(sign: MoneySign.always),
+    caption: caption,
+    valueColor: color,
+    onTap: _noop,
+  );
+  return Wrap(
+    spacing: AppSpacing.sm,
+    runSpacing: AppSpacing.sm,
+    children: [
+      for (final tile in <Widget>[
+        for (final (value, spoken) in const [
+          ('$_toClassify', '$_toClassify transazioni da classificare'),
+          ('99+', '120 transazioni da classificare'),
+          (
+            unknownValue,
+            'Da classificare: nessun dato prima della data di inizio',
+          ),
+        ])
+          CookieTile(
+            value: value,
+            label: 'da classificare',
+            semanticLabel: spoken,
+            onTap: _noop,
+          ),
+        PillTile(
+          label: 'I tuoi conti',
+          value: const Money(564215).format(),
+          caption: 'saldo',
+          onTap: _noop,
+        ),
+        // With two members and with three.
+        balance(-4730, 'Devi', color: colors.debito),
+        balance(3120, 'Ti devono', color: colors.credito),
+        balance(0, 'In pari'),
+      ])
+        SizedBox(width: 100, height: 111, child: tile),
+    ],
+  );
+}
+
+const _bars = [112600, 143700, 95100, 170900, 128100, 155330];
+
+/// The large card of Finance as it usually is.
+final _financeFeature = HubFeature(
+  label: 'Le tue spese di dicembre',
+  value: const Money(155330).format(),
+  bars: _bars,
+  semanticLabel:
+      'Finanze, Le tue spese di dicembre: ${const Money(155330).format()}',
+);
+
+Widget _hubFeatureCard(BuildContext context) => _Variants([
+  for (final feature in [
+    _financeFeature,
+    HubFeature(
+      label: 'Le tue spese di dicembre',
+      value: const Money(0).format(),
+      badge: 'Per iniziare',
+      semanticLabel:
+          'Finanze, Per iniziare, Le tue spese di dicembre: '
+          '${const Money(0).format()}',
+    ),
+    const HubFeature(
+      label: 'La casa parte il',
+      value: '1° gennaio',
+      semanticLabel: 'Finanze, la casa parte il 1° gennaio',
+    ),
+    null,
+  ])
+    SizedBox(
+      width: 230,
+      height: 234,
+      child: HubFeatureCard(name: 'Finanze', feature: feature, onTap: _noop),
+    ),
+]);
+
+/// Four sections of example, with invented numbers: only Finance is built.
+/// They are here and in the tests, never in the hub.
+final exampleHubSections = <HubSection>[
+  HubSection(
+    id: 'finance',
+    icon: Symbols.account_balance_wallet_rounded,
+    name: 'Finanze',
+    feature: _financeFeature,
+    cookie: const HubCookie(
+      value: '$_toClassify',
       label: 'da classificare',
       semanticLabel: '$_toClassify transazioni da classificare',
       onTap: _noop,
     ),
-    PillTile(
-      label: 'Contanti',
-      value: const Money(3500).format(),
+    pill: HubPill(
+      label: 'Il tuo saldo',
+      value: const Money(-4730).format(sign: MoneySign.always),
+      caption: 'Devi',
       onTap: _noop,
     ),
+    facts: [
+      const HubQuickFact(value: '$_toClassify', label: 'da classificare'),
+      HubQuickFact(
+        value: const Money(-4730).format(sign: MoneySign.always),
+        label: 'Devi',
+      ),
+    ],
+    onTap: _noop,
+  ),
+  _exampleSection(
+    id: 'pantry',
+    icon: Symbols.kitchen_rounded,
+    name: 'Dispensa',
+    feature: ('Prodotti in casa', '42'),
+    cookie: ('3', 'in scadenza'),
+    pill: ('Lista', '6', 'da comprare'),
+  ),
+  _exampleSection(
+    id: 'documents',
+    icon: Symbols.folder_rounded,
+    name: 'Documenti',
+    feature: ('Documenti salvati', '18'),
+    cookie: ('1', 'in scadenza'),
+    pill: ('Questo mese', '2', 'nuovi'),
+  ),
+  _exampleSection(
+    id: 'pets',
+    icon: Symbols.pets_rounded,
+    name: 'Animali',
+    feature: ('Prossima visita', '15 marzo'),
+    cookie: ('2', 'cose da fare'),
+    pill: ('Pappa', '5', 'giorni'),
+  ),
+];
+
+HubSection _exampleSection({
+  required String id,
+  required IconData icon,
+  required String name,
+  required (String, String) feature,
+  required (String, String) cookie,
+  required (String, String, String) pill,
+}) => HubSection(
+  id: id,
+  icon: icon,
+  name: name,
+  feature: HubFeature(
+    label: feature.$1,
+    value: feature.$2,
+    semanticLabel: '$name, ${feature.$1}: ${feature.$2}',
+  ),
+  cookie: HubCookie(
+    value: cookie.$1,
+    label: cookie.$2,
+    semanticLabel: '${cookie.$1} ${cookie.$2}',
+    onTap: _noop,
+  ),
+  pill: HubPill(label: pill.$1, value: pill.$2, caption: pill.$3, onTap: _noop),
+  facts: [
+    HubQuickFact(value: cookie.$1, label: cookie.$2),
+    HubQuickFact(value: pill.$2, label: pill.$3),
   ],
+  onTap: _noop,
+);
+
+/// The layouts for 1, 2, 3 and 4 sections, in the text limit of the hub.
+Widget _hubSections(BuildContext context) => AppTextScale.clamp(
+  maxScaleFactor: AppTextScale.hubMax,
+  child: Column(
+    mainAxisSize: MainAxisSize.min,
+    spacing: AppSpacing.sectionGap,
+    children: [
+      for (var count = 1; count <= exampleHubSections.length; count++)
+        HubSections(
+          sections: exampleHubSections.take(count).toList(),
+          rowHeight: HubSections.baseRowHeight(count, large: false),
+        ),
+    ],
+  ),
+);
+
+Widget _hubHeader(BuildContext context) => AppTextScale.clamp(
+  maxScaleFactor: AppTextScale.hubMax,
+  child: _Variants([
+    for (final status in [null, 'Offline · dati delle 9:40', 'Non aggiornato'])
+      HubHeader(
+        date: 'Sab 21 nov',
+        householdName: 'Casa Esempio',
+        name: _members.first,
+        status: status,
+        onOpenSettings: _noop,
+      ),
+  ]),
 );
 
 // Side by side the tiles are as tall as the taller one, also when an amount
@@ -705,6 +891,12 @@ Widget _hubHouse(BuildContext context) => _Variants([
       height: height,
       child: const HubHouse(unclassified: _toClassify, onOpenFinance: _noop),
     ),
+  // As text without a badge.
+  const SizedBox(
+    width: 358,
+    height: 406,
+    child: HubHouse(labels: HubHouseLabels.text, onOpenFinance: _noop),
+  ),
 ]);
 
 /// The scene of A11, as wide as the column of a phone.
