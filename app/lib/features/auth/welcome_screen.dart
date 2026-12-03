@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:homemade/core/config/app_config.dart';
 import 'package:homemade/core/links/link_opener.dart';
 import 'package:homemade/core/remote/remote_failure.dart';
+import 'package:homemade/design/account_photo.dart';
 import 'package:homemade/design/content_column.dart';
-import 'package:homemade/design/cookie.dart';
 import 'package:homemade/features/auth/auth_repository.dart';
 import 'package:homemade/features/auth/sign_out.dart';
 import 'package:homemade/features/startup/account_status.dart';
@@ -155,9 +155,12 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
               ),
               if (!noticeOnly) ...[
                 Center(
-                  child: _AccountPhoto(
+                  child: AccountPhoto(
                     name: _name.text.trim(),
                     url: _user?.avatarUrl,
+                    // Twice the avatar of the hub.
+                    size: AppSizes.hubAvatar * 2,
+                    style: Theme.of(context).textTheme.displaySmall,
                   ),
                 ),
                 TextField(
@@ -293,41 +296,6 @@ class _Heading extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// The photo of the Google account on a cookie; without a photo, or when it
-/// does not load, the initial of [name].
-class _AccountPhoto extends StatelessWidget {
-  const new({required this.name, required this.url});
-
-  /// Twice the avatar of the hub.
-  static const double size = AppSizes.hubAvatar * 2;
-
-  final String name;
-  final String? url;
-
-  @override
-  Widget build(BuildContext context) {
-    final initials = CookieAvatar(
-      name: name,
-      size: size,
-      style: Theme.of(context).textTheme.displaySmall,
-    );
-    final url = this.url;
-    if (url == null) return initials;
-    return ExcludeSemantics(
-      child: ClipPath(
-        clipper: const ShapeBorderClipper(shape: CookieBorder()),
-        child: Image.network(
-          url,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => initials,
-        ),
       ),
     );
   }

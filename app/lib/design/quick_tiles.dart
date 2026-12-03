@@ -1,130 +1,217 @@
 import 'package:homemade/design/cookie.dart';
+import 'package:homemade/design/fitted_line.dart';
+import 'package:homemade/design/hub_feature_card.dart';
 import 'package:homemade/design/pressable.dart';
 import 'package:homemade/theme/app_text_theme.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Quick tile with a number on a cookie and what it counts (section 8 of
-/// `docs/spec/stile.md`): for example 8 transactions to classify.
+/// `docs/spec/stile.md`): for example 8 transactions to classify. The cookie
+/// is the largest that fits in the cell.
 class CookieTile extends StatelessWidget {
   const new({
-    required this.count,
+    required this.value,
     required this.label,
     required this.semanticLabel,
+    this.large = false,
     this.onTap,
     super.key,
   });
 
-  final int count;
+  /// The number, ready to show; null while it loads.
+  final String? value;
 
-  /// Short text beside the cookie, such as "da classificare".
+  /// Short text under the number, such as "da classificare".
   final String label;
 
   /// The whole sentence for the screen reader, such as
   /// "8 transazioni da classificare".
   final String semanticLabel;
 
-  final VoidCallback? onTap;
-
-  /// Fits a pill 48 high.
-  static const double _cookieSize = 32;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return _QuickTile(
-      onTap: onTap,
-      semanticLabel: semanticLabel,
-      children: [
-        CookieCounter(
-          count: count,
-          semanticLabel: semanticLabel,
-          size: _cookieSize,
-        ),
-        Flexible(
-          child: Text(
-            label,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Quick tile with a caption and a value in a pill (section 8): for example
-/// a balance, already formatted.
-class PillTile extends StatelessWidget {
-  const new({required this.label, required this.value, this.onTap, super.key});
-
-  final String label;
-
-  /// The value, ready to show.
-  final String value;
+  /// Whether it has the sizes of an expanded window.
+  final bool large;
 
   final VoidCallback? onTap;
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return _QuickTile(
-      onTap: onTap,
-      semanticLabel: '$label: $value',
-      children: [
-        Flexible(
-          child: Text(
-            label,
-            // Never the tertiary text over this surface (section 2.2).
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        Flexible(
-          child: Text(
-            value,
-            style: theme.textTheme.labelLarge?.amount.copyWith(
-              color: scheme.onSurface,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
+  /// Under this size the cookie shows the number only: the text would be
+  /// too small to read.
+  static const double minLabelSize = 80;
 
-/// Pill over `surfaceContainerHighest`, at least 48 high.
-class _QuickTile extends StatelessWidget {
-  const new({
-    required this.children,
-    required this.semanticLabel,
-    required this.onTap,
-  });
-
-  final List<Widget> children;
-  final String semanticLabel;
-  final VoidCallback? onTap;
+  static const double _padding = 14;
 
   @override
-  Widget build(BuildContext context) {
-    return Pressable(
-      onTap: onTap,
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      semanticLabel: semanticLabel,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: AppSpacing.xs,
+  Widget build(BuildContext context) => Center(
+    child: AspectRatio(
+      aspectRatio: 1,
+      child: Pressable(
+        onTap: onTap,
+        shape: const CookieBorder(),
+        color: Theme.of(context).colorScheme.tertiary,
+        semanticLabel: semanticLabel,
+        child: LayoutBuilder(
+          builder: (context, constraints) =>
+              _content(context, constraints.biggest.shortestSide),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: AppSpacing.xs,
-          children: children,
+      ),
+    ),
+  );
+
+  Widget _content(BuildContext context, double size) {
+    final textTheme = Theme.of(context).textTheme;
+    final color = Theme.of(context).colorScheme.onTertiary;
+    final value = this.value;
+    if (value == null) {
+      return Center(
+        child: SizedBox(
+          width: size / 2,
+          child: HubLoadingShape(widthFactor: 1, height: size / 5),
+        ),
+      );
+    }
+    final numberStyle = withWeight(
+      (large ? textTheme.headlineLarge! : textTheme.headlineMedium!).amount,
+      FontWeight.w600,
+    ).copyWith(color: color, height: 1.1);
+    final labelStyle = withWeight(
+      large ? textTheme.labelMedium! : textTheme.labelSmall!,
+      FontWeight.w600,
+    ).copyWith(color: color, height: 1.2);
+    return Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(
+          width: size - 2 * _padding,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FittedLine(
+                value,
+                textAlign: TextAlign.center,
+                style: numberStyle,
+              ),
+              if (size >= minLabelSize)
+                Text(label, textAlign: TextAlign.center, style: labelStyle),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// Quick tile with a caption, a value and a short text in a pill (section
+/// 8): for example a balance, already formatted. It fills its cell.
+class PillTile extends StatelessWidget {
+  const new({
+    required this.label,
+    required this.value,
+    this.caption,
+    this.valueColor,
+    this.semanticLabel,
+    this.large = false,
+    this.onTap,
+    super.key,
+  });
+
+  final String label;
+
+  /// The value, ready to show; null while it loads.
+  final String? value;
+
+  /// Text under the value, such as "Devi".
+  final String? caption;
+
+  /// Colour of [value]: `onSurface` by default. Never the only signal.
+  final Color? valueColor;
+
+  /// Read by the screen reader in place of label, value and caption.
+  final String? semanticLabel;
+
+  /// Whether it has the sizes of an expanded window.
+  final bool large;
+
+  final VoidCallback? onTap;
+
+  static const double _gap = 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = this.value;
+    final caption = this.caption;
+    return SizedBox.expand(
+      child: Pressable(
+        onTap: onTap,
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+        semanticLabel:
+            semanticLabel ??
+            '$label: $value${caption == null ? '' : ', $caption'}',
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: value == null
+              ? const _PillLoading()
+              : _content(context, value),
+        ),
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context, String value) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final caption = this.caption;
+    // Never the tertiary text over this surface (section 2.2).
+    final labelStyle = textTheme.labelSmall!.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    final valueSize = large ? 20.0 : 17.0;
+    final valueStyle =
+        withWeight(textTheme.titleMedium!.amount, FontWeight.w600).copyWith(
+          color: valueColor ?? scheme.onSurface,
+          fontSize: valueSize,
+          height: 22 / valueSize,
+        );
+    final captionStyle = withWeight(textTheme.labelSmall!, FontWeight.w500)
+        .copyWith(
+          color: scheme.onSurfaceVariant,
+          height: 14 / textTheme.labelSmall!.fontSize!,
+        );
+    return FittedBlock(
+      naturalHeight:
+          lineHeightOf(context, labelStyle) +
+          _gap +
+          lineHeightOf(context, valueStyle) +
+          (caption == null ? 0 : _gap + lineHeightOf(context, captionStyle)),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: _gap,
+        children: [
+          FittedLine(label, style: labelStyle, textAlign: TextAlign.center),
+          FittedLine(value, style: valueStyle, textAlign: TextAlign.center),
+          if (caption != null)
+            FittedLine(
+              caption,
+              style: captionStyle,
+              textAlign: TextAlign.center,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PillLoading extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) => const Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    spacing: AppSpacing.xs,
+    children: [
+      HubLoadingShape(widthFactor: 0.5, height: 8),
+      HubLoadingShape(widthFactor: 0.7, height: 14),
+    ],
+  );
 }

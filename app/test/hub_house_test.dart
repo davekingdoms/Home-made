@@ -248,6 +248,16 @@ void main() {
       expect(find.byType(Icon), findsNothing);
     });
 
+    testWidgets('as text without a badge has 8 at both ends', (tester) async {
+      await _pump(tester, const HubHouse(labels: HubHouseLabels.text));
+      final anchor = HubHouseScene.of(_phone).studioLabelAnchor;
+      final rect = tester.getRect(_label);
+      final text = tester.getRect(find.text('Finanze'));
+      expect(text.left - rect.left, closeTo(8, 0.01));
+      expect(rect.right - text.right, closeTo(8, 0.01));
+      expect(rect.right, closeTo(anchor.dx, 0.01));
+    });
+
     testWidgets('never comes closer than 8 to the side of the card', (
       tester,
     ) async {

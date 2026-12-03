@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:homemade/design/fitted_line.dart';
 import 'package:homemade/design/pressable.dart';
 import 'package:homemade/theme/app_colors.dart';
 import 'package:homemade/theme/app_text_theme.dart';
@@ -26,6 +29,7 @@ class HubSectionCard extends StatelessWidget {
     required this.name,
     this.status,
     this.facts = const [],
+    this.fitted = false,
     this.onTap,
     super.key,
   });
@@ -42,7 +46,102 @@ class HubSectionCard extends StatelessWidget {
   /// Only the first two are shown.
   final List<HubQuickFact> facts;
 
+  /// Whether the card fills a cell of the grid of the hub: its texts stay on
+  /// one line each and adapt to the room.
+  final bool fitted;
+
   final VoidCallback? onTap;
+
+  Widget _icon(ColorScheme scheme) {
+    final active = onTap != null;
+    // The subdued accent is a fill only (section 2.2).
+    return SizedBox.square(
+      dimension: AppSizes.hubAvatar,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: const CircleBorder(),
+          color: active ? scheme.tertiary : scheme.surfaceContainerHigh,
+        ),
+        child: Icon(
+          icon,
+          color: active ? scheme.onTertiary : scheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+
+  /// The content in a cell: icon and texts at the top, facts at the bottom.
+  Widget _fittedContent(BuildContext context, String? status) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final active = onTap != null;
+    final nameStyle = textTheme.titleMedium!.copyWith(
+      color: active ? scheme.onSurface : scheme.onSurfaceVariant,
+    );
+    final statusStyle = textTheme.bodySmall!.copyWith(
+      color: active
+          ? scheme.onSurfaceVariant
+          : context.appColors.testoTerziario,
+    );
+    final valueStyle = textTheme.titleSmall!.amount.copyWith(
+      color: scheme.onSurface,
+    );
+    final labelStyle = textTheme.labelMedium!.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    return Builder(
+      // Inside the limit of the text of the hub.
+      builder: (context) => FittedBlock(
+        naturalHeight:
+            math.max<double>(
+              AppSizes.hubAvatar,
+              lineHeightOf(context, nameStyle) +
+                  (status == null ? 0 : lineHeightOf(context, statusStyle)),
+            ) +
+            AppSpacing.sm +
+            lineHeightOf(context, valueStyle) +
+            lineHeightOf(context, labelStyle),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              spacing: AppSpacing.sm,
+              children: [
+                _icon(scheme),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FittedLine(name, style: nameStyle),
+                      if (status != null)
+                        FittedLine(status, style: statusStyle),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (active && facts.isNotEmpty)
+              Row(
+                spacing: AppSpacing.sm,
+                children: [
+                  for (final fact in facts.take(2))
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          FittedLine(fact.value, style: valueStyle),
+                          FittedLine(fact.label, style: labelStyle),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -60,83 +159,71 @@ class HubSectionCard extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.hubGridCardPadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              spacing: AppSpacing.sm,
-              children: [
-                // The subdued accent is a fill only (section 2.2).
-                SizedBox.square(
-                  dimension: AppSizes.hubAvatar,
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      shape: const CircleBorder(),
-                      color: active
-                          ? scheme.tertiary
-                          : scheme.surfaceContainerHigh,
-                    ),
-                    child: Icon(
-                      icon,
-                      color: active
-                          ? scheme.onTertiary
-                          : scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+        child: fitted
+            ? _fittedContent(context, status)
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    spacing: AppSpacing.sm,
                     children: [
-                      Text(
-                        name,
-                        style: textTheme.titleMedium?.copyWith(
-                          color: active
-                              ? scheme.onSurface
-                              : scheme.onSurfaceVariant,
+                      _icon(scheme),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              style: textTheme.titleMedium?.copyWith(
+                                color: active
+                                    ? scheme.onSurface
+                                    : scheme.onSurfaceVariant,
+                              ),
+                            ),
+                            if (status != null)
+                              Text(
+                                status,
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: active
+                                      ? scheme.onSurfaceVariant
+                                      : context.appColors.testoTerziario,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                      if (status != null)
-                        Text(
-                          status,
-                          style: textTheme.bodySmall?.copyWith(
-                            color: active
-                                ? scheme.onSurfaceVariant
-                                : context.appColors.testoTerziario,
-                          ),
-                        ),
                     ],
                   ),
-                ),
-              ],
-            ),
-            if (active && facts.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppSpacing.sm,
-                children: [
-                  for (final fact in facts.take(2))
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(fact.value, style: textTheme.titleSmall?.amount),
-                          Text(
-                            fact.label,
-                            style: textTheme.labelMedium?.copyWith(
-                              color: scheme.onSurfaceVariant,
+                  if (active && facts.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: AppSpacing.sm,
+                      children: [
+                        for (final fact in facts.take(2))
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  fact.value,
+                                  style: textTheme.titleSmall?.amount,
+                                ),
+                                Text(
+                                  fact.label,
+                                  style: textTheme.labelMedium?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
-                      ),
+                      ],
                     ),
+                  ],
                 ],
               ),
-            ],
-          ],
-        ),
       ),
     );
     // A section that cannot be opened is read as one sentence. The card lives

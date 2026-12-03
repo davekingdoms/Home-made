@@ -9,6 +9,7 @@ import 'package:homemade/design/notice_card.dart';
 import 'package:homemade/design/number_tile.dart';
 import 'package:homemade/design/numeric_keypad.dart';
 import 'package:homemade/design/palette_radio_tile.dart';
+import 'package:homemade/design/pressable.dart';
 import 'package:homemade/design/quick_tiles.dart';
 import 'package:homemade/design/transaction_row.dart';
 import 'package:homemade/features/dev/component_catalog.dart';
@@ -41,7 +42,7 @@ void main() {
       final titles = componentCatalog.map((entry) => entry.title).toSet();
       expect(ids, hasLength(componentCatalog.length));
       expect(titles, hasLength(componentCatalog.length));
-      expect(componentCatalog, hasLength(28));
+      expect(componentCatalog, hasLength(31));
     });
 
     for (final entry in componentCatalog) {
@@ -321,17 +322,22 @@ void main() {
   });
 
   group('quick tiles', () {
+    const cell = Size(111, 111);
+
     testWidgets('the cookie tile reads its whole sentence', (tester) async {
       final semantics = tester.ensureSemantics();
       var taps = 0;
       await pumpInTheme(
         tester,
         _tealDark,
-        CookieTile(
-          count: 8,
-          label: 'da classificare',
-          semanticLabel: '8 transazioni da classificare',
-          onTap: () => taps++,
+        SizedBox.fromSize(
+          size: cell,
+          child: CookieTile(
+            value: '8',
+            label: 'da classificare',
+            semanticLabel: '8 transazioni da classificare',
+            onTap: () => taps++,
+          ),
         ),
       );
 
@@ -341,24 +347,77 @@ void main() {
         find.bySemanticsLabel('8 transazioni da classificare'),
         findsOneWidget,
       );
-      expect(tester.getSize(find.byType(CookieTile)), _isTouchTarget);
+      expect(tester.getSize(find.byType(CookieTile)), cell);
 
       await tester.tap(find.byType(CookieTile));
       expect(taps, 1);
       semantics.dispose();
     });
 
-    testWidgets('the pill tile reads caption and value', (tester) async {
+    testWidgets('the cookie is the largest square of the cell, with the text '
+        'from 80', (tester) async {
+      for (final (width, height, text) in const [
+        (111.0, 111.0, true),
+        (111.0, 80.0, true),
+        (111.0, 79.0, false),
+        (60.0, 111.0, false),
+      ]) {
+        await pumpInTheme(
+          tester,
+          _tealDark,
+          SizedBox(
+            width: width,
+            height: height,
+            child: const CookieTile(
+              value: '8',
+              label: 'da classificare',
+              semanticLabel: '8 transazioni da classificare',
+            ),
+          ),
+        );
+        expect(
+          tester.getSize(
+            find.descendant(
+              of: find.byType(CookieTile),
+              matching: find.byType(Pressable),
+            ),
+          ),
+          Size.square(math.min(width, height)),
+        );
+        expect(
+          find.text('da classificare'),
+          text ? findsOneWidget : findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      }
+    });
+
+    testWidgets('the pill tile reads label, value and caption', (tester) async {
       final semantics = tester.ensureSemantics();
       var taps = 0;
       await pumpInTheme(
         tester,
         _tealDark,
-        PillTile(label: 'Contanti', value: '35,00', onTap: () => taps++),
+        SizedBox.fromSize(
+          size: cell,
+          child: PillTile(
+            label: 'Il tuo saldo',
+            value: '−47,30 €',
+            caption: 'Devi',
+            valueColor: tealDark.debito,
+            onTap: () => taps++,
+          ),
+        ),
       );
 
-      expect(find.bySemanticsLabel('Contanti: 35,00'), findsOneWidget);
-      expect(tester.getSize(find.byType(PillTile)), _isTouchTarget);
+      expect(
+        find.bySemanticsLabel('Il tuo saldo: −47,30 €, Devi'),
+        findsOneWidget,
+      );
+      final value = tester.widget<Text>(find.text('−47,30 €'));
+      expect(value.style?.color, tealDark.debito);
+      expect(value.style?.fontFeatures, const [FontFeature.tabularFigures()]);
+      expect(tester.getSize(find.byType(PillTile)), cell);
 
       await tester.tap(find.byType(PillTile));
       expect(taps, 1);
