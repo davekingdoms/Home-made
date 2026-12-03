@@ -67,7 +67,7 @@ Nessuna barra laterale. Al cambio di classe i dati restano, senza una nuova lett
 - **Senza posto nemmeno così** (finestra bassa, testo grande) le righe scendono insieme fino a `0,75 × base`; sotto, la colonna scorre. Dentro una riga bassa si riduce prima il grafico, poi il contenuto intero.
 
 ## 6. Dati e stati
-- **Lettura** all'apertura dell'hub e al ritorno in primo piano, mai a intervalli; al massimo 8 secondi di attesa. L'ultima lettura riuscita resta **solo in memoria**, con l'ora, e si dimentica con la sessione: nessun dato delle finanze si salva sul dispositivo.
+- **Lettura** all'apertura dell'hub, al ritorno sull'hub da un'altra schermata e al ritorno in primo piano, mai a intervalli; durante la lettura restano i valori di prima; al massimo 8 secondi di attesa. L'ultima lettura riuscita resta **solo in memoria**, con l'ora, e si dimentica con la sessione: nessun dato delle finanze si salva sul dispositivo.
 
 | Stato | Cosa si vede |
 |---|---|
