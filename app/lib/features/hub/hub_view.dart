@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:homemade/design/hub_header.dart';
 import 'package:homemade/design/hub_house.dart';
+import 'package:homemade/design/hub_notice.dart';
 import 'package:homemade/design/hub_sections.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:homemade/theme/text_scale.dart';
@@ -9,14 +10,18 @@ import 'package:homemade/theme/window_class.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The layout of the hub for the class of the window (`docs/spec/hub.md`):
-/// header, house and sections, without scrolling as long as there is room.
+/// header, house, notices and sections, without scrolling as long as there
+/// is room.
 ///
 /// The values come ready to show.
 class HubView extends StatelessWidget {
   const new({
     required this.header,
     required this.sections,
+    this.notices = const [],
+    this.onShowNotices,
     this.unclassified = 0,
+    this.houseLabels = HubHouseLabels.icons,
     this.onOpenFinance,
     super.key,
   });
@@ -24,8 +29,17 @@ class HubView extends StatelessWidget {
   final HubHeader header;
   final List<HubSection> sections;
 
+  /// The notices, the most important first; without any their zone is not
+  /// there.
+  final List<HubNoticeData> notices;
+
+  /// Opens all the notices.
+  final VoidCallback? onShowNotices;
+
   /// Number on the badge of the house.
   final int unclassified;
+
+  final HubHouseLabels houseLabels;
 
   /// What the house opens.
   final VoidCallback? onOpenFinance;
@@ -65,6 +79,20 @@ class HubView extends StatelessWidget {
   double _headerHeight(BuildContext context) =>
       HubHeader.heightOf(context, hasStatus: header.status != null);
 
+  /// How many notices show: the others are in the sheet.
+  static int _maxNotices({required bool large}) => large ? 3 : 1;
+
+  /// Height of the notices and of the gap that comes with them.
+  double _noticesRoom(BuildContext context, {required bool large}) =>
+      notices.isEmpty
+      ? 0
+      : _gap +
+            HubNotices.heightOf(
+              context,
+              count: notices.length,
+              maxVisible: _maxNotices(large: large),
+            );
+
   /// Compact and medium windows: one column, with the house in the middle
   /// when it fits.
   Widget _column(BuildContext context, Size size, double rowHeight) {
@@ -78,6 +106,7 @@ class HubView extends StatelessWidget {
         size.height -
         padding.vertical -
         _headerHeight(context) -
+        _noticesRoom(context, large: false) -
         HubSections.heightOf(sections.length, rowHeight) -
         2 * _gap;
     return _centered(
@@ -89,6 +118,7 @@ class HubView extends StatelessWidget {
               children: [
                 header,
                 Expanded(child: _house(large: false)),
+                if (notices.isNotEmpty) _notices(large: false),
                 _sections(rowHeight, large: false),
               ],
             )
@@ -143,8 +173,9 @@ class HubView extends StatelessWidget {
         ),
       );
 
-  /// Header at the top and sections at the bottom of [height]. Without room
-  /// the rows shrink together, then the column scrolls.
+  /// Header at the top and sections at the bottom of [height], with the
+  /// notices over the sections, or under the header when [large]. Without
+  /// room the rows shrink together, then the column scrolls.
   Widget _withoutHouse(
     BuildContext context, {
     required double height,
@@ -152,7 +183,13 @@ class HubView extends StatelessWidget {
     required bool large,
   }) {
     final count = sections.length;
-    final room = math.max<double>(0, height - _headerHeight(context) - _gap);
+    final room = math.max<double>(
+      0,
+      height -
+          _headerHeight(context) -
+          _noticesRoom(context, large: large) -
+          _gap,
+    );
     final smallest =
         HubSections.minRowFactor *
         HubSections.baseRowHeight(count, large: large);
@@ -164,6 +201,7 @@ class HubView extends StatelessWidget {
           spacing: _gap,
           children: [
             header,
+            if (notices.isNotEmpty) _notices(large: large),
             _sections(smallest, large: large),
           ],
         ),
@@ -173,14 +211,34 @@ class HubView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        header,
-        _sections(fitting, large: large),
+        _group([
+          header,
+          if (large && notices.isNotEmpty) _notices(large: large),
+        ]),
+        _group([
+          if (!large && notices.isNotEmpty) _notices(large: large),
+          _sections(fitting, large: large),
+        ]),
       ],
     );
   }
 
+  Widget _group(List<Widget> children) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: _gap,
+    children: children,
+  );
+
+  Widget _notices({required bool large}) => HubNotices(
+    notices: notices,
+    maxVisible: _maxNotices(large: large),
+    onShowAll: onShowNotices,
+  );
+
   Widget _house({required bool large}) => HubHouse(
     unclassified: unclassified,
+    labels: houseLabels,
     largeLabel: large,
     onOpenFinance: onOpenFinance,
   );
