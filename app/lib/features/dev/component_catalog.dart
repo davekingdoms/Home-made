@@ -4,6 +4,7 @@ import 'package:homemade/design/chip_arrow_label.dart';
 import 'package:homemade/design/cookie.dart';
 import 'package:homemade/design/diagonal_band.dart';
 import 'package:homemade/design/highlight_card.dart';
+import 'package:homemade/design/hub_house.dart';
 import 'package:homemade/design/hub_section_card.dart';
 import 'package:homemade/design/location_scene.dart';
 import 'package:homemade/design/notice_card.dart';
@@ -40,8 +41,7 @@ class CatalogEntry {
   final bool hasText;
 }
 
-/// Every component of the table in section 8, except the hub house, which
-/// waits for its specification.
+/// Every component of the table in section 8.
 const componentCatalog = <CatalogEntry>[
   CatalogEntry('navigation_bar', 'Barra di navigazione', _navigationBar),
   CatalogEntry('navigation_rail', 'Barra laterale', _navigationRail),
@@ -69,6 +69,8 @@ const componentCatalog = <CatalogEntry>[
   CatalogEntry('cookie', 'Biscotto', _cookie),
   CatalogEntry('diagonal_band', 'Banda diagonale', _band, hasText: false),
   CatalogEntry('qr_code', 'Codice QR', _qrCode, hasText: false),
+  // With its own golden images, also with large text.
+  CatalogEntry('hub_house', "Casa dell'hub", _hubHouse, hasText: false),
   CatalogEntry(
     'location_scene',
     'Scena della posizione',
@@ -669,6 +671,41 @@ Widget _cookie(BuildContext context) => Wrap(
     ),
   ],
 );
+
+/// The house as wide as the column of a phone, with its labels; in an
+/// expanded window, reduced where it does not fit; on a low card; and under
+/// the height where nothing is drawn.
+Widget _hubHouse(BuildContext context) => _Variants([
+  for (final house in const [
+    HubHouse(unclassified: _toClassify, onOpenFinance: _noop),
+    HubHouse(
+      unclassified: _toClassify,
+      labels: HubHouseLabels.text,
+      onOpenFinance: _noop,
+    ),
+    HubHouse(unclassified: 120, onOpenFinance: _noop),
+  ])
+    SizedBox(width: 358, height: 406, child: house),
+  const FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: AlignmentDirectional.topStart,
+    child: SizedBox(
+      width: 664,
+      height: 752,
+      child: HubHouse(
+        unclassified: _toClassify,
+        largeLabel: true,
+        onOpenFinance: _noop,
+      ),
+    ),
+  ),
+  for (final height in const [200.0, 170.0])
+    SizedBox(
+      width: 358,
+      height: height,
+      child: const HubHouse(unclassified: _toClassify, onOpenFinance: _noop),
+    ),
+]);
 
 /// The scene of A11, as wide as the column of a phone.
 Widget _locationScene(BuildContext context) =>

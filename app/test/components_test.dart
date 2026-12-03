@@ -41,8 +41,7 @@ void main() {
       final titles = componentCatalog.map((entry) => entry.title).toSet();
       expect(ids, hasLength(componentCatalog.length));
       expect(titles, hasLength(componentCatalog.length));
-      // The table has 28 rows; the hub house waits for its specification.
-      expect(componentCatalog, hasLength(27));
+      expect(componentCatalog, hasLength(28));
     });
 
     for (final entry in componentCatalog) {

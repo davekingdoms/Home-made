@@ -442,6 +442,7 @@ enum CasaRole {
   terra,
   terraFronte,
   terraLato,
+  collina,
   muro,
   muroOmbra,
   muroLuce,
@@ -485,6 +486,7 @@ const casaTealNight = <CasaRole, Color>{
   CasaRole.terra: Color(0xFF173B3E),
   CasaRole.terraFronte: Color(0xFF0D2729),
   CasaRole.terraLato: Color(0xFF0A1F21),
+  CasaRole.collina: Color(0xFF162A2C),
   CasaRole.muro: Color(0xFF1E3A3D),
   CasaRole.muroOmbra: Color(0xFF162D30),
   CasaRole.muroLuce: Color(0xFF2B4A4E),
@@ -531,3 +533,29 @@ const casaNightSky = <AppPalette, Color>{
   AppPalette.dollari: Color(0xFF121712),
   AppPalette.mauriziani: Color(0xFF141218),
 };
+
+/// The bottom of the night sky behind the hub house, per palette
+/// (section 9.2): the sky fades to it from [casaNightSky].
+const casaNightSkyLow = <AppPalette, Color>{
+  AppPalette.teal: Color(0xFF112629),
+  AppPalette.dollari: Color(0xFF18261A),
+  AppPalette.mauriziani: Color(0xFF231D2D),
+};
+
+/// The yellow light of a lit room, the same in every palette (section 9.1).
+const casaLight = Color(0xFFFFC94D);
+
+/// The glass of a window of a lit room.
+const casaLitGlass = Color(0xFFFFF0C2);
+
+/// The shade of the lamp of a lit room.
+const casaLampShade = Color(0xFFFFD978);
+
+/// How far the back wall, the side wall and the floor of a lit room lean
+/// from their dark role towards [casaLight], in OKLab.
+const double casaLitBackAmount = 0.50;
+const double casaLitSideAmount = 0.40;
+const double casaLitFloorAmount = 0.58;
+
+/// Opacity of the glow of [casaLight] in a lit room.
+const double casaGlowOpacity = 0.18;

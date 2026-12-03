@@ -19,20 +19,45 @@ enum CasaTime {
 /// and dawn are ready for the variable sky of phase 1b.
 @immutable
 class CasaColors extends ThemeExtension<CasaColors> {
-  const new(this._colors, {required this.nightSky});
+  const new(
+    this._colors, {
+    required this.nightSky,
+    required this.nightSkyLow,
+    required this.litBack,
+    required this.litSide,
+    required this.litFloor,
+  });
 
   /// The house colours of [palette] at [time].
-  factory of(AppPalette palette, [CasaTime time = CasaTime.night]) =>
-      CasaColors({
-        for (final role in CasaRole.values)
-          role: compute(role, palette, time).toColor(),
-      }, nightSky: casaNightSky[palette]!);
+  factory of(AppPalette palette, [CasaTime time = CasaTime.night]) {
+    final colors = {
+      for (final role in CasaRole.values)
+        role: compute(role, palette, time).toColor(),
+    };
+    return CasaColors(
+      colors,
+      nightSky: casaNightSky[palette]!,
+      nightSkyLow: casaNightSkyLow[palette]!,
+      litBack: lit(colors[CasaRole.buioFondo]!, casaLitBackAmount),
+      litSide: lit(colors[CasaRole.buioLato]!, casaLitSideAmount),
+      litFloor: lit(colors[CasaRole.buioPav]!, casaLitFloorAmount),
+    );
+  }
 
   final Map<CasaRole, Color> _colors;
 
   /// The night sky of the palette (section 9.2), behind the house at night;
   /// the variable sky of phase 1b computes the others.
   final Color nightSky;
+
+  /// The bottom of the night sky, which fades to it from [nightSky].
+  final Color nightSkyLow;
+
+  /// The back wall, the side wall and the floor of a lit room: the dark
+  /// roles of the palette under the yellow light.
+  final Color litBack;
+  final Color litSide;
+  final Color litFloor;
 
   /// Below this chroma a role is almost grey and keeps its hue.
   static const double greyChroma = 0.008;
@@ -78,17 +103,45 @@ class CasaColors extends ThemeExtension<CasaColors> {
   static Oklab daylight(Oklab night) =>
       night.withLightness(0.20 + 0.80 * night.l).fittedToSrgb();
 
+  /// The [dark] colour of a room under the yellow light, [amount] of the way
+  /// to [casaLight] in OKLab (section 9.1).
+  static Color lit(Color dark, double amount) => Oklab.lerp(
+    Oklab.fromColor(dark),
+    Oklab.fromColor(casaLight),
+    amount,
+  ).fittedToSrgb().toColor();
+
   @override
-  CasaColors copyWith({Map<CasaRole, Color>? colors, Color? nightSky}) =>
-      CasaColors({..._colors, ...?colors}, nightSky: nightSky ?? this.nightSky);
+  CasaColors copyWith({
+    Map<CasaRole, Color>? colors,
+    Color? nightSky,
+    Color? nightSkyLow,
+    Color? litBack,
+    Color? litSide,
+    Color? litFloor,
+  }) => CasaColors(
+    {..._colors, ...?colors},
+    nightSky: nightSky ?? this.nightSky,
+    nightSkyLow: nightSkyLow ?? this.nightSkyLow,
+    litBack: litBack ?? this.litBack,
+    litSide: litSide ?? this.litSide,
+    litFloor: litFloor ?? this.litFloor,
+  );
 
   @override
   CasaColors lerp(CasaColors? other, double t) {
     if (other == null) return this;
-    return CasaColors({
-      for (final role in CasaRole.values)
-        role: Color.lerp(this[role], other[role], t)!,
-    }, nightSky: Color.lerp(nightSky, other.nightSky, t)!);
+    return CasaColors(
+      {
+        for (final role in CasaRole.values)
+          role: Color.lerp(this[role], other[role], t)!,
+      },
+      nightSky: Color.lerp(nightSky, other.nightSky, t)!,
+      nightSkyLow: Color.lerp(nightSkyLow, other.nightSkyLow, t)!,
+      litBack: Color.lerp(litBack, other.litBack, t)!,
+      litSide: Color.lerp(litSide, other.litSide, t)!,
+      litFloor: Color.lerp(litFloor, other.litFloor, t)!,
+    );
   }
 }
 

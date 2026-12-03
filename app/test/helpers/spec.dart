@@ -74,8 +74,13 @@ Map<String, Color> readCasaRoles() {
 }
 
 /// The night sky of section 9.2, by the Italian name of the palette.
-Map<String, Color> readNightSky() {
-  const marker = '**Cielo notturno:** ';
+Map<String, Color> readNightSky() => _readSky('**Cielo notturno:** ');
+
+/// The bottom of the night sky of section 9.2, by the Italian name of the
+/// palette.
+Map<String, Color> readNightSkyLow() => _readSky('**Cielo notturno basso:** ');
+
+Map<String, Color> _readSky(String marker) {
   final line = _readStyleSpec().firstWhere((line) => line.contains(marker));
   final list = line.substring(line.indexOf(marker) + marker.length);
   return {
