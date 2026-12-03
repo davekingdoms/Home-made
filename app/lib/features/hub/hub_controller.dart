@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:homemade/core/remote/remote_failure.dart';
 import 'package:homemade/features/auth/auth_repository.dart';
+import 'package:homemade/features/auth/device_lock.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/hub/hub_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -29,7 +30,12 @@ enum HubFreshness {
 /// The numbers of the hub and how fresh they are.
 @immutable
 class HubState {
-  const new({this.freshness = HubFreshness.loading, this.data, this.readAt});
+  const new({
+    this.freshness = HubFreshness.loading,
+    this.data,
+    this.readAt,
+    this.deviceSecure,
+  });
 
   final HubFreshness freshness;
 
@@ -38,11 +44,15 @@ class HubState {
 
   /// When [data] was read, by the clock of the device.
   final DateTime? readAt;
+
+  /// Whether the device has a secure screen lock, as the last check said;
+  /// null before the first answer.
+  final bool? deviceSecure;
 }
 
-/// Reads the numbers of the hub when it opens or another screen gives way
-/// to it ([refresh]), and when the app comes back to the foreground; never
-/// at intervals.
+/// Reads the numbers of the hub, and checks the screen lock of the device,
+/// when the hub opens or another screen gives way to it ([refresh]), and
+/// when the app comes back to the foreground; never at intervals.
 ///
 /// The last numbers stay in memory only, for the account they are of:
 /// nothing about the finances is saved on the device.
@@ -61,6 +71,9 @@ class HubController extends _$HubController {
   /// ignored when they end.
   int _shown = 0;
 
+  /// The last check of the screen lock: the older ones are ignored.
+  int _lockCheck = 0;
+
   @override
   HubState build() {
     final auth = ref.watch(authRepositoryProvider);
@@ -74,22 +87,25 @@ class HubController extends _$HubController {
       auth.hasSession.removeListener(onSession);
       lifecycle.dispose();
       _shown = ++_read;
+      _lockCheck++;
     });
     return const HubState();
   }
 
-  /// Reads the numbers again. The ones of [state] stay until then.
+  /// Reads the numbers and checks the screen lock again. What [state] has
+  /// stays until then.
   Future<void> refresh() async {
     final userId = ref.read(authRepositoryProvider).currentUser?.id;
     if (userId == null) return;
     if (userId != _userId) _forget();
     _userId = userId;
+    unawaited(_checkLock());
     final read = ++_read;
     final now = ref.read(wallClockProvider);
     try {
       final data = await ref
           .read(hubRepositoryProvider)
-          .readHub(dateOnly(now()))
+          .readHub(now())
           .timeout(readTimeout);
       if (read <= _shown) return;
       _shown = read;
@@ -97,6 +113,7 @@ class HubController extends _$HubController {
         freshness: HubFreshness.fresh,
         data: data,
         readAt: now(),
+        deviceSecure: state.deviceSecure,
       );
     } on Object catch (error) {
       developer.log('read failed: ${remoteErrorCode(error)}', name: 'hub');
@@ -111,13 +128,27 @@ class HubController extends _$HubController {
             : HubFreshness.offline,
         data: data,
         readAt: state.readAt,
+        deviceSecure: state.deviceSecure,
       );
     }
+  }
+
+  Future<void> _checkLock() async {
+    final check = ++_lockCheck;
+    final secure = await ref.read(deviceLockProvider).isSecure();
+    if (check != _lockCheck || secure == state.deviceSecure) return;
+    state = HubState(
+      freshness: state.freshness,
+      data: state.data,
+      readAt: state.readAt,
+      deviceSecure: secure,
+    );
   }
 
   /// Drops the numbers of the account.
   void _forget() {
     _shown = ++_read;
+    _lockCheck++;
     _userId = null;
     state = const HubState();
   }
