@@ -115,6 +115,50 @@ void main() {
       expect(hub.reads, hasLength(2));
     });
 
+    testWidgets('are read when another screen gives way to the hub', (
+      tester,
+    ) async {
+      final hub = FakeHubRepository()..error = offline;
+      final router = await _pump(tester, hub: hub);
+      expect(find.text('Non aggiornato'), findsOneWidget);
+
+      // Not under the other screens.
+      await tester.tap(find.byType(HubFeatureCard));
+      await tester.pumpAndSettle();
+      router.go('/finance/transactions');
+      await tester.pumpAndSettle();
+      router.go('/settings');
+      await tester.pumpAndSettle();
+      expect(hub.reads, hasLength(1));
+
+      hub
+        ..error = null
+        ..data = hubData(unclassified: 3);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(router.location, '/');
+      expect(hub.reads, hasLength(2));
+      expect(find.text('Non aggiornato'), findsNothing);
+      expect(
+        find.descendant(of: find.byType(CookieTile), matching: find.text('3')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('stay when the read on the way back fails', (tester) async {
+      final hub = FakeHubRepository();
+      final router = await _pump(tester, hub: hub);
+      router.go('/finance/summary');
+      await tester.pumpAndSettle();
+
+      hub.error = offline;
+      router.go('/');
+      await tester.pumpAndSettle();
+      expect(hub.reads, hasLength(2));
+      expect(find.text('Offline · dati delle 9:40'), findsOneWidget);
+      expect(find.text('Devi'), findsOneWidget);
+    });
+
     testWidgets('stay, with the time, when the network goes', (tester) async {
       final hub = FakeHubRepository();
       var now = _nine40;

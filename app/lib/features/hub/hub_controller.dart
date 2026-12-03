@@ -40,8 +40,9 @@ class HubState {
   final DateTime? readAt;
 }
 
-/// Reads the numbers of the hub when it opens ([refresh]) and when the app
-/// comes back to the foreground; never at intervals.
+/// Reads the numbers of the hub when it opens or another screen gives way
+/// to it ([refresh]), and when the app comes back to the foreground; never
+/// at intervals.
 ///
 /// The last numbers stay in memory only, for the account they are of:
 /// nothing about the finances is saved on the device.

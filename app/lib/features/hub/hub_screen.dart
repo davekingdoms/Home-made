@@ -33,16 +33,24 @@ class _HubScreenState extends ConsumerState<HubScreen> {
   late final AppLifecycleListener _lifecycle;
   Timer? _midnight;
 
+  /// Whether no other screen covers the hub; null before the first build.
+  bool? _onTop;
+
   @override
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(onShow: _updateToday);
     _waitForMidnight();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        unawaited(ref.read(hubControllerProvider.notifier).refresh());
-      }
-    });
+    _refreshAfterFrame();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The hub stays mounted under the other screens.
+    final onTop = ModalRoute.isCurrentOf(context) ?? true;
+    if (onTop && _onTop == false) _refreshAfterFrame();
+    _onTop = onTop;
   }
 
   @override
@@ -50,6 +58,14 @@ class _HubScreenState extends ConsumerState<HubScreen> {
     _midnight?.cancel();
     _lifecycle.dispose();
     super.dispose();
+  }
+
+  void _refreshAfterFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(ref.read(hubControllerProvider.notifier).refresh());
+      }
+    });
   }
 
   DateTime _now() => dateOnly(ref.read(wallClockProvider)());
