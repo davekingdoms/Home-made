@@ -1,8 +1,21 @@
+import 'dart:math' as math;
+
 import 'package:homemade/design/diagonal_band.dart';
 import 'package:homemade/design/pressable.dart';
 import 'package:homemade/theme/app_colors.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// A band of a highlighted card, in dp, in place of the default ones: a pill
+/// of [size] at [offset] from the top left corner of the card, turned by 45°
+/// around its centre.
+@immutable
+class HighlightBand {
+  const new({required this.offset, required this.size});
+
+  final Offset offset;
+  final Size size;
+}
 
 /// Highlighted card: `primaryContainer` with the diagonal band (sections 2.2
 /// and 8 of `docs/spec/stile.md`).
@@ -17,6 +30,7 @@ class HighlightCard extends StatelessWidget {
     this.semanticLabel,
     this.padding = const EdgeInsets.all(AppSpacing.cardPadding),
     this.radius = AppRadii.card,
+    this.band,
     super.key,
   });
 
@@ -30,12 +44,16 @@ class HighlightCard extends StatelessWidget {
   /// 28, or 32 in the hub.
   final double radius;
 
+  /// The band of the card; the two of [DiagonalBand] by default.
+  final HighlightBand? band;
+
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final band = this.band;
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
     );
@@ -49,7 +67,11 @@ class HighlightCard extends StatelessWidget {
           Positioned.fill(
             child: ClipPath(
               clipper: ShapeBorderClipper(shape: shape),
-              child: DiagonalBand(color: context.appColors.banda),
+              child: band == null
+                  ? DiagonalBand(color: context.appColors.banda)
+                  : CustomPaint(
+                      painter: _BandPainter(band, context.appColors.banda),
+                    ),
             ),
           ),
           Padding(
@@ -75,4 +97,34 @@ class HighlightCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _BandPainter extends CustomPainter {
+  const new(this.band, this.color);
+
+  final HighlightBand band;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = band.offset & band.size;
+    canvas
+      ..translate(rect.center.dx, rect.center.dy)
+      ..rotate(math.pi / 4)
+      ..drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset.zero,
+            width: rect.width,
+            height: rect.height,
+          ),
+          Radius.circular(rect.width / 2),
+        ),
+        Paint()..color = color,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_BandPainter oldDelegate) =>
+      oldDelegate.band != band || oldDelegate.color != color;
 }

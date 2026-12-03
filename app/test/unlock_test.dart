@@ -151,7 +151,7 @@ void main() {
       await pumpApp(tester, lock: lock, clock: clock);
       lock.answer(UnlockResult.unlocked);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Finanze'));
+      await tester.tap(hubFinanceCard);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Conti'));
       await tester.pumpAndSettle();
@@ -271,7 +271,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await away(tester, clock, const Duration(minutes: 2));
-      await tester.tap(find.text('Finanze'), warnIfMissed: false);
+      await tester.tap(hubFinanceCard, warnIfMissed: false);
       await tester.pumpAndSettle();
 
       expect(router.location, '/');

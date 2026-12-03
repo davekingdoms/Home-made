@@ -137,7 +137,13 @@ const screenCatalog = <ScreenEntry>[
     opens: ['A11'],
   ),
   ScreenEntry('A11', 'Posizione', ScreenLevel.global, path: '/location'),
-  ScreenEntry('B1', 'Hub', ScreenLevel.global, path: '/', opens: ['C1', 'I1']),
+  ScreenEntry(
+    'B1',
+    'Hub',
+    ScreenLevel.global,
+    path: '/',
+    opens: ['C1', 'D1', 'H1', 'C2', 'I1'],
+  ),
   ScreenEntry(
     'I1',
     'Impostazioni',

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:homemade/features/device/supabase_device_repository.dart';
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/household/supabase_household_repository.dart';
+import 'package:homemade/features/hub/supabase_hub_repository.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/supabase_account_repository.dart';
 import 'package:http/http.dart' as http;
@@ -582,6 +583,133 @@ void main() {
         await SupabaseHouseholdRepository(client)
             .redeemInvite(code: 'K7QMX2PA'),
         InviteError.startDateOutOfRange,
+      );
+    });
+  });
+
+  group('hub', () {
+    /// Answers as PostgREST does, with invented values: Anna and, with
+    /// [members] 2, Bruno.
+    Future<http.Response> Function(http.Request) answers({
+      int members = 2,
+      List<Object?> accounts = const [
+        {'kind': 'cash', 'opening_balance_cents': null},
+        {'kind': 'bank', 'opening_balance_cents': null},
+      ],
+    }) =>
+        (request) async => _json(switch (request.url.pathSegments.last) {
+          'households' => [
+            {'name': 'Casa Esempio', 'start_date': '2031-03-01'},
+          ],
+          'members' => [
+            {
+              'id': 'member-1',
+              'start_date': '2031-03-15',
+              'profile': {'display_name': 'Anna', 'avatar_url': null},
+            },
+            if (members > 1)
+              {
+                'id': 'member-2',
+                'start_date': '2031-03-01',
+                'profile': {'display_name': 'Bruno', 'avatar_url': null},
+              },
+          ],
+          'current_member_id' => 'member-1',
+          'unclassified_count' => 8,
+          'my_spending_by_month' => [
+            for (var month = 1; month <= 6; month++)
+              {
+                'month': '2031-0$month-01',
+                'shared_cents': month * 100,
+                'personal_cents': 5,
+              },
+          ],
+          'accounts' => accounts,
+          'my_accounts_total' => 564215,
+          'member_balances' => [
+            {'member_id': 'member-2', 'net_cents': 4730},
+            {'member_id': 'member-1', 'net_cents': -4730},
+          ],
+          final path => throw StateError(path),
+        });
+
+    Iterable<String> paths(List<http.Request> requests) =>
+        requests.map((request) => request.url.pathSegments.last);
+
+    test('reads a household of two with the balances', () async {
+      final requests = <http.Request>[];
+      final client = _client(requests, answers());
+
+      final data = await SupabaseHubRepository(client)
+          .readHub(DateTime(2031, 6, 9));
+
+      expect(data.today, DateTime(2031, 6, 9));
+      expect(data.householdName, 'Casa Esempio');
+      expect(data.householdStartDate, DateTime(2031, 3));
+      expect(data.memberStartDate, DateTime(2031, 3, 15));
+      expect(data.activeMembers, 2);
+      expect(data.displayName, 'Anna');
+      expect(data.avatarUrl, isNull);
+      expect(data.unclassified, 8);
+      expect(data.spendingByMonth, [105, 205, 305, 405, 505, 605]);
+      expect(data.netBalanceCents, -4730);
+      expect(data.accountsTotalCents, isNull);
+      expect(data.hasBank, isTrue);
+      expect(data.cashSet, isFalse);
+      expect(paths(requests), isNot(contains('my_accounts_total')));
+      final spending = requests.singleWhere(
+        (request) => request.url.path.endsWith('my_spending_by_month'),
+      );
+      expect(jsonDecode(spending.body), {'today': '2031-06-09', 'months': 6});
+      final byTable = {
+        for (final request in requests)
+          request.url.pathSegments.last: request.url.queryParameters,
+      };
+      expect(byTable['members'], containsPair('left_at', 'is.null'));
+      expect(byTable['accounts'], containsPair('archived_at', 'is.null'));
+    });
+
+    test('reads a member alone with the accounts', () async {
+      final requests = <http.Request>[];
+      final client = _client(
+        requests,
+        answers(
+          members: 1,
+          accounts: [
+            {'kind': 'cash', 'opening_balance_cents': 0},
+            {'kind': 'manual', 'opening_balance_cents': 100},
+          ],
+        ),
+      );
+
+      final data = await SupabaseHubRepository(client)
+          .readHub(DateTime(2031, 6, 9));
+
+      expect(data.activeMembers, 1);
+      expect(data.accountsTotalCents, 564215);
+      expect(data.netBalanceCents, isNull);
+      expect(data.hasBank, isFalse);
+      expect(data.cashSet, isTrue);
+      expect(paths(requests), isNot(contains('member_balances')));
+    });
+
+    test('throws the error of any read, without retrying it', () async {
+      final requests = <http.Request>[];
+      final good = answers();
+      final client = _client(
+        requests,
+        (request) async => request.url.pathSegments.last == 'unclassified_count'
+            ? _json({'code': '42501', 'message': 'denied'}, 403)
+            : await good(request),
+      );
+
+      await expectLater(
+        SupabaseHubRepository(client).readHub(DateTime(2031, 6, 9)),
+        throwsA(isA<PostgrestException>()),
+      );
+      expect(
+        paths(requests).where((path) => path == 'unclassified_count'),
+        hasLength(1),
       );
     });
   });

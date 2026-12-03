@@ -274,7 +274,8 @@ class _Pill extends StatelessWidget {
     final style = theme.textTheme.labelSmall!;
     return Ink(
       height: _scaled(context, _height, style.fontSize!),
-      padding: const EdgeInsets.only(left: 8, right: 3),
+      // The badge comes closer to the end than the text.
+      padding: EdgeInsets.only(left: 8, right: count > 0 ? 3 : 8),
       decoration: ShapeDecoration(
         color: scheme.tertiary,
         shape: const StadiumBorder(),

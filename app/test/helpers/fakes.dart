@@ -6,6 +6,7 @@ import 'package:homemade/core/storage/local_store.dart';
 import 'package:homemade/features/auth/device_lock.dart';
 import 'package:homemade/features/device/device_repository.dart';
 import 'package:homemade/features/household/household_repository.dart';
+import 'package:homemade/features/hub/hub_repository.dart';
 import 'package:homemade/features/location/city_list.dart';
 import 'package:homemade/features/location/location_access.dart';
 import 'package:homemade/features/location/location_choice.dart';
@@ -353,6 +354,71 @@ class FakeHouseholdRepository implements HouseholdRepository {
     final error = redeemThrows;
     if (error != null) throw error;
     return redeemResult;
+  }
+}
+
+/// The hub of a household of two on an invented day: Anna owes something.
+final hubToday = DateTime(2031, 12, 6);
+
+/// Numbers of the hub, invented. By default Anna and Bruno, some months
+/// after the start, with a bank.
+HubData hubData({
+  DateTime? today,
+  DateTime? startDate,
+  int activeMembers = 2,
+  String? avatarUrl,
+  int unclassified = 8,
+  List<int> spendingByMonth = const [
+    112600,
+    143700,
+    95100,
+    170900,
+    128100,
+    155330,
+  ],
+  bool hasBank = true,
+  bool cashSet = true,
+  int accountsTotalCents = 564215,
+  int netBalanceCents = -4730,
+}) => HubData(
+  today: today ?? hubToday,
+  householdName: 'Casa Esempio',
+  householdStartDate: startDate ?? DateTime(2031, 3),
+  memberStartDate: startDate ?? DateTime(2031, 3),
+  activeMembers: activeMembers,
+  displayName: 'Anna',
+  avatarUrl: avatarUrl,
+  unclassified: unclassified,
+  spendingByMonth: spendingByMonth,
+  hasBank: hasBank,
+  cashSet: cashSet,
+  accountsTotalCents: activeMembers < 2 ? accountsTotalCents : null,
+  netBalanceCents: activeMembers < 2 ? null : netBalanceCents,
+);
+
+/// [HubRepository] in memory.
+class FakeHubRepository implements HubRepository {
+  new([HubData? data]) : data = data ?? hubData();
+
+  /// What [readHub] returns.
+  HubData data;
+
+  /// When set, [readHub] throws it.
+  Exception? error;
+
+  /// When set, [readHub] waits for it.
+  Completer<void>? gate;
+
+  /// The days asked, in order.
+  final reads = <DateTime>[];
+
+  @override
+  Future<HubData> readHub(DateTime today) async {
+    reads.add(today);
+    await gate?.future;
+    final error = this.error;
+    if (error != null) throw error;
+    return data;
   }
 }
 

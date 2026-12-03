@@ -59,16 +59,16 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 
 | Codice | Schermata | Percorso | Si apre da |
 |---|---|---|---|
-| C1 | Riepilogo | `/finance/summary` | card Finanze dell'hub; barra |
-| D1 | Movimenti | `/finance/transactions` | barra |
+| C1 | Riepilogo | `/finance/summary` | card Finanze e casa dell'hub; barra |
+| D1 | Movimenti | `/finance/transactions` | biscotto dell'hub; barra |
 | G1 | Analisi | `/finance/analytics` | barra |
-| H1 | I tuoi conti | `/finance/accounts` | barra; saldo del Riepilogo |
+| H1 | I tuoi conti | `/finance/accounts` | pillola dell'hub con un membro; barra; saldo del Riepilogo |
 
 ### Livello 2 — dettagli
 
 | Codice | Schermata | Percorso | Si apre da |
 |---|---|---|---|
-| C2 | Saldi | `/finance/summary/balances` | C1 (card del conguaglio) |
+| C2 | Saldi | `/finance/summary/balances` | pillola dell'hub con due o più membri; C1 (card del conguaglio) |
 | C3 | Dettaglio persona | `/finance/summary/balances/people/:personId` | C2 |
 | C4 | Salvadanai | `/finance/summary/savings` | C1 (card dei salvadanai) |
 | E1 | Dettaglio transazione | `/finance/transactions/:transactionId` | D1 |
@@ -96,7 +96,7 @@ Totale: 32 schermate e 7 fogli.
 
 ## 4. Indice delle schermate e catalogo dei componenti (sviluppo)
 
-`/dev/screens`: elenco di tutte le schermate e i fogli con codice e nome, per aprirli durante lo sviluppo; si raggiunge da un link nell'hub. È temporaneo: si toglie quando tutte le schermate sono costruite.
+`/dev/screens`: elenco di tutte le schermate e i fogli con codice e nome, per aprirli durante lo sviluppo; si raggiunge da un link in fondo a I1, solo nella build di sviluppo. È temporaneo: si toglie quando tutte le schermate sono costruite.
 
 `/dev/components`: catalogo dei componenti della specifica dello stile (sezione 8), con dati inventati; si apre dall'indice delle schermate e l'indietro torna lì. In alto ha la scelta della palette e del tema, che cambiano tutta l'app, e il testo al 100%, 130% e 200%. Sta fuori dall'inventario delle schermate (codice `DEV`) ed è temporaneo come l'indice.
 

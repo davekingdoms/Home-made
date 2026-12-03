@@ -1,13 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homemade/core/router/screen_catalog.dart';
-import 'package:homemade/design/content_column.dart';
-import 'package:homemade/features/dev/screen_index_screen.dart';
+import 'package:homemade/design/hub_header.dart';
+import 'package:homemade/features/household/household_dates.dart';
+import 'package:homemade/features/hub/finance_section.dart';
+import 'package:homemade/features/hub/hub_controller.dart';
+import 'package:homemade/features/hub/hub_view.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:homemade/features/startup/startup_state.dart';
 import 'package:homemade/theme/app_colors.dart';
-import 'package:homemade/theme/dimens.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Snackbar of the hub after an invite link opened by an account already
@@ -15,73 +18,102 @@ import 'package:material_ui/material_ui.dart';
 const alreadyInHouseholdMessage =
     'Fai già parte di una casa: un account può stare in una sola casa.';
 
-/// Hub (B1): the entry screen, with one card per section. It tells the
-/// notices of the startup once, in a snackbar.
-class HubScreen extends StatelessWidget {
+/// Hub (B1, `docs/spec/hub.md`): the entry screen, with the date, the house
+/// and the sections. It tells the notices of the startup once, in a
+/// snackbar.
+class HubScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
   @override
+  ConsumerState<HubScreen> createState() => _HubScreenState();
+}
+
+class _HubScreenState extends ConsumerState<HubScreen> {
+  late DateTime _today = _now();
+  late final AppLifecycleListener _lifecycle;
+  Timer? _midnight;
+
+  /// Whether no other screen covers the hub; null before the first build.
+  bool? _onTop;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onShow: _updateToday);
+    _waitForMidnight();
+    _refreshAfterFrame();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The hub stays mounted under the other screens.
+    final onTop = ModalRoute.isCurrentOf(context) ?? true;
+    if (onTop && _onTop == false) _refreshAfterFrame();
+    _onTop = onTop;
+  }
+
+  @override
+  void dispose() {
+    _midnight?.cancel();
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _refreshAfterFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(ref.read(hubControllerProvider.notifier).refresh());
+      }
+    });
+  }
+
+  DateTime _now() => dateOnly(ref.read(wallClockProvider)());
+
+  void _updateToday() {
+    final today = _now();
+    if (!isSameDay(today, _today)) setState(() => _today = today);
+    _waitForMidnight();
+  }
+
+  /// One timer until the local midnight: the date changes then.
+  void _waitForMidnight() {
+    _midnight?.cancel();
+    final now = ref.read(wallClockProvider)();
+    final midnight = DateTime(now.year, now.month, now.day + 1);
+    _midnight = Timer(midnight.difference(now), _updateToday);
+  }
+
+  void _open(String code) => context.go(screenByCode(code).location!);
+
+  @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final state = ref.watch(hubControllerProvider);
+    final data = state.data;
     return _StartupNotices(
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Home-made'),
-          actions: [
-            IconButton(
-              tooltip: 'Impostazioni',
-              onPressed: () => context.go(screenByCode('I1').location!),
-              icon: CircleAvatar(
-                backgroundColor: scheme.tertiary,
-                foregroundColor: scheme.onTertiary,
-                child: const Icon(Symbols.person_rounded),
-              ),
-            ),
-            const SizedBox(width: 8),
-          ],
-        ),
-        body: SafeArea(
-          // In the centred column until the hub gets its layouts for each
-          // window class (PR 4.10).
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              ContentColumn(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _SectionCard(
-                      icon: Symbols.account_balance_wallet_rounded,
-                      name: 'Finanze',
-                      onTap: () => context.go(screenByCode('C1').location!),
-                    ),
-                    const SizedBox(height: 12),
-                    const _SectionCard(
-                      icon: Symbols.kitchen_rounded,
-                      name: 'Dispensa',
-                    ),
-                    const SizedBox(height: 12),
-                    const _SectionCard(
-                      icon: Symbols.folder_rounded,
-                      name: 'Documenti',
-                    ),
-                    const SizedBox(height: 12),
-                    const _SectionCard(
-                      icon: Symbols.pets_rounded,
-                      name: 'Animali',
-                    ),
-                    const SizedBox(height: 24),
-                    Center(
-                      child: TextButton(
-                        onPressed: () => context.go(screenIndexPath),
-                        child: const Text('Indice delle schermate'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+        body: HubView(
+          header: HubHeader(
+            date: formatHubDate(_today),
+            householdName: data?.householdName ?? '',
+            name:
+                data?.displayName ??
+                ref.watch(startupGateProvider).displayName ??
+                '',
+            photoUrl: data?.avatarUrl,
+            status: hubStatusText(state),
+            onOpenSettings: () => _open('I1'),
           ),
+          sections: availableHubSections(
+            state,
+            today: _today,
+            colors: context.appColors,
+            open: _open,
+          ),
+          unclassified: data == null || data.beforeStart
+              ? 0
+              : data.unclassified,
+          onOpenFinance: () => _open('C1'),
         ),
       ),
     );
@@ -129,76 +161,4 @@ class _StartupNoticesState extends ConsumerState<_StartupNotices> {
 
   @override
   Widget build(BuildContext context) => widget.child;
-}
-
-/// Section card: active when [onTap] is set, otherwise "In arrivo".
-class _SectionCard extends StatelessWidget {
-  const new({required this.icon, required this.name, this.onTap});
-
-  final IconData icon;
-  final String name;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final active = onTap != null;
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppRadii.hubCard),
-    );
-    return Card(
-      shape: shape,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        customBorder: shape,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: active
-                    ? scheme.tertiary
-                    : scheme.surfaceContainerHigh,
-                foregroundColor: active
-                    ? scheme.onTertiary
-                    : scheme.onSurfaceVariant,
-                child: Icon(icon),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: active
-                            ? scheme.onSurface
-                            : scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    if (!active)
-                      Text(
-                        'In arrivo',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: context.appColors.testoTerziario,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (active)
-                Icon(
-                  Symbols.chevron_right_rounded,
-                  color: scheme.onSurfaceVariant,
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

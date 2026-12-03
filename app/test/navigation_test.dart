@@ -96,7 +96,7 @@ void main() {
           switch (entry.code) {
             case 'B1':
               expect(find.byType(HubScreen), findsOneWidget);
-              expect(find.text('Home-made'), findsOneWidget);
+              expect(find.text('Casa Esempio'), findsOneWidget);
               return;
             case 'A2':
               expect(find.byType(SignInScreen), findsOneWidget);
@@ -159,10 +159,10 @@ void main() {
   });
 
   group('hub', () {
-    testWidgets('opens Finance, settings and the screen index', (tester) async {
+    testWidgets('opens Finance and the settings', (tester) async {
       final router = await pumpApp(tester);
 
-      await tester.tap(find.text('Finanze'));
+      await tester.tap(hubFinanceCard);
       await tester.pumpAndSettle();
       expect(router.location, '/finance/summary');
 
@@ -170,26 +170,30 @@ void main() {
       await tester.pumpAndSettle();
       expect(router.location, '/');
 
-      await tester.tap(find.byTooltip('Impostazioni'));
+      await tester.tap(hubAvatar);
       await tester.pumpAndSettle();
       expect(router.location, '/settings');
+      expect(find.text('Indice delle schermate'), findsNothing);
+    });
 
-      await systemBack(tester);
-      await tester.tap(find.text('Indice delle schermate'));
+    testWidgets('the settings of the dev flavor open the screen index', (
+      tester,
+    ) async {
+      await pumpApp(tester, location: '/settings', flavor: 'dev');
+
+      final link = find.text('Indice delle schermate');
+      await tester.scrollUntilVisible(link, 200);
+      await tester.tap(link);
       await tester.pumpAndSettle();
       expect(find.byType(ScreenIndexScreen), findsOneWidget);
     });
 
-    testWidgets('sections that are not built yet cannot be tapped', (
-      tester,
-    ) async {
-      final router = await pumpApp(tester);
+    testWidgets('shows only the sections that are built', (tester) async {
+      await pumpApp(tester);
 
-      expect(find.text('In arrivo'), findsNWidgets(3));
+      expect(find.text('In arrivo'), findsNothing);
       for (final name in ['Dispensa', 'Documenti', 'Animali']) {
-        await tester.tap(find.text(name));
-        await tester.pumpAndSettle();
-        expect(router.location, '/');
+        expect(find.text(name), findsNothing);
       }
     });
   });
@@ -199,7 +203,7 @@ void main() {
       tester,
     ) async {
       final router = await pumpApp(tester);
-      await tester.tap(find.text('Finanze'));
+      await tester.tap(hubFinanceCard);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Movimenti'));
       await tester.pumpAndSettle();

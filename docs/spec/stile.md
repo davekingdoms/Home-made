@@ -96,7 +96,7 @@ Valori con le correzioni di contrasto della sezione 2.3. `surfaceContainer` è l
 | labelSmall | 11/16, 600 | Badge, etichette della casa |
 
 - **Importi:** sempre cifre tabellari (`FontFeature.tabularFigures()`), peso 600 negli elenchi; segno meno tipografico (−).
-- **Adattamento senza scorrimento (hub):** prima si stringe la larghezza (`wdth` fino all'85%), poi si riduce la dimensione entro un minimo, poi si tronca con i puntini. Soglie da definire nella specifica dell'hub.
+- **Adattamento senza scorrimento (hub):** prima si stringe la larghezza (`wdth` fino all'85%), poi si riduce la dimensione entro un minimo, poi si tronca con i puntini. Soglie in [`hub.md`](hub.md), sezione 1.
 - **Da verificare nei golden test:** peso sull'asse `wght`, cifre tabellari, presenza dell'asse grade, peso del file (eventuale sottoinsieme latino).
 
 ## 4. Spaziature, raggi, dimensioni
@@ -143,8 +143,9 @@ Stati per tutti: normale, premuto (livello di stato 10%), focus (10% più anello
 | Foglio dal basso | `showModalBottomSheet` | — | Raggio 28 in alto |
 | Avviso | personalizzato (`Card` + `ListTile`) | errore, avviso, info | Icona colorata, titolo, sottotitolo, azione a pillola; sfondo `surfaceContainerHigh` |
 | Card | `Card` | normale (`surfaceContainerLow`), in evidenza (`primaryContainer` + banda) | Raggio 28 (32 nell'hub) |
-| Card sezione dell'hub | personalizzata | attiva, "in arrivo" | Icona tonda, nome, stato, 2 dati rapidi |
-| Tessere rapide | personalizzate | biscotto con numero, pillola con valore | Biscotto `tertiary` |
+| Card sezione dell'hub | personalizzata | attiva, "in arrivo"; nella griglia con 3 o 4 sezioni | Icona tonda, nome, stato, 2 dati rapidi; nella griglia riempie la cella e i testi si adattano ([`hub.md`](hub.md), sezione 3) |
+| Card Finanze dell'hub | personalizzata | normale, "Per iniziare", prima della data di inizio, caricamento | Card in evidenza con una banda a 45° e il grafico a barre degli ultimi 6 mesi ([`hub.md`](hub.md), sezione 3.1) |
+| Tessere rapide | personalizzate | biscotto con numero, pillola con valore | Riempiono la cella: biscotto `tertiary` il più grande che ci sta; pillola `surfaceContainerHigh` con tre righe, etichetta, valore e testo ([`hub.md`](hub.md), sezione 3.2) |
 | Tessera numerica | personalizzata | — | Etichetta piccola + importo |
 | Riga movimento | `ListTile` personalizzato | normale | — |
 | Barra dei Saldi | personalizzata | credito, debito | Divisa al centro; `credito`/`debito` su traccia `surfaceContainerHighest` |
