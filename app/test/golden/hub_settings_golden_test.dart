@@ -29,6 +29,8 @@ void main() {
     Future<void> Function(WidgetTester tester)? then,
   }) {
     testWidgets(name, (tester) async {
+      WidgetsApp.debugAllowBannerOverride = false;
+      addTearDown(() => WidgetsApp.debugAllowBannerOverride = true);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetDevicePixelRatio);
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
