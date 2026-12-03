@@ -11,13 +11,21 @@ import 'package:material_ui/material_ui.dart';
 /// name, the word "Segnaposto" and a button for each screen and sheet
 /// reachable from it.
 class PlaceholderScreen extends StatelessWidget {
-  const new({required this.entry, this.embedded = false, super.key});
+  const new({
+    required this.entry,
+    this.embedded = false,
+    this.footer,
+    super.key,
+  });
 
   final ScreenEntry entry;
 
   /// True inside a section shell, which already provides the top bar: the
   /// title moves to the body.
   final bool embedded;
+
+  /// Below the buttons, if any.
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +45,10 @@ class PlaceholderScreen extends StatelessWidget {
               const PlaceholderMark(),
               const SizedBox(height: AppSpacing.sectionGap),
               PlaceholderLinks(entry: entry),
+              if (footer case final footer?) ...[
+                const SizedBox(height: AppSpacing.sectionGap),
+                footer,
+              ],
             ],
           ),
         ),

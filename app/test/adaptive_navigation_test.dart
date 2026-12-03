@@ -226,7 +226,7 @@ void main() {
 
     testWidgets('back goes to Riepilogo, then to the hub', (tester) async {
       final router = await pumpApp(tester, window: _wide);
-      await tester.tap(find.text('Finanze'));
+      await tester.tap(hubFinanceCard);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Movimenti'));
       await tester.pumpAndSettle();
@@ -401,12 +401,6 @@ void main() {
         window: _wide,
       );
       expect(find.byType(WelcomeScreen), findsOneWidget);
-      expectCentred(tester, Offset.zero & _wide);
-    });
-
-    testWidgets('the hub, until its layouts', (tester) async {
-      await pumpApp(tester, window: _wide);
-      expect(find.byType(HubScreen), findsOneWidget);
       expectCentred(tester, Offset.zero & _wide);
     });
 

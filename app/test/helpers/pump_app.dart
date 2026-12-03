@@ -7,12 +7,15 @@ import 'package:homemade/core/links/link_opener.dart';
 import 'package:homemade/core/links/text_sharer.dart';
 import 'package:homemade/core/router/app_router.dart';
 import 'package:homemade/core/storage/local_store.dart';
+import 'package:homemade/design/hub_feature_card.dart';
+import 'package:homemade/design/hub_header.dart';
 import 'package:homemade/features/auth/auth_repository.dart';
 import 'package:homemade/features/auth/device_lock.dart';
 import 'package:homemade/features/device/device_repository.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/household/invite_link.dart';
+import 'package:homemade/features/hub/hub_repository.dart';
 import 'package:homemade/features/location/city_list.dart';
 import 'package:homemade/features/location/location_access.dart';
 import 'package:homemade/features/startup/account_status.dart';
@@ -59,10 +62,13 @@ void usePhoneWindow() {
 /// window, in dp. [lock] defaults to a device without a screen lock, which
 /// never shows the unlock (A1); [clock] to a clock that stays still.
 /// [households] defaults to a household repository that always succeeds;
-/// [now], when given, is the time of the device for the dates of A8–A10.
+/// [hub] defaults to the numbers of [hubData]. [now], when given, is the
+/// time of the device for the dates of the hub and of A8–A10; [wallClock]
+/// is a clock that moves.
 /// [sharedTexts] collects what the app hands to the share sheet; [flavor]
-/// is the flavor of the build, for the invite links. [locationAccess] and
-/// [cities] default to a permission granted and the invented [testCities].
+/// is the flavor of the build, for the invite links and the settings.
+/// [locationAccess] and [cities] default to a permission granted and the
+/// invented [testCities].
 Future<GoRouter> pumpApp(
   WidgetTester tester, {
   String location = '/',
@@ -71,12 +77,14 @@ Future<GoRouter> pumpApp(
   AccountRepository? accounts,
   DeviceRepository? devices,
   HouseholdRepository? households,
+  HubRepository? hub,
   LocalStore? store,
   List<Uri>? openedLinks,
   Size? window,
   DeviceLock? lock,
   FakeClock? clock,
   DateTime? now,
+  DateTime Function()? wallClock,
   List<String>? sharedTexts,
   String? flavor,
   LocationAccess? locationAccess,
@@ -96,7 +104,11 @@ Future<GoRouter> pumpApp(
       householdRepositoryProvider.overrideWithValue(
         households ?? FakeHouseholdRepository(),
       ),
-      if (now != null) wallClockProvider.overrideWithValue(() => now),
+      hubRepositoryProvider.overrideWithValue(hub ?? FakeHubRepository()),
+      if (wallClock != null)
+        wallClockProvider.overrideWithValue(wallClock)
+      else if (now != null)
+        wallClockProvider.overrideWithValue(() => now),
       localStoreProvider.overrideWithValue(store ?? MemoryLocalStore()),
       deviceLockProvider.overrideWithValue(lock ?? FakeDeviceLock()),
       monotonicClockProvider.overrideWithValue((clock ?? FakeClock()).call),
@@ -120,6 +132,7 @@ Future<GoRouter> pumpApp(
           inviteLinks: ref.watch(inviteLinksProvider),
           onInviteLink: gate.receiveInvite,
           initialLocation: location,
+          flavor: flavor,
         );
         ref.onDispose(router.dispose);
         return router;
@@ -134,6 +147,14 @@ Future<GoRouter> pumpApp(
   final router = container.read(appRouterProvider);
   return router;
 }
+
+/// The large card of Finance in the hub.
+Finder get hubFinanceCard => find.byType(HubFeatureCard);
+
+/// The avatar of the hub, by its tooltip.
+Finder get hubAvatar => find.byWidgetPredicate(
+  (widget) => widget is Tooltip && widget.message == HubHeader.settingsLabel,
+);
 
 /// Presses the system back button.
 Future<void> systemBack(WidgetTester tester) async {

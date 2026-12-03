@@ -2,6 +2,7 @@ import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
+import 'package:homemade/core/config/app_flavor.dart';
 import 'package:homemade/core/router/startup_redirect.dart';
 import 'package:homemade/features/auth/auth_routes.dart';
 import 'package:homemade/features/dev/component_catalog_screen.dart';
@@ -36,11 +37,14 @@ part 'app_router.g.dart';
 /// to [onInviteLink] when it is valid (only `invite_link_invalid` in the log
 /// otherwise), then the router goes on as if the entry screen had been
 /// asked. The link is never shown, nor a destination.
+///
+/// [flavor] is the one of the build: `dev` has the screen index in I1.
 GoRouter buildAppRouter({
   required ValueListenable<StartupState> startup,
   InviteLinks? inviteLinks,
   void Function(InviteLinkData link)? onInviteLink,
   String initialLocation = '/',
+  String? flavor = AppFlavor.current,
 }) {
   final rootKey = GlobalKey<NavigatorState>(debugLabel: 'root');
   return GoRouter(
@@ -71,7 +75,7 @@ GoRouter buildAppRouter({
         routes: [
           financeRoute(rootKey),
           manualEntryRoute(rootKey),
-          settingsRoute(),
+          settingsRoute(flavor: flavor),
           screenIndexRoute(),
           componentCatalogRoute(),
         ],

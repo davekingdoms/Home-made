@@ -7,12 +7,14 @@ import 'package:material_ui/material_ui.dart';
 /// screen is built.
 ///
 /// [path] is the segment relative to the parent route; a test checks that the
-/// full path matches the catalog. [embedded] is for the tabs of a section.
+/// full path matches the catalog. [embedded] is for the tabs of a section;
+/// [footer] goes below the buttons.
 GoRoute placeholderRoute(
   String code, {
   required String path,
   GlobalKey<NavigatorState>? parentNavigatorKey,
   bool embedded = false,
+  Widget? footer,
   List<RouteBase> routes = const [],
 }) {
   final entry = screenByCode(code);
@@ -20,7 +22,7 @@ GoRoute placeholderRoute(
     path: path,
     parentNavigatorKey: parentNavigatorKey,
     builder: (context, state) =>
-        PlaceholderScreen(entry: entry, embedded: embedded),
+        PlaceholderScreen(entry: entry, embedded: embedded, footer: footer),
     routes: routes,
   );
 }

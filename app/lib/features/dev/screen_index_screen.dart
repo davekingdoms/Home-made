@@ -12,6 +12,19 @@ RouteBase screenIndexRoute() => GoRoute(
   builder: (context, state) => const ScreenIndexScreen(),
 );
 
+/// Link to the screen index, at the bottom of I1 in a development build.
+class ScreenIndexLink extends StatelessWidget {
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: TextButton(
+      onPressed: () => context.go(screenIndexPath),
+      child: const Text('Indice delle schermate'),
+    ),
+  );
+}
+
 /// Development list of every screen and sheet, to open them directly.
 class ScreenIndexScreen extends StatelessWidget {
   const new({super.key});
