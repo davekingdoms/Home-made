@@ -7,6 +7,7 @@ import 'package:homemade/design/highlight_card.dart';
 import 'package:homemade/design/hub_feature_card.dart';
 import 'package:homemade/design/hub_header.dart';
 import 'package:homemade/design/hub_house.dart';
+import 'package:homemade/design/hub_notice.dart';
 import 'package:homemade/design/hub_section_card.dart';
 import 'package:homemade/design/hub_sections.dart';
 import 'package:homemade/design/location_scene.dart';
@@ -18,7 +19,9 @@ import 'package:homemade/design/qr_code_box.dart';
 import 'package:homemade/design/quick_tiles.dart';
 import 'package:homemade/design/section_rail.dart';
 import 'package:homemade/design/transaction_row.dart';
+import 'package:homemade/features/hub/bank_problems.dart';
 import 'package:homemade/features/hub/finance_section.dart';
+import 'package:homemade/features/hub/hub_notices.dart';
 import 'package:homemade/theme/app_button_styles.dart';
 import 'package:homemade/theme/app_colors.dart';
 import 'package:homemade/theme/app_text_theme.dart';
@@ -32,7 +35,13 @@ import 'package:material_ui/material_ui.dart';
 /// A component of section 8 of `docs/spec/stile.md`, shown with invented
 /// data in the component catalog and in the golden tests.
 class CatalogEntry {
-  const new(this.id, this.title, this.builder, {this.hasText = true});
+  const new(
+    this.id,
+    this.title,
+    this.builder, {
+    this.hasText = true,
+    this.hasGolden = true,
+  });
 
   /// Name of the golden files, in English.
   final String id;
@@ -44,6 +53,10 @@ class CatalogEntry {
 
   /// Whether it also gets a golden image with the text at 200%.
   final bool hasText;
+
+  /// Whether it has golden images of its own; without, it is in the ones of
+  /// its screen.
+  final bool hasGolden;
 }
 
 /// Every component of the table in section 8.
@@ -69,6 +82,13 @@ const componentCatalog = <CatalogEntry>[
   CatalogEntry('quick_tiles', "Tessere dell'hub", _quickTiles),
   CatalogEntry('hub_sections', "Sezioni dell'hub", _hubSections),
   CatalogEntry('hub_header', "Intestazione dell'hub", _hubHeader),
+  CatalogEntry('hub_notice', "Avviso dell'hub", _hubNotice),
+  CatalogEntry(
+    'hub_notices',
+    'Zona degli avvisi',
+    _hubNotices,
+    hasGolden: false,
+  ),
   CatalogEntry('number_tile', 'Tessera numerica', _numberTile),
   CatalogEntry('transaction_row', 'Riga movimento', _transactionRow),
   CatalogEntry('balance_bar', 'Barra dei Saldi', _balanceBar),
@@ -745,6 +765,95 @@ Widget _hubHeader(BuildContext context) => AppTextScale.clamp(
       ),
   ]),
 );
+
+/// The notices of the hub for [problems] of invented banks, on a device with
+/// or without a screen lock.
+List<HubNoticeData> exampleHubNotices(
+  List<BankProblem> problems, {
+  bool secure = true,
+}) => hubNotices(
+  bankProblems: problems,
+  deviceSecure: secure,
+  openAccounts: _noop,
+  openSecuritySettings: _noop,
+);
+
+const _syncFailed = BankProblem(
+  kind: BankProblemKind.syncFailed,
+  bankName: 'Banca Esempio',
+);
+const _otherSyncFailed = BankProblem(
+  kind: BankProblemKind.syncFailed,
+  bankName: 'Banca Prova',
+);
+const _consentExpired = BankProblem(
+  kind: BankProblemKind.consentExpired,
+  bankName: 'Banca Esempio',
+);
+
+BankProblem _consentExpiring(int daysLeft) => BankProblem(
+  kind: BankProblemKind.consentExpiring,
+  bankName: 'Banca Prova',
+  daysLeft: daysLeft,
+);
+
+/// Each notice, with one bank and with two, then as in the sheet.
+Widget _hubNotice(BuildContext context) => _Variants([
+  AppTextScale.clamp(
+    maxScaleFactor: AppTextScale.hubMax,
+    child: Column(
+      spacing: AppSpacing.sm,
+      children: [
+        for (final problems in [
+          [_syncFailed],
+          [_syncFailed, _otherSyncFailed],
+          [_consentExpired],
+          [_consentExpiring(0)],
+          [_consentExpiring(1)],
+          [_consentExpiring(5)],
+        ])
+          HubNotice(exampleHubNotices(problems).single),
+        HubNotice(exampleHubNotices(const [], secure: false).single),
+      ],
+    ),
+  ),
+  for (final notice in exampleHubNotices([
+    _syncFailed,
+    _consentExpired,
+    _consentExpiring(5),
+  ], secure: false))
+    HubNotice(notice, expanded: true),
+]);
+
+/// The zone of a phone with one notice, two and four, then the one of an
+/// expanded window with three and four.
+Widget _hubNotices(BuildContext context) {
+  final all = exampleHubNotices([
+    _syncFailed,
+    _consentExpired,
+    _consentExpiring(5),
+  ], secure: false);
+  return AppTextScale.clamp(
+    maxScaleFactor: AppTextScale.hubMax,
+    child: Column(
+      spacing: AppSpacing.sectionGap,
+      children: [
+        for (final (count, maxVisible) in const [
+          (1, 1),
+          (2, 1),
+          (4, 1),
+          (3, 3),
+          (4, 3),
+        ])
+          HubNotices(
+            notices: all.take(count).toList(),
+            maxVisible: maxVisible,
+            onShowAll: _noop,
+          ),
+      ],
+    ),
+  );
+}
 
 // Side by side the tiles are as tall as the taller one, also when an amount
 // shrinks to fit.

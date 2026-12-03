@@ -3,13 +3,16 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:homemade/core/storage/local_store.dart';
+import 'package:homemade/core/system/system_settings.dart';
 import 'package:homemade/features/auth/device_lock.dart';
 import 'package:homemade/features/device/device_repository.dart';
 import 'package:homemade/features/household/household_repository.dart';
+import 'package:homemade/features/hub/bank_problems.dart';
 import 'package:homemade/features/hub/hub_repository.dart';
 import 'package:homemade/features/location/city_list.dart';
 import 'package:homemade/features/location/location_access.dart';
 import 'package:homemade/features/location/location_choice.dart';
+import 'package:homemade/features/settings/preferences_repository.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -380,6 +383,7 @@ HubData hubData({
   bool cashSet = true,
   int accountsTotalCents = 564215,
   int netBalanceCents = -4730,
+  List<BankProblem> bankProblems = const [],
 }) => HubData(
   today: today ?? hubToday,
   householdName: 'Casa Esempio',
@@ -394,6 +398,22 @@ HubData hubData({
   cashSet: cashSet,
   accountsTotalCents: activeMembers < 2 ? accountsTotalCents : null,
   netBalanceCents: activeMembers < 2 ? null : netBalanceCents,
+  bankProblems: bankProblems,
+);
+
+/// Invented problems with invented banks.
+const syncFailed = BankProblem(
+  kind: BankProblemKind.syncFailed,
+  bankName: 'Banca Esempio',
+);
+const consentExpired = BankProblem(
+  kind: BankProblemKind.consentExpired,
+  bankName: 'Banca Esempio',
+);
+const consentExpiring = BankProblem(
+  kind: BankProblemKind.consentExpiring,
+  bankName: 'Banca Prova',
+  daysLeft: 5,
 );
 
 /// [HubRepository] in memory.
@@ -409,12 +429,12 @@ class FakeHubRepository implements HubRepository {
   /// When set, [readHub] waits for it.
   Completer<void>? gate;
 
-  /// The days asked, in order.
+  /// The times asked, in order.
   final reads = <DateTime>[];
 
   @override
-  Future<HubData> readHub(DateTime today) async {
-    reads.add(today);
+  Future<HubData> readHub(DateTime now) async {
+    reads.add(now);
     await gate?.future;
     final error = this.error;
     if (error != null) throw error;
@@ -471,12 +491,19 @@ class FakeDeviceRepository implements DeviceRepository {
   }
 }
 
-/// [DeviceLock] in memory. A request stays open until [answer].
+/// [DeviceLock] in memory. A request stays open until [answer], unless
+/// [unlocks] says that it ends at once.
 class FakeDeviceLock implements DeviceLock {
-  new({this.secure = false});
+  new({this.secure = false, this.unlocks = false, this.checkFails = false});
 
   /// Whether the device has a secure screen lock.
   bool secure;
+
+  /// Whether each request ends at once, unlocked.
+  final bool unlocks;
+
+  /// Whether the check fails, which counts as no screen lock.
+  bool checkFails;
 
   /// When set, [isSecure] waits for it.
   Completer<void>? checkGate;
@@ -494,12 +521,13 @@ class FakeDeviceLock implements DeviceLock {
   Future<bool> isSecure() async {
     checks++;
     await checkGate?.future;
-    return secure;
+    return secure && !checkFails;
   }
 
   @override
   Future<UnlockResult> unlock() {
     requests++;
+    if (unlocks) return Future.value(UnlockResult.unlocked);
     final open = Completer<UnlockResult>();
     _open = open;
     return open.future;
@@ -511,6 +539,70 @@ class FakeDeviceLock implements DeviceLock {
     if (open == null) throw StateError('no request is open');
     _open = null;
     open.complete(result);
+  }
+}
+
+/// [SystemSettings] that counts what it opened.
+class FakeSystemSettings implements SystemSettings {
+  int opened = 0;
+
+  @override
+  Future<void> openSecuritySettings() async => opened++;
+}
+
+/// [PreferencesRepository] in memory: one account and one device.
+class FakePreferencesRepository implements PreferencesRepository {
+  new({this.account = const {}, this.device = const {}});
+
+  Map<String, Object?> account;
+  Map<String, Object?> device;
+  int version = 1;
+
+  /// When set, every call throws it.
+  Exception? error;
+
+  /// When set, [readAccount] waits for it.
+  Completer<void>? readGate;
+
+  /// Writes that find another version, before one that does not.
+  int conflicts = 0;
+
+  int reads = 0;
+
+  /// What [writeAccount] wrote, in order.
+  final writes = <Map<String, Object?>>[];
+
+  @override
+  Future<AccountPreferences?> readAccount(String userId) async {
+    reads++;
+    final read = (values: account, version: version);
+    await readGate?.future;
+    if (error case final error?) throw error;
+    return read;
+  }
+
+  @override
+  Future<Map<String, Object?>> readDevice(String deviceId) async {
+    if (error case final error?) throw error;
+    return device;
+  }
+
+  @override
+  Future<bool> writeAccount(
+    String userId,
+    Map<String, Object?> values, {
+    required int version,
+  }) async {
+    if (error case final error?) throw error;
+    if (conflicts > 0) {
+      conflicts--;
+      this.version++;
+    }
+    if (version != this.version) return false;
+    this.version++;
+    account = values;
+    writes.add(values);
+    return true;
   }
 }
 

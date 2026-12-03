@@ -7,6 +7,7 @@ import 'package:homemade/core/links/link_opener.dart';
 import 'package:homemade/core/links/text_sharer.dart';
 import 'package:homemade/core/router/app_router.dart';
 import 'package:homemade/core/storage/local_store.dart';
+import 'package:homemade/core/system/system_settings.dart';
 import 'package:homemade/design/hub_feature_card.dart';
 import 'package:homemade/design/hub_header.dart';
 import 'package:homemade/features/auth/auth_repository.dart';
@@ -18,6 +19,7 @@ import 'package:homemade/features/household/invite_link.dart';
 import 'package:homemade/features/hub/hub_repository.dart';
 import 'package:homemade/features/location/city_list.dart';
 import 'package:homemade/features/location/location_access.dart';
+import 'package:homemade/features/settings/preferences_repository.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:material_ui/material_ui.dart';
@@ -59,8 +61,9 @@ void usePhoneWindow() {
 /// [accounts] to an account that has done every step. [openedLinks]
 /// collects the pages the app opens in the browser. [config] defaults to
 /// [testConfig], whose `APP_ENV` is not `dev`. [window] sets the size of the
-/// window, in dp. [lock] defaults to a device without a screen lock, which
-/// never shows the unlock (A1); [clock] to a clock that stays still.
+/// window, in dp. [lock] defaults to a device with a screen lock that
+/// unlocks at once, so the hub has no notice of it; [clock] to a clock that
+/// stays still.
 /// [households] defaults to a household repository that always succeeds;
 /// [hub] defaults to the numbers of [hubData]. [now], when given, is the
 /// time of the device for the dates of the hub and of A8–A10; [wallClock]
@@ -89,6 +92,8 @@ Future<GoRouter> pumpApp(
   String? flavor,
   LocationAccess? locationAccess,
   CitySource? cities,
+  PreferencesRepository? preferences,
+  SystemSettings? systemSettings,
 }) async {
   if (window != null) setWindow(tester, window);
   final container = ProviderContainer(
@@ -110,7 +115,9 @@ Future<GoRouter> pumpApp(
       else if (now != null)
         wallClockProvider.overrideWithValue(() => now),
       localStoreProvider.overrideWithValue(store ?? MemoryLocalStore()),
-      deviceLockProvider.overrideWithValue(lock ?? FakeDeviceLock()),
+      deviceLockProvider.overrideWithValue(
+        lock ?? FakeDeviceLock(secure: true, unlocks: true),
+      ),
       monotonicClockProvider.overrideWithValue((clock ?? FakeClock()).call),
       linkOpenerProvider.overrideWithValue(
         (uri) async => openedLinks?.add(uri),
@@ -120,6 +127,12 @@ Future<GoRouter> pumpApp(
       ),
       locationAccessProvider.overrideWithValue(
         locationAccess ?? FakeLocationAccess(),
+      ),
+      preferencesRepositoryProvider.overrideWithValue(
+        preferences ?? FakePreferencesRepository(),
+      ),
+      systemSettingsProvider.overrideWithValue(
+        systemSettings ?? FakeSystemSettings(),
       ),
       citySourceProvider.overrideWithValue(cities ?? FakeCitySource()),
       inviteLinksProvider.overrideWithValue(
