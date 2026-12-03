@@ -1,3 +1,5 @@
+import 'package:homemade/features/settings/preferences.dart';
+import 'package:homemade/features/settings/preferences_store.dart';
 import 'package:homemade/theme/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -46,17 +48,47 @@ extension ThemeModeLabel on ThemeMode {
 /// The appearance of the whole app: Teal and Automatico until the user
 /// chooses otherwise.
 ///
-/// In memory only: the choice is saved with the Settings.
+/// A choice is saved with the preferences of the account; a preview stays
+/// in memory, for the component catalog.
 @Riverpod(keepAlive: true)
 class AppearanceController extends _$AppearanceController {
   @override
-  Appearance build() => const Appearance();
+  Appearance build() {
+    final store = ref.watch(preferencesStoreProvider);
+    var saved = _of(store.value);
+    void follow() {
+      final next = _of(store.value);
+      if (next == saved) return;
+      state = saved = next;
+    }
+
+    store.addListener(follow);
+    ref.onDispose(() => store.removeListener(follow));
+    return saved;
+  }
+
+  static Appearance _of(Preferences preferences) => Appearance(
+    palette: preferences.palette,
+    themeMode: preferences.themeMode,
+  );
 
   void choosePalette(AppPalette palette) {
-    state = state.copyWith(palette: palette);
+    ref.read(preferencesStoreProvider).choosePalette(palette);
+    previewPalette(palette);
   }
 
   void chooseThemeMode(ThemeMode themeMode) {
+    ref.read(preferencesStoreProvider).chooseThemeMode(themeMode);
+    previewThemeMode(themeMode);
+  }
+
+  /// Shows [palette] without saving it.
+  void previewPalette(AppPalette palette) {
+    state = state.copyWith(palette: palette);
+  }
+
+  /// Shows [themeMode] without saving it.
+  void previewThemeMode(ThemeMode themeMode) {
     state = state.copyWith(themeMode: themeMode);
   }
 }
