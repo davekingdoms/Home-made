@@ -44,8 +44,8 @@ All'avvio e a ogni cambio di stato il router controlla, in quest'ordine:
   - In alto, centrati, con 16 dp tra l'uno e l'altro: il logo provvisorio (biscotto di 88 dp in `primary` con la casa in `onPrimary`), "Home-made" (headlineMedium) e "Sblocca per continuare" (bodyMedium in `onSurfaceVariant`). Sopra il logo uno spazio pari a 200/844 dell'altezza dello schermo (circa un quarto: 200 dp su un telefono alto 844), mai meno di 48 dp sotto la barra di stato.
   - In basso, centrati, con 8 dp tra l'uno e l'altro: "Sblocca", tasto pieno largo quanto la colonna, alto 56 dp, con l'icona dell'impronta; "Esci dall'account", tasto contornato largo quanto il suo contenuto, alto 44 dp, con testo e icona di uscita in `error`.
   - Con il testo fino al 200% niente si taglia: la colonna scorre se serve e i tasti restano in fondo finché ci stanno.
-- **Blocco schermo del dispositivo:** si controlla con `isDeviceSupported()` di `local_auth` (su Android: blocco sicuro, oppure biometria registrata, che richiede un blocco sicuro), ogni volta che serve, mai salvato; se il controllo fallisce vale come un dispositivo senza blocco schermo. Lo stesso controllo serve all'avviso dell'hub.
-- **Dispositivo senza blocco schermo:** A1 non compare, l'app funziona e l'hub mostra un avviso fisso "Proteggi Home-made: attiva il blocco schermo", con il tasto che apre le impostazioni di sicurezza del sistema.
+- **Blocco schermo del dispositivo:** si controlla con `isDeviceSupported()` di `local_auth` (su Android: blocco sicuro, oppure biometria registrata, che richiede un blocco sicuro), ogni volta che serve, mai salvato; se il controllo fallisce vale come un dispositivo senza blocco schermo. Lo stesso controllo serve all'avviso dell'hub ([`hub.md`](hub.md), Avvisi).
+- **Dispositivo senza blocco schermo:** A1 non compare, l'app funziona e l'hub mostra l'avviso fisso "Proteggi Home-made", con il tasto "Attiva" che apre le impostazioni di sicurezza del sistema ([`hub.md`](hub.md), Avvisi).
 
 ## 3. A2 — Accesso
 

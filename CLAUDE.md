@@ -67,6 +67,7 @@ Ogni commit segue [Conventional Commits](https://www.conventionalcommits.org/) e
 | `app/lib/core/remote/` | Errori delle richieste a Supabase: connessione o risposta d'errore, codice per i log |
 | `app/lib/core/router/` | Router (go_router), redirect dello stato dell'avvio e catalogo delle schermate e dei fogli |
 | `app/lib/core/storage/` | `LocalStore`: piccoli valori del dispositivo (`shared_preferences`), mai dati delle finanze |
+| `app/lib/core/system/` | Impostazioni di Android (canale dell'app in `MainActivity.kt`), sostituibili nei test |
 | `app/lib/theme/` | Sistema grafico da `docs/spec/stile.md`: token delle sei combinazioni (`tokens.dart`), `AppColors`, `CasaColors` (colori della casa, calcolati in OKLab), scala tipografica in Google Sans Flex, spaziature, raggi, dimensioni e limiti delle classi di larghezza (`dimens.dart`), classe di larghezza della finestra (`window_class.dart`), durate e transizioni, temi dei componenti Material, varianti dei bottoni (`AppButtonStyles`), palette e tema scelti (`appearance.dart`) |
 | `app/lib/design/` | Componenti fatti a mano, condivisi tra le schermate: biscotto, banda diagonale, card in evidenza, avviso, card di sezione dell'hub, tessere, riga movimento, barra dei Saldi, tastierino, barra laterale delle sezioni, "fade through" tra le schede; più il segnaposto, il logo provvisorio, la colonna centrata (`ContentColumn`) e il layout del telefono centrato. Ricevono valori già pronti: niente logica di business |
 | `app/assets/fonts/` | Google Sans Flex (file variabile ufficiale) con la sua licenza `OFL.txt` |
@@ -77,7 +78,7 @@ Ogni commit segue [Conventional Commits](https://www.conventionalcommits.org/) e
 | `app/lib/features/location/` | Posizione (A11) |
 | `app/lib/features/hub/` | Hub (B1) |
 | `app/lib/features/finance/` | Sezione Finanze: `summary`, `transactions`, `manual_entry`, `analytics`, `accounts` |
-| `app/lib/features/settings/` | Impostazioni (I1–I10) |
+| `app/lib/features/settings/` | Impostazioni (I1–I10): Aspetto (I3), Hub (I10), preferenze dell'account (`PreferencesStore`) |
 | `app/lib/features/dev/` | Indice delle schermate e catalogo dei componenti (`/dev/components`), temporanei |
 | `app/test/` | Test dell'app; in `test/golden/` i golden test dei componenti (tag `golden`), con le immagini in `test/golden/goldens/` |
 | `supabase/` | Configurazione locale di Supabase; migrazioni, test pgTAP ed Edge Functions in arrivo |

@@ -5,7 +5,7 @@ Unica fonte di stile e token dell'app. Da qui si scrive il tema Flutter; i compo
 Il mockup di riferimento sta fuori dal repository e usa ancora un carattere segnaposto e alcuni colori precedenti: dove differisce, vale questa specifica.
 
 ## 1. Principi
-- Material 3 con forme **Material 3 Expressive**, look Pixel. **Palette fisse** (niente colori dinamici), scelte da ogni utente: Teal (base), Dollari, Soldi mauriziani; tema Automatico, Chiaro o Scuro.
+- Material 3 con forme **Material 3 Expressive**, look Pixel. **Palette fisse** (niente colori dinamici), scelte da ogni utente: Teal (base), Dollari, Soldi mauriziani; tema Automatico, Chiaro o Scuro. La scelta (I3) vale subito in tutta l'app e si salva nelle preferenze dell'account: `appearance.palette` (`teal`, predefinita, `dollari`, `mauriziani`) e `appearance.theme` (`system`, predefinito, `light`, `dark`), [`schema.md`](schema.md), sezione 3. Una copia sul dispositivo la applica all'avvio a freddo.
 - Ogni colore è un **ruolo**: le schermate non usano mai codici esadecimali, solo ruoli del `ColorScheme` o dell'estensione `AppColors`.
 - **Accessibilità WCAG AA** in tutte e sei le combinazioni, verificata da un test automatico (sezione 11).
 
@@ -138,10 +138,11 @@ Stati per tutti: normale, premuto (livello di stato 10%), focus (10% più anello
 | Segmented button | `SegmentedButton` | 2–3 segmenti | Pillola, selezione `secondaryContainer` |
 | Chip filtro | `FilterChip` / `ActionChip` | con freccia | Periodo, conti, filtri |
 | Interruttore | `Switch` | — | Acceso `primary` |
-| Radio | `Radio` | riga palette con tre pallini | — |
+| Radio | `Radio` | riga palette con tre pallini, con o senza descrizione | — |
 | Campo di testo | `TextField` | normale, errore | Raggio 12 |
 | Foglio dal basso | `showModalBottomSheet` | — | Raggio 28 in alto |
 | Avviso | personalizzato (`Card` + `ListTile`) | errore, avviso, info | Icona colorata, titolo, sottotitolo, azione a pillola; sfondo `surfaceContainerHigh` |
+| Avviso dell'hub | personalizzato | errore, avviso; una riga per testo, a capo nel foglio; con o senza azione | Alto almeno 64, padding 10 (16 a sinistra), raggio 28, `surfaceContainerHigh`; icona 22 per tipo, `titleSmall` e `bodySmall` con 1 tra loro, 12 tra gli elementi; azione a pillola alta 44 `primary`/`onPrimary`. Accanto, il tasto "+N": tondo 48, `surfaceContainerHigh`, testo `onSurface` 15 peso 600 ([`hub.md`](hub.md), sezione 7) |
 | Card | `Card` | normale (`surfaceContainerLow`), in evidenza (`primaryContainer` + banda) | Raggio 28 (32 nell'hub) |
 | Card sezione dell'hub | personalizzata | attiva, "in arrivo"; nella griglia con 3 o 4 sezioni | Icona tonda, nome, stato, 2 dati rapidi; nella griglia riempie la cella e i testi si adattano ([`hub.md`](hub.md), sezione 3) |
 | Card Finanze dell'hub | personalizzata | normale, "Per iniziare", prima della data di inizio, caricamento | Card in evidenza con una banda a 45° e il grafico a barre degli ultimi 6 mesi ([`hub.md`](hub.md), sezione 3.1) |
@@ -213,7 +214,7 @@ La casa è **solo notturna**, anche nel tema chiaro, con lo studio acceso e arre
 - `CasaColors extends ThemeExtension`: i ruoli della casa per palette e ora, calcolati con la regola della sezione 9.2.
 - `textTheme` dalla sezione 3 con `fontFamily: 'GoogleSansFlex'`; temi dei componenti (`navigationBarTheme`, `navigationRailTheme`, `cardTheme`, `filledButtonTheme`, `segmentedButtonTheme`, `chipTheme`, `floatingActionButtonTheme`, `bottomSheetTheme`, `inputDecorationTheme`) con raggi e colori delle sezioni 4 e 8.
 - `pageTransitionsTheme`: indietro predittivo su Android; transizioni della sezione 6.
-- Palette e tema scelti dall'utente stanno in cima all'app (salvati nel profilo) e si applicano subito a tutte le schermate.
+- Palette e tema scelti dall'utente stanno in cima all'app (salvati nelle preferenze dell'account, sezione 1) e si applicano subito a tutte le schermate.
 
 ## 11. Verifica dei contrasti
 Lo script `tools/contrasti/contrasti.py` legge la tabella della sezione 2.1 e calcola il contrasto WCAG su 26 coppie per combinazione: 156 controlli, tutti superati con i valori attuali. Va eseguito in CI a ogni modifica dei token, insieme ai golden test:
