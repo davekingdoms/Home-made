@@ -894,7 +894,7 @@ Widget _hubHouse(BuildContext context) => _Variants([
   // As text without a badge.
   const SizedBox(
     width: 358,
-    height: 406,
+    height: 300,
     child: HubHouse(labels: HubHouseLabels.text, onOpenFinance: _noop),
   ),
 ]);
