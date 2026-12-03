@@ -1,15 +1,94 @@
 # Hub
 
-Specifica dell'hub (B1). **Per ora descrive solo la casa**; il resto della schermata arriva con le prossime iterazioni. Disegno e colori della casa in [`stile.md`](stile.md), sezione 9; rotte in [`navigazione.md`](navigazione.md). Esempi inventati.
+Specifica dell'hub (B1), la schermata d'ingresso. Restano fuori gli **avvisi** (zona, foglio B2 e impostazioni I10), in arrivo. Colori, misure di base e disegno della casa in [`stile.md`](stile.md); rotte e classi di larghezza in [`navigazione.md`](navigazione.md); funzioni di lettura in [`schema.md`](schema.md), sezione 10. Esempi inventati.
 
-## 1. Casa
+## 1. Principi
+- L'hub mostra **solo le sezioni disponibili**, nell'ordine fisso Finanze, Dispensa, Documenti, Animali: oggi solo Finanze. I layout per 1, 2, 3 e 4 sezioni sono pronti e provati con sezioni di prova, che stanno solo nei test e nel catalogo dei componenti.
+- Dall'alto: **intestazione**, **casa**, **sezioni**. Nessuna barra di navigazione.
+- **Senza scorrimento** (unica eccezione nella sezione 5), con il testo di sistema limitato al 130%. Nessuna animazione e nessun "trascina per aggiornare".
+- **Righe singole** (data, nome della casa, importi, etichette) che non ci stanno: prima si stringe la larghezza delle lettere (95, 90, 85%), poi la dimensione scende quanto serve, mai sotto i 10 dp, poi si tronca con i puntini. L'altezza della riga non cambia.
 
-### 1.1 Principi
+## 2. Intestazione
+- Margini 8 in alto, 6 a sinistra, 4 a destra dentro il margine dello schermo; a sinistra una colonna con 4 dp tra le righe, a destra l'avatar. Altezza fissa per il testo dato: 72 dp al 100%, 108 con il chip.
+- **Data** in `headlineMedium`: "Sab 21 nov" (giorno della settimana abbreviato con l'iniziale maiuscola, giorno, mese di tre lettere minuscolo). È la data locale del telefono; cambia al ritorno in primo piano e alla mezzanotte locale, con un solo timer.
+- **Nome della casa** in `titleMedium` e `onSurfaceVariant`, una riga: "Casa Esempio". **Nessun saluto.** Finché non è noto la riga resta vuota.
+- **Chip di stato**, solo quando serve (sezione 6): alto 28, raggio 14, `surfaceContainerHigh`, icona `cloud_off` da 16 e testo 12 peso 500 in `onSurfaceVariant`.
+- **Avatar** da 48: la foto del profilo nel biscotto; senza foto, o se non si carica, l'iniziale del nome. Finché il profilo non è letto, l'iniziale del nome salvato con lo stato dell'avvio. È un tasto, "Impostazioni e profilo", che apre I1.
+
+## 3. Sezioni
+Griglia a 3 colonne con 12 dp tra le celle.
+
+| Sezioni | Layout |
+|---|---|
+| 1 | card grande (2 colonne × 2 righe) e a destra due tessere, biscotto sopra e pillola sotto |
+| 2 | due volte lo stesso layout, uno sotto l'altro, più basso e senza grafico |
+| 3 | card sezione su 2 colonne; la terza centrata, larga una colonna |
+| 4 | card sezione 2 × 2 |
+
+Con 3 o 4 sezioni ogni card ha icona, nome e due dati rapidi.
+
+### 3.1 Card grande di Finanze
+- Card in evidenza, raggio 32, padding 16/18 (20/22 nella classe estesa). Banda: pillola in `AppColors.banda` ruotata di 45°, 90 × 320 a (90, −60) dall'angolo in alto a sinistra (nella estesa 110 × 420 a (150, −80)).
+- **"Finanze"** in `titleLarge` e icona `arrow_outward` da 22. Senza banche collegate, sotto il nome, la pillola **"Per iniziare"**. Banca collegata = almeno un proprio conto `bank`, `card` o `paypal` non archiviato.
+- **"Le tue spese di dicembre"** (mese della data dei dati) e l'importo: spese condivise più personali del mese, da `my_spending_by_month`. Importo in `headlineMedium` (`headlineLarge` nella estesa).
+- **Grafico:** sei barre, dal mese più vecchio, alte al massimo 44 (64 nella estesa) con 8 dp tra loro (10), raggio 8, in `AppColors.banda`; l'ultima in `tertiary`. Altezza = valore / massimo, almeno 6 dp; un mese negativo vale 0. Nascosto se i sei mesi valgono tutti 0, prima della data di inizio e se restano meno di 20 dp.
+- Tocco → C1. Lettore di schermo, un solo nodo: "Finanze, Le tue spese di dicembre: 1.553,30 €" (con "Per iniziare" dopo "Finanze", quando c'è).
+
+### 3.2 Tessere
+- **Biscotto:** il più grande che sta nella cella, in `tertiary`; numero da `unclassified_count()`, "99+" da 100, e "da classificare". Sotto 80 dp di lato solo il numero. Tocco → D1. Lettore: "8 transazioni da classificare" (il numero vero, anche oltre 99; "1 transazione").
+- **Pillola:** riempie la cella, `surfaceContainerHigh`, tre righe centrate: etichetta, valore, testo. Lettore: "Il tuo saldo: −47,30 €, Devi".
+
+| Membri attivi | Etichetta | Valore | Testo | Tocco |
+|---|---|---|---|---|
+| 1 | "I tuoi conti" | `my_accounts_total()`; senza banche, solo se il saldo iniziale dei contanti è indicato, altrimenti "—" | "saldo" | H1 |
+| 2 o più | "Il tuo saldo" | proprio saldo netto, con il segno | "Devi" (`debito`), "Ti devono" (`credito`), "In pari" (0,00 €, `onSurface`) | C2 |
+
+Il numero dei pagamenti con tre o più membri arriva con i Saldi.
+
+## 4. Finestre
+
+| Classe | Layout |
+|---|---|
+| Compatta (< 600) | una colonna: margini 16 (24 in basso), 16 dp tra intestazione, casa e sezioni |
+| Media (600–839) | la stessa colonna, larga al massimo 720 e centrata; etichetta della casa normale |
+| Estesa (≥ 840) | margini 24, 24 dp tra le due parti: a sinistra la casa a tutta altezza, larga il 55%, con l'etichetta grande; a destra intestazione, spazio e sezioni. Se la casa non entra, la sola colonna di destra, centrata e larga al massimo 720 |
+
+Nessuna barra laterale. Al cambio di classe i dati restano, senza una nuova lettura.
+
+## 5. Altezze
+- **Righe delle sezioni:** `h = clamp(base × H / ref, base, 1,2 × base)`, con `H` l'altezza della finestra meno le aree di sistema. Non dipendono dalla casa.
+
+| | `ref` | 1 sezione (tessera) | 2 sezioni (tessera) | 3 o 4 (card) |
+|---|---|---|---|---|
+| Compatta e media | 844 | 111 | 72 | 156 |
+| Estesa | 800 | 150 | 97 | 211 |
+
+- **Casa:** prende lo spazio che resta. **Sotto 180 dp** esce dal layout: lo spazio resta vuoto sopra le sezioni, che stanno in basso alla loro altezza. Nessuna dissolvenza.
+- **Senza posto nemmeno così** (finestra bassa, testo grande) le righe scendono insieme fino a `0,75 × base`; sotto, la colonna scorre. Dentro una riga bassa si riduce prima il grafico, poi il contenuto intero.
+
+## 6. Dati e stati
+- **Lettura** all'apertura dell'hub e al ritorno in primo piano, mai a intervalli; al massimo 8 secondi di attesa. L'ultima lettura riuscita resta **solo in memoria**, con l'ora, e si dimentica con la sessione: nessun dato delle finanze si salva sul dispositivo.
+
+| Stato | Cosa si vede |
+|---|---|
+| Caricamento | intestazione e casa subito; nella card e nelle tessere forme piene `surfaceContainerHighest` al posto dei testi, ferme. Card e biscotto si toccano, la pillola no |
+| Lettura riuscita | i valori, nessun chip |
+| Nessuna rete, con una lettura in memoria | i valori di quella lettura e "Offline · dati delle 9:40" |
+| Errore del server, con una lettura in memoria | i valori di quella lettura e "Non aggiornato" |
+| Nessuna lettura in memoria | "—" e "Non aggiornato"; la pillola è "Il tuo saldo", senza testo, e apre C2; nessun grafico |
+| Prima della data di inizio della casa | card "La casa parte il" e la data ("1° gennaio", con l'anno se è un altro); biscotto "—"; pillola "—" e "dal 1° gennaio"; nessun badge sulla casa. Lettore: "Finanze, la casa parte il 1° gennaio" e "Da classificare: nessun dato prima della data di inizio" |
+| Nessuna banca collegata, primo avvio | "Per iniziare"; gli altri valori come sono, anche zero |
+
+- Il valore "—" si legge "nessun dato".
+
+## 7. Casa
+
+### 7.1 Principi
 - L'hub mostra **solo le sezioni disponibili**: oggi Finanze.
 - La casa è **notturna e ferma**: notte anche nel tema chiaro, nei colori della palette dell'utente; nessuna animazione oltre lo stato premuto, quindi con "riduci animazioni" non cambia nulla.
 - La casa occupa tutta la card che riceve (raggio 32). **Sotto 180 dp di altezza** non si disegna nulla e il lettore di schermo non la trova.
 
-### 1.2 Stanze e luce
+### 7.2 Stanze e luce
 
 | Stanza | Posizione | Sezione | Nella fase 1 |
 |---|---|---|---|
@@ -20,20 +99,20 @@ Specifica dell'hub (B1). **Per ora descrive solo la casa**; il resto della scher
 
 - La luce dice che la sezione **esiste**, non che c'è qualcosa da fare: i movimenti da classificare si vedono nel badge, non nella luce. La cuccia in giardino non ha stato.
 
-### 1.3 Etichetta
+### 7.3 Etichetta
 - Solo sullo studio, **fuori dalla stanza**, a sinistra della casa, centrata sull'altezza della stanza.
 - Due forme, a scelta dell'utente (la scelta arriva con le impostazioni dell'hub; predefinita: icone):
   - **Icone:** segnaposto tondo da 36 dp (icona 18), 40 dp (icona 20) nella classe di larghezza estesa; fondo `tertiary`, icona `onTertiary`, bordo 2 dp nel colore del cielo notturno. Badge in alto a destra.
   - **Testo:** pillola "Finanze" alta 20 dp, `onTertiary` su `tertiary`, con il badge dopo il testo.
 - **Badge:** il numero di movimenti da classificare, piani compresi. Nascosto con 0; da 100 in su "99+". Colori del badge del contatore (`stile.md`, sezione 2.1).
-- **Testo di sistema** limitato al 130%: pillola e badge crescono col testo, il segnaposto tondo no.
+- **Testo di sistema** limitato al 130%: pillola e badge crescono col testo, il segnaposto tondo no. La pillola ha 8 dp a sinistra; a destra 3 dp con il badge, 8 senza.
 - L'etichetta non sta **mai a meno di 8 dp dal bordo sinistro** della card: se non c'è spazio si sposta a destra, sopra il muro.
 
-### 1.4 Tocco
+### 7.4 Tocco
 - Lo studio e la sua etichetta aprono Finanze: stato premuto, anello del fuoco, area di almeno 48 × 48 ciascuno. Se lo studio disegnato è più piccolo, la sua area si allarga attorno al centro.
 - Le altre stanze, la cuccia, il giardino e il cielo non reagiscono.
 
-### 1.5 Lettore di schermo
+### 7.5 Lettore di schermo
 - La casa è un'immagine: "Casa: lo studio acceso è Finanze, le altre stanze sono vuote".
 - Un solo tasto per lo studio: "Finanze, 8 da classificare"; "Finanze" quando non c'è niente da classificare. Il numero è quello vero, anche oltre 99.
 - Le etichette disegnate sono nascoste al lettore.
