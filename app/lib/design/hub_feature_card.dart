@@ -5,6 +5,7 @@ import 'package:homemade/design/highlight_card.dart';
 import 'package:homemade/theme/app_colors.dart';
 import 'package:homemade/theme/app_text_theme.dart';
 import 'package:homemade/theme/dimens.dart';
+import 'package:homemade/theme/text_scale.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -85,7 +86,10 @@ class HubFeatureCard extends StatelessWidget {
       child: feature == null
           ? _Loading(large: large, showChart: showChart)
           // Inside the card the text styles are the white ones.
-          : Builder(builder: (context) => _build(context, feature)),
+          : AppTextScale.clamp(
+              maxScaleFactor: AppTextScale.hubMax,
+              child: Builder(builder: (context) => _build(context, feature)),
+            ),
     );
   }
 

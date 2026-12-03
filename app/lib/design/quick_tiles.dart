@@ -4,6 +4,7 @@ import 'package:homemade/design/hub_feature_card.dart';
 import 'package:homemade/design/pressable.dart';
 import 'package:homemade/theme/app_text_theme.dart';
 import 'package:homemade/theme/dimens.dart';
+import 'package:homemade/theme/text_scale.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Quick tile with a number on a cookie and what it counts (section 8 of
@@ -40,6 +41,26 @@ class CookieTile extends StatelessWidget {
 
   static const double _padding = 14;
 
+  /// Room left on each side of a label on two lines, as part of the cookie.
+  static const double _secondLineInset = 0.08;
+
+  /// [label] on one line if it fits, otherwise with its last word on a line
+  /// of its own: a word is never broken.
+  List<String> _lines(BuildContext context, TextStyle style, double width) {
+    final split = label.lastIndexOf(' ');
+    if (split < 0) return [label];
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final fits = painter.width <= width;
+    painter.dispose();
+    return fits
+        ? [label]
+        : [label.substring(0, split), label.substring(split + 1)];
+  }
+
   @override
   Widget build(BuildContext context) => Center(
     child: AspectRatio(
@@ -50,8 +71,13 @@ class CookieTile extends StatelessWidget {
         color: Theme.of(context).colorScheme.tertiary,
         semanticLabel: semanticLabel,
         child: LayoutBuilder(
-          builder: (context, constraints) =>
-              _content(context, constraints.biggest.shortestSide),
+          builder: (context, constraints) => AppTextScale.clamp(
+            maxScaleFactor: AppTextScale.hubMax,
+            child: Builder(
+              builder: (context) =>
+                  _content(context, constraints.biggest.shortestSide),
+            ),
+          ),
         ),
       ),
     ),
@@ -77,6 +103,7 @@ class CookieTile extends StatelessWidget {
       large ? textTheme.labelMedium! : textTheme.labelSmall!,
       FontWeight.w600,
     ).copyWith(color: color, height: 1.2);
+    final lines = _lines(context, labelStyle, size - 2 * _padding);
     return Center(
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -92,7 +119,23 @@ class CookieTile extends StatelessWidget {
                 style: numberStyle,
               ),
               if (size >= minLabelSize)
-                Text(label, textAlign: TextAlign.center, style: labelStyle),
+                Padding(
+                  // The second line is where the cookie is narrower.
+                  padding: EdgeInsets.symmetric(
+                    horizontal: lines.length > 1 ? size * _secondLineInset : 0,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final line in lines)
+                        FittedLine(
+                          line,
+                          textAlign: TextAlign.center,
+                          style: labelStyle,
+                        ),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
@@ -148,10 +191,15 @@ class PillTile extends StatelessWidget {
             semanticLabel ??
             '$label: $value${caption == null ? '' : ', $caption'}',
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
+          padding: const EdgeInsets.all(6),
           child: value == null
               ? const _PillLoading()
-              : _content(context, value),
+              : AppTextScale.clamp(
+                  maxScaleFactor: AppTextScale.hubMax,
+                  child: Builder(
+                    builder: (context) => _content(context, value),
+                  ),
+                ),
         ),
       ),
     );

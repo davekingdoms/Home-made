@@ -385,10 +385,39 @@ void main() {
           Size.square(math.min(width, height)),
         );
         expect(
-          find.text('da classificare'),
+          find.textContaining('classificare'),
           text ? findsOneWidget : findsNothing,
         );
         expect(tester.takeException(), isNull);
+      }
+    });
+
+    testWidgets('the cookie never breaks a word', (tester) async {
+      for (final textScale in [1.0, 1.3, 2.0]) {
+        for (final size in [80.0, 101.0, 111.0]) {
+          await pumpInTheme(
+            tester,
+            _tealDark,
+            SizedBox.square(
+              dimension: size,
+              child: const CookieTile(
+                value: '8',
+                label: 'da classificare',
+                semanticLabel: '8 transazioni da classificare',
+              ),
+            ),
+            textScale: textScale,
+          );
+          final whole = find.text('da classificare').evaluate().isNotEmpty;
+          if (!whole) {
+            expect(find.text('da'), findsOneWidget);
+            expect(find.text('classificare'), findsOneWidget);
+          }
+          for (final text in tester.widgetList<Text>(find.byType(Text))) {
+            expect(text.maxLines, 1);
+          }
+          expect(tester.takeException(), isNull);
+        }
       }
     });
 
