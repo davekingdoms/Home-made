@@ -54,6 +54,9 @@ const _months = [
   'dicembre',
 ];
 
+/// Name of the month of [date], in Italian: "dicembre".
+String italianMonth(DateTime date) => _months[date.month - 1];
+
 /// [date] as Italian writes it: "1° marzo 2031", with the ordinal sign on
 /// the first day of the month only; "15 marzo 2031".
 String formatItalianDate(DateTime date) {
