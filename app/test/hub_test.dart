@@ -187,6 +187,26 @@ void main() {
       expect(_state(tester), same(state));
     });
 
+    testWidgets('of a slow read show after a newer one that fails', (
+      tester,
+    ) async {
+      final slow = Completer<void>();
+      final hub = FakeHubRepository()..gate = slow;
+      await _pump(tester, hub: hub);
+      hub
+        ..gate = null
+        ..error = offline;
+      _leaveAndReturn(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('Non aggiornato'), findsOneWidget);
+
+      hub.error = null;
+      slow.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Non aggiornato'), findsNothing);
+      expect(find.text('Devi'), findsOneWidget);
+    });
+
     testWidgets('are dropped with the session', (tester) async {
       final auth = FakeAuthRepository();
       await _pump(tester, auth: auth);

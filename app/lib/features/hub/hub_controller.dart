@@ -53,8 +53,12 @@ class HubController extends _$HubController {
   /// Account of the numbers of [state].
   String? _userId;
 
-  /// The last read started: an older one is ignored when it ends.
+  /// The last read started: only its failure counts.
   int _read = 0;
+
+  /// The last read whose numbers are shown, or could be: the older ones are
+  /// ignored when they end.
+  int _shown = 0;
 
   @override
   HubState build() {
@@ -68,7 +72,7 @@ class HubController extends _$HubController {
     ref.onDispose(() {
       auth.hasSession.removeListener(onSession);
       lifecycle.dispose();
-      _read++;
+      _shown = ++_read;
     });
     return const HubState();
   }
@@ -86,7 +90,8 @@ class HubController extends _$HubController {
           .read(hubRepositoryProvider)
           .readHub(dateOnly(now()))
           .timeout(readTimeout);
-      if (read != _read) return;
+      if (read <= _shown) return;
+      _shown = read;
       state = HubState(
         freshness: HubFreshness.fresh,
         data: data,
@@ -111,7 +116,7 @@ class HubController extends _$HubController {
 
   /// Drops the numbers of the account.
   void _forget() {
-    _read++;
+    _shown = ++_read;
     _userId = null;
     state = const HubState();
   }
