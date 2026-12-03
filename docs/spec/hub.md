@@ -35,7 +35,7 @@ Con 3 o 4 sezioni ogni card ha icona, nome e due dati rapidi.
 - Tocco → C1. Lettore di schermo, un solo nodo: "Finanze, Le tue spese di dicembre: 1.553,30 €" (con "Per iniziare" dopo "Finanze", quando c'è).
 
 ### 3.2 Tessere
-- **Biscotto:** il più grande che sta nella cella, in `tertiary`; numero da `unclassified_count()`, "99+" da 100, e "da classificare". Sotto 80 dp di lato solo il numero. Tocco → D1. Lettore: "8 transazioni da classificare" (il numero vero, anche oltre 99; "1 transazione").
+- **Biscotto:** il più grande che sta nella cella, in `tertiary`; numero da `unclassified_count()`, "99+" da 100, e "da classificare", su due righe se non ci sta su una: le parole non si spezzano. Sotto 80 dp di lato solo il numero. Tocco → D1. Lettore: "8 transazioni da classificare" (il numero vero, anche oltre 99; "1 transazione").
 - **Pillola:** riempie la cella, `surfaceContainerHigh`, tre righe centrate: etichetta, valore, testo. Lettore: "Il tuo saldo: −47,30 €, Devi".
 
 | Membri attivi | Etichetta | Valore | Testo | Tocco |
