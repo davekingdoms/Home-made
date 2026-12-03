@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:homemade/features/device/supabase_device_repository.dart';
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/household/supabase_household_repository.dart';
+import 'package:homemade/features/hub/bank_problems.dart';
 import 'package:homemade/features/hub/supabase_hub_repository.dart';
+import 'package:homemade/features/settings/supabase_preferences_repository.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/supabase_account_repository.dart';
 import 'package:http/http.dart' as http;
@@ -596,6 +598,7 @@ void main() {
         {'kind': 'cash', 'opening_balance_cents': null},
         {'kind': 'bank', 'opening_balance_cents': null},
       ],
+      List<Object?> connections = const [],
     }) =>
         (request) async => _json(switch (request.url.pathSegments.last) {
           'households' => [
@@ -625,6 +628,7 @@ void main() {
               },
           ],
           'accounts' => accounts,
+          'bank_connections' => connections,
           'my_accounts_total' => 564215,
           'member_balances' => [
             {'member_id': 'member-2', 'net_cents': 4730},
@@ -669,6 +673,39 @@ void main() {
       expect(byTable['accounts'], containsPair('archived_at', 'is.null'));
     });
 
+    test('reads the connections to the banks with a problem', () async {
+      final requests = <http.Request>[];
+      Map<String, Object?> row(String status, {String? validUntil}) => {
+        'id': 'connection-1',
+        'aspsp_name': 'Banca Esempio',
+        'status': status,
+        'valid_until': validUntil,
+        'last_sync_at': null,
+        'last_success_at': null,
+        'last_error': null,
+      };
+      final client = _client(
+        requests,
+        answers(
+          connections: [
+            row('active', validUntil: '2031-09-01T10:00:00+00:00'),
+            row('active', validUntil: '2031-06-01T10:00:00+00:00'),
+            row('error'),
+          ],
+        ),
+      );
+
+      final data = await SupabaseHubRepository(client)
+          .readHub(DateTime(2031, 6, 9, 9, 40));
+
+      expect(data.today, DateTime(2031, 6, 9));
+      expect(data.bankProblems.map((problem) => problem.kind), [
+        BankProblemKind.consentExpired,
+        BankProblemKind.syncFailed,
+      ]);
+      expect(paths(requests), isNot(contains('sync_runs')));
+    });
+
     test('reads a member alone with the accounts', () async {
       final requests = <http.Request>[];
       final client = _client(
@@ -711,6 +748,63 @@ void main() {
         paths(requests).where((path) => path == 'unclassified_count'),
         hasLength(1),
       );
+    });
+  });
+
+  group('preferences', () {
+    test('are read from the account and the device', () async {
+      final requests = <http.Request>[];
+      final client = _client(
+        requests,
+        (request) async => _json(switch (request.url.pathSegments.last) {
+          'user_settings' => [
+            {
+              'preferences': {'hub.labels': 'text'},
+              'version': 3,
+            },
+          ],
+          _ => [
+            {
+              'preferences': {'appearance.theme': 'dark'},
+            },
+          ],
+        }),
+      );
+      final repository = SupabasePreferencesRepository(client);
+      final account = await repository.readAccount(_userId);
+      expect(account?.values, {'hub.labels': 'text'});
+      expect(account?.version, 3);
+      expect(await repository.readDevice(_deviceId), {
+        'appearance.theme': 'dark',
+      });
+      expect(requests.first.url.queryParameters['user_id'], 'eq.$_userId');
+      expect(requests.last.url.queryParameters['id'], 'eq.$_deviceId');
+    });
+
+    test('are written at the version read only', () async {
+      for (final (rows, written) in const [
+        (<Object?>[], false),
+        (
+          [
+            {'version': 4},
+          ],
+          true,
+        ),
+      ]) {
+        final requests = <http.Request>[];
+        final client = _client(requests, (_) async => _json(rows));
+        expect(
+          await SupabasePreferencesRepository(client)
+              .writeAccount(_userId, {'hub.labels': 'text'}, version: 3),
+          written,
+        );
+        final request = requests.single;
+        expect(request.method, 'PATCH');
+        expect(request.url.queryParameters['version'], 'eq.3');
+        expect(jsonDecode(request.body), {
+          'preferences': {'hub.labels': 'text'},
+        });
+      }
     });
   });
 }

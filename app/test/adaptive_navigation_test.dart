@@ -352,9 +352,16 @@ void main() {
     }
 
     testWidgets('a placeholder screen', (tester) async {
-      await pumpApp(tester, location: '/settings/appearance', window: _wide);
-      expect(find.text('I3 · Aspetto'), findsOneWidget);
+      await pumpApp(tester, location: '/settings/security', window: _wide);
+      expect(find.text(screenByCode('I9').label), findsOneWidget);
       expectCentred(tester, Offset.zero & _wide);
+    });
+
+    testWidgets('the settings of the hub and the appearance', (tester) async {
+      for (final path in ['hub', 'appearance']) {
+        await pumpApp(tester, location: '/settings/$path', window: _wide);
+        expectCentred(tester, Offset.zero & _wide);
+      }
     });
 
     testWidgets('the account screen', (tester) async {
