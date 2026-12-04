@@ -120,7 +120,9 @@ class SettingsPreview extends StatelessWidget {
 }
 
 /// One choice of [values], as wide as the column; with large text the
-/// segments go one under the other when they are more than two.
+/// segments go one under the other when they are more than two. The tick of
+/// the chosen one goes when a label would not fit on one line with it: the
+/// filled segment still tells it.
 class SettingsSegments<T extends Object> extends StatelessWidget {
   const new({
     required this.values,
@@ -140,23 +142,51 @@ class SettingsSegments<T extends Object> extends StatelessWidget {
     final stacked =
         values.length > 2 &&
         MediaQuery.textScalerOf(context).scale(1) > AppTextScale.hubMax;
-    return SegmentedButton<T>(
-      // Vertical ones would be as tall as the page.
-      expandedInsets: stacked ? null : EdgeInsets.zero,
-      direction: stacked ? Axis.vertical : Axis.horizontal,
-      style: stacked
-          ? SegmentedButton.styleFrom(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadii.choiceRow),
-              ),
-            )
-          : null,
-      segments: [
-        for (final value in values)
-          ButtonSegment(value: value, label: Text(labelOf(value))),
-      ],
-      selected: {selected},
-      onSelectionChanged: (selection) => onSelected(selection.single),
+    return LayoutBuilder(
+      builder: (context, constraints) => SegmentedButton<T>(
+        showSelectedIcon:
+            stacked || _labelsFitWithTick(context, constraints.maxWidth),
+        // Vertical ones would be as tall as the page.
+        expandedInsets: stacked ? null : EdgeInsets.zero,
+        direction: stacked ? Axis.vertical : Axis.horizontal,
+        style: stacked
+            ? SegmentedButton.styleFrom(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadii.choiceRow),
+                ),
+              )
+            : null,
+        segments: [
+          for (final value in values)
+            ButtonSegment(value: value, label: Text(labelOf(value))),
+        ],
+        selected: {selected},
+        onSelectionChanged: (selection) => onSelected(selection.single),
+      ),
     );
+  }
+
+  /// Room a segment of Material takes around its label with the tick: the
+  /// padding, the icon and the gap, and the border.
+  static const double _tickRoom = 12 + 16 + 18 + 8 + 2;
+
+  bool _labelsFitWithTick(BuildContext context, double width) {
+    final style = Theme.of(context).textTheme.labelLarge;
+    final room = width / values.length - _tickRoom;
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    );
+    try {
+      return values.every((value) {
+        painter
+          ..text = TextSpan(text: labelOf(value), style: style)
+          ..layout();
+        return painter.width <= room;
+      });
+    } finally {
+      painter.dispose();
+    }
   }
 }

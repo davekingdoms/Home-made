@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homemade/app.dart';
@@ -14,6 +15,7 @@ import 'package:homemade/features/settings/preferences_store.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:homemade/theme/appearance.dart';
 import 'package:homemade/theme/tokens.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers/design_harness.dart';
@@ -386,6 +388,29 @@ void main() {
       });
       semantics.dispose();
     });
+  });
+
+  testWidgets('a label of the theme stays on one line', (tester) async {
+    for (final (width, tick) in const [(360.0, false), (600.0, true)]) {
+      await pumpApp(
+        tester,
+        location: '/settings/appearance',
+        window: Size(width, 800),
+      );
+      // Automatico is the default.
+      final label = tester.renderObject<RenderParagraph>(
+        find.text('Automatico'),
+      );
+      expect(label.size.height, 20, reason: '$width');
+      expect(
+        find.descendant(
+          of: find.byType(SegmentedButton<ThemeMode>),
+          matching: find.byIcon(Symbols.check_rounded),
+        ),
+        tick ? findsOneWidget : findsNothing,
+        reason: '$width',
+      );
+    }
   });
 
   testWidgets('I3 and I10 fit with large text', (tester) async {
