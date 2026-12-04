@@ -11,7 +11,6 @@ import 'package:homemade/features/household/join_household_screen.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
 import 'package:homemade/features/location/location_screen.dart';
 import 'package:homemade/features/settings/appearance_screen.dart';
-import 'package:homemade/features/settings/hub_settings_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers/fake_auth_repository.dart';
@@ -36,8 +35,8 @@ void main() {
   final sheets = inventory.where((entry) => entry.isSheet).toList();
 
   group('catalog', () {
-    test('has the 32 screens and 8 sheets of the specification', () {
-      expect(screens, hasLength(32));
+    test('has the 31 screens and 8 sheets of the specification', () {
+      expect(screens, hasLength(31));
       expect(sheets, hasLength(8));
     });
 
@@ -102,9 +101,6 @@ void main() {
               return;
             case 'I3':
               expect(find.byType(AppearanceScreen), findsOneWidget);
-              return;
-            case 'I10':
-              expect(find.byType(HubSettingsScreen), findsOneWidget);
               return;
             case 'A2':
               expect(find.byType(SignInScreen), findsOneWidget);

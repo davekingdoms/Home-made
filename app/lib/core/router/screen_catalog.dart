@@ -49,7 +49,7 @@ class ScreenEntry {
     this.opensOnTop = false,
   });
 
-  /// Inventory code (A1–I10), or the code of a development screen.
+  /// Inventory code (A1–I9), or the code of a development screen.
   final String code;
 
   /// Italian title shown in the interface.
@@ -149,7 +149,7 @@ const screenCatalog = <ScreenEntry>[
     'Impostazioni',
     ScreenLevel.global,
     path: '/settings',
-    opens: ['I2', 'I3', 'I4', 'I5', 'I9', 'I10'],
+    opens: ['I2', 'I3', 'I4', 'I5', 'I9'],
   ),
   ScreenEntry(
     'I2',
@@ -197,7 +197,6 @@ const screenCatalog = <ScreenEntry>[
     ScreenLevel.global,
     path: '/settings/security',
   ),
-  ScreenEntry('I10', 'Hub', ScreenLevel.global, path: '/settings/hub'),
 
   // Level 1: Finance tabs. The "+" button of C1 and D1 opens F1.
   ScreenEntry(

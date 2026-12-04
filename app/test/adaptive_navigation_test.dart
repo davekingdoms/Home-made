@@ -357,11 +357,9 @@ void main() {
       expectCentred(tester, Offset.zero & _wide);
     });
 
-    testWidgets('the settings of the hub and the appearance', (tester) async {
-      for (final path in ['hub', 'appearance']) {
-        await pumpApp(tester, location: '/settings/$path', window: _wide);
-        expectCentred(tester, Offset.zero & _wide);
-      }
+    testWidgets('the appearance', (tester) async {
+      await pumpApp(tester, location: '/settings/appearance', window: _wide);
+      expectCentred(tester, Offset.zero & _wide);
     });
 
     testWidgets('the account screen', (tester) async {

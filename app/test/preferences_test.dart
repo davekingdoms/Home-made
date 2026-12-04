@@ -9,7 +9,6 @@ import 'package:homemade/design/hub_house.dart';
 import 'package:homemade/features/dev/component_catalog_screen.dart';
 import 'package:homemade/features/device/device_registry.dart';
 import 'package:homemade/features/settings/appearance_screen.dart';
-import 'package:homemade/features/settings/hub_settings_screen.dart';
 import 'package:homemade/features/settings/preferences.dart';
 import 'package:homemade/features/settings/preferences_store.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
@@ -292,21 +291,21 @@ void main() {
     });
   });
 
-  group('I10', () {
+  group('I3, the labels of the house', () {
     testWidgets('changes the preview, the hub and the account', (tester) async {
       final semantics = tester.ensureSemantics();
       final remote = FakePreferencesRepository();
       final router = await pumpApp(
         tester,
-        location: '/settings/hub',
+        location: '/settings/appearance',
         window: const Size(390, 844),
         preferences: remote,
       );
-      expect(find.byType(HubSettingsScreen), findsOneWidget);
+      expect(find.byType(AppearanceScreen), findsOneWidget);
       HubHouseLabels preview() => tester
           .widget<HubHouse>(
             find.descendant(
-              of: find.byType(HubSettingsScreen),
+              of: find.byType(AppearanceScreen),
               matching: find.byType(HubHouse),
             ),
           )
@@ -413,10 +412,10 @@ void main() {
     }
   });
 
-  testWidgets('I3 and I10 fit with large text', (tester) async {
+  testWidgets('I3 fits with large text', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    for (final location in ['/settings/hub', '/settings/appearance']) {
+    for (final location in ['/settings/appearance']) {
       for (final window in const [Size(320, 560), Size(390, 844)]) {
         await pumpApp(tester, location: location, window: window);
         expect(tester.takeException(), isNull, reason: '$location $window');

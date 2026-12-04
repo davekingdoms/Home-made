@@ -11,8 +11,8 @@ import '../helpers/design_harness.dart';
 import '../helpers/fakes.dart';
 import '../helpers/pump_app.dart';
 
-/// The sheet of the notices (B2), the settings of the hub (I10) and the
-/// appearance (I3) on a phone, in Teal, one pixel per dp.
+/// The sheet of the notices (B2) and the appearance (I3) on a phone, in
+/// Teal, one pixel per dp.
 ///
 /// The reference pictures are drawn on Linux, by the CI: to regenerate them,
 /// add the `update-goldens` label to the pull request or run the "Update
@@ -64,9 +64,8 @@ void main() {
 
   screen('b2_sheet_3', location: '/', then: openSheet);
   screen('b2_sheet_text_200', location: '/', textScale: 2, then: openSheet);
-  screen('i10_icons', location: '/settings/hub');
-  screen('i10_text', location: '/settings/hub', labels: 'text');
-  screen('i10_text_200', location: '/settings/hub', textScale: 2);
   screen('i3_teal_dark', location: '/settings/appearance');
   screen('i3_light', location: '/settings/appearance', theme: 'light');
+  screen('i3_labels_text', location: '/settings/appearance', labels: 'text');
+  screen('i3_text_200', location: '/settings/appearance', textScale: 2);
 }
