@@ -5,7 +5,7 @@ Unica fonte di stile e token dell'app. Da qui si scrive il tema Flutter; i compo
 Il mockup di riferimento sta fuori dal repository e usa ancora un carattere segnaposto e alcuni colori precedenti: dove differisce, vale questa specifica.
 
 ## 1. Principi
-- Material 3 con forme **Material 3 Expressive**, look Pixel. **Palette fisse** (niente colori dinamici), scelte da ogni utente: Teal (base), Dollari, Soldi mauriziani; tema Automatico, Chiaro o Scuro. La scelta (I3) vale subito in tutta l'app e si salva nelle preferenze dell'account: `appearance.palette` (`teal`, predefinita, `dollari`, `mauriziani`) e `appearance.theme` (`system`, predefinito, `light`, `dark`), [`schema.md`](schema.md), sezione 3. Una copia sul dispositivo la applica all'avvio a freddo.
+- Material 3 con forme **Material 3 Expressive**, look Pixel. **Palette fisse** (niente colori dinamici), scelte da ogni utente: Teal (base), Dollari, Soldi mauriziani; tema Automatico, Chiaro o Scuro. La scelta, in Aspetto (I3) insieme alle etichette della casa dell'hub ([`hub.md`](hub.md), sezione 8), vale subito in tutta l'app e si salva nelle preferenze dell'account: `appearance.palette` (`teal`, predefinita, `dollari`, `mauriziani`) e `appearance.theme` (`system`, predefinito, `light`, `dark`), [`schema.md`](schema.md), sezione 3. Una copia sul dispositivo la applica all'avvio a freddo. Nota di Aspetto: "Palette e tema valgono in tutta l'app. Ognuno sceglie i propri: gli altri membri possono usarne altri. Automatico segue il tema del dispositivo. La casa dell'hub resta notturna anche nel tema chiaro."
 - Ogni colore è un **ruolo**: le schermate non usano mai codici esadecimali, solo ruoli del `ColorScheme` o dell'estensione `AppColors`.
 - **Accessibilità WCAG AA** in tutte e sei le combinazioni, verificata da un test automatico (sezione 11).
 
@@ -135,7 +135,7 @@ Stati per tutti: normale, premuto (livello di stato 10%), focus (10% più anello
 | Bottone con contorno | `OutlinedButton` | normale, distruttivo | Bordo `outline`; distruttivo con testo `error` (es. Esci) |
 | Bottone di testo | `TextButton` | — | Link "Saldi", "Report" |
 | FAB "+" | `FloatingActionButton` | — | 56, raggio 16 |
-| Segmented button | `SegmentedButton` | 2–3 segmenti | Pillola, selezione `secondaryContainer` |
+| Segmented button | `SegmentedButton` | 2–3 segmenti | Pillola, selezione `secondaryContainer` con la spunta; nelle impostazioni la spunta si toglie se un'etichetta non ci starebbe su una riga, e con il testo oltre il 130% tre segmenti vanno uno sotto l'altro |
 | Chip filtro | `FilterChip` / `ActionChip` | con freccia | Periodo, conti, filtri |
 | Interruttore | `Switch` | — | Acceso `primary` |
 | Radio | `Radio` | riga palette con tre pallini, con o senza descrizione | — |

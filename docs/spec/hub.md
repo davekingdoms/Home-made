@@ -1,6 +1,6 @@
 # Hub
 
-Specifica dell'hub (B1), la schermata d'ingresso, del foglio degli avvisi (B2) e delle impostazioni dell'hub (I10). Colori, misure di base e disegno della casa in [`stile.md`](stile.md); rotte e classi di larghezza in [`navigazione.md`](navigazione.md); funzioni di lettura in [`schema.md`](schema.md), sezione 10. Esempi inventati.
+Specifica dell'hub (B1), la schermata d'ingresso, del foglio degli avvisi (B2) e delle etichette della casa in Aspetto (I3). Colori, misure di base e disegno della casa in [`stile.md`](stile.md); rotte e classi di larghezza in [`navigazione.md`](navigazione.md); funzioni di lettura in [`schema.md`](schema.md), sezione 10. Esempi inventati.
 
 ## 1. Principi
 - L'hub mostra **solo le sezioni disponibili**, nell'ordine fisso Finanze, Dispensa, Documenti, Animali: oggi solo Finanze. I layout per 1, 2, 3 e 4 sezioni sono pronti e provati con sezioni di prova, che stanno solo nei test e nel catalogo dei componenti.
@@ -113,8 +113,10 @@ Solo errori e avvisi, **uno per tipo**, in quest'ordine:
 - Foglio dal basso, senza rotta: "Avvisi" e **tutti** gli avvisi in ordine, anche quelli visibili nell'hub. Qui i testi vanno a capo, fino al 200%, e il foglio scorre.
 - Segue l'hub: un avviso risolto sparisce; senza avvisi il foglio si chiude da solo. Un tocco su un avviso chiude il foglio e poi apre la destinazione.
 
-## 8. Impostazioni dell'hub (I10)
-- **Anteprima** dell'hub, alta 230 dp, non toccabile e nascosta al lettore: la casa vera rimpicciolita, la barra al posto dell'avviso, le sezioni.
+## 8. Aspetto (I3)
+Una sola pagina per l'aspetto dell'app e dell'hub; non c'è una pagina delle impostazioni dell'hub a parte.
+- **Anteprima** dell'hub, alta 230 dp, non toccabile e nascosta al lettore: la casa vera rimpicciolita, la barra al posto dell'avviso, le sezioni, nella palette, nel tema e con le etichette scelti.
+- **"Palette"** e **"Tema"**, con la nota di [`stile.md`](stile.md), sezione 1.
 - **"Etichette nella casa":** "Icone" (predefinita) o "Testo". Vale subito nell'anteprima e nell'hub; preferenza `hub.labels` dell'account ([`schema.md`](schema.md), sezione 3).
 - Nota: "Le sezioni da mostrare in basso si sceglieranno qui quando ce ne sarà più di una. Ogni stanza si accende quando arriva la sua sezione."
 
@@ -138,7 +140,7 @@ Solo errori e avvisi, **uno per tipo**, in quest'ordine:
 
 ### 9.3 Etichetta
 - Solo sullo studio, **fuori dalla stanza**, a sinistra della casa, centrata sull'altezza della stanza.
-- Due forme, a scelta dell'utente (I10, sezione 8; predefinita: icone):
+- Due forme, a scelta dell'utente (Aspetto, sezione 8; predefinita: icone):
   - **Icone:** segnaposto tondo da 36 dp (icona 18), 40 dp (icona 20) nella classe di larghezza estesa; fondo `tertiary`, icona `onTertiary`, bordo 2 dp nel colore del cielo notturno. Badge in alto a destra.
   - **Testo:** pillola "Finanze" alta 20 dp, `onTertiary` su `tertiary`, con il badge dopo il testo.
 - **Badge:** il numero di movimenti da classificare, piani compresi. Nascosto con 0; da 100 in su "99+". Colori del badge del contatore (`stile.md`, sezione 2.1).

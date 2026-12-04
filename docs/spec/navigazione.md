@@ -1,6 +1,6 @@
 # Navigazione
 
-Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto indietro. Le schermate hanno il codice dell'inventario (A1–I10); i loro contenuti stanno nelle specifiche dei gruppi. Finché una schermata non è specificata e costruita, nell'app c'è un segnaposto con codice e nome.
+Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto indietro. Le schermate hanno il codice dell'inventario (A1–I9); i loro contenuti stanno nelle specifiche dei gruppi. Finché una schermata non è specificata e costruita, nell'app c'è un segnaposto con codice e nome.
 
 ## 1. Livelli
 
@@ -53,7 +53,6 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | I7 | Tag | `/settings/finance/tags` | I5 |
 | I8 | Rubrica persone esterne | `/settings/finance/people` | I5 |
 | I9 | Sicurezza, notifiche, info | `/settings/security` | I1 |
-| I10 | Hub | `/settings/hub` | I1 |
 
 ### Livello 1 — schede di Finanze
 
@@ -93,7 +92,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | F1 | Menu "+" | tasto "+" di C1 e D1 |
 | H3 | Riconciliazione contanti | H2 |
 
-Totale: 32 schermate e 8 fogli.
+Totale: 31 schermate e 8 fogli. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
 
 ## 4. Indice delle schermate e catalogo dei componenti (sviluppo)
 
