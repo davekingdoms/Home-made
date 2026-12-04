@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:homemade/features/hub/bank_problems.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'hub_repository.g.dart';
@@ -24,6 +25,7 @@ class HubData {
     required this.cashSet,
     this.accountsTotalCents,
     this.netBalanceCents,
+    this.bankProblems = const [],
   });
 
   /// Local date of the device the numbers are of.
@@ -61,6 +63,9 @@ class HubData {
   /// members or more.
   final int? netBalanceCents;
 
+  /// The own connections to the banks with a problem.
+  final List<BankProblem> bankProblems;
+
   /// Whether the household has not started yet.
   bool get beforeStart => today.isBefore(householdStartDate);
 
@@ -70,10 +75,10 @@ class HubData {
 
 /// The numbers of the hub on Supabase.
 abstract interface class HubRepository {
-  /// Everything the hub shows on [today], the local date of the device.
+  /// Everything the hub shows at [now], the time of the device.
   ///
   /// It throws when Supabase cannot be reached or answers with an error.
-  Future<HubData> readHub(DateTime today);
+  Future<HubData> readHub(DateTime now);
 }
 
 /// The repository of the app. `main` overrides it; tests use a fake.

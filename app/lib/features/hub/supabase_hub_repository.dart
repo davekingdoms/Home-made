@@ -1,4 +1,5 @@
 import 'package:homemade/features/household/household_dates.dart';
+import 'package:homemade/features/hub/bank_problems.dart';
 import 'package:homemade/features/hub/hub_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -13,7 +14,8 @@ class SupabaseHubRepository implements HubRepository {
   static const _bankKinds = {'bank', 'card', 'paypal'};
 
   @override
-  Future<HubData> readHub(DateTime today) async {
+  Future<HubData> readHub(DateTime now) async {
+    final today = dateOnly(now);
     // The active members, each with their profile: the own one among them.
     final members = _members();
     // Nothing is retried: without network the hub shows what it has at once.
@@ -45,6 +47,14 @@ class SupabaseHubRepository implements HubRepository {
             )
             .retry(enabled: false),
       ),
+      // The policies show the own ones only.
+      _client
+          .from('bank_connections')
+          .select(
+            'id, aspsp_name, status, valid_until, last_sync_at, '
+            'last_success_at, last_error',
+          )
+          .retry(enabled: false),
     ]);
     final [
       household,
@@ -54,6 +64,7 @@ class SupabaseHubRepository implements HubRepository {
       spending,
       accounts,
       pill,
+      connections,
     ] = results;
 
     final (name, startDate) = switch (household) {
@@ -117,6 +128,11 @@ class SupabaseHubRepository implements HubRepository {
               {'net_cents': final int net} => net,
               _ => throw StateError('no balance for the signed-in user'),
             },
+      bankProblems: [
+        for (final row in connections! as List<Object?>)
+          if (_connection(row) case final connection?)
+            ?bankProblemOf(connection, now),
+      ],
     );
   }
 
@@ -136,6 +152,29 @@ class SupabaseHubRepository implements HubRepository {
     }
     return null;
   }
+
+  static BankConnection? _connection(Object? row) => switch (row) {
+    {
+      'aspsp_name': final String name,
+      'status': final String status,
+      'valid_until': final String? validUntil,
+      'last_sync_at': final String? lastSync,
+      'last_success_at': final String? lastSuccess,
+      'last_error': final String? lastError,
+    } =>
+      BankConnection(
+        bankName: name,
+        status: status,
+        validUntil: _time(validUntil),
+        lastSyncAt: _time(lastSync),
+        lastSuccessAt: _time(lastSuccess),
+        lastError: lastError,
+      ),
+    _ => null,
+  };
+
+  static DateTime? _time(String? value) =>
+      value == null ? null : DateTime.parse(value);
 
   static DateTime _date(String value) => dateOnly(DateTime.parse(value));
 }

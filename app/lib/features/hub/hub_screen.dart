@@ -3,11 +3,15 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homemade/core/router/screen_catalog.dart';
+import 'package:homemade/core/system/system_settings.dart';
 import 'package:homemade/design/hub_header.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/hub/finance_section.dart';
 import 'package:homemade/features/hub/hub_controller.dart';
+import 'package:homemade/features/hub/hub_notices.dart';
+import 'package:homemade/features/hub/hub_notices_sheet.dart';
 import 'package:homemade/features/hub/hub_view.dart';
+import 'package:homemade/features/settings/preferences_store.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:homemade/features/startup/startup_state.dart';
 import 'package:homemade/theme/app_colors.dart';
@@ -18,9 +22,9 @@ import 'package:material_ui/material_ui.dart';
 const alreadyInHouseholdMessage =
     'Fai già parte di una casa: un account può stare in una sola casa.';
 
-/// Hub (B1, `docs/spec/hub.md`): the entry screen, with the date, the house
-/// and the sections. It tells the notices of the startup once, in a
-/// snackbar.
+/// Hub (B1, `docs/spec/hub.md`): the entry screen, with the date, the house,
+/// the notices and the sections. It tells the notices of the startup once,
+/// in a snackbar.
 class HubScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -110,6 +114,16 @@ class _HubScreenState extends ConsumerState<HubScreen> {
             colors: context.appColors,
             open: _open,
           ),
+          notices: hubNotices(
+            bankProblems: state.data?.bankProblems ?? const [],
+            deviceSecure: state.deviceSecure,
+            openAccounts: () => _open('H1'),
+            openSecuritySettings: () => unawaited(
+              ref.read(systemSettingsProvider).openSecuritySettings(),
+            ),
+          ),
+          onShowNotices: () => unawaited(showHubNoticesSheet(context)),
+          houseLabels: ref.watch(hubLabelsProvider),
           unclassified: data == null || data.beforeStart
               ? 0
               : data.unclassified,

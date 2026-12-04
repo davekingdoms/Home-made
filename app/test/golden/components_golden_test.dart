@@ -27,7 +27,7 @@ void main() {
     expect(_surface.width, phoneWidth * combinations.length);
   });
 
-  for (final entry in componentCatalog) {
+  for (final entry in componentCatalog.where((entry) => entry.hasGolden)) {
     testWidgets('${entry.id} in the six combinations', (tester) async {
       await _pumpGolden(tester, entry.builder);
       await expectLater(

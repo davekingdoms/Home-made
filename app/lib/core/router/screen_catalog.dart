@@ -49,7 +49,7 @@ class ScreenEntry {
     this.opensOnTop = false,
   });
 
-  /// Inventory code (A1–I10), or the code of a development screen.
+  /// Inventory code (A1–I9), or the code of a development screen.
   final String code;
 
   /// Italian title shown in the interface.
@@ -142,14 +142,14 @@ const screenCatalog = <ScreenEntry>[
     'Hub',
     ScreenLevel.global,
     path: '/',
-    opens: ['C1', 'D1', 'H1', 'C2', 'I1'],
+    opens: ['C1', 'D1', 'H1', 'C2', 'I1', 'B2'],
   ),
   ScreenEntry(
     'I1',
     'Impostazioni',
     ScreenLevel.global,
     path: '/settings',
-    opens: ['I2', 'I3', 'I4', 'I5', 'I9', 'I10'],
+    opens: ['I2', 'I3', 'I4', 'I5', 'I9'],
   ),
   ScreenEntry(
     'I2',
@@ -197,7 +197,6 @@ const screenCatalog = <ScreenEntry>[
     ScreenLevel.global,
     path: '/settings/security',
   ),
-  ScreenEntry('I10', 'Hub', ScreenLevel.global, path: '/settings/hub'),
 
   // Level 1: Finance tabs. The "+" button of C1 and D1 opens F1.
   ScreenEntry(
@@ -291,6 +290,7 @@ const screenCatalog = <ScreenEntry>[
   ),
 
   // Level 3: bottom sheets
+  ScreenEntry('B2', 'Avvisi', ScreenLevel.sheet, opens: ['H1']),
   ScreenEntry('D2', 'Filtri', ScreenLevel.sheet),
   ScreenEntry('E2', 'Scelta categoria', ScreenLevel.sheet),
   ScreenEntry('E3', 'Ripartizione', ScreenLevel.sheet),

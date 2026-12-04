@@ -18,8 +18,8 @@ RouteBase componentCatalogRoute() => GoRoute(
 /// `docs/spec/stile.md`, to look at them on the phone (section 4 of
 /// `docs/spec/navigazione.md`).
 ///
-/// Palette and theme change the whole app; the text size changes the
-/// components shown here.
+/// Palette and theme change the whole app, in memory only; the text size
+/// changes the components shown here.
 class ComponentCatalogScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -74,7 +74,7 @@ class _ComponentCatalogScreenState
               RadioGroup<AppPalette>(
                 groupValue: appearance.palette,
                 onChanged: (palette) {
-                  if (palette != null) controller.choosePalette(palette);
+                  if (palette != null) controller.previewPalette(palette);
                 },
                 child: Column(
                   spacing: AppSpacing.xs,
@@ -96,7 +96,7 @@ class _ComponentCatalogScreenState
                 ],
                 selected: {appearance.themeMode},
                 onSelectionChanged: (selection) =>
-                    controller.chooseThemeMode(selection.single),
+                    controller.previewThemeMode(selection.single),
               ),
               heading('Testo'),
               SegmentedButton<double>(

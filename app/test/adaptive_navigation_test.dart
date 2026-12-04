@@ -352,8 +352,13 @@ void main() {
     }
 
     testWidgets('a placeholder screen', (tester) async {
+      await pumpApp(tester, location: '/settings/security', window: _wide);
+      expect(find.text(screenByCode('I9').label), findsOneWidget);
+      expectCentred(tester, Offset.zero & _wide);
+    });
+
+    testWidgets('the appearance', (tester) async {
       await pumpApp(tester, location: '/settings/appearance', window: _wide);
-      expect(find.text('I3 · Aspetto'), findsOneWidget);
       expectCentred(tester, Offset.zero & _wide);
     });
 

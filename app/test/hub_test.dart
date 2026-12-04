@@ -99,7 +99,7 @@ void main() {
     ) async {
       final hub = FakeHubRepository();
       await _pump(tester, hub: hub);
-      expect(hub.reads, [DateTime(2031, 12, 6)]);
+      expect(hub.reads, [_nine40]);
 
       hub.data = hubData(unclassified: 3);
       _leaveAndReturn(tester);

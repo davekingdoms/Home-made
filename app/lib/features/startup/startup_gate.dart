@@ -12,6 +12,7 @@ import 'package:homemade/features/device/device_registry.dart';
 import 'package:homemade/features/household/invite_link.dart';
 import 'package:homemade/features/household/pending_invite.dart';
 import 'package:homemade/features/location/location_choice.dart';
+import 'package:homemade/features/settings/preferences_store.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/startup_state.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -41,6 +42,7 @@ class StartupGate extends ChangeNotifier
     required this._store,
     required this._devices,
     required this._lock,
+    this._preferences,
     DateTime Function()? now,
     Duration Function()? clock,
   }) : _now = now ?? DateTime.now,
@@ -81,6 +83,10 @@ class StartupGate extends ChangeNotifier
   final LocalStore _store;
   final DeviceRegistry _devices;
   final DeviceLock _lock;
+
+  /// The preferences of the account, read with its state.
+  final PreferencesStore? _preferences;
+
   final DateTime Function() _now;
 
   /// Monotonic time, for the time hidden.
@@ -461,6 +467,7 @@ class StartupGate extends ChangeNotifier
       _status = null;
       _locked = false;
       _inviting = false;
+      _preferences?.forget();
       if (_signingOut) {
         _set(const StartupState.signIn(SignInArrival.signedOut));
       } else if (hadSession) {
@@ -499,7 +506,8 @@ class StartupGate extends ChangeNotifier
     _set(const StartupState.signIn(SignInArrival.sessionLost));
   }
 
-  /// Reads the state of the account. For the session [restored] at startup
+  /// Reads the state of the account, and its preferences alongside. For the
+  /// session [restored] at startup
   /// the check of the screen lock runs alongside: A1 covers the app as soon
   /// as the device says it has one, and the first step shows only once the
   /// check is done, so that no other screen shows before A1.
@@ -512,6 +520,7 @@ class StartupGate extends ChangeNotifier
     final lockCheck = restored
         ? _lockIfSecure(generation)
         : Future<void>.value();
+    final preferences = _preferences?.load(userId);
     AccountStatus? status;
     var failure = RemoteFailure.connection;
     try {
@@ -529,6 +538,7 @@ class StartupGate extends ChangeNotifier
     await _inviteRead;
     await _locationRead;
     await lockCheck;
+    await preferences;
     if (generation != _generation) return;
     if (status == null) {
       _set(StartupState.unavailable(failure));
@@ -704,6 +714,7 @@ StartupGate startupGate(Ref ref) {
     store: ref.watch(localStoreProvider),
     devices: ref.watch(deviceRegistryProvider),
     lock: ref.watch(deviceLockProvider),
+    preferences: ref.watch(preferencesStoreProvider),
     clock: ref.watch(monotonicClockProvider),
   );
   final lifecycle = AppLifecycleListener(

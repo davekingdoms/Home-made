@@ -55,6 +55,8 @@ void main() {
     void Function(FakeHubRepository hub)? before,
     Future<void> Function(WidgetTester tester, FakeHubRepository hub)? then,
     double statusBar = 0,
+    bool secure = true,
+    Map<String, Object?> preferences = const {},
   }) {
     testWidgets(name, (tester) async {
       prepare(tester, window);
@@ -72,6 +74,8 @@ void main() {
           status: readyAccount.copyWith(displayName: 'Anna'),
         ),
         now: _now,
+        lock: FakeDeviceLock(secure: secure, unlocks: true),
+        preferences: FakePreferencesRepository(account: preferences),
       );
       ProviderScope.containerOf(tester.element(find.byType(HubScreen)))
           .read(appearanceControllerProvider.notifier)
@@ -129,6 +133,41 @@ void main() {
   );
   screen('hub_medium', window: _medium);
   screen('hub_expanded_1section', window: _expanded);
+
+  // The notices.
+  screen('hub_compact_notice_lock', secure: false);
+  screen(
+    'hub_compact_notices_3',
+    data: hubData(bankProblems: const [syncFailed, consentExpiring]),
+    secure: false,
+  );
+  screen(
+    'hub_compact_notices_text_130',
+    data: hubData(bankProblems: const [syncFailed, consentExpiring]),
+    secure: false,
+    textScale: 2,
+  );
+  screen('hub_compact_labels_text', preferences: const {'hub.labels': 'text'});
+  screen(
+    'hub_compact_short_notice',
+    window: _short,
+    secure: false,
+    then: (tester, _) async => expect(find.byType(HubHouse), findsNothing),
+  );
+  screen(
+    'hub_expanded_notices_3',
+    data: hubData(bankProblems: const [syncFailed, consentExpiring]),
+    secure: false,
+    window: _expanded,
+  );
+  screen(
+    'hub_expanded_notices_4',
+    data: hubData(
+      bankProblems: const [syncFailed, consentExpired, consentExpiring],
+    ),
+    secure: false,
+    window: _expanded,
+  );
 
   /// The view with [count] sections of example.
   void sections(String name, int count, {Size window = _phone}) {

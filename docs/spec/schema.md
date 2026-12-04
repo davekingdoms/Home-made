@@ -53,7 +53,7 @@ Trigger (`check_profile_demo`, security definer perché legge l'interruttore): a
 | `user_id` | uuid PK | → `profiles.id`, `on delete cascade` |
 | `privacy_notice_version`, `privacy_notice_read_at` | text, timestamptz | entrambe nulle o entrambe valorizzate |
 | `show_income` | bool | predefinito `true`: le proprie entrate visibili agli altri membri |
-| `preferences` | jsonb | predefinito `{}`; preferenze dell'account (chiavi decise con le impostazioni) |
+| `preferences` | jsonb | predefinito `{}`; preferenze dell'account, testi: `hub.labels` (`icons`, predefinito, `text`), `appearance.palette` (`teal`, predefinito, `dollari`, `mauriziani`), `appearance.theme` (`system`, predefinito, `light`, `dark`). Un valore sconosciuto o mancante vale il predefinito; l'app cambia solo la sua chiave e lascia le altre, con `version`; senza rete la scelta resta da inviare sul dispositivo |
 | comuni | | |
 
 RLS: tutto solo il proprietario. `show_income` lo legge `can_see_line` (security definer).
