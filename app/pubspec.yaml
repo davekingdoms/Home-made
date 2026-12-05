@@ -2,7 +2,9 @@ name: homemade
 description: "Home-made: finanze di casa."
 publish_to: none
 
-version: 1.0.0+1
+# The build number after + stays 1: the workflows pass the real one (run
+# number in distribute.yml, 1000 + run number in release.yml).
+version: 0.4.0+1
 
 environment:
   sdk: ^3.14.0
