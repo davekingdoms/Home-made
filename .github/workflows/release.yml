@@ -1,14 +1,24 @@
-# Releases main to the prod project: database migrations and Edge
-# Functions (the signed APK for prod comes later). Runs on a v* tag, or by
-# hand (Run workflow) from main, never from another branch. Started by hand
-# it is a dry run unless dry_run is unticked: it only checks the migrations.
+# Releases main to the prod project: database migrations, Edge Functions and
+# the signed APK of the prod flavor (package without suffix, "Home-made"),
+# sent to the group casa with Firebase App Distribution: FIREBASE_APP_ID is
+# the Firebase app of that package. Runs on a v* tag, or by hand (Run
+# workflow) from main, never from another branch. Started by hand it is a dry
+# run unless dry_run is unticked: it checks the configuration, builds the APK
+# and checks the migrations, then stops without changes.
 #
-# The repository is public: the secrets live in the "prod" environment, the
-# project ref and URL are masked, and the CLI output goes to files, printed
-# (last lines) only when a command fails. The log shows the migration file
-# names, the repository/prod comparison and the function names, nothing
-# else: the CLI's "Target:" line names the project, so it is never printed.
-# No artifacts, no job summary, no calls to the functions.
+# Order: configuration, APK, migrations (dry run), [stop on a dry run], push,
+# comparison, functions, distribution. A missing key or signing file stops
+# the run before the database; the app never reaches the phones before its
+# migrations and functions.
+#
+# The repository is public: the secrets live in the "prod" environment; the
+# project ref and URL, the Firebase project number, project ID and service
+# account, and the host of PAGES_BASE_URL are masked. The CLI output goes to
+# files, printed (last lines) only when a command fails. The log shows the
+# migration file names, the repository/prod comparison, the function names and
+# the outcomes, nothing else: the CLI's "Target:" line names the project, so
+# it is never printed. The APK stays on the runner: no artifacts, no assets of
+# a GitHub Release, no job summary, no calls to the functions.
 name: Release
 
 on:
@@ -17,7 +27,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Only check the migrations, no changes
+        description: Build the APK and check the migrations only, no changes
         type: boolean
         default: true
 
@@ -37,24 +47,136 @@ jobs:
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     environment: prod
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       # A tag push has no inputs: it never is a dry run.
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
       SUPABASE_TELEMETRY_DISABLED: '1'
+      # Same files and paths as private/ on the PC, read by the build
+      # (build.gradle.kts reads <repository>/private/key.properties); ignored
+      # by git and removed at the end.
+      PRIVATE_DIR: ${{ github.workspace }}/private
     steps:
       - name: Mask the project identifiers
         env:
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          FIREBASE_SERVICE_ACCOUNT_BASE64: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_BASE64 }}
         # GitHub masks the secrets already; the URL is masked as a whole too.
+        # The app ID (1:<project number>:android:<id>) is masked as a whole;
+        # the project number also appears alone in the Firebase URLs.
         run: |
           set -euo pipefail
-          echo "::add-mask::$SUPABASE_PROJECT_REF"
-          echo "::add-mask::https://$SUPABASE_PROJECT_REF.supabase.co"
+          mask() {
+            if [ -n "$1" ]; then
+              echo "::add-mask::$1"
+            fi
+          }
+          mask "$SUPABASE_PROJECT_REF"
+          mask "https://$SUPABASE_PROJECT_REF.supabase.co"
+          mask "$(echo "$FIREBASE_APP_ID" | cut -s -d: -f2)"
+          # A missing or broken account is reported by "Check the
+          # configuration", before the build and the database.
+          account_file="$RUNNER_TEMP/firebase-service-account.json"
+          echo "$FIREBASE_SERVICE_ACCOUNT_BASE64" | base64 --decode > "$account_file" 2> /dev/null || true
+          mask "$(jq -r '.project_id // empty | strings' "$account_file" 2> /dev/null || true)"
+          mask "$(jq -r '.client_email // empty | strings' "$account_file" 2> /dev/null || true)"
 
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      - name: Write the configuration and the signing files
+        env:
+          APP_ENV_JSON_BASE64: ${{ secrets.APP_ENV_JSON_BASE64 }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$PRIVATE_DIR"
+          config="$PRIVATE_DIR/env.prod.json"
+          echo "$APP_ENV_JSON_BASE64" | base64 --decode > "$config"
+          # The host of PAGES_BASE_URL is masked before any other step can
+          # print it (the App Links of the invites carry it).
+          host=$(jq -r '.PAGES_BASE_URL // empty | strings' "$config" 2> /dev/null |
+            sed -E 's#^[[:space:]]+##; s#[[:space:]]+$##; s#^[A-Za-z][A-Za-z0-9+.-]*://##; s#[/?\#].*$##; s#^.*@##; s#:[0-9]*$##' || true)
+          if [ -n "$host" ]; then
+            echo "::add-mask::$host"
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$PRIVATE_DIR/upload-keystore.jks"
+          {
+            echo "storeFile=upload-keystore.jks"
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+          } > "$PRIVATE_DIR/key.properties"
+
+      # The APK must never point to dev or to another project: it goes to the
+      # project of the migrations. The Firebase secrets of the distribution
+      # are checked here too, so that a release never stops after the
+      # database for a missing one. The messages name the keys, never values.
+      - name: Check the configuration
+        env:
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+        run: |
+          set -euo pipefail
+          config="$PRIVATE_DIR/env.prod.json"
+          if ! jq -e 'type == "object"' "$config" > /dev/null 2>&1; then
+            echo "Configuration: APP_ENV_JSON_BASE64 is not a JSON object."
+            exit 1
+          fi
+          problems=0
+          if ! jq -e '.APP_ENV == "prod"' "$config" > /dev/null; then
+            echo "Configuration: APP_ENV must be prod."
+            problems=1
+          fi
+          for key in SUPABASE_URL SUPABASE_PUBLISHABLE_KEY GOOGLE_WEB_CLIENT_ID PAGES_BASE_URL; do
+            if ! jq -e --arg key "$key" '.[$key] | type == "string" and test("[^[:space:]]")' "$config" > /dev/null; then
+              echo "Configuration: $key is missing or empty."
+              problems=1
+            fi
+          done
+          if ! jq -e --arg url "https://$SUPABASE_PROJECT_REF.supabase.co" '.SUPABASE_URL == $url' "$config" > /dev/null; then
+            echo "Configuration: SUPABASE_URL is not the URL of the project in SUPABASE_PROJECT_REF."
+            problems=1
+          fi
+          if ! [[ "$FIREBASE_APP_ID" =~ ^1:[0-9]+:android:[0-9a-f]+$ ]]; then
+            echo "Configuration: FIREBASE_APP_ID is missing or is not the ID of an Android app."
+            problems=1
+          fi
+          account_file="$RUNNER_TEMP/firebase-service-account.json"
+          for key in project_id client_email private_key; do
+            if ! jq -e --arg key "$key" '.[$key] | type == "string" and test("[^[:space:]]")' "$account_file" > /dev/null 2>&1; then
+              echo "Configuration: FIREBASE_SERVICE_ACCOUNT_BASE64 lacks $key."
+              problems=1
+            fi
+          done
+          if [ "$problems" -ne 0 ]; then
+            exit 1
+          fi
+          echo "Configuration checked: prod, all keys present, same project as the migrations, Firebase secrets present."
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: ./.github/actions/flutter-setup
+
+      # Build number 1000 + run number: always growing, and above the old
+      # builds of the base package. Dry runs count too.
+      - name: Build the release APK of the prod flavor
+        working-directory: app
+        run: |
+          set -euo pipefail
+          build_number=$((1000 + GITHUB_RUN_NUMBER))
+          echo "BUILD_NUMBER=$build_number" >> "$GITHUB_ENV"
+          flutter build apk --release --flavor prod \
+            --dart-define-from-file="$PRIVATE_DIR/env.prod.json" \
+            --build-number="$build_number"
 
       # Pinned, never latest: a release on prod does not change CLI by
       # itself. The same version as on the PC (supabase --version).
@@ -108,7 +230,7 @@ jobs:
         if: env.DRY_RUN == 'true'
         run: |
           set -euo pipefail
-          echo "Dry run: no changes"
+          echo "Dry run: APK built, not distributed; no changes"
 
       # Never --include-seed: the seed is for the local database only.
       - name: Push the migrations
@@ -195,8 +317,35 @@ jobs:
             exit 1
           fi
 
-      - name: Remove the link and the temporary files
+      # Only after the migrations and the functions: the group casa, apart
+      # from the testers of the dev builds.
+      - name: Send the APK to the group casa
+        if: env.DRY_RUN != 'true'
+        env:
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/release-distribute.log"
+          notes="Release, commit ${GITHUB_SHA::7}, build $BUILD_NUMBER"
+          if npx --yes firebase-tools@15 appdistribution:distribute \
+              app/build/app/outputs/flutter-apk/app-prod-release.apk \
+              --app "$FIREBASE_APP_ID" \
+              --groups casa \
+              --release-notes "$notes" > "$log" 2>&1; then
+            echo "Build $BUILD_NUMBER sent to the group casa."
+          else
+            # After the upload firebase-tools prints the console links and a
+            # signed download link of the APK: no line with an address.
+            echo "Distribution failed:"
+            grep -v -i -E '[a-z]+://' "$log" | tail -n 20 || true
+            exit 1
+          fi
+
+      - name: Remove the link, the private files and the APK
         if: always()
         run: |
           set -euo pipefail
-          rm -rf supabase/.temp "$RUNNER_TEMP"/release-*
+          rm -rf supabase/.temp "$PRIVATE_DIR" "$RUNNER_TEMP"/release-* \
+            "$RUNNER_TEMP/firebase-service-account.json" app/build/app/outputs \
+            firebase-debug.log
