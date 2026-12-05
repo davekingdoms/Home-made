@@ -70,7 +70,7 @@ Ogni commit segue [Conventional Commits](https://www.conventionalcommits.org/) e
 | `app/lib/core/system/` | Impostazioni di Android (canale dell'app in `MainActivity.kt`), sostituibili nei test |
 | `app/lib/theme/` | Sistema grafico da `docs/spec/stile.md`: token delle sei combinazioni (`tokens.dart`), `AppColors`, `CasaColors` (colori della casa, calcolati in OKLab), scala tipografica in Google Sans Flex, spaziature, raggi, dimensioni e limiti delle classi di larghezza (`dimens.dart`), classe di larghezza della finestra (`window_class.dart`), durate e transizioni, temi dei componenti Material, varianti dei bottoni (`AppButtonStyles`), palette e tema scelti (`appearance.dart`) |
 | `app/lib/design/` | Componenti fatti a mano, condivisi tra le schermate: biscotto, banda diagonale, card in evidenza, avviso, card di sezione dell'hub, tessere, riga movimento, barra dei Saldi, tastierino, barra laterale delle sezioni, "fade through" tra le schede; più il segnaposto, il logo provvisorio, la colonna centrata (`ContentColumn`) e il layout del telefono centrato. Ricevono valori già pronti: niente logica di business |
-| `app/assets/fonts/` | Google Sans Flex (file variabile ufficiale) con la sua licenza `OFL.txt` |
+| `app/assets/fonts/` | Google Sans Flex con la sua licenza `OFL.txt`: istanza del file variabile ufficiale con opsz, ROND e slnt fissati, restano gli assi `wght` e `wdth` (comando in `docs/spec/stile.md`, sezione 3) |
 | `app/lib/features/startup/` | Stato dell'avvio (`StartupGate`): primo passo mancante, stato dell'account letto e salvato per account, schermata d'avvio |
 | `app/lib/features/auth/` | Sblocco, accesso, primo accesso (A1–A3), uscita dall'account con conferma |
 | `app/lib/features/device/` | Registrazione del dispositivo in `devices` e suo id locale |
@@ -125,7 +125,7 @@ La build release richiede `private/key.properties` e il keystore; le build debug
 
 **Build di prova:** il workflow "Distribute test build" (`distribute.yml`), avviato a mano su un branch, compila l'APK di release del flavor `dev`, firmato con la chiave di caricamento, e lo manda ai tester con Firebase App Distribution. Usa i secrets dell'environment `dev`; l'APK non diventa mai un artifact.
 
-**Rilascio:** il workflow "Release" (`release.yml`, environment `prod`) porta su `prod` migrazioni ed Edge Functions. Si avvia a mano da `main`, prima con la prova (`dry_run`, predefinita: controlla solo le migrazioni) e poi senza; un tag `v*` rilascia senza prova.
+**Rilascio:** il workflow "Release" (`release.yml`, environment `prod`) controlla la configurazione, costruisce l'APK firmato del flavor `prod` (build 1000 + numero dell'esecuzione, versione da `pubspec.yaml`), porta su `prod` migrazioni ed Edge Functions e solo dopo manda l'APK con Firebase App Distribution al gruppo `casa`. Si avvia a mano da `main`, prima con la prova (`dry_run`, predefinita: costruisce l'APK senza distribuirlo e controlla solo le migrazioni) e poi senza; un tag `v*` rilascia senza prova. L'APK non diventa mai un artifact.
 
 Nei workflow: niente `pull_request_target`, niente segreti nei job delle pull request, nessun artifact, nei log solo esiti.
 
