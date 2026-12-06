@@ -6,10 +6,10 @@
 # run unless dry_run is unticked: it checks the configuration, builds the APK
 # and checks the migrations, then stops without changes.
 #
-# Order: configuration, APK, migrations (dry run), [stop on a dry run], push,
-# comparison, functions, distribution. A missing key or signing file stops
-# the run before the database; the app never reaches the phones before its
-# migrations and functions.
+# Order: configuration, group casa, APK, migrations (dry run), [stop on a dry
+# run], push, comparison, functions, distribution. A missing key, signing file
+# or group stops the run before the build and the database; the app never
+# reaches the phones before its migrations and functions.
 #
 # The repository is public: the secrets live in the "prod" environment; the
 # project ref and URL, the Firebase project number, project ID and service
@@ -178,6 +178,51 @@ jobs:
             exit 1
           fi
           echo "Configuration checked: prod, all keys present, same project as the migrations, signing keys and Firebase secrets present."
+
+      # The group must exist in the Firebase project of the service account,
+      # and the app of FIREBASE_APP_ID must be in that project: otherwise the
+      # distribution would fail after the database. A dry run checks it too.
+      # The log shows the outcome only: never the answer, the display names,
+      # the number of testers or an identifier.
+      - name: Check the group casa
+        working-directory: ${{ runner.temp }}
+        env:
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
+          GROUP: casa
+          OUT: release-groups.json
+        run: |
+          set -euo pipefail
+          project=$(jq -r '.project_id' "$GOOGLE_APPLICATION_CREDENTIALS")
+          if ! npx --yes firebase-tools@15 appdistribution:groups:list \
+              --project "$project" --json > "$OUT" 2> /dev/null; then
+            # Only the HTTP code of the last request, from the debug log.
+            status=$(grep -o -E '\[apiv2\]\[status\] [A-Z]+ [^ ]+ [0-9]{3}' firebase-debug.log 2> /dev/null |
+              tail -n 1 | grep -o -E '[0-9]{3}$' || true)
+            echo "Group check failed: the groups could not be listed${status:+ (HTTP $status)}."
+            exit 1
+          fi
+          number=${FIREBASE_APP_ID#*:}
+          number=${number%%:*}
+          # Group names are projects/<project number>/groups/<alias>.
+          outcome=$(jq -r --arg group "$GROUP" --arg number "$number" '
+            [(.result.groups // [])[] | .name | strings | select(endswith("/groups/" + $group))]
+            | if length == 0 then "missing"
+              elif any(.[]; startswith("projects/" + $number + "/")) then "found"
+              else "other" end' "$OUT" 2> /dev/null || echo unreadable)
+          case "$outcome" in
+            found)
+              echo "Group $GROUP found." ;;
+            missing)
+              echo "Group $GROUP not found in the Firebase project of the service account."
+              exit 1 ;;
+            other)
+              echo "Group $GROUP found, but FIREBASE_APP_ID is an app of another Firebase project."
+              exit 1 ;;
+            *)
+              echo "Group check failed: the answer of firebase-tools could not be read."
+              exit 1 ;;
+          esac
 
       - uses: actions/setup-java@v6
         with:
@@ -368,4 +413,4 @@ jobs:
           set -euo pipefail
           rm -rf supabase/.temp "$PRIVATE_DIR" "$RUNNER_TEMP"/release-* \
             "$RUNNER_TEMP/firebase-service-account.json" app/build/app/outputs \
-            firebase-debug.log
+            firebase-debug.log "$RUNNER_TEMP/firebase-debug.log"
