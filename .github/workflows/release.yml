@@ -6,10 +6,10 @@
 # run unless dry_run is unticked: it checks the configuration, builds the APK
 # and checks the migrations, then stops without changes.
 #
-# Order: configuration, APK, migrations (dry run), [stop on a dry run], push,
-# comparison, functions, distribution. A missing key or signing file stops
-# the run before the database; the app never reaches the phones before its
-# migrations and functions.
+# Order: configuration, group casa, APK, migrations (dry run), [stop on a dry
+# run], push, comparison, functions, distribution. A missing key, signing file
+# or group stops the run before the build and the database; the app never
+# reaches the phones before its migrations and functions.
 #
 # The repository is public: the secrets live in the "prod" environment; the
 # project ref and URL, the Firebase project number, project ID and service
@@ -56,6 +56,9 @@ jobs:
       # (build.gradle.kts reads <repository>/private/key.properties); ignored
       # by git and removed at the end.
       PRIVATE_DIR: ${{ github.workspace }}/private
+      # Pinned, never a range: it runs with the service account. The same
+      # version as in distribute.yml.
+      FIREBASE_TOOLS_VERSION: 15.38.1
     steps:
       - name: Mask the project identifiers
         env:
@@ -97,7 +100,11 @@ jobs:
           set -euo pipefail
           mkdir -p "$PRIVATE_DIR"
           config="$PRIVATE_DIR/env.prod.json"
-          echo "$APP_ENV_JSON_BASE64" | base64 --decode > "$config"
+          # A secret that does not decode leaves an empty file: "Check the
+          # configuration" reports it with the other problems.
+          if ! echo "$APP_ENV_JSON_BASE64" | base64 --decode > "$config" 2> /dev/null; then
+            : > "$config"
+          fi
           # The host of PAGES_BASE_URL is masked before any other step can
           # print it (the App Links of the invites carry it).
           host=$(jq -r '.PAGES_BASE_URL // empty | strings' "$config" 2> /dev/null |
@@ -105,7 +112,9 @@ jobs:
           if [ -n "$host" ]; then
             echo "::add-mask::$host"
           fi
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$PRIVATE_DIR/upload-keystore.jks"
+          if ! echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$PRIVATE_DIR/upload-keystore.jks" 2> /dev/null; then
+            : > "$PRIVATE_DIR/upload-keystore.jks"
+          fi
           {
             echo "storeFile=upload-keystore.jks"
             echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
@@ -114,50 +123,109 @@ jobs:
           } > "$PRIVATE_DIR/key.properties"
 
       # The APK must never point to dev or to another project: it goes to the
-      # project of the migrations. The Firebase secrets of the distribution
-      # are checked here too, so that a release never stops after the
-      # database for a missing one. The messages name the keys, never values.
+      # project of the migrations. The signing keys and the Firebase secrets
+      # of the distribution are checked here too, so that a release never
+      # stops in the build or after the database for a missing one. All the
+      # problems in one run; the messages name the keys, never values.
       - name: Check the configuration
         env:
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
           FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
-          config="$PRIVATE_DIR/env.prod.json"
-          if ! jq -e 'type == "object"' "$config" > /dev/null 2>&1; then
-            echo "Configuration: APP_ENV_JSON_BASE64 is not a JSON object."
-            exit 1
-          fi
           problems=0
-          if ! jq -e '.APP_ENV == "prod"' "$config" > /dev/null; then
-            echo "Configuration: APP_ENV must be prod."
+          problem() {
+            echo "Configuration: $1"
             problems=1
+          }
+          # A string key with at least one character that is not a space.
+          has_key() {
+            jq -e --arg key "$2" '.[$key] | type == "string" and test("[^[:space:]]")' "$1" > /dev/null 2>&1
+          }
+          config="$PRIVATE_DIR/env.prod.json"
+          if jq -e 'type == "object"' "$config" > /dev/null 2>&1; then
+            if ! jq -e '.APP_ENV == "prod"' "$config" > /dev/null; then
+              problem "APP_ENV must be prod."
+            fi
+            for key in SUPABASE_URL SUPABASE_PUBLISHABLE_KEY GOOGLE_WEB_CLIENT_ID PAGES_BASE_URL; do
+              if ! has_key "$config" "$key"; then
+                problem "$key is missing or empty."
+              fi
+            done
+            if ! jq -e --arg url "https://$SUPABASE_PROJECT_REF.supabase.co" '.SUPABASE_URL == $url' "$config" > /dev/null; then
+              problem "SUPABASE_URL is not the URL of the project in SUPABASE_PROJECT_REF."
+            fi
+          else
+            problem "APP_ENV_JSON_BASE64 is not the base64 of a JSON object."
           fi
-          for key in SUPABASE_URL SUPABASE_PUBLISHABLE_KEY GOOGLE_WEB_CLIENT_ID PAGES_BASE_URL; do
-            if ! jq -e --arg key "$key" '.[$key] | type == "string" and test("[^[:space:]]")' "$config" > /dev/null; then
-              echo "Configuration: $key is missing or empty."
-              problems=1
+          for key in ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD ANDROID_KEY_ALIAS; do
+            if ! [[ "${!key:-}" =~ [^[:space:]] ]]; then
+              problem "$key is empty."
             fi
           done
-          if ! jq -e --arg url "https://$SUPABASE_PROJECT_REF.supabase.co" '.SUPABASE_URL == $url' "$config" > /dev/null; then
-            echo "Configuration: SUPABASE_URL is not the URL of the project in SUPABASE_PROJECT_REF."
-            problems=1
+          if [ ! -s "$PRIVATE_DIR/upload-keystore.jks" ]; then
+            problem "ANDROID_KEYSTORE_BASE64 is empty or is not base64."
           fi
           if ! [[ "$FIREBASE_APP_ID" =~ ^1:[0-9]+:android:[0-9a-f]+$ ]]; then
-            echo "Configuration: FIREBASE_APP_ID is missing or is not the ID of an Android app."
-            problems=1
+            problem "FIREBASE_APP_ID is missing or is not the ID of an Android app."
           fi
-          account_file="$RUNNER_TEMP/firebase-service-account.json"
           for key in project_id client_email private_key; do
-            if ! jq -e --arg key "$key" '.[$key] | type == "string" and test("[^[:space:]]")' "$account_file" > /dev/null 2>&1; then
-              echo "Configuration: FIREBASE_SERVICE_ACCOUNT_BASE64 lacks $key."
-              problems=1
+            if ! has_key "$RUNNER_TEMP/firebase-service-account.json" "$key"; then
+              problem "FIREBASE_SERVICE_ACCOUNT_BASE64 lacks $key."
             fi
           done
           if [ "$problems" -ne 0 ]; then
             exit 1
           fi
-          echo "Configuration checked: prod, all keys present, same project as the migrations, Firebase secrets present."
+          echo "Configuration checked: prod, all keys present, same project as the migrations, signing keys and Firebase secrets present."
+
+      # The group must exist in the Firebase project of the service account,
+      # and the app of FIREBASE_APP_ID must be in that project: otherwise the
+      # distribution would fail after the database. A dry run checks it too.
+      # The log shows the outcome only: never the answer, the display names,
+      # the number of testers or an identifier.
+      - name: Check the group casa
+        working-directory: ${{ runner.temp }}
+        env:
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
+          GROUP: casa
+          OUT: release-groups.json
+        run: |
+          set -euo pipefail
+          project=$(jq -r '.project_id' "$GOOGLE_APPLICATION_CREDENTIALS")
+          if ! npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" appdistribution:groups:list \
+              --project "$project" --json > "$OUT" 2> /dev/null; then
+            # Only the HTTP code of the last request, from the debug log.
+            status=$(grep -o -E '\[apiv2\]\[status\] [A-Z]+ [^ ]+ [0-9]{3}' firebase-debug.log 2> /dev/null |
+              tail -n 1 | grep -o -E '[0-9]{3}$' || true)
+            echo "Group check failed: the groups could not be listed${status:+ (HTTP $status)}."
+            exit 1
+          fi
+          number=${FIREBASE_APP_ID#*:}
+          number=${number%%:*}
+          # Group names are projects/<project number>/groups/<alias>.
+          outcome=$(jq -r --arg group "$GROUP" --arg number "$number" '
+            [(.result.groups // [])[] | .name | strings | select(endswith("/groups/" + $group))]
+            | if length == 0 then "missing"
+              elif any(.[]; startswith("projects/" + $number + "/")) then "found"
+              else "other" end' "$OUT" 2> /dev/null || echo unreadable)
+          case "$outcome" in
+            found)
+              echo "Group $GROUP found." ;;
+            missing)
+              echo "Group $GROUP not found in the Firebase project of the service account."
+              exit 1 ;;
+            other)
+              echo "Group $GROUP found, but FIREBASE_APP_ID is an app of another Firebase project."
+              exit 1 ;;
+            *)
+              echo "Group check failed: the answer of firebase-tools could not be read."
+              exit 1 ;;
+          esac
 
       - uses: actions/setup-java@v6
         with:
@@ -328,7 +396,7 @@ jobs:
           set -euo pipefail
           log="$RUNNER_TEMP/release-distribute.log"
           notes="Release, commit ${GITHUB_SHA::7}, build $BUILD_NUMBER"
-          if npx --yes firebase-tools@15 appdistribution:distribute \
+          if npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" appdistribution:distribute \
               app/build/app/outputs/flutter-apk/app-prod-release.apk \
               --app "$FIREBASE_APP_ID" \
               --groups casa \
@@ -348,4 +416,4 @@ jobs:
           set -euo pipefail
           rm -rf supabase/.temp "$PRIVATE_DIR" "$RUNNER_TEMP"/release-* \
             "$RUNNER_TEMP/firebase-service-account.json" app/build/app/outputs \
-            firebase-debug.log
+            firebase-debug.log "$RUNNER_TEMP/firebase-debug.log"

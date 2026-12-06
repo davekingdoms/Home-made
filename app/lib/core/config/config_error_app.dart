@@ -5,15 +5,18 @@ import 'package:material_ui/material_ui.dart';
 
 /// Shown in place of the app when the configuration of the build is not
 /// usable: the names of the required keys without a value, or the flavor that
-/// `APP_ENV` does not match, and the command that passes the configuration
-/// file. Names only, never values. It has no router.
+/// `APP_ENV` does not match, and where a build gets its configuration: the
+/// workflows of the Actions and the secret of their environment. Names only,
+/// never values. It has no router.
 class ConfigErrorApp extends StatelessWidget {
   const new({required this.missingKeys, this.mismatchedFlavor, super.key});
 
-  /// Command that starts the app with its configuration file.
-  static const runCommand =
-      'fvm flutter run --flavor dev '
-      '--dart-define-from-file=../private/env.dev.json';
+  /// Workflows of the Actions that build the app: the only builds that go
+  /// on a phone.
+  static const buildWorkflows = ['distribute.yml', 'release.yml'];
+
+  /// Secret of the workflow's environment that carries the configuration.
+  static const configSecret = 'APP_ENV_JSON_BASE64';
 
   /// Names (never values) of the keys without a value.
   final List<String> missingKeys;
@@ -76,11 +79,19 @@ class _ConfigErrorScreen extends StatelessWidget {
               const SizedBox(height: 24),
             ],
             Text(
-              "Avvia l'app con il file di configurazione:",
+              "Costruisci l'app con un workflow delle Actions:",
               style: theme.textTheme.bodyLarge,
             ),
             const SizedBox(height: 8),
-            Text(ConfigErrorApp.runCommand, style: code),
+            for (final workflow in ConfigErrorApp.buildWorkflows)
+              Text(workflow, style: code),
+            const SizedBox(height: 24),
+            Text(
+              "La configurazione arriva dal secret dell'environment:",
+              style: theme.textTheme.bodyLarge,
+            ),
+            const SizedBox(height: 8),
+            Text(ConfigErrorApp.configSecret, style: code),
           ],
         ),
       ),

@@ -3,11 +3,14 @@ import 'package:homemade/core/config/app_config.dart';
 import 'package:homemade/core/config/config_error_app.dart';
 
 void main() {
-  const runCommand =
-      'fvm flutter run --flavor dev '
-      '--dart-define-from-file=../private/env.dev.json';
+  void expectBuildHint() {
+    expect(find.text('distribute.yml'), findsOneWidget);
+    expect(find.text('release.yml'), findsOneWidget);
+    expect(find.text('APP_ENV_JSON_BASE64'), findsOneWidget);
+    expect(find.textContaining('flutter run'), findsNothing);
+  }
 
-  testWidgets('shows the names of the missing keys and the run command', (
+  testWidgets('shows the names of the missing keys and the workflows', (
     tester,
   ) async {
     const config = AppConfig(
@@ -26,7 +29,7 @@ void main() {
     expect(find.text('SUPABASE_PUBLISHABLE_KEY'), findsNothing);
     expect(find.text('APP_ENV'), findsNothing);
     expect(find.textContaining('non corrisponde'), findsNothing);
-    expect(find.text(runCommand), findsOneWidget);
+    expectBuildHint();
   });
 
   testWidgets('names the flavor APP_ENV does not match, without values', (
@@ -51,7 +54,7 @@ void main() {
     expect(find.textContaining('prod'), findsNothing);
     expect(find.textContaining('example'), findsNothing);
     expect(find.textContaining('placeholder'), findsNothing);
-    expect(find.text(runCommand), findsOneWidget);
+    expectBuildHint();
   });
 
   testWidgets('shows both problems together', (tester) async {
