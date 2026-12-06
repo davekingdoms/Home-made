@@ -4,6 +4,9 @@
 # FIREBASE_APP_ID is the Firebase app of the .dev package. Start it by hand
 # (Run workflow) on any branch.
 #
+# Order: configuration, APK, distribution. A missing key or signing file
+# stops the run before the build.
+#
 # The repository is public: the APK is never uploaded as an artifact, the
 # secrets live in the "dev" environment and the logs show outcomes only.
 name: Distribute test build
@@ -41,10 +44,12 @@ jobs:
           # The app ID (1:<project number>:android:<id>) is masked as a whole;
           # the project number also appears alone in the Firebase URLs.
           mask "$(echo "$FIREBASE_APP_ID" | cut -s -d: -f2)"
+          # A missing or broken account is reported by "Check the
+          # configuration", before the build.
           account_file="$RUNNER_TEMP/firebase-service-account.json"
-          echo "$FIREBASE_SERVICE_ACCOUNT_BASE64" | base64 --decode > "$account_file"
-          mask "$(jq -r '.project_id // empty | strings' "$account_file")"
-          mask "$(jq -r '.client_email // empty | strings' "$account_file")"
+          echo "$FIREBASE_SERVICE_ACCOUNT_BASE64" | base64 --decode > "$account_file" 2> /dev/null || true
+          mask "$(jq -r '.project_id // empty | strings' "$account_file" 2> /dev/null || true)"
+          mask "$(jq -r '.client_email // empty | strings' "$account_file" 2> /dev/null || true)"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$account_file" >> "$GITHUB_ENV"
 
       - name: Write the configuration and the signing files
@@ -58,7 +63,11 @@ jobs:
         run: |
           mkdir -p "$PRIVATE_DIR"
           config="$PRIVATE_DIR/env.dev.json"
-          echo "$APP_ENV_JSON_BASE64" | base64 --decode > "$config"
+          # A secret that does not decode leaves an empty file: "Check the
+          # configuration" reports it with the other problems.
+          if ! echo "$APP_ENV_JSON_BASE64" | base64 --decode > "$config" 2> /dev/null; then
+            : > "$config"
+          fi
           # The hosts of the dev project and of the pages are masked before
           # any other step can print them.
           for key in SUPABASE_URL PAGES_BASE_URL; do
@@ -68,13 +77,70 @@ jobs:
               echo "::add-mask::$host"
             fi
           done
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$PRIVATE_DIR/upload-keystore.jks"
+          if ! echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$PRIVATE_DIR/upload-keystore.jks" 2> /dev/null; then
+            : > "$PRIVATE_DIR/upload-keystore.jks"
+          fi
           {
             echo "storeFile=upload-keystore.jks"
             echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
             echo "keyPassword=$ANDROID_KEY_PASSWORD"
             echo "keyAlias=$ANDROID_KEY_ALIAS"
           } > "$PRIVATE_DIR/key.properties"
+
+      # The APK must point to dev. The signing keys and the Firebase secrets
+      # are checked too, so that a missing one stops the run before the build.
+      # No comparison with a project ref: the dev environment has none. All
+      # the problems in one run; the messages name the keys, never values.
+      - name: Check the configuration
+        env:
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          problems=0
+          problem() {
+            echo "Configuration: $1"
+            problems=1
+          }
+          # A string key with at least one character that is not a space.
+          has_key() {
+            jq -e --arg key "$2" '.[$key] | type == "string" and test("[^[:space:]]")' "$1" > /dev/null 2>&1
+          }
+          config="$PRIVATE_DIR/env.dev.json"
+          if jq -e 'type == "object"' "$config" > /dev/null 2>&1; then
+            if ! jq -e '.APP_ENV == "dev"' "$config" > /dev/null; then
+              problem "APP_ENV must be dev."
+            fi
+            for key in SUPABASE_URL SUPABASE_PUBLISHABLE_KEY GOOGLE_WEB_CLIENT_ID PAGES_BASE_URL; do
+              if ! has_key "$config" "$key"; then
+                problem "$key is missing or empty."
+              fi
+            done
+          else
+            problem "APP_ENV_JSON_BASE64 is not the base64 of a JSON object."
+          fi
+          for key in ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD ANDROID_KEY_ALIAS; do
+            if ! [[ "${!key:-}" =~ [^[:space:]] ]]; then
+              problem "$key is empty."
+            fi
+          done
+          if [ ! -s "$PRIVATE_DIR/upload-keystore.jks" ]; then
+            problem "ANDROID_KEYSTORE_BASE64 is empty or is not base64."
+          fi
+          if ! [[ "$FIREBASE_APP_ID" =~ ^1:[0-9]+:android:[0-9a-f]+$ ]]; then
+            problem "FIREBASE_APP_ID is missing or is not the ID of an Android app."
+          fi
+          for key in project_id client_email private_key; do
+            if ! has_key "$RUNNER_TEMP/firebase-service-account.json" "$key"; then
+              problem "FIREBASE_SERVICE_ACCOUNT_BASE64 lacks $key."
+            fi
+          done
+          if [ "$problems" -ne 0 ]; then
+            exit 1
+          fi
+          echo "Configuration checked: dev, all keys present, signing keys and Firebase secrets present."
 
       - uses: actions/setup-java@v6
         with:
