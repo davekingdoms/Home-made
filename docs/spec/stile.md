@@ -76,6 +76,13 @@ Valori con le correzioni di contrasto della sezione 2.3. `surfaceContainer` è l
 
 ## 3. Carattere e scala tipografica
 - **Google Sans Flex** (SIL Open Font License 1.1, uso commerciale consentito), **incluso negli asset**, non scaricato. Licenza OFL in Info › Licenze (`LicenseRegistry`).
+- **File:** `app/assets/fonts/GoogleSansFlex.ttf` è un'istanza del file variabile ufficiale (repository google/fonts, `ofl/googlesansflex`) con tre assi fissati ai valori predefiniti, **opsz 18, ROND 0, slnt 0**; restano variabili **`wght`** (pesi del testo) e **`wdth`** (adattamento dell'hub) con gli intervalli interi. Stessi caratteri, stesso nome del file e della famiglia, licenza `OFL.txt` invariata (ammette le versioni modificate; nessun Reserved Font Name). Circa 0,44 MB invece di 3,9. Si rigenera dal file ufficiale con fonttools (4.69.1 l'ultima volta), anche se l'app comincia a usare un altro asse:
+
+  ```
+  fonttools varLib.instancer <file ufficiale>.ttf opsz=18 ROND=0 slnt=0 -o app/assets/fonts/GoogleSansFlex.ttf
+  ```
+
+  I golden test non devono cambiare: se cambiano, Flutter usava uno dei tre assi fissati.
 - **Pesi:** 400, 500, 600. In Flutter si imposta sia `fontWeight` sia `fontVariations: [FontVariation('wght', …)]`.
 - **Scala** (dimensione/interlinea in dp, peso):
 
@@ -97,7 +104,7 @@ Valori con le correzioni di contrasto della sezione 2.3. `surfaceContainer` è l
 
 - **Importi:** sempre cifre tabellari (`FontFeature.tabularFigures()`), peso 600 negli elenchi; segno meno tipografico (−).
 - **Adattamento senza scorrimento (hub):** prima si stringe la larghezza (`wdth` fino all'85%), poi si riduce la dimensione entro un minimo, poi si tronca con i puntini. Soglie in [`hub.md`](hub.md), sezione 1.
-- **Da verificare nei golden test:** peso sull'asse `wght`, cifre tabellari, presenza dell'asse grade, peso del file (eventuale sottoinsieme latino).
+- **Da verificare nei golden test:** peso sull'asse `wght`, cifre tabellari, presenza dell'asse grade.
 
 ## 4. Spaziature, raggi, dimensioni
 - **Griglia da 4 dp:** 4, 8, 12, 16, 20, 24, 32. Margine laterale delle schermate 16; spazio tra card 12; padding delle card 16 (14 nelle card della griglia dell'hub); spazio tra sezioni 22–24.

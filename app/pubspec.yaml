@@ -2,7 +2,9 @@ name: homemade
 description: "Home-made: finanze di casa."
 publish_to: none
 
-version: 1.0.0+1
+# The build number after + stays 1: the workflows pass the real one (run
+# number in distribute.yml, 1000 + run number in release.yml).
+version: 0.4.0+1
 
 environment:
   sdk: ^3.14.0
@@ -50,8 +52,10 @@ flutter:
     # Cities of A11, from GeoNames (tools/geonames/README.md).
     - assets/geo/cities.tsv
   fonts:
-    # Google Sans Flex 5.000, the variable file of the google/fonts
-    # repository (ofl/googlesansflex), under the licence in OFL.txt.
+    # Google Sans Flex 5.000, from the variable file of the google/fonts
+    # repository (ofl/googlesansflex), under the licence in OFL.txt: an
+    # instance with opsz 18, ROND 0 and slnt 0, keeping the wght and wdth
+    # axes (docs/spec/stile.md, section 3).
     - family: GoogleSansFlex
       fonts:
         - asset: assets/fonts/GoogleSansFlex.ttf
