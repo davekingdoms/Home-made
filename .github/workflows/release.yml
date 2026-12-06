@@ -56,6 +56,9 @@ jobs:
       # (build.gradle.kts reads <repository>/private/key.properties); ignored
       # by git and removed at the end.
       PRIVATE_DIR: ${{ github.workspace }}/private
+      # Pinned, never a range: it runs with the service account. The same
+      # version as in distribute.yml.
+      FIREBASE_TOOLS_VERSION: 15.38.1
     steps:
       - name: Mask the project identifiers
         env:
@@ -194,7 +197,7 @@ jobs:
         run: |
           set -euo pipefail
           project=$(jq -r '.project_id' "$GOOGLE_APPLICATION_CREDENTIALS")
-          if ! npx --yes firebase-tools@15 appdistribution:groups:list \
+          if ! npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" appdistribution:groups:list \
               --project "$project" --json > "$OUT" 2> /dev/null; then
             # Only the HTTP code of the last request, from the debug log.
             status=$(grep -o -E '\[apiv2\]\[status\] [A-Z]+ [^ ]+ [0-9]{3}' firebase-debug.log 2> /dev/null |
@@ -393,7 +396,7 @@ jobs:
           set -euo pipefail
           log="$RUNNER_TEMP/release-distribute.log"
           notes="Release, commit ${GITHUB_SHA::7}, build $BUILD_NUMBER"
-          if npx --yes firebase-tools@15 appdistribution:distribute \
+          if npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" appdistribution:distribute \
               app/build/app/outputs/flutter-apk/app-prod-release.apk \
               --app "$FIREBASE_APP_ID" \
               --groups casa \

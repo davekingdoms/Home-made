@@ -28,6 +28,9 @@ jobs:
     environment: dev
     env:
       PRIVATE_DIR: ${{ github.workspace }}/private
+      # Pinned, never a range: it runs with the service account. The same
+      # version as in release.yml.
+      FIREBASE_TOOLS_VERSION: 15.38.1
     steps:
       - uses: actions/checkout@v7
 
@@ -156,7 +159,7 @@ jobs:
         run: |
           set -euo pipefail
           project=$(jq -r '.project_id' "$GOOGLE_APPLICATION_CREDENTIALS")
-          if ! npx --yes firebase-tools@15 appdistribution:groups:list \
+          if ! npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" appdistribution:groups:list \
               --project "$project" --json > "$OUT" 2> /dev/null; then
             # Only the HTTP code of the last request, from the debug log.
             status=$(grep -o -E '\[apiv2\]\[status\] [A-Z]+ [^ ]+ [0-9]{3}' firebase-debug.log 2> /dev/null |
@@ -207,7 +210,7 @@ jobs:
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           notes="Branch $BRANCH, commit ${GITHUB_SHA::7}, build $RUN_NUMBER"
-          if npx --yes firebase-tools@15 appdistribution:distribute \
+          if npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" appdistribution:distribute \
               app/build/app/outputs/flutter-apk/app-dev-release.apk \
               --app "$FIREBASE_APP_ID" \
               --groups testers \
