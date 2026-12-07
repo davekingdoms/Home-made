@@ -527,7 +527,7 @@ class FakeDeviceLock implements DeviceLock {
   @override
   Future<UnlockResult> unlock() {
     requests++;
-    if (unlocks) return Future.value(UnlockResult.unlocked);
+    if (unlocks) return Future.syncValue(UnlockResult.unlocked);
     final open = Completer<UnlockResult>();
     _open = open;
     return open.future;
