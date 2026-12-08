@@ -47,7 +47,9 @@ class ScreenIndexScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              for (final entry in screenCatalog.where((e) => e.level == level))
+              for (final entry in screenCatalog.where(
+                (e) => e.level == level,
+              )) ...[
                 ListTile(
                   key: ValueKey('index-${entry.code}'),
                   leading: SizedBox(
@@ -59,6 +61,27 @@ class ScreenIndexScreen extends StatelessWidget {
                   onTap: () =>
                       openScreenEntry(context, GoRouter.of(context), entry),
                 ),
+                for (final MapEntry(key: path, value: from)
+                    in entry.otherPaths.entries)
+                  ListTile(
+                    key: ValueKey('index-${entry.code}-$path'),
+                    leading: SizedBox(
+                      width: 40,
+                      child: Text(
+                        entry.code,
+                        style: theme.textTheme.labelLarge,
+                      ),
+                    ),
+                    title: Text('${entry.title} ($from)'),
+                    subtitle: Text(path),
+                    onTap: () => openScreenEntry(
+                      context,
+                      GoRouter.of(context),
+                      entry,
+                      location: path,
+                    ),
+                  ),
+              ],
             ],
           ],
         ),

@@ -78,18 +78,24 @@ String inviteShareText({
     '${formatInviteCode(code)}.\n'
     "L'invito vale fino al ${formatItalianDayInYear(expiresAt, today)}.";
 
-/// Invite (A9, `docs/spec/accesso.md`, section 7), right after "Crea" of
-/// A8: the open invites of the household, "Per chi (facoltativo)" and
-/// "Crea l'invito"; once the invite exists, its card with the QR of the
-/// link, the code and the expiry, the copies, the share, "Invita un'altra
-/// persona". At the bottom "Più tardi", which becomes "Continua" once an
-/// invite of this visit is shared or copied.
+/// Invite (A9, `docs/spec/accesso.md`, section 7): the open invites of the
+/// household, "Per chi (facoltativo)" and "Crea l'invito"; once the invite
+/// exists, its card with the QR of the link, the code and the expiry, the
+/// copies, the share, "Invita un'altra persona".
+///
+/// Right after "Crea" of A8 it is a step of the startup: no back arrow, and
+/// at the bottom "Più tardi", which becomes "Continua" once an invite of
+/// this visit is shared or copied. [fromSettings], opened on top of the
+/// settings: the back arrow in the bar and no button at the bottom.
 ///
 /// No invite is created when the screen opens: it would take a place for
 /// 7 days even with "Più tardi". The token of the link exists only in
 /// memory, while the screen shows its invite.
 class InviteScreen extends ConsumerStatefulWidget {
-  const new({super.key});
+  const new({this.fromSettings = false, super.key});
+
+  /// Opened from the settings, out of the startup steps.
+  final bool fromSettings;
 
   /// Height of the filled buttons, of the tonal ones, of the text button.
   static const double mainButtonHeight = 56;
@@ -249,14 +255,16 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
     final theme = Theme.of(context);
     final today = dateOnly(_now());
     final invite = _invite;
+    final step = !widget.fromSettings;
     return PopScope(
-      canPop: false,
+      // As a step, the back closes it as "Più tardi" does.
+      canPop: !step,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _close();
       },
       child: Scaffold(
         appBar: AppBar(
-          automaticallyImplyLeading: false,
+          automaticallyImplyLeading: !step,
           title: const Text(inviteTitle),
         ),
         body: _InviteLayout(
@@ -335,10 +343,14 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
               ),
             ],
           ],
-          footer: OutlinedButton(
-            onPressed: _close,
-            child: Text(_handedOut ? inviteContinueLabel : inviteLaterLabel),
-          ),
+          footer: step
+              ? OutlinedButton(
+                  onPressed: _close,
+                  child: Text(
+                    _handedOut ? inviteContinueLabel : inviteLaterLabel,
+                  ),
+                )
+              : null,
         ),
       ),
     );
@@ -346,13 +358,14 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
 }
 
 /// Body of A9: [blocks] 16 apart under the top bar, in the centred column;
-/// [footer] at the bottom while it fits, otherwise after them, 24 above the
-/// edge. The whole column scrolls, with large text or with the keyboard.
+/// [footer], if any, at the bottom while it fits, otherwise after them, 24
+/// above the edge. The whole column scrolls, with large text or with the
+/// keyboard.
 class _InviteLayout extends StatelessWidget {
-  const new({required this.blocks, required this.footer});
+  const new({required this.blocks, this.footer});
 
   final List<Widget> blocks;
-  final Widget footer;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -375,9 +388,11 @@ class _InviteLayout extends StatelessWidget {
                       if (index > 0) const SizedBox(height: AppSpacing.md),
                       block,
                     ],
-                    const Spacer(),
-                    const SizedBox(height: AppSpacing.md),
-                    footer,
+                    if (footer case final footer?) ...[
+                      const Spacer(),
+                      const SizedBox(height: AppSpacing.md),
+                      footer,
+                    ],
                   ],
                 ),
               ),

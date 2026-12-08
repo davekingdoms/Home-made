@@ -32,6 +32,11 @@ const exampleId = 'example';
 /// Code of the component catalog, a development screen.
 const componentCatalogCode = 'DEV';
 
+/// Path of invite (A9) opened from the settings (I1, and I4 with the
+/// iteration 11), on top of them; `/household/invite` stays the step after
+/// "Crea" of A8.
+const settingsInvitePath = '/settings/household/invite';
+
 /// Values of `:kind` in the New entry route (F2), with their Italian names.
 const newEntryKinds = <String, String>{
   'cash-expense': 'Spesa in contanti',
@@ -45,6 +50,7 @@ class ScreenEntry {
     this.title,
     this.level, {
     this.path,
+    this.otherPaths = const {},
     this.opens = const [],
     this.opensOnTop = false,
   });
@@ -59,6 +65,11 @@ class ScreenEntry {
 
   /// Route path; null for bottom sheets, which are not routes.
   final String? path;
+
+  /// Other paths of the same screen, opened from elsewhere, with what tells
+  /// them apart in the screen index: A9 from the settings. Not among the
+  /// [exampleLocations], which the buttons of the placeholders open.
+  final Map<String, String> otherPaths;
 
   /// Codes of the screens and sheets reachable from here: the "Si apre da"
   /// column of the specification, read backwards.
@@ -127,6 +138,7 @@ const screenCatalog = <ScreenEntry>[
     'Invita',
     ScreenLevel.global,
     path: '/household/invite',
+    otherPaths: {settingsInvitePath: 'dalle impostazioni'},
     opens: ['A11'],
   ),
   ScreenEntry(

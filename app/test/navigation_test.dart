@@ -11,6 +11,7 @@ import 'package:homemade/features/household/join_household_screen.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
 import 'package:homemade/features/location/location_screen.dart';
 import 'package:homemade/features/settings/appearance_screen.dart';
+import 'package:homemade/features/settings/settings_routes.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers/fake_auth_repository.dart';
@@ -51,9 +52,21 @@ void main() {
     test('has unique codes and paths', () {
       final routes = screenCatalog.where((entry) => !entry.isSheet).toList();
       final codes = screenCatalog.map((entry) => entry.code).toSet();
-      final paths = routes.map((entry) => entry.path).toSet();
+      final paths = [
+        for (final entry in routes) ...[entry.path, ...entry.otherPaths.keys],
+      ];
       expect(codes, hasLength(screenCatalog.length));
-      expect(paths, hasLength(routes.length));
+      expect(paths.toSet(), hasLength(paths.length));
+    });
+
+    test('has a second path only for A9, from the settings', () {
+      final others = {
+        for (final entry in screenCatalog)
+          if (entry.otherPaths.isNotEmpty) entry.code: entry.otherPaths,
+      };
+      expect(others, {
+        'A9': {settingsInvitePath: 'dalle impostazioni'},
+      });
     });
 
     test('links only to codes that exist', () {
@@ -140,6 +153,34 @@ void main() {
     }
   });
 
+  group('every other path opens at its path', () {
+    for (final entry in screens) {
+      for (final MapEntry(key: path, value: from) in entry.otherPaths.entries) {
+        testWidgets('${entry.code} $from at $path', (tester) async {
+          final router = await pumpApp(tester, location: path);
+
+          expect(router.location, path);
+          expect(find.byType(InviteScreen), findsOneWidget);
+          expect(find.byType(BackButton), findsOneWidget);
+        });
+
+        testWidgets('${entry.code} $from opens from the screen index', (
+          tester,
+        ) async {
+          final router = await pumpApp(tester, location: screenIndexPath);
+          final tile = find.byKey(ValueKey('index-${entry.code}-$path'));
+          await tester.scrollUntilVisible(tile, 200);
+          await tester.tap(tile);
+          await tester.pumpAndSettle();
+
+          expect(router.location, path);
+          expect(find.text('${entry.title} ($from)'), findsNothing);
+          expect(find.byType(InviteScreen), findsOneWidget);
+        });
+      }
+    }
+  });
+
   group('every sheet opens from the screen index', () {
     for (final entry in sheets) {
       testWidgets(entry.code, (tester) async {
@@ -178,6 +219,55 @@ void main() {
       await tester.pumpAndSettle();
       expect(router.location, '/settings');
       expect(find.text('Indice delle schermate'), findsNothing);
+    });
+
+    testWidgets('"Invita un membro" opens A9 on top of the settings, and '
+        'the back returns there', (tester) async {
+      final router = await pumpApp(tester, location: '/settings');
+
+      await tester.tap(find.text(inviteMemberLabel));
+      await tester.pumpAndSettle();
+      // Pushed on top of I1, at its own path.
+      expect(
+        router.routerDelegate.currentConfiguration.last.matchedLocation,
+        settingsInvitePath,
+      );
+      expect(find.byType(InviteScreen), findsOneWidget);
+      expect(find.text(inviteLaterLabel), findsNothing);
+      expect(find.text(inviteContinueLabel), findsNothing);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(router.location, '/settings');
+
+      await tester.tap(find.text(inviteMemberLabel));
+      await tester.pumpAndSettle();
+      await systemBack(tester);
+      expect(router.location, '/settings');
+      expect(find.text('I1 · Impostazioni'), findsOneWidget);
+    });
+
+    testWidgets('"Invita un membro" comes before the screen index link', (
+      tester,
+    ) async {
+      await pumpApp(tester, location: '/settings', flavor: 'dev');
+
+      final invite = tester.getRect(find.text(inviteMemberLabel));
+      final index = tester.getRect(find.text('Indice delle schermate'));
+      final lastLink = tester.getRect(
+        find.text('I9 · Sicurezza, notifiche, info'),
+      );
+      expect(invite.top, greaterThan(lastLink.bottom));
+      expect(index.top, greaterThan(invite.bottom));
+    });
+
+    testWidgets('the placeholder of I4 is unchanged: only its link to A9', (
+      tester,
+    ) async {
+      await pumpApp(tester, location: '/settings/household');
+
+      expect(find.text(inviteMemberLabel), findsNothing);
+      expect(find.text('A9 · Invita'), findsOneWidget);
     });
 
     testWidgets('the settings of the dev flavor open the screen index', (
