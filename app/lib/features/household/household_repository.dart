@@ -59,6 +59,14 @@ enum CreateInviteError {
   }
 }
 
+/// Whether [error], thrown by [HouseholdRepository.revokeInvite], says that
+/// the invite was revoked already, by another member: `revoked_at` is set
+/// once (`invite_revoked`), and a second revoke has the same outcome.
+bool isInviteRevokedAlready(Object error) =>
+    error is PostgrestException &&
+    error.code == 'P0001' &&
+    error.message == InviteError.revoked.key;
+
 /// Keys that `invite_preview` and `redeem_invite` return in their `error`
 /// column, instead of raising them (`docs/spec/schema.md`, sections 1 and
 /// 3): the attempts that fail must count.
@@ -238,6 +246,14 @@ abstract interface class HouseholdRepository {
   /// It throws when Supabase cannot be reached or answers with an error
   /// ([CreateInviteError.of]).
   Future<CreatedInvite> createInvite({String? label});
+
+  /// Revokes the open invite [id] of the household of the signed-in user:
+  /// its link and its code stop working. `revoked_at` takes the time of the
+  /// server, never the one of the device.
+  ///
+  /// It throws when Supabase cannot be reached or answers with an error;
+  /// [isInviteRevokedAlready] when another member revoked it first.
+  Future<void> revokeInvite(String id);
 
   /// The household of the invite with [code] or [token] (exactly one of
   /// them), before joining it. Every call counts as an attempt.

@@ -462,6 +462,44 @@ void main() {
       expect(CreateInviteError.of(thrown!), CreateInviteError.householdFull);
     });
 
+    test(
+      'revokes only the row of the invite, at the time of the server',
+      () async {
+        final requests = <http.Request>[];
+        final client = _client(requests, (_) async => http.Response('', 204));
+
+        await SupabaseHouseholdRepository(client).revokeInvite('invite-1');
+
+        final request = requests.single;
+        expect(request.method, 'PATCH');
+        expect(request.url.path, '/rest/v1/invites');
+        expect(request.url.queryParameters, {'id': 'eq.invite-1'});
+        // "now" for Postgres: never the time of the device.
+        expect(jsonDecode(request.body), {'revoked_at': 'now'});
+      },
+    );
+
+    test('says when another member revoked the invite first', () async {
+      final client = _client(
+        [],
+        (_) async => _json({'code': 'P0001', 'message': 'invite_revoked'}, 400),
+      );
+
+      Object? thrown;
+      try {
+        await SupabaseHouseholdRepository(client).revokeInvite('invite-1');
+      } on Object catch (error) {
+        thrown = error;
+      }
+      expect(isInviteRevokedAlready(thrown!), isTrue);
+      expect(
+        isInviteRevokedAlready(
+          const PostgrestException(message: 'refused', code: '42501'),
+        ),
+        isFalse,
+      );
+    });
+
     test('reads the preview, with the start date of the household', () async {
       final requests = <http.Request>[];
       final client = _client(

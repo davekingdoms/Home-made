@@ -3,11 +3,14 @@ library;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:homemade/features/auth/unlock_shield.dart';
 import 'package:homemade/features/household/create_household_screen.dart';
 import 'package:homemade/features/household/household_choice_screen.dart';
 import 'package:homemade/features/household/household_repository.dart';
+import 'package:homemade/features/household/invite_actions.dart';
 import 'package:homemade/features/household/invite_screen.dart';
 import 'package:homemade/features/household/join_household_screen.dart';
+import 'package:homemade/features/settings/settings_routes.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -73,6 +76,26 @@ Future<void> _pumpCreate(WidgetTester tester) async {
 Future<void> _pumpInvite(WidgetTester tester) async {
   await _pumpCreate(tester);
   await _tap(tester, createHouseholdLabel);
+}
+
+/// Opens A9 from I1 with "Invita un membro", for a household with Bruno's
+/// invite open, made yesterday.
+Future<void> _pumpInviteFromSettings(WidgetTester tester) async {
+  await pumpApp(
+    tester,
+    location: '/settings',
+    households: FakeHouseholdRepository()
+      ..openInvites = [
+        OpenInvite(
+          id: 'invite-1',
+          label: 'Bruno',
+          expiresAt: DateTime(2031, 3, 21, 10),
+          createdAt: DateTime(2031, 3, 14, 10),
+        ),
+      ],
+    now: _now,
+  );
+  await _tap(tester, inviteMemberLabel);
 }
 
 /// Writes [label] and creates the invite.
@@ -278,6 +301,37 @@ void main() {
       await expectLater(
         find.byType(InviteScreen),
         matchesGoldenFile('goldens/invite_second_phone_dark.png'),
+      );
+    });
+  });
+
+  group('A9 from the settings', () {
+    testWidgets('before the invite, with one open, phone window', (
+      tester,
+    ) async {
+      _window(tester, _phone);
+      await _pumpInviteFromSettings(tester);
+
+      await expectLater(
+        find.byType(InviteScreen),
+        matchesGoldenFile('goldens/invite_settings_phone_dark.png'),
+      );
+    });
+
+    testWidgets('the confirmation of "Annulla invito", phone window', (
+      tester,
+    ) async {
+      _window(tester, _phone);
+      await _pumpInviteFromSettings(tester);
+      await tester.tap(find.byKey(const ValueKey('invite-actions-invite-1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(cancelInviteLabel));
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        // The whole app: the dialog is above A9.
+        find.byType(UnlockShield),
+        matchesGoldenFile('goldens/invite_cancel_dialog_phone_dark.png'),
       );
     });
   });
