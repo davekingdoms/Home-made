@@ -37,7 +37,7 @@ void main() {
           locale: const Locale('it'),
           supportedLocales: const [Locale('it')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: UnlockScreen(onUnlock: () {}, onSignOut: () {}),
+          home: UnlockScreen(onUnlock: () {}),
         ),
       );
       await tester.pumpAndSettle();

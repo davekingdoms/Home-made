@@ -1,7 +1,5 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homemade/features/auth/sign_in_screen.dart';
-import 'package:homemade/features/auth/sign_out.dart';
 import 'package:homemade/features/auth/unlock_screen.dart';
 import 'package:homemade/features/auth/welcome_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,13 +15,12 @@ List<RouteBase> authRoutes() => [
 ];
 
 /// A1 as a screen of the router, for the screen index: "Sblocca" leaves it
-/// as an unlock would, "Esci dall'account" leaves the account as in A1.
-class UnlockPreview extends ConsumerWidget {
+/// as an unlock would.
+class UnlockPreview extends StatelessWidget {
   const new({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => UnlockScreen(
+  Widget build(BuildContext context) => UnlockScreen(
     onUnlock: () => context.canPop() ? context.pop() : context.go('/'),
-    onSignOut: () => confirmSignOut(context, ref),
   );
 }

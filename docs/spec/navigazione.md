@@ -40,11 +40,11 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | A3 | Primo accesso | `/welcome` | A2, al primo accesso |
 | A7 | Crea o entra in una casa | `/household` | A3 |
 | A8 | Crea casa | `/household/create` | A7 |
-| A9 | Invita | `/household/invite` | A8; I4 con l'iterazione 11 |
+| A9 | Invita | `/household/invite`; dalle impostazioni `/settings/household/invite` | A8; I1 (segnaposto, dalla 4.14); I4 con l'iterazione 11 |
 | A10 | Entra con invito | `/household/join` | A7; link d'invito |
 | A11 | Posizione | `/location` | dopo A9, A10 o l'accesso su un secondo dispositivo; una volta per dispositivo |
 | B1 | Hub | `/` | avvio |
-| I1 | Impostazioni | `/settings` | avatar dell'hub |
+| I1 | Impostazioni | `/settings` | avatar dell'hub; da qui si aprono I2, I3, I4, I5, I9 e A9 ("Invita un membro", sopra I1) |
 | I2 | Account | `/settings/account` | I1 |
 | I3 | Aspetto | `/settings/appearance` | I1 |
 | I4 | Casa | `/settings/household` | I1 |

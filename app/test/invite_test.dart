@@ -6,10 +6,13 @@ import 'package:homemade/design/qr_code_box.dart';
 import 'package:homemade/features/household/create_household_screen.dart';
 import 'package:homemade/features/household/household_choice_screen.dart';
 import 'package:homemade/features/household/household_repository.dart';
+import 'package:homemade/features/household/invite_actions.dart';
 import 'package:homemade/features/household/invite_screen.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
+import 'package:homemade/features/settings/settings_routes.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:homemade/theme/text_scale.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers/design_harness.dart';
@@ -81,6 +84,97 @@ Future<_Pumped> _pump(
   await tester.tap(find.text(createHouseholdLabel));
   await tester.pumpAndSettle();
   return (households: repository, shared: shared, copied: copied);
+}
+
+/// Pumps I1 on the invented today for an account with a household, and
+/// opens A9 with "Invita un membro", as the app does.
+Future<_Pumped> _pumpFromSettings(
+  WidgetTester tester, {
+  FakeHouseholdRepository? households,
+}) async {
+  final repository = households ?? FakeHouseholdRepository();
+  final shared = <String>[];
+  final copied = <String>[];
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    SystemChannels.platform,
+    (call) async => null,
+  );
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      null,
+    ),
+  );
+  await pumpApp(
+    tester,
+    location: '/settings',
+    households: repository,
+    now: _now,
+    window: const Size(390, 844),
+    sharedTexts: shared,
+  );
+  await tester.tap(find.text(inviteMemberLabel));
+  await tester.pumpAndSettle();
+  return (households: repository, shared: shared, copied: copied);
+}
+
+/// Id of the first invite the fake makes.
+const _firstCreatedId = '00000000-0000-4000-8000-000000000001';
+
+/// A household with two open invites, invented: Bruno's and one without a
+/// label, the latest first.
+FakeHouseholdRepository _withOpen() =>
+    FakeHouseholdRepository()
+      ..openInvites = [
+        OpenInvite(
+          id: 'invite-2',
+          expiresAt: DateTime(2031, 3, 20, 9),
+          createdAt: DateTime(2031, 3, 13, 9),
+        ),
+        OpenInvite(
+          id: 'invite-1',
+          label: 'Bruno',
+          expiresAt: DateTime(2031, 3, 22, 9),
+          createdAt: DateTime(2031, 3, 15, 9),
+        ),
+      ];
+
+/// A9 with the open invites of [households] (by default [_withOpen]),
+/// after "Crea" of A8 or [fromSettings].
+Future<_Pumped> _pumpWithOpen(
+  WidgetTester tester, {
+  bool fromSettings = false,
+  FakeHouseholdRepository? households,
+}) {
+  final repository = households ?? _withOpen();
+  return fromSettings
+      ? _pumpFromSettings(tester, households: repository)
+      : _pump(tester, households: repository);
+}
+
+/// Key of ⋮ of the open invite [id].
+ValueKey<String> _actionsOf(String id) => ValueKey('invite-actions-$id');
+
+/// Narrows [finder] to the open bottom sheet.
+Finder inSheet(Finder finder) =>
+    find.descendant(of: find.byType(BottomSheet), matching: finder);
+
+/// Taps ⋮ of the open invite [id].
+Future<void> _tapActions(WidgetTester tester, String id) async {
+  await tester.ensureVisible(find.byKey(_actionsOf(id)));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(_actionsOf(id)));
+  await tester.pumpAndSettle();
+}
+
+/// ⋮ of the open invite [id], "Annulla invito" in its sheet, then
+/// "Annulla invito" in the confirmation.
+Future<void> _cancel(WidgetTester tester, String id) async {
+  await _tapActions(tester, id);
+  await tester.tap(inSheet(find.text(cancelInviteLabel)));
+  await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(FilledButton, cancelInviteLabel));
+  await tester.pumpAndSettle();
 }
 
 Finder get _labelField => find.widgetWithText(TextField, inviteLabelLabel);
@@ -480,6 +574,267 @@ void main() {
           expect(find.text(inviteLaterLabel).hitTestable(), findsOneWidget);
         });
       }
+    });
+  });
+
+  group('A9 from the settings', () {
+    testWidgets('has the back arrow and no button at the bottom', (
+      tester,
+    ) async {
+      await _pumpFromSettings(tester);
+
+      expect(find.byType(InviteScreen), findsOneWidget);
+      expect(find.text(inviteTitle), findsOneWidget);
+      expect(find.byType(BackButton), findsOneWidget);
+      expect(find.text(inviteLaterLabel), findsNothing);
+      expect(find.text(inviteContinueLabel), findsNothing);
+      expect(find.byType(OutlinedButton), findsNothing);
+      // The rest as after "Crea".
+      expect(find.text(invitePhrase), findsOneWidget);
+      expect(find.text(inviteLabelHelper), findsOneWidget);
+      expect(find.text(createInviteLabel), findsOneWidget);
+    });
+
+    testWidgets('creates, shares and invites another person as after "Crea"', (
+      tester,
+    ) async {
+      final pumped = await _pumpFromSettings(tester);
+
+      await _createInvite(tester, label: 'Bruno');
+      expect(find.text('K7QM X2PA'), findsOneWidget);
+      await _tapText(tester, shareInviteLabel);
+      expect(pumped.shared, hasLength(1));
+      // No "Continua" appears: the back closes A9.
+      expect(find.text(inviteContinueLabel), findsNothing);
+
+      await _tapText(tester, inviteAnotherLabel);
+      expect(find.text(openInvitesTitle), findsOneWidget);
+      expect(find.byKey(_actionsOf(_firstCreatedId)), findsOneWidget);
+    });
+
+    testWidgets('says the errors of create_invite as after "Crea"', (
+      tester,
+    ) async {
+      final households = FakeHouseholdRepository()
+        ..inviteError = householdError('household_full');
+      await _pumpFromSettings(tester, households: households);
+
+      await _createInvite(tester);
+
+      expect(_snackBar(tester), householdFullMessage);
+    });
+  });
+
+  group('"Annulla invito"', () {
+    for (final fromSettings in [false, true]) {
+      final opening = fromSettings ? 'from the settings' : 'after "Crea"';
+
+      testWidgets('each open invite has ⋮, $opening', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await _pumpWithOpen(tester, fromSettings: fromSettings);
+
+        final bruno = find.byKey(_actionsOf('invite-1'));
+        final unnamed = find.byKey(_actionsOf('invite-2'));
+        expect(bruno, findsOneWidget);
+        expect(unnamed, findsOneWidget);
+        expect(tester.getSize(bruno), const Size.square(48));
+        expect(
+          find.bySemanticsLabel("Azioni per l'invito: Bruno"),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsLabel("Azioni per l'invito senza nome"),
+          findsOneWidget,
+        );
+        semantics.dispose();
+      });
+
+      testWidgets('revokes after the sheet and the confirmation, $opening', (
+        tester,
+      ) async {
+        final pumped = await _pumpWithOpen(tester, fromSettings: fromSettings);
+        final reads = pumped.households.contextReads;
+
+        await _cancel(tester, 'invite-1');
+
+        expect(pumped.households.revoked, ['invite-1']);
+        expect(find.text('Bruno'), findsNothing);
+        expect(find.text(unnamedInvite), findsOneWidget);
+        expect(pumped.households.contextReads, reads + 1);
+        expect(_snackBar(tester), inviteCancelledMessage);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
+      });
+    }
+
+    testWidgets('the row keeps 4 on the right and at least 56 of height', (
+      tester,
+    ) async {
+      await _pumpWithOpen(tester);
+
+      final button = tester.getRect(find.byKey(_actionsOf('invite-1')));
+      final row = tester.getRect(
+        find
+            .ancestor(
+              of: find.byKey(_actionsOf('invite-1')),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      expect(row.right - button.right, AppSpacing.xxs);
+      expect(row.height, greaterThanOrEqualTo(56));
+    });
+
+    testWidgets('the sheet shows the label, the expiry and one red action', (
+      tester,
+    ) async {
+      await _pumpWithOpen(tester);
+
+      await _tapActions(tester, 'invite-1');
+
+      final sheet = find.byType(InviteActionsSheet);
+      expect(sheet, findsOneWidget);
+      expect(inSheet(find.text('Bruno')), findsOneWidget);
+      expect(inSheet(find.text('Scade il 22 marzo')), findsOneWidget);
+      final action = inSheet(find.widgetWithText(ListTile, cancelInviteLabel));
+      expect(action, findsOneWidget);
+      expect(tester.getSize(action).height, InviteActionsSheet.actionHeight);
+      final scheme = Theme.of(tester.element(sheet)).colorScheme;
+      expect(
+        tester
+            .widget<RichText>(
+              find
+                  .descendant(of: action, matching: find.byType(RichText))
+                  .first,
+            )
+            .text
+            .style
+            ?.color,
+        scheme.error,
+      );
+      expect(inSheet(find.byIcon(Symbols.link_off_rounded)), findsOneWidget);
+      expect(
+        tester.widget<BottomSheet>(find.byType(BottomSheet)).showDragHandle,
+        isTrue,
+      );
+    });
+
+    testWidgets('the sheet of an invite without a label says so', (
+      tester,
+    ) async {
+      await _pumpWithOpen(tester);
+
+      await _tapActions(tester, 'invite-2');
+
+      expect(inSheet(find.text(unnamedInvite)), findsOneWidget);
+      expect(inSheet(find.text('Scade il 20 marzo')), findsOneWidget);
+    });
+
+    testWidgets('the confirmation asks, and "Annulla" keeps the invite', (
+      tester,
+    ) async {
+      final pumped = await _pumpWithOpen(tester);
+      await _tapActions(tester, 'invite-1');
+      await tester.tap(inSheet(find.text(cancelInviteLabel)));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text(cancelInviteTitle), findsOneWidget);
+      expect(find.text(cancelInviteText), findsOneWidget);
+      final confirm = find.widgetWithText(FilledButton, cancelInviteLabel);
+      final scheme = Theme.of(tester.element(confirm)).colorScheme;
+      final style = tester.widget<FilledButton>(confirm).style!;
+      expect(style.backgroundColor?.resolve({}), scheme.error);
+      expect(style.foregroundColor?.resolve({}), scheme.onError);
+
+      await tester.tap(
+        find.widgetWithText(TextButton, cancelInviteDismissLabel),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(pumped.households.revoked, isEmpty);
+      expect(find.text('Bruno'), findsOneWidget);
+      expect(_snackBar(tester), isNull);
+    });
+
+    testWidgets('shows the indicator in the button during the call', (
+      tester,
+    ) async {
+      final households = _withOpen()..revokeGate = Completer<void>();
+      await _pumpWithOpen(tester, households: households);
+      await _tapActions(tester, 'invite-1');
+      await tester.tap(inSheet(find.text(cancelInviteLabel)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FilledButton, cancelInviteLabel));
+      await tester.pump();
+
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+      // The back does not close it while the server is asked.
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.byType(AlertDialog), findsOneWidget);
+
+      households.revokeGate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(_snackBar(tester), inviteCancelledMessage);
+    });
+
+    testWidgets('revoked already by another member: as revoked, list read '
+        'again', (tester) async {
+      final households = _withOpen()
+        ..revokeError = householdError('invite_revoked');
+      await _pumpWithOpen(tester, households: households);
+      final reads = households.contextReads;
+      // On the server it is gone from the open ones.
+      households.openInvites = [
+        for (final invite in households.openInvites)
+          if (invite.id != 'invite-1') invite,
+      ];
+
+      await _cancel(tester, 'invite-1');
+
+      expect(_snackBar(tester), inviteCancelledMessage);
+      expect(households.contextReads, reads + 1);
+      expect(find.text('Bruno'), findsNothing);
+    });
+
+    for (final (name, error, message) in [
+      ('without network', offline as Exception, noConnectionMessage),
+      ('any other error', serverError, cancelInviteFailedMessage),
+    ]) {
+      testWidgets('$name says "$message" and keeps the row', (tester) async {
+        final households = _withOpen()..revokeError = error;
+        await _pumpWithOpen(tester, households: households);
+
+        await _cancel(tester, 'invite-1');
+
+        expect(_snackBar(tester), message);
+        expect(find.text('Bruno'), findsOneWidget);
+        expect(find.byType(AlertDialog), findsNothing);
+      });
+    }
+
+    testWidgets('the invite on the card has no ⋮ and stays off the open ones '
+        'after a read', (tester) async {
+      final pumped = await _pumpWithOpen(tester);
+      await _createInvite(tester, label: 'Carla');
+      expect(find.byKey(_actionsOf(_firstCreatedId)), findsNothing);
+
+      await _cancel(tester, 'invite-1');
+
+      // The read again knows Carla's invite, which stays on the card.
+      expect(pumped.households.openInvites.first.id, _firstCreatedId);
+      expect(find.byKey(_actionsOf(_firstCreatedId)), findsNothing);
+      expect(find.text('K7QM X2PA'), findsOneWidget);
     });
   });
 }

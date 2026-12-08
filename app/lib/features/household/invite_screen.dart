@@ -11,6 +11,7 @@ import 'package:homemade/features/household/create_household_screen.dart'
     show noConnectionMessage;
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/household/household_repository.dart';
+import 'package:homemade/features/household/invite_actions.dart';
 import 'package:homemade/features/household/invite_code.dart';
 import 'package:homemade/features/household/invite_link.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
@@ -78,26 +79,34 @@ String inviteShareText({
     '${formatInviteCode(code)}.\n'
     "L'invito vale fino al ${formatItalianDayInYear(expiresAt, today)}.";
 
-/// Invite (A9, `docs/spec/accesso.md`, section 7), right after "Crea" of
-/// A8: the open invites of the household, "Per chi (facoltativo)" and
-/// "Crea l'invito"; once the invite exists, its card with the QR of the
-/// link, the code and the expiry, the copies, the share, "Invita un'altra
-/// persona". At the bottom "Più tardi", which becomes "Continua" once an
-/// invite of this visit is shared or copied.
+/// Invite (A9, `docs/spec/accesso.md`, section 7): the open invites of the
+/// household, "Per chi (facoltativo)" and "Crea l'invito"; once the invite
+/// exists, its card with the QR of the link, the code and the expiry, the
+/// copies, the share, "Invita un'altra persona". Every open invite can be
+/// revoked: ⋮, its sheet, "Annulla invito" and the confirmation.
+///
+/// Right after "Crea" of A8 it is a step of the startup: no back arrow, and
+/// at the bottom "Più tardi", which becomes "Continua" once an invite of
+/// this visit is shared or copied. [fromSettings], opened on top of the
+/// settings: the back arrow in the bar and no button at the bottom.
 ///
 /// No invite is created when the screen opens: it would take a place for
 /// 7 days even with "Più tardi". The token of the link exists only in
 /// memory, while the screen shows its invite.
 class InviteScreen extends ConsumerStatefulWidget {
-  const new({super.key});
+  const new({this.fromSettings = false, super.key});
+
+  /// Opened from the settings, out of the startup steps.
+  final bool fromSettings;
 
   /// Height of the filled buttons, of the tonal ones, of the text button.
   static const double mainButtonHeight = 56;
   static const double copyButtonHeight = AppSizes.compactButtonHeight;
   static const double textButtonHeight = AppSizes.minTouchTarget;
 
-  /// Smallest height of a row of the open invites.
+  /// Smallest height of a row of the open invites, and the size of its ⋮.
   static const double openInviteMinHeight = 56;
+  static const double actionsButtonSize = AppSizes.minTouchTarget;
 
   @override
   ConsumerState<InviteScreen> createState() => _InviteScreenState();
@@ -137,7 +146,8 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
 
   DateTime _now() => ref.read(wallClockProvider)();
 
-  /// Reads the name and the open invites of the household. A failure is
+  /// Reads the name and the open invites of the household; the invite on
+  /// the card stays apart, until "Invita un'altra persona". A failure is
   /// logged and thrown: at the opening the list just stays empty.
   Future<void> _readContext() async {
     try {
@@ -147,7 +157,10 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
       if (!mounted) return;
       setState(() {
         _householdName = context.householdName;
-        _openInvites = context.openInvites;
+        _openInvites = [
+          for (final invite in context.openInvites)
+            if (invite.id != _invite?.id) invite,
+        ];
       });
     } on Object catch (error) {
       developer.log(
@@ -238,6 +251,51 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
     });
   }
 
+  /// ⋮ of the open [invite]: its sheet, then the confirmation, which
+  /// revokes it. Then the open invites are read again, and the row goes.
+  Future<void> _openActions(OpenInvite invite) async {
+    final chosen = await showInviteActionsSheet(
+      context,
+      title: invite.label ?? unnamedInvite,
+      expiry: inviteExpiryText(invite.expiresAt, dateOnly(_now())),
+    );
+    if (!chosen || !mounted) return;
+    final repository = ref.read(householdRepositoryProvider);
+    final outcome = await showDialog<CancelInviteOutcome>(
+      context: context,
+      builder: (context) =>
+          CancelInviteDialog(revoke: () => repository.revokeInvite(invite.id)),
+    );
+    if (outcome == null || !mounted) return;
+    final error = outcome.error;
+    // Revoked already by another member: the same outcome.
+    if (error == null || isInviteRevokedAlready(error)) {
+      try {
+        await _readContext();
+      } on Object {
+        // Without the read, the row goes all the same.
+        if (mounted) {
+          setState(() {
+            _openInvites = [
+              for (final open in _openInvites)
+                if (open.id != invite.id) open,
+            ];
+          });
+        }
+      }
+      if (mounted) _tell(inviteCancelledMessage);
+      return;
+    }
+    developer.log(
+      'revoke invite failed: ${remoteErrorCode(error)}',
+      name: 'household',
+    );
+    _tell(switch (RemoteFailure.of(error)) {
+      RemoteFailure.connection => noConnectionMessage,
+      _ => cancelInviteFailedMessage,
+    });
+  }
+
   void _close() => ref.read(startupGateProvider).inviteDone();
 
   void _tell(String message) => ScaffoldMessenger.of(context)
@@ -249,14 +307,16 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
     final theme = Theme.of(context);
     final today = dateOnly(_now());
     final invite = _invite;
+    final step = !widget.fromSettings;
     return PopScope(
-      canPop: false,
+      // As a step, the back closes it as "Più tardi" does.
+      canPop: !step,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _close();
       },
       child: Scaffold(
         appBar: AppBar(
-          automaticallyImplyLeading: false,
+          automaticallyImplyLeading: !step,
           title: const Text(inviteTitle),
         ),
         body: _InviteLayout(
@@ -271,7 +331,11 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
               ),
             ),
             if (_openInvites.isNotEmpty)
-              _OpenInvites(invites: _openInvites, today: today),
+              _OpenInvites(
+                invites: _openInvites,
+                today: today,
+                onActions: (invite) => unawaited(_openActions(invite)),
+              ),
             Padding(
               // Room above the field for its label, as in the board.
               padding: const EdgeInsets.only(top: AppSpacing.xs),
@@ -335,10 +399,14 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
               ),
             ],
           ],
-          footer: OutlinedButton(
-            onPressed: _close,
-            child: Text(_handedOut ? inviteContinueLabel : inviteLaterLabel),
-          ),
+          footer: step
+              ? OutlinedButton(
+                  onPressed: _close,
+                  child: Text(
+                    _handedOut ? inviteContinueLabel : inviteLaterLabel,
+                  ),
+                )
+              : null,
         ),
       ),
     );
@@ -346,13 +414,14 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
 }
 
 /// Body of A9: [blocks] 16 apart under the top bar, in the centred column;
-/// [footer] at the bottom while it fits, otherwise after them, 24 above the
-/// edge. The whole column scrolls, with large text or with the keyboard.
+/// [footer], if any, at the bottom while it fits, otherwise after them, 24
+/// above the edge. The whole column scrolls, with large text or with the
+/// keyboard.
 class _InviteLayout extends StatelessWidget {
-  const new({required this.blocks, required this.footer});
+  const new({required this.blocks, this.footer});
 
   final List<Widget> blocks;
-  final Widget footer;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -375,9 +444,11 @@ class _InviteLayout extends StatelessWidget {
                       if (index > 0) const SizedBox(height: AppSpacing.md),
                       block,
                     ],
-                    const Spacer(),
-                    const SizedBox(height: AppSpacing.md),
-                    footer,
+                    if (footer case final footer?) ...[
+                      const Spacer(),
+                      const SizedBox(height: AppSpacing.md),
+                      footer,
+                    ],
                   ],
                 ),
               ),
@@ -434,13 +505,18 @@ class _MainButton extends StatelessWidget {
 }
 
 /// "Inviti aperti": one row for each invite, the latest first, with the
-/// label (or "Invito senza nome") and the expiry. No action: revoking is in
-/// the settings of the household.
+/// label (or "Invito senza nome"), the expiry and ⋮ on the right, which
+/// opens the actions of the invite ([onActions]).
 class _OpenInvites extends StatelessWidget {
-  const new({required this.invites, required this.today});
+  const new({
+    required this.invites,
+    required this.today,
+    required this.onActions,
+  });
 
   final List<OpenInvite> invites;
   final DateTime today;
+  final ValueChanged<OpenInvite> onActions;
 
   @override
   Widget build(BuildContext context) {
@@ -463,46 +539,69 @@ class _OpenInvites extends StatelessWidget {
           ),
         ),
         for (final invite in invites)
-          MergeSemantics(
-            child: Container(
-              constraints: const BoxConstraints(
-                minHeight: InviteScreen.openInviteMinHeight,
-              ),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.xs,
-              ),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(AppRadii.inner),
-              ),
-              child: Row(
-                spacing: AppSpacing.sm,
-                children: [
-                  Icon(
-                    Symbols.schedule_rounded,
-                    size: AppSizes.icon,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+          Container(
+            constraints: const BoxConstraints(
+              minHeight: InviteScreen.openInviteMinHeight,
+            ),
+            // 4 on the right, around ⋮, as in the board.
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.xxs,
+              AppSpacing.xxs,
+              AppSpacing.xxs,
+            ),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(AppRadii.inner),
+            ),
+            child: Row(
+              spacing: AppSpacing.sm,
+              children: [
+                Expanded(
+                  child: MergeSemantics(
+                    child: Row(
+                      spacing: AppSpacing.sm,
                       children: [
-                        Text(
-                          invite.label ?? unnamedInvite,
-                          style: theme.textTheme.bodyLarge,
+                        Icon(
+                          Symbols.schedule_rounded,
+                          size: AppSizes.icon,
+                          color: scheme.onSurfaceVariant,
                         ),
-                        Text(
-                          inviteExpiryText(invite.expiresAt, today),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                invite.label ?? unnamedInvite,
+                                style: theme.textTheme.bodyLarge,
+                              ),
+                              Text(
+                                inviteExpiryText(invite.expiresAt, today),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
                   ),
-                ],
-              ),
+                ),
+                IconButton(
+                  key: ValueKey('invite-actions-${invite.id}'),
+                  constraints: const BoxConstraints.tightFor(
+                    width: InviteScreen.actionsButtonSize,
+                    height: InviteScreen.actionsButtonSize,
+                  ),
+                  color: scheme.onSurfaceVariant,
+                  onPressed: () => onActions(invite),
+                  icon: Icon(
+                    Symbols.more_vert_rounded,
+                    semanticLabel: inviteActionsLabel(invite.label),
+                  ),
+                ),
+              ],
             ),
           ),
       ],

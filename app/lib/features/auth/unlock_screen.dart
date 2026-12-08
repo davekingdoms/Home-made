@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:homemade/design/app_logo.dart';
 import 'package:homemade/design/content_column.dart';
-import 'package:homemade/theme/app_button_styles.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,23 +9,16 @@ import 'package:material_ui/material_ui.dart';
 /// Text of the main button of A1.
 const unlockLabel = 'Sblocca';
 
-/// Text of the button that leaves the account from A1.
-const unlockSignOutLabel = "Esci dall'account";
-
 /// Unlock (A1, `docs/spec/accesso.md`, section 2): logo, name of the app,
-/// "Sblocca per continuare"; at the bottom "Sblocca", which asks the system
-/// again, and "Esci dall'account".
+/// "Sblocca per continuare"; at the bottom only "Sblocca", which asks the
+/// system again. No other action before the unlock: the account is left
+/// from the settings (I2), after it.
 ///
-/// It only draws: the unlock shield decides when it shows and what the
-/// buttons do. [unlocking] disables "Sblocca" while the request of the
-/// system is open.
+/// It only draws: the unlock shield decides when it shows and what
+/// "Sblocca" does. [unlocking] disables it while the request of the system
+/// is open.
 class UnlockScreen extends StatelessWidget {
-  const new({
-    required this.onUnlock,
-    required this.onSignOut,
-    this.unlocking = false,
-    super.key,
-  });
+  const new({required this.onUnlock, this.unlocking = false, super.key});
 
   /// Share of the height of the screen above the logo: 200 dp on a phone
   /// 844 dp high, about a quarter.
@@ -41,27 +33,16 @@ class UnlockScreen extends StatelessWidget {
   /// Height of "Sblocca".
   static const double unlockButtonHeight = 56;
 
-  /// Icon of "Esci dall'account".
-  static const double signOutIconSize = 18;
-
-  /// Room between the buttons and above the gesture bar.
-  static const double _buttonGap = AppSpacing.xs;
+  /// Room between "Sblocca" and the gesture bar.
   static const double _bottomMargin = AppSpacing.xl;
 
-  /// Part of the touch target of "Esci dall'account" (48) around its pill
-  /// (44), on each side: it falls in the room above and below.
-  static const double _touchSlack =
-      (AppSizes.minTouchTarget - AppSizes.compactButtonHeight) / 2;
-
   final VoidCallback onUnlock;
-  final VoidCallback onSignOut;
   final bool unlocking;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final buttonStyles = context.buttonStyles;
     final insets = MediaQuery.paddingOf(context);
     return Scaffold(
       body: LayoutBuilder(
@@ -79,7 +60,7 @@ class UnlockScreen extends StatelessWidget {
                     AppSpacing.screenMargin + insets.left,
                     top,
                     AppSpacing.screenMargin + insets.right,
-                    insets.bottom + _bottomMargin - _touchSlack,
+                    insets.bottom + _bottomMargin,
                   ),
                   child: ContentColumn(
                     child: Column(
@@ -116,18 +97,6 @@ class UnlockScreen extends StatelessWidget {
                             icon: const Icon(Symbols.fingerprint_rounded),
                             label: const Text(unlockLabel),
                           ),
-                        ),
-                        const SizedBox(height: _buttonGap - _touchSlack),
-                        OutlinedButton.icon(
-                          style: buttonStyles.destructive.merge(
-                            buttonStyles.compact,
-                          ),
-                          onPressed: onSignOut,
-                          icon: const Icon(
-                            Symbols.logout_rounded,
-                            size: signOutIconSize,
-                          ),
-                          label: const Text(unlockSignOutLabel),
                         ),
                       ],
                     ),

@@ -251,6 +251,10 @@ class FakeHouseholdRepository implements HouseholdRepository {
     (token: otherInventedToken, code: 'P4RW9HTC'),
   ];
 
+  /// Expiry of the invites [createInvite] makes, invented: 7 days after an
+  /// invented today.
+  DateTime createdExpiresAt = DateTime(2031, 3, 22, 10, 30);
+
   /// When set, [createInvite] throws it.
   Exception? inviteError;
 
@@ -278,6 +282,15 @@ class FakeHouseholdRepository implements HouseholdRepository {
 
   final redeems = <InviteCall>[];
 
+  /// Ids [revokeInvite] received, in order.
+  final revoked = <String>[];
+
+  /// When set, [revokeInvite] throws it.
+  Exception? revokeError;
+
+  /// When set, [revokeInvite] waits for it.
+  Completer<void>? revokeGate;
+
   @override
   Future<void> createHousehold({
     required String id,
@@ -304,6 +317,19 @@ class FakeHouseholdRepository implements HouseholdRepository {
     return (householdName: householdName, openInvites: openInvites);
   }
 
+  /// Revokes [id]: it leaves [openInvites], as the next read shows.
+  @override
+  Future<void> revokeInvite(String id) async {
+    revoked.add(id);
+    await revokeGate?.future;
+    final error = revokeError;
+    if (error != null) throw error;
+    openInvites = [
+      for (final invite in openInvites)
+        if (invite.id != id) invite,
+    ];
+  }
+
   @override
   Future<CreatedInvite> createInvite({String? label}) async {
     inviteLabels.add(label);
@@ -315,8 +341,19 @@ class FakeHouseholdRepository implements HouseholdRepository {
         ? createdInvites[index]
         : (token: inventedToken, code: 'ABCD2345');
     final number = (index + 1).toString().padLeft(2, '0');
+    final id = '00000000-0000-4000-8000-0000000000$number';
+    // Open on the server from now on, as the next read shows.
+    openInvites = [
+      OpenInvite(
+        id: id,
+        label: label,
+        expiresAt: createdExpiresAt,
+        createdAt: createdExpiresAt.subtract(const Duration(days: 7)),
+      ),
+      ...openInvites,
+    ];
     return CreatedInvite(
-      id: '00000000-0000-4000-8000-0000000000$number',
+      id: id,
       token: made.token,
       code: made.code,
       label: label,

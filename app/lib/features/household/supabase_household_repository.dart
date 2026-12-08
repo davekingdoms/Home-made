@@ -5,7 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// [HouseholdRepository] on the functions of the households and of the
 /// invites (`create_household`, `create_invite`, `invite_preview`,
 /// `redeem_invite`), which check the signed-in user themselves, and on the
-/// tables the members read under their policies.
+/// tables the members read, and the invites they revoke, under their
+/// policies.
 class SupabaseHouseholdRepository implements HouseholdRepository {
   const new(this._client, {DateTime Function()? now})
     : _now = now ?? DateTime.now;
@@ -89,6 +90,15 @@ class SupabaseHouseholdRepository implements HouseholdRepository {
         CreatedInvite(id: id, token: token, code: code, label: label),
       _ => throw StateError('create_invite returned no invite'),
     };
+  }
+
+  @override
+  Future<void> revokeInvite(String id) async {
+    // "now" is a value of timestamptz that Postgres reads as the start of
+    // the transaction: the time of the server, not of the device. The
+    // policy lets the active members update revoked_at alone, and only on
+    // the invites of their household.
+    await _client.from('invites').update({'revoked_at': 'now'}).eq('id', id);
   }
 
   @override
