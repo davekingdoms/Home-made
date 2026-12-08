@@ -310,63 +310,42 @@ void main() {
     });
   });
 
-  group('"Esci dall\'account" on A1', () {
-    testWidgets('confirms, then leads to sign-in without a message', (
-      tester,
-    ) async {
-      final lock = FakeDeviceLock(secure: true);
-      final auth = FakeAuthRepository();
-      await pumpApp(tester, lock: lock, auth: auth);
-      lock.answer(UnlockResult.cancelled);
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text(unlockSignOutLabel));
-      await tester.pumpAndSettle();
-      expect(find.text("Uscire dall'account?"), findsOneWidget);
-
-      await tester.tap(find.widgetWithText(TextButton, 'Esci'));
-      await tester.pumpAndSettle();
-
-      expect(auth.signOuts, 1);
-      expect(unlockScreen, findsNothing);
-      expect(find.byType(SignInScreen), findsOneWidget);
-      expect(find.text(sessionLostMessage), findsNothing);
-    });
-
-    testWidgets('the system back closes the confirmation', (tester) async {
+  group('no action before the unlock', () {
+    testWidgets('A1 has only "Sblocca", no "Esci"', (tester) async {
       final lock = FakeDeviceLock(secure: true);
       await pumpApp(tester, lock: lock);
       lock.answer(UnlockResult.cancelled);
       await tester.pumpAndSettle();
-      await tester.tap(find.text(unlockSignOutLabel));
+
+      final buttons = find.descendant(
+        of: unlockScreen,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is ButtonStyleButton,
+        ),
+      );
+      expect(buttons, findsOneWidget);
+      expect(
+        find.descendant(of: unlockScreen, matching: find.text(unlockLabel)),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Esci'), findsNothing);
+    });
+
+    testWidgets('the system back opens nothing and leaves the app', (
+      tester,
+    ) async {
+      final lock = FakeDeviceLock(secure: true);
+      await pumpApp(tester, lock: lock);
+      lock.answer(UnlockResult.cancelled);
       await tester.pumpAndSettle();
       final calls = recordPlatformCalls(tester);
 
       await systemBack(tester);
 
-      expect(find.text("Uscire dall'account?"), findsNothing);
+      expect(calls, contains('SystemNavigator.pop'));
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
       expect(unlockScreen, findsOneWidget);
-      expect(calls, isNot(contains('SystemNavigator.pop')));
-    });
-
-    testWidgets('a new sign-in with Google opens the hub without A1', (
-      tester,
-    ) async {
-      final lock = FakeDeviceLock(secure: true);
-      await pumpApp(tester, lock: lock);
-      lock.answer(UnlockResult.cancelled);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(unlockSignOutLabel));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Esci'));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Continua con Google'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(HubScreen), findsOneWidget);
-      expect(unlockScreen, findsNothing);
-      expect(lock.requests, 1);
     });
   });
 
@@ -436,14 +415,6 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(unlockScreen, findsOneWidget);
-        final signOut = tester.getSize(
-          find.ancestor(
-            of: find.text(unlockSignOutLabel),
-            matching: find.byWidgetPredicate(
-              (widget) => widget is OutlinedButton,
-            ),
-          ),
-        );
         final unlock = tester.getSize(
           find.ancestor(
             of: find.text(unlockLabel),
@@ -452,7 +423,6 @@ void main() {
             ),
           ),
         );
-        expect(signOut.width, lessThan(unlock.width));
         expect(
           unlock.width,
           lessThanOrEqualTo(AppSizes.maxContentWidth),
@@ -498,13 +468,9 @@ void main() {
       expect(subtitle.top, 356);
       expect(subtitle.height, 22);
 
+      // "Sblocca" alone at the bottom, 24 above the edge.
       final unlock = tester.getRect(pill(unlockLabel));
-      expect(unlock, const Rect.fromLTRB(16, 712, 374, 768));
-      final signOut = tester.getRect(pill(unlockSignOutLabel));
-      expect(signOut.top, 776);
-      expect(signOut.bottom, 820);
-      expect(signOut.center.dx, 195);
-      expect(signOut.width, lessThan(unlock.width));
+      expect(unlock, const Rect.fromLTRB(16, 764, 374, 820));
     });
   });
 }

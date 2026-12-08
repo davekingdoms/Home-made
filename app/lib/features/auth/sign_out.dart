@@ -6,8 +6,9 @@ import 'package:material_ui/material_ui.dart';
 /// the row of this device and its local id go, then the session. Sign-in
 /// (A2) follows, without the message of the expired session.
 ///
-/// The one way out of the account: Account (I2), the menus of first access
-/// (A3) and of the household (A7), and unlock (A1).
+/// The one way out of the account: Account (I2) and the menus of first
+/// access (A3) and of the household (A7). Unlock (A1) has no way out: the
+/// account is left after the unlock.
 Future<void> confirmSignOut(BuildContext context, WidgetRef ref) async {
   final gate = ref.read(startupGateProvider);
   final confirmed = await showDialog<bool>(

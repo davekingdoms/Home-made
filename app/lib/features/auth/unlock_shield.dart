@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:homemade/core/router/app_router.dart';
-import 'package:homemade/features/auth/sign_out.dart';
 import 'package:homemade/features/auth/unlock_screen.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:homemade/theme/motion.dart';
@@ -17,7 +16,7 @@ import 'package:material_ui/material_ui.dart';
 /// the app under it gets no touches, no focus (the keyboard closes) and is
 /// hidden from the screen reader; the system back does what it does from
 /// the hub, it leaves the app, and never reaches the screens under A1. A1
-/// has a navigator of its own, for the confirmation of "Esci".
+/// has a navigator of its own, which gives it an overlay.
 ///
 /// A1 appears at once, with no frame of the app before it, and fades out.
 class UnlockShield extends ConsumerStatefulWidget {
@@ -104,18 +103,14 @@ class _UnlockShieldState extends ConsumerState<UnlockShield>
     _back = null;
   }
 
-  /// The system back with A1 on screen: it closes the confirmation of
-  /// "Esci", if open; otherwise the app leaves, as from the hub.
+  /// The system back with A1 on screen: the app leaves, as from the hub.
   Future<bool> _onBack() async {
-    final navigator = _navigatorKey.currentState;
-    if (navigator != null && await navigator.maybePop()) return true;
     await SystemNavigator.pop();
     return true;
   }
 
   /// Tells Android whether the app handles the back gesture, as the app does
-  /// for its navigators: with A1 and no dialog the system handles it, and
-  /// the app leaves.
+  /// for its navigators: with A1 the system handles it, and the app leaves.
   void _setFrameworkHandlesBack(bool handles) {
     final state = WidgetsBinding.instance.lifecycleState;
     if (state == null || state == AppLifecycleState.detached) return;
@@ -154,13 +149,9 @@ class _UnlockShieldState extends ConsumerState<UnlockShield>
                 ignoring: !_locked,
                 child: FadeTransition(
                   opacity: _opacity,
+                  // A1 says nothing about the back: it never goes back.
                   child: NotificationListener<NavigationNotification>(
-                    onNotification: (notification) {
-                      if (_locked) {
-                        _setFrameworkHandlesBack(notification.canHandlePop);
-                      }
-                      return true;
-                    },
+                    onNotification: (_) => true,
                     child: HeroControllerScope.none(
                       child: Navigator(
                         key: _navigatorKey,
@@ -181,8 +172,7 @@ class _UnlockShieldState extends ConsumerState<UnlockShield>
   }
 }
 
-/// A1 over the app: "Sblocca" asks the gate, "Esci dall'account" confirms
-/// and leaves the account (A2, without a message).
+/// A1 over the app: "Sblocca" asks the gate.
 class _LockedScreen extends ConsumerWidget {
   const new();
 
@@ -194,7 +184,6 @@ class _LockedScreen extends ConsumerWidget {
       builder: (context, unlocking, _) => UnlockScreen(
         unlocking: unlocking,
         onUnlock: () => unawaited(gate.unlock()),
-        onSignOut: () => unawaited(confirmSignOut(context, ref)),
       ),
     );
   }
