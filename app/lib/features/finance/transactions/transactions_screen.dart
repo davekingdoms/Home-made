@@ -1,0 +1,862 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:homemade/core/router/screen_catalog.dart';
+import 'package:homemade/design/chip_arrow_label.dart';
+import 'package:homemade/design/content_column.dart';
+import 'package:homemade/design/transaction_row.dart';
+import 'package:homemade/features/finance/cache/finance_cache.dart';
+import 'package:homemade/features/finance/cache/finance_controller.dart';
+import 'package:homemade/features/finance/finance_bar.dart';
+import 'package:homemade/features/finance/transactions/transaction_list.dart';
+import 'package:homemade/features/finance/transactions/transactions_view.dart';
+import 'package:homemade/features/household/household_dates.dart';
+import 'package:homemade/theme/app_button_styles.dart';
+import 'package:homemade/theme/dimens.dart';
+import 'package:homemade/theme/window_class.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Path of Transactions (D1).
+const transactionsPath = '/finance/transactions';
+
+/// The path of the screen on top, the pushed ones included: the address of
+/// the router does not follow a push, such as the one of E6.
+String shownPath(BuildContext context) =>
+    GoRouter.of(context)
+        .routerDelegate
+        .currentConfiguration
+        .last
+        .matchedLocation;
+
+/// Whether [path] is a detail of the Transactions tab: E1 or E6.
+bool isTransactionsDetail(String path) =>
+    path.startsWith('$transactionsPath/') || path.startsWith('/finance/plans/');
+
+/// Width of the list in the double pane, on a window [windowWidth] dp wide
+/// (`docs/spec/movimenti.md`, Tablet).
+double doublePaneListWidth(double windowWidth) =>
+    windowWidth >= 1200 ? 412 : 360;
+
+/// The rows of the view [view] of [snapshot], before the filters.
+List<TransactionItem> itemsOf(
+  FinanceSnapshot snapshot,
+  TransactionsView view,
+) => view == TransactionsView.inbox ? inboxItems(snapshot) : allItems(snapshot);
+
+/// "8", "99+".
+String countLabel(int count) => count > 99 ? '99+' : '$count';
+
+/// Transactions with their detail (`docs/spec/movimenti.md`, Tablet): on an
+/// expanded window the list on the left and [child], the navigator of E1
+/// and E6, in the pane on the right; otherwise [child] alone, where the list
+/// is the first page and the details go above it.
+class TransactionsLayout extends StatelessWidget {
+  const new({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (WindowClass.of(context) != WindowClass.expanded) return child;
+    final location = shownPath(context);
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: doublePaneListWidth(MediaQuery.sizeOf(context).width),
+          child: TransactionsList(
+            doublePane: true,
+            detailOpen: isTransactionsDetail(location),
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xs,
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.md,
+            ),
+            child: Material(
+              color: scheme.surfaceContainerLow,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadii.card),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: child,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The first page of the Transactions tab: the list, or in the double pane
+/// the empty pane.
+class TransactionsPage extends StatelessWidget {
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      WindowClass.of(context) == WindowClass.expanded
+      ? const TransactionsEmptyPane()
+      : const TransactionsList();
+}
+
+/// The pane on the right without a row chosen: nothing is chosen by itself.
+class TransactionsEmptyPane extends ConsumerWidget {
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final snapshot = ref.watch(
+      financeControllerProvider.select((state) => state.snapshot),
+    );
+    final view = ref.watch(
+      transactionsViewControllerProvider.select((state) => state.view),
+    );
+    final done =
+        snapshot != null &&
+        view == TransactionsView.inbox &&
+        inboxItems(snapshot).isEmpty;
+    return done
+        ? const _Message(
+            icon: Symbols.task_alt_rounded,
+            title: 'Tutto classificato',
+            text: 'I movimenti nuovi arrivano dalla banca tre volte al giorno.',
+            accent: true,
+          )
+        : const _Message(
+            icon: Symbols.receipt_long_rounded,
+            text: 'Scegli un movimento per vederne il dettaglio.',
+          );
+  }
+}
+
+/// Transactions (D1), read only: the two views, the period and the
+/// accounts, the rows by day (`docs/spec/movimenti.md`, D1).
+class TransactionsList extends ConsumerStatefulWidget {
+  const new({this.doublePane = false, this.detailOpen = false, super.key});
+
+  /// Whether the list is on the left of the double pane: the row whose
+  /// detail is open is marked.
+  final bool doublePane;
+
+  /// Whether a detail is open in the pane.
+  final bool detailOpen;
+
+  @override
+  ConsumerState<TransactionsList> createState() => _TransactionsListState();
+}
+
+class _TransactionsListState extends ConsumerState<TransactionsList> {
+  late TransactionsView _view;
+  late ScrollController _scroll;
+
+  TransactionsViewController get _views =>
+      ref.read(transactionsViewControllerProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _view = ref.read(transactionsViewControllerProvider).view;
+    _scroll = ScrollController(initialScrollOffset: _views.offsetOf(_view));
+    // The cache is updated whenever Transactions opens.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_refresh());
+    });
+  }
+
+  @override
+  void dispose() {
+    _saveOffset();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refresh() =>
+      ref.read(financeControllerProvider.notifier).refresh();
+
+  void _saveOffset() {
+    if (_scroll.hasClients) _views.saveOffset(_view, _scroll.offset);
+  }
+
+  /// Each view keeps where it was scrolled to.
+  void _show(TransactionsView view) {
+    if (view == _view) return;
+    _saveOffset();
+    _views.show(view);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final finance = ref.watch(financeControllerProvider);
+    final views = ref.watch(transactionsViewControllerProvider);
+    final today = dateOnly(ref.watch(wallClockProvider)());
+    if (views.view != _view) {
+      final old = _scroll;
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+      _view = views.view;
+      _scroll = ScrollController(initialScrollOffset: _views.offsetOf(_view));
+    }
+    final snapshot = finance.snapshot;
+    final filters = views.current;
+    final all = snapshot == null ? null : itemsOf(snapshot, _view);
+    final items = all == null ? null : filterItems(all, filters);
+    final theme = Theme.of(context);
+
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: Text('Movimenti', style: theme.textTheme.headlineLarge),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            0,
+          ),
+          child: _ViewChoice(
+            view: _view,
+            unclassified: finance.unclassified ?? 0,
+            onChanged: _show,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.xxs,
+          ),
+          child: Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              ActionChip(
+                label: ChipArrowLabel(periodLabel(filters.period, today)),
+                onPressed: () => unawaited(_choosePeriod(filters, today)),
+              ),
+              ActionChip(
+                label: ChipArrowLabel(accountsLabel(filters, snapshot)),
+                onPressed: snapshot == null
+                    ? null
+                    : () => unawaited(_chooseAccounts(snapshot)),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    final List<Widget> body;
+    if (snapshot == null || items == null || all == null) {
+      body = [
+        if (finance.freshness == FinanceFreshness.failed)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: _Message(
+              icon: Symbols.cloud_off_rounded,
+              title: 'Movimenti non disponibili',
+              action: FilledButton.tonal(
+                style: context.buttonStyles.tonal,
+                onPressed: () => unawaited(_refresh()),
+                child: const Text('Riprova'),
+              ),
+            ),
+          )
+        else
+          const SliverToBoxAdapter(child: _LoadingRows()),
+      ];
+    } else {
+      body = _body(snapshot, all, items, filters, today);
+    }
+
+    final list = RefreshIndicator(
+      onRefresh: _refresh,
+      child: NotificationListener<ScrollEndNotification>(
+        onNotification: (_) {
+          _saveOffset();
+          return false;
+        },
+        child: CustomScrollView(
+          key: ValueKey(_view),
+          controller: _scroll,
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(child: header),
+            ...body,
+            // Room for the "+" button above the bottom bar.
+            if (!widget.doublePane)
+              const SliverToBoxAdapter(
+                child: SizedBox(height: AppSizes.fab + AppSpacing.xl),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!widget.doublePane) return ContentColumn(child: list);
+    // On the left of the double pane the list has the top bar of the tab.
+    final status = financeStatusText(finance.freshness);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: AppSizes.topBarHeight,
+          child: Row(
+            children: [
+              const SizedBox(width: AppSpacing.xxs),
+              const FinanceBackButton(),
+              const Spacer(),
+              ?status == null ? null : FinanceStatusChip(status),
+            ],
+          ),
+        ),
+        Expanded(child: list),
+      ],
+    );
+  }
+
+  List<Widget> _body(
+    FinanceSnapshot snapshot,
+    List<TransactionItem> all,
+    List<TransactionItem> items,
+    TransactionFilters filters,
+    DateTime today,
+  ) {
+    final start = dateOnly(DateTime.parse(snapshot.memberStartDate));
+    final beforeStart = today.isBefore(start);
+    final hasBank = snapshot.accounts.values.any(
+      (account) => const {'bank', 'card', 'paypal'}.contains(account.kind),
+    );
+    final empty = inboxItems(snapshot).isEmpty && allItems(snapshot).isEmpty;
+    final defaults =
+        filters.accountIds.isEmpty &&
+        (_view == TransactionsView.inbox
+            ? filters.period.isAll
+            : filters ==
+                  TransactionFilters.initial(TransactionsView.all, today));
+
+    Widget? message;
+    if (beforeStart) {
+      message = _Message(
+        icon: Symbols.event_upcoming_rounded,
+        text:
+            'La casa parte il ${formatItalianDayInYear(start, today)}. '
+            'I movimenti compaiono da quel giorno.',
+      );
+    } else if (empty && !hasBank) {
+      message = _Message(
+        icon: Symbols.account_balance_rounded,
+        title: 'Collega la tua banca',
+        text: 'Oppure aggiungi una spesa con +',
+        action: FilledButton.tonal(
+          style: context.buttonStyles.tonal,
+          onPressed: () => context.go(screenByCode('H1').location!),
+          child: const Text('Collega la tua banca'),
+        ),
+      );
+    } else if (items.isEmpty) {
+      message = _view == TransactionsView.inbox && all.isEmpty && defaults
+          ? const _Message(
+              icon: Symbols.task_alt_rounded,
+              title: 'Tutto classificato',
+              text:
+                  'I movimenti nuovi arrivano dalla banca tre volte al giorno.',
+              accent: true,
+            )
+          : _Message(
+              icon: Symbols.filter_alt_off_rounded,
+              title: 'Nessun movimento con questi filtri',
+              action: TextButton(
+                onPressed: _views.clearFilters,
+                child: const Text('Togli i filtri'),
+              ),
+            );
+    }
+
+    final entries = groupByDay(items, today);
+    final selected = ref.watch(
+      transactionsViewControllerProvider.select((state) => state.selectedKey),
+    );
+    return [
+      if (message != null && items.isEmpty)
+        SliverFillRemaining(hasScrollBody: false, child: message)
+      else if (message != null)
+        SliverToBoxAdapter(child: message),
+      SliverList.builder(
+        itemCount: entries.length,
+        itemBuilder: (context, index) => switch (entries[index]) {
+          MonthHeader(:final label) => _Header(label, month: true),
+          DayHeader(:final label) => _Header(label),
+          ItemEntry(:final item) => TransactionRow(
+            key: ValueKey(item.key),
+            icon: item.icon,
+            classified: item.classified,
+            title: item.title,
+            subtitle: item.subtitle,
+            secondLine: item.secondLine,
+            amount: item.amount,
+            tone: switch (item.tone) {
+              AmountTone.income => TransactionRowTone.income,
+              AmountTone.expense => TransactionRowTone.expense,
+              AmountTone.muted => TransactionRowTone.muted,
+            },
+            share: item.share,
+            tags: item.tags,
+            semanticLabel: item.semanticLabel,
+            selected:
+                widget.doublePane && widget.detailOpen && selected == item.key,
+            onTap: () => _open(item),
+          ),
+        },
+      ),
+    ];
+  }
+
+  /// Opens E1, or E6 for a plan: above the list, or in the pane.
+  void _open(TransactionItem item) {
+    final router = GoRouter.of(context);
+    _views.select(item.key);
+    if (item.planId case final planId?) {
+      final location = '/finance/plans/$planId';
+      if (widget.detailOpen) {
+        unawaited(router.pushReplacement<void>(location));
+      } else {
+        unawaited(router.push<void>(location));
+      }
+      return;
+    }
+    router.go('$transactionsPath/${item.transactionId}');
+  }
+
+  Future<void> _choosePeriod(TransactionFilters filters, DateTime today) =>
+      showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: true,
+        showDragHandle: true,
+        builder: (context) => _PeriodSheet(
+          initial: filters.period,
+          today: today,
+          onChosen: (period) =>
+              _views.setFilters(filters.copyWith(period: period)),
+        ),
+      );
+
+  Future<void> _chooseAccounts(FinanceSnapshot snapshot) =>
+      showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: true,
+        showDragHandle: true,
+        builder: (context) => _AccountsSheet(snapshot: snapshot),
+      );
+}
+
+/// Text of the period chip: "Tutto il periodo", "Novembre", "Novembre 2025".
+String periodLabel(TransactionPeriod period, DateTime today) {
+  final month = period.month;
+  if (month == null) return 'Tutto il periodo';
+  final label = monthLabel(month);
+  return month.year == today.year ? label.split(' ').first : label;
+}
+
+/// Text of the accounts chip: "Tutti i conti", the one account, "2 conti".
+String accountsLabel(TransactionFilters filters, FinanceSnapshot? snapshot) {
+  final ids = filters.accountIds;
+  if (ids.isEmpty) return 'Tutti i conti';
+  if (ids.length == 1) {
+    return snapshot?.accounts[ids.single]?.displayName ?? '1 conto';
+  }
+  return '${ids.length} conti';
+}
+
+/// "Da classificare" with its number, and "Tutti".
+class _ViewChoice extends StatelessWidget {
+  const new({
+    required this.view,
+    required this.unclassified,
+    required this.onChanged,
+  });
+
+  final TransactionsView view;
+  final int unclassified;
+  final ValueChanged<TransactionsView> onChanged;
+
+  @override
+  Widget build(BuildContext context) => SegmentedButton<TransactionsView>(
+    showSelectedIcon: false,
+    expandedInsets: EdgeInsets.zero,
+    segments: [
+      ButtonSegment(
+        value: TransactionsView.inbox,
+        label: Semantics(
+          label: unclassified > 0
+              ? 'Da classificare, $unclassified'
+              : 'Da classificare',
+          excludeSemantics: true,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: AppSpacing.xs - 2,
+            children: [
+              const Flexible(child: Text('Da classificare')),
+              if (unclassified > 0)
+                Badge(label: Text(countLabel(unclassified))),
+            ],
+          ),
+        ),
+      ),
+      const ButtonSegment(value: TransactionsView.all, label: Text('Tutti')),
+    ],
+    selected: {view},
+    onSelectionChanged: (selection) => onChanged(selection.single),
+  );
+}
+
+/// A header of the list: a day, or a month.
+class _Header extends StatelessWidget {
+  const new(this.label, {this.month = false});
+
+  final String label;
+  final bool month;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        AppSpacing.xxs,
+      ),
+      child: Semantics(
+        header: true,
+        child: Text(
+          label,
+          style: month
+              ? theme.textTheme.titleMedium
+              : theme.textTheme.titleSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A message in place of the list, with an optional action.
+class _Message extends StatelessWidget {
+  const new({
+    required this.icon,
+    this.title,
+    this.text,
+    this.action,
+    this.accent = false,
+  });
+
+  final IconData icon;
+  final String? title;
+  final String? text;
+  final Widget? action;
+
+  /// The icon in `primary` instead of `onSurfaceVariant`.
+  final bool accent;
+
+  /// Size of the icon of a message.
+  static const iconSize = 48.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xxl + AppSpacing.xs,
+        vertical: AppSpacing.xl,
+      ),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: AppSpacing.sm,
+          children: [
+            Icon(
+              icon,
+              size: iconSize,
+              color: accent ? scheme.primary : scheme.onSurfaceVariant,
+            ),
+            if (title case final title?)
+              Text(
+                title,
+                style: theme.textTheme.titleLarge,
+                textAlign: TextAlign.center,
+              ),
+            if (text case final text?)
+              Text(
+                text,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ?action,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Headers and rows as still shapes while the first update runs.
+class _LoadingRows extends StatelessWidget {
+  const new();
+
+  static const _rows = 6;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = Theme.of(context).colorScheme.surfaceContainerHighest;
+    Widget bar(double width, double height) => Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: shape,
+        borderRadius: BorderRadius.circular(AppRadii.small),
+      ),
+    );
+    return Semantics(
+      label: 'Caricamento dei movimenti',
+      child: ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                AppSpacing.xs,
+              ),
+              child: bar(64, 16),
+            ),
+            for (var i = 0; i < _rows; i++)
+              SizedBox(
+                height: AppSizes.listRowMinHeight,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  child: Row(
+                    spacing: AppSpacing.md,
+                    children: [
+                      Container(
+                        width: AppSizes.listAvatar,
+                        height: AppSizes.listAvatar,
+                        decoration: ShapeDecoration(
+                          shape: const CircleBorder(),
+                          color: shape,
+                        ),
+                      ),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: AppSpacing.xs,
+                          children: [bar(140, 14), bar(96, 12)],
+                        ),
+                      ),
+                      bar(56, 14),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The period: a month with the arrows, or every day. A choice applies at
+/// once.
+class _PeriodSheet extends StatefulWidget {
+  const new({
+    required this.initial,
+    required this.today,
+    required this.onChosen,
+  });
+
+  final TransactionPeriod initial;
+  final DateTime today;
+  final ValueChanged<TransactionPeriod> onChosen;
+
+  @override
+  State<_PeriodSheet> createState() => _PeriodSheetState();
+}
+
+class _PeriodSheetState extends State<_PeriodSheet> {
+  late TransactionPeriod _period = widget.initial;
+
+  /// The month the arrows show.
+  late TransactionPeriod _month = widget.initial.isAll
+      ? TransactionPeriod.month(widget.today)
+      : widget.initial;
+
+  void _choose(TransactionPeriod period) {
+    setState(() => _period = period);
+    widget.onChosen(period);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final last = TransactionPeriod.month(widget.today);
+    final month = _month.month!;
+    final monthSelected = _period == _month;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          AppSpacing.xl,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: Text('Periodo', style: theme.textTheme.titleLarge),
+            ),
+            Material(
+              color: monthSelected
+                  ? scheme.secondaryContainer
+                  : Colors.transparent,
+              shape: const StadiumBorder(),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Mese precedente',
+                    onPressed: () {
+                      _month = _month.shift(-1);
+                      _choose(_month);
+                    },
+                    icon: const Icon(Symbols.chevron_left_rounded),
+                  ),
+                  Expanded(
+                    child: InkWell(
+                      customBorder: const StadiumBorder(),
+                      onTap: () => _choose(_month),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: AppSizes.minTouchTarget,
+                        ),
+                        child: Center(
+                          child: Text(
+                            monthLabel(month),
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Mese successivo',
+                    onPressed: _month == last
+                        ? null
+                        : () {
+                            _month = _month.shift(1);
+                            _choose(_month);
+                          },
+                    icon: const Icon(Symbols.chevron_right_rounded),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            ListTile(
+              shape: const StadiumBorder(),
+              selected: _period.isAll,
+              selectedTileColor: scheme.secondaryContainer,
+              selectedColor: scheme.onSecondaryContainer,
+              title: const Text('Tutto il periodo'),
+              trailing: _period.isAll
+                  ? const Icon(Symbols.check_rounded)
+                  : null,
+              onTap: () {
+                _choose(const TransactionPeriod.all());
+                Navigator.of(context).pop();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The own accounts, more than one at a time. A choice applies at once.
+class _AccountsSheet extends ConsumerWidget {
+  const new({required this.snapshot});
+
+  final FinanceSnapshot snapshot;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final filters = ref.watch(
+      transactionsViewControllerProvider.select((state) => state.current),
+    );
+    final views = ref.read(transactionsViewControllerProvider.notifier);
+    final accounts = snapshot.accounts.values.toList()
+      ..sort((a, b) => a.displayName.compareTo(b.displayName));
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  0,
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                ),
+                child: Text('Conti', style: theme.textTheme.titleLarge),
+              ),
+              CheckboxListTile(
+                title: const Text('Tutti i conti'),
+                value: filters.accountIds.isEmpty,
+                onChanged: (_) =>
+                    views.setFilters(filters.copyWith(accountIds: const {})),
+              ),
+              for (final account in accounts)
+                CheckboxListTile(
+                  title: Text(account.displayName),
+                  value: filters.accountIds.contains(account.id),
+                  onChanged: (checked) => views.setFilters(
+                    filters.copyWith(
+                      accountIds: checked ?? false
+                          ? {...filters.accountIds, account.id}
+                          : ({...filters.accountIds}..remove(account.id)),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

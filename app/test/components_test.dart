@@ -482,28 +482,71 @@ void main() {
       Material(
         child: TransactionRow(
           icon: Symbols.shopping_cart_rounded,
-          counterparty: 'Mercato del Borgo',
-          details: 'Spesa',
-          amount: '45,20',
+          title: 'Mercato del Borgo',
+          subtitle: 'Alimentari · Banca Uno',
+          secondLine: 'Condivisa con Bruno',
+          amount: '−45,20 €',
+          share: 'tua quota 22,60 €',
+          tags: const [(icon: Symbols.receipt_rounded, label: '730')],
+          semanticLabel: 'Mercato del Borgo, 45,20 euro in uscita',
           onTap: () => taps++,
         ),
       ),
     );
 
-    expect(find.text('Mercato del Borgo'), findsOneWidget);
-    expect(find.text('Spesa'), findsOneWidget);
-    final amount = tester.widget<Text>(find.text('45,20'));
+    for (final text in [
+      'Mercato del Borgo',
+      'Alimentari · Banca Uno',
+      'Condivisa con Bruno',
+      'tua quota 22,60 €',
+      '730',
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    final amount = tester.widget<Text>(find.text('−45,20 €'));
     expect(amount.style?.fontFeatures, const [FontFeature.tabularFigures()]);
     expect(amount.style?.fontWeight, FontWeight.w600);
+    // An expense is never in the colour of a debt.
+    final scheme = Theme.of(tester.element(find.text('−45,20 €'))).colorScheme;
+    expect(amount.style?.color, scheme.onSurface);
     expect(
       tester.getSize(find.byType(TransactionRow)).height,
       greaterThanOrEqualTo(AppSizes.listRowMinHeight),
     );
-    expect(find.bySemanticsLabel(RegExp('Mercato del Borgo')), findsOneWidget);
+    // One label for the whole row.
+    expect(
+      find.bySemanticsLabel('Mercato del Borgo, 45,20 euro in uscita'),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel(RegExp('Condivisa')), findsNothing);
 
     await tester.tap(find.byType(TransactionRow));
     expect(taps, 1);
     semantics.dispose();
+  });
+
+  testWidgets('transaction row: income in the credit colour', (tester) async {
+    await pumpInTheme(
+      tester,
+      _tealDark,
+      const Material(
+        child: TransactionRow(
+          icon: Symbols.south_west_rounded,
+          classified: false,
+          title: 'Bonifico di prova',
+          subtitle: 'Da classificare · Banca Uno',
+          amount: '+45,00 €',
+          tone: TransactionRowTone.income,
+          semanticLabel: 'Bonifico di prova',
+        ),
+      ),
+    );
+
+    final context = tester.element(find.text('+45,00 €'));
+    expect(
+      tester.widget<Text>(find.text('+45,00 €')).style?.color,
+      context.appColors.credito,
+    );
   });
 
   group('with the text at 200%', () {
@@ -516,9 +559,10 @@ void main() {
         const Material(
           child: TransactionRow(
             icon: Symbols.shopping_cart_rounded,
-            counterparty: 'Mercato del Borgo',
-            details: 'Spesa',
+            title: 'Mercato del Borgo',
+            subtitle: 'Spesa',
             amount: '−45,20 €',
+            semanticLabel: 'Mercato del Borgo',
           ),
         ),
         textScale: 2,
