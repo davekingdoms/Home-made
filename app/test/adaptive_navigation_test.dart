@@ -7,6 +7,7 @@ import 'package:homemade/design/content_column.dart';
 import 'package:homemade/design/section_rail.dart';
 import 'package:homemade/features/auth/sign_in_screen.dart';
 import 'package:homemade/features/auth/welcome_screen.dart';
+import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:homemade/theme/text_scale.dart';
@@ -162,7 +163,16 @@ void main() {
             // In the side bar, never at the bottom; without it the tabs
             // stay where they are.
             expect(_railButton, hasButton ? findsOneWidget : findsNothing);
-            expect(firstTab(), firstTabAt, reason: tab);
+            // On an expanded window Movimenti has no top bar of the shell:
+            // the list has "‹ Finanze", and the side bar starts higher.
+            final ownBar = tab == 'Movimenti' && window == _wide;
+            expect(
+              firstTab(),
+              ownBar
+                  ? firstTabAt - const Offset(0, AppSizes.topBarHeight)
+                  : firstTabAt,
+              reason: tab,
+            );
           }
         }
       });
@@ -230,7 +240,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Movimenti'));
       await tester.pumpAndSettle();
-      expect(find.text('D1 · Movimenti'), findsOneWidget);
+      expect(find.byType(TransactionsList), findsOneWidget);
 
       await systemBack(tester);
       expect(find.text('C1 · Riepilogo'), findsOneWidget);

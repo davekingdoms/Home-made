@@ -4,6 +4,7 @@ import 'package:homemade/features/auth/sign_in_screen.dart';
 import 'package:homemade/features/auth/unlock_screen.dart';
 import 'package:homemade/features/auth/welcome_screen.dart';
 import 'package:homemade/features/dev/screen_index_screen.dart';
+import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:homemade/features/household/create_household_screen.dart';
 import 'package:homemade/features/household/household_choice_screen.dart';
 import 'package:homemade/features/household/invite_screen.dart';
@@ -36,8 +37,8 @@ void main() {
   final sheets = inventory.where((entry) => entry.isSheet).toList();
 
   group('catalog', () {
-    test('has the 31 screens and 8 sheets of the specification', () {
-      expect(screens, hasLength(31));
+    test('has the 32 screens and 8 sheets of the specification', () {
+      expect(screens, hasLength(32));
       expect(sheets, hasLength(8));
     });
 
@@ -139,6 +140,10 @@ void main() {
             case 'A1':
               // A preview: A1 covers the app from outside the router.
               expect(find.byType(UnlockScreen), findsOneWidget);
+              return;
+            case 'D1':
+              expect(find.byType(TransactionsList), findsOneWidget);
+              expect(find.byType(NavigationBar), findsOneWidget);
               return;
           }
           expect(find.text(entry.label), findsOneWidget);
@@ -301,7 +306,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Movimenti'));
       await tester.pumpAndSettle();
-      expect(find.text('D1 · Movimenti'), findsOneWidget);
+      expect(find.byType(TransactionsList), findsOneWidget);
 
       await systemBack(tester);
       expect(find.text('C1 · Riepilogo'), findsOneWidget);
@@ -328,7 +333,7 @@ void main() {
       expect(find.text('E1 · Dettaglio transazione'), findsOneWidget);
 
       await systemBack(tester);
-      expect(find.text('D1 · Movimenti'), findsOneWidget);
+      expect(find.byType(TransactionsList), findsOneWidget);
 
       await systemBack(tester);
       expect(find.text('C1 · Riepilogo'), findsOneWidget);
@@ -383,7 +388,7 @@ void main() {
       expect(find.byType(NavigationBar), findsNothing);
 
       await systemBack(tester);
-      expect(find.text('D1 · Movimenti'), findsOneWidget);
+      expect(find.byType(TransactionsList), findsOneWidget);
       expect(router.location, '/finance/transactions');
     });
   });
