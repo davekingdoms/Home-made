@@ -1,0 +1,81 @@
+import 'package:flutter/foundation.dart';
+import 'package:homemade/features/finance/cache/finance_database.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'finance_remote.g.dart';
+
+/// What the cache reads whole at every update: few rows, which change
+/// without a trace in the lines.
+@immutable
+class FinanceBasics {
+  const new({
+    required this.memberId,
+    required this.householdStartDate,
+    required this.members,
+    required this.accounts,
+    required this.categories,
+    required this.tags,
+    required this.plans,
+    required this.unclassified,
+  });
+
+  /// The own active member.
+  final String memberId;
+
+  /// `YYYY-MM-DD`.
+  final String householdStartDate;
+
+  /// Every member, also the ones who left.
+  final List<CachedMember> members;
+
+  /// The own accounts.
+  final List<CachedAccount> accounts;
+
+  final List<CachedCategory> categories;
+  final List<CachedTag> tags;
+
+  /// The plans of the own accounts, not deleted.
+  final List<CachedPlan> plans;
+
+  /// `unclassified_count()`.
+  final int unclassified;
+}
+
+/// The finances on Supabase, as the cache reads them: always under the
+/// policies of the signed-in user. Every method throws when Supabase cannot
+/// be reached or answers with an error.
+///
+/// `from` is the own start date, `YYYY-MM-DD`; `changedSince` an ISO 8601
+/// time: only the rows with `updated_at` from then, deleted ones included.
+/// Without it, every row that is not deleted.
+abstract interface class FinanceRemote {
+  Future<FinanceBasics> readBasics();
+
+  Future<List<CachedTransaction>> readTransactions({
+    required String from,
+    String? changedSince,
+  });
+
+  Future<List<CachedLine>> readLines({
+    required String from,
+    String? changedSince,
+  });
+
+  /// The lines with these [ids], if still visible.
+  Future<List<CachedLine>> readLinesById(List<String> ids);
+
+  /// The ids of the visible lines from [from], not deleted.
+  Future<List<String>> readVisibleLineIds({required String from});
+
+  /// Every visible share.
+  Future<List<CachedShare>> readShares();
+
+  Future<List<CachedTransfer>> readTransfers({String? changedSince});
+
+  Future<List<CachedSettlement>> readSettlements({String? changedSince});
+}
+
+/// The remote of the app. `main` overrides it; tests use a fake.
+@Riverpod(keepAlive: true)
+FinanceRemote financeRemote(Ref ref) =>
+    throw StateError('financeRemoteProvider must be overridden at startup');
