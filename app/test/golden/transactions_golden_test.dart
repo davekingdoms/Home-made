@@ -250,6 +250,10 @@ void _window(WidgetTester tester, Size size) {
   setWindow(tester, size);
   tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
   addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+  // The tests draw shadows as solid black outlines; the phone draws the
+  // real ones, as under the "+" button.
+  debugDisableShadows = false;
+  addTearDown(() => debugDisableShadows = true);
 }
 
 /// Transactions (D1), read only, in Teal dark (`docs/spec/movimenti.md`).
