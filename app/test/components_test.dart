@@ -525,6 +525,30 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('transaction row: the arrow of a transfer is an icon', (
+    tester,
+  ) async {
+    await pumpInTheme(
+      tester,
+      _tealDark,
+      const Material(
+        child: TransactionRow(
+          icon: Symbols.swap_horiz_rounded,
+          title: 'PayPal',
+          subtitle: 'Giroconto · Banca Uno → PayPal',
+          amount: '−45,00 €',
+          semanticLabel: 'PayPal',
+        ),
+      ),
+    );
+
+    expect(find.byIcon(Symbols.arrow_forward_rounded), findsOneWidget);
+    expect(
+      find.text('Giroconto · Banca Uno → PayPal', findRichText: true),
+      findsNothing,
+    );
+  });
+
   testWidgets('transaction row: income in the credit colour', (tester) async {
     await pumpInTheme(
       tester,

@@ -2,6 +2,7 @@ import 'package:homemade/theme/app_colors.dart';
 import 'package:homemade/theme/app_text_theme.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:homemade/theme/text_scale.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Colour of the amount of a [TransactionRow]: never the only signal, the
@@ -51,7 +52,8 @@ class TransactionRow extends StatelessWidget {
   /// The counterparty.
   final String title;
 
-  /// "Alimentari · Banca Uno".
+  /// "Alimentari · Banca Uno"; an [arrow] becomes the icon `arrow_forward`,
+  /// as in "Giroconto · Banca Uno → PayPal".
   final String subtitle;
 
   /// "Condivisa con Bruno", or the purchase of a plan.
@@ -75,7 +77,10 @@ class TransactionRow extends StatelessWidget {
 
   final VoidCallback? onTap;
 
-  /// Size of the icons of the small labels.
+  /// The arrow of a transfer in [subtitle], drawn as an icon.
+  static const arrow = '→';
+
+  /// Size of the icons of the small labels and of the [arrow].
   static const tagIconSize = 14.0;
 
   /// Size of the icon in the circle.
@@ -106,8 +111,25 @@ class TransactionRow extends StatelessWidget {
     // squeeze the counterparty into a narrow column.
     final stacked =
         MediaQuery.textScalerOf(context).scale(1) > AppTextScale.hubMax;
-    Widget line(String value) => Text(
-      value,
+    // The arrow of a transfer is an icon: the font of the app has no
+    // "→".
+    Widget line(String value) => Text.rich(
+      TextSpan(
+        children: [
+          for (final (index, part) in value.split(arrow).indexed) ...[
+            if (index > 0)
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: Icon(
+                  Symbols.arrow_forward_rounded,
+                  size: tagIconSize,
+                  color: variant,
+                ),
+              ),
+            TextSpan(text: part),
+          ],
+        ],
+      ),
       style: small,
       maxLines: stacked ? null : 1,
       overflow: stacked ? null : TextOverflow.ellipsis,
