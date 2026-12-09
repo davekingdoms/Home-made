@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:homemade/core/router/screen_catalog.dart';
 import 'package:homemade/core/system/system_settings.dart';
 import 'package:homemade/design/hub_header.dart';
+import 'package:homemade/features/finance/cache/finance_controller.dart';
+import 'package:homemade/features/finance/transactions/transaction_list.dart';
+import 'package:homemade/features/finance/transactions/transactions_view.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/hub/finance_section.dart';
 import 'package:homemade/features/hub/hub_controller.dart';
@@ -68,6 +71,8 @@ class _HubScreenState extends ConsumerState<HubScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         unawaited(ref.read(hubControllerProvider.notifier).refresh());
+        // The cache of the finances is updated when the hub opens too.
+        unawaited(ref.read(financeControllerProvider.notifier).refresh());
       }
     });
   }
@@ -88,11 +93,33 @@ class _HubScreenState extends ConsumerState<HubScreen> {
     _midnight = Timer(midnight.difference(now), _updateToday);
   }
 
-  void _open(String code) => context.go(screenByCode(code).location!);
+  void _open(String code) {
+    // The cookie opens Movimenti on the view to classify.
+    if (code == 'D1') {
+      ref
+          .read(transactionsViewControllerProvider.notifier)
+          .show(TransactionsView.inbox);
+    }
+    context.go(screenByCode(code).location!);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(hubControllerProvider);
+    final read = ref.watch(hubControllerProvider);
+    // The number to classify is the one of the cache, the same as the badge
+    // of Movimenti, once the cache has one.
+    final count = ref.watch(
+      financeControllerProvider.select((finance) => finance.unclassified),
+    );
+    final readData = read.data;
+    final state = count == null || readData == null
+        ? read
+        : HubState(
+            freshness: read.freshness,
+            data: readData.withUnclassified(count),
+            readAt: read.readAt,
+            deviceSecure: read.deviceSecure,
+          );
     final data = state.data;
     return _StartupNotices(
       child: Scaffold(
