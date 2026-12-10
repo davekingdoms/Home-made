@@ -37,13 +37,11 @@ List<CachedAccount> _accounts() => [
 /// Invented categories, a few of the initial list.
 List<CachedCategory> _categories() {
   CachedCategory category(String id, String name, {String? parent}) =>
-      CachedCategory(
-        id: id,
-        parentId: parent,
-        name: name,
+      categoryOf(
+        id,
+        name,
+        parent: parent,
         kind: id == 'salary' ? 'income' : 'expense',
-        scope: 'shared',
-        archived: false,
       );
   return [
     category('food', 'Cibo'),
@@ -221,13 +219,7 @@ FakeFinanceRemote _all({bool alone = false}) {
     shares: alone ? null : {brunoId: -1800},
   );
   remote
-    ..transfers['tr1'] = CachedTransfer(
-      id: 'tr1',
-      fromAccountId: bankId,
-      toAccountId: paypalId,
-      origin: 'auto',
-      updatedAt: serverTime(0),
-    )
+    ..transfers['tr1'] = transferOf('tr1', from: bankId, to: paypalId)
     ..plans = [
       planOf(
         'p2',

@@ -1,10 +1,15 @@
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 part 'finance_database.g.dart';
 
-/// Version of the shape of the cache. When it changes the cache is made
-/// again from scratch: it holds only copies of what Supabase has.
-const financeCacheVersion = 1;
+/// Version of the shape of the cache. When it changes the copies are made
+/// again from scratch; from version 2 the operations waiting to be sent
+/// ([PendingOps]) stay.
+const financeCacheVersion = 2;
+
+/// The first version that keeps [PendingOps] across a change of version.
+const _firstVersionWithPendingOps = 2;
 
 /// Visible lines of `transaction_lines`, with their copies of the
 /// transaction (`docs/spec/schema.md`, section 5). Dates are `YYYY-MM-DD`,
@@ -33,8 +38,21 @@ class CachedLines extends Table {
   TextColumn get createdAt => text()();
   TextColumn get updatedAt => text()();
 
+  /// `version`, which the classification functions compare.
+  IntColumn get version => integer()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Tags of the visible lines (`line_tags`).
+@DataClassName('CachedLineTag')
+class CachedLineTags extends Table {
+  TextColumn get lineId => text()();
+  TextColumn get tagId => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {lineId, tagId};
 }
 
 /// Shares of the visible lines (`line_shares`).
@@ -56,10 +74,22 @@ class CachedShares extends Table {
 class CachedTransactions extends Table {
   TextColumn get id => text()();
   TextColumn get accountId => text().nullable()();
+
+  /// `bank` or `manual`.
+  TextColumn get source => text()();
   TextColumn get paidByMemberId => text()();
   TextColumn get movementDate => text()();
+
+  /// `YYYY-MM-DD`; null when the bank gave none.
+  TextColumn get bookingDate => text().nullable()();
   IntColumn get amountCents => integer()();
   TextColumn get currency => text()();
+
+  /// The original currency of a movement abroad, and its rate as Supabase
+  /// writes it: only shown, never computed.
+  IntColumn get originalAmountCents => integer().nullable()();
+  TextColumn get originalCurrency => text().nullable()();
+  TextColumn get exchangeRate => text().nullable()();
   TextColumn get description => text().nullable()();
   TextColumn get counterparty => text().nullable()();
   TextColumn get installmentPlanId => text().nullable()();
@@ -93,6 +123,14 @@ class CachedCategories extends Table {
   TextColumn get name => text()();
   TextColumn get kind => text()();
   TextColumn get scope => text()();
+
+  /// Only for a personal category.
+  TextColumn get ownerMemberId => text().nullable()();
+
+  /// `cash_difference` for the Differenza di cassa.
+  TextColumn get systemKey => text().nullable()();
+  BoolColumn get deductible730Default => boolean()();
+  IntColumn get position => integer()();
   BoolColumn get archived => boolean()();
 
   @override
@@ -105,6 +143,9 @@ class CachedTags extends Table {
   TextColumn get id => text()();
   TextColumn get name => text()();
   TextColumn get scope => text()();
+
+  /// Only for a personal tag.
+  TextColumn get ownerMemberId => text().nullable()();
   BoolColumn get archived => boolean()();
 
   @override
@@ -136,6 +177,9 @@ class CachedMembers extends Table {
   TextColumn get id => text()();
   TextColumn get displayName => text().nullable()();
   TextColumn get startDate => text()();
+
+  /// When the member joined: the ties of `split_cents` follow it.
+  TextColumn get joinedAt => text()();
   BoolColumn get active => boolean()();
 
   @override
@@ -149,6 +193,12 @@ class CachedTransfers extends Table {
   TextColumn get id => text()();
   TextColumn get fromAccountId => text()();
   TextColumn get toAccountId => text()();
+
+  /// The two movements, either may be missing, and the PayPal payment the
+  /// transfer funded.
+  TextColumn get outTransactionId => text().nullable()();
+  TextColumn get inTransactionId => text().nullable()();
+  TextColumn get fundedTransactionId => text().nullable()();
   TextColumn get origin => text()();
 
   /// Always null in the cache: a deleted transfer leaves it.
@@ -173,6 +223,79 @@ class CachedSettlements extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Versions of the default shares of the household (`default_share_sets`),
+/// for "Con tutti" also offline.
+@DataClassName('CachedShareSet')
+class CachedShareSets extends Table {
+  TextColumn get id => text()();
+
+  /// `YYYY-MM-DD`.
+  TextColumn get validFrom => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Weights of each version of the default shares
+/// (`default_share_weights`).
+@DataClassName('CachedShareWeight')
+class CachedShareWeights extends Table {
+  TextColumn get setId => text()();
+  TextColumn get memberId => text()();
+
+  /// `numeric` as Supabase writes it.
+  TextColumn get weight => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {setId, memberId};
+}
+
+/// Operations waiting to be sent to Supabase, or sent and not yet in the
+/// cache, or refused by it (`docs/spec/dettaglio.md`, section 1). Not a
+/// copy: they stay when the version of the cache changes, and go only when
+/// the user leaves the account.
+@DataClassName('PendingOp')
+class PendingOps extends Table {
+  /// A UUID made on the device.
+  TextColumn get id => text()();
+
+  /// `classify_line`; `insert_movement` is kept for iteration 7.
+  TextColumn get op => text()();
+  TextColumn get lineId => text()();
+
+  /// The whole state wanted, as JSON: `kind`, `category_id`, `shares`,
+  /// `tag_ids`, `deductible_730`, `excluded_from_budget`.
+  TextColumn get state => text()();
+
+  /// The `version` read when the first change of the line was made.
+  IntColumn get readVersion => integer()();
+
+  /// Whether a conflict sends the same state again with the new version
+  /// (E1: the last one wins).
+  BoolColumn get reapplyOnConflict => boolean()();
+
+  /// ISO 8601, by the clock of the device: the order of sending.
+  TextColumn get createdAt => text()();
+
+  /// ISO 8601: not sent before then ("Annulla" of a snackbar).
+  TextColumn get holdUntil => text().nullable()();
+
+  /// Sendings that did not reach an answer.
+  IntColumn get attempts => integer()();
+
+  /// `pending`, `sent` or `rejected`.
+  TextColumn get status => text()();
+
+  /// The key of the refusal.
+  TextColumn get errorKey => text().nullable()();
+
+  /// The `version` Supabase returned for a `sent` operation.
+  IntColumn get returnedVersion => integer().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 /// Single values of the cache: the marks of the last update, the number to
 /// classify and the snapshot of the hub.
 @DataClassName('CacheEntry')
@@ -190,6 +313,7 @@ class CacheEntries extends Table {
 @DriftDatabase(
   tables: [
     CachedLines,
+    CachedLineTags,
     CachedShares,
     CachedTransactions,
     CachedAccounts,
@@ -199,30 +323,46 @@ class CacheEntries extends Table {
     CachedMembers,
     CachedTransfers,
     CachedSettlements,
+    CachedShareSets,
+    CachedShareWeights,
     CacheEntries,
+    PendingOps,
   ],
 )
 class FinanceDatabase extends _$FinanceDatabase {
-  new(super.e);
+  new(super.e) : _schemaVersion = financeCacheVersion;
+
+  /// A database that says it has [version]: the tests of a change of
+  /// version.
+  @visibleForTesting
+  new withVersion(super.e, int version) : _schemaVersion = version;
+
+  final int _schemaVersion;
 
   @override
-  int get schemaVersion => financeCacheVersion;
+  int get schemaVersion => _schemaVersion;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (migrator, from, to) async {
-      // Another version: everything goes, and the next update reads it all
-      // again.
+      // Another version: the copies go, and the next update reads them all
+      // again. From version 2 the operations waiting to be sent stay.
+      final keep = from >= _firstVersionWithPendingOps
+          ? pendingOps.actualTableName
+          : null;
       final tables = await customSelect(
         "select name from sqlite_master where type = 'table' "
         "and name not like 'sqlite_%'",
       ).get();
       for (final table in tables) {
-        await customStatement(
-          'drop table if exists "${table.read<String>('name')}"',
-        );
+        final name = table.read<String>('name');
+        if (name == keep) continue;
+        await customStatement('drop table if exists "$name"');
       }
-      await migrator.createAll();
+      for (final table in allTables) {
+        if (table.actualTableName == keep) continue;
+        await migrator.createTable(table);
+      }
     },
   );
 

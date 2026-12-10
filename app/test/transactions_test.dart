@@ -368,7 +368,13 @@ void main() {
     testWidgets('the cookie of the hub shows the number of the badge', (
       tester,
     ) async {
-      await pumpApp(tester, now: _now, finance: _finances(unclassified: 5));
+      // The hub reads the same function: the same number.
+      await pumpApp(
+        tester,
+        now: _now,
+        finance: _finances(unclassified: 5),
+        hub: FakeHubRepository(hubData(unclassified: 5)),
+      );
       expect(
         find.descendant(of: find.byType(CookieTile), matching: find.text('5')),
         findsOneWidget,

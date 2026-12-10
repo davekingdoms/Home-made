@@ -20,7 +20,7 @@ class SupabaseFinanceRemote implements FinanceRemote {
       'id, transaction_id, position, amount_cents, kind, category_id, '
       'excluded_from_budget, deductible_730, movement_date, counterparty, '
       'paid_by_member_id, transfer_id, settlement_id, installment_plan_id, '
-      'deleted_at, created_at, updated_at';
+      'deleted_at, created_at, updated_at, version';
 
   @override
   Future<FinanceBasics> readBasics() async {
@@ -28,13 +28,13 @@ class SupabaseFinanceRemote implements FinanceRemote {
       _client.rpc<Object?>('current_member_id').retry(enabled: false),
       _client
           .from('households')
-          .select('start_date')
+          .select('id, start_date')
           .maybeSingle()
           .retry(enabled: false),
       _client
           .from('members')
           .select(
-            'id, start_date, left_at, '
+            'id, start_date, joined_at, left_at, '
             'profile:profiles!members_user_id_fkey(display_name)',
           )
           .retry(enabled: false),
@@ -45,11 +45,14 @@ class SupabaseFinanceRemote implements FinanceRemote {
           .retry(enabled: false),
       _client
           .from('categories')
-          .select('id, parent_id, name, kind, scope, archived_at')
+          .select(
+            'id, parent_id, name, kind, scope, owner_member_id, system_key, '
+            'deductible_730_default, position, archived_at',
+          )
           .retry(enabled: false),
       _client
           .from('tags')
-          .select('id, name, scope, archived_at')
+          .select('id, name, scope, owner_member_id, archived_at')
           .retry(enabled: false),
       _client
           .from('installment_plans')
@@ -60,6 +63,14 @@ class SupabaseFinanceRemote implements FinanceRemote {
           .isFilter('deleted_at', null)
           .retry(enabled: false),
       _client.rpc<Object?>('unclassified_count').retry(enabled: false),
+      _client
+          .from('default_share_sets')
+          .select('id, valid_from')
+          .retry(enabled: false),
+      _client
+          .from('default_share_weights')
+          .select('set_id, member_id, weight')
+          .retry(enabled: false),
     ]);
     final [
       memberId,
@@ -70,9 +81,11 @@ class SupabaseFinanceRemote implements FinanceRemote {
       tags,
       plans,
       unclassified,
+      shareSets,
+      shareWeights,
     ] = results;
-    final startDate = switch (household) {
-      {'start_date': final String date} => date,
+    final (householdId, startDate) = switch (household) {
+      {'id': final String id, 'start_date': final String date} => (id, date),
       _ => throw StateError('no household for the signed-in user'),
     };
     if (memberId is! String) {
@@ -82,6 +95,7 @@ class SupabaseFinanceRemote implements FinanceRemote {
     final ownIds = {for (final account in ownAccounts) account.id};
     return FinanceBasics(
       memberId: memberId,
+      householdId: householdId,
       householdStartDate: startDate,
       members: [for (final row in _rows(members)) _member(row)],
       accounts: ownAccounts,
@@ -92,6 +106,21 @@ class SupabaseFinanceRemote implements FinanceRemote {
       plans: [
         for (final row in _rows(plans))
           if (ownIds.contains(row['account_id'])) _plan(row),
+      ],
+      shareSets: [
+        for (final row in _rows(shareSets))
+          CachedShareSet(
+            id: row['id']! as String,
+            validFrom: row['valid_from']! as String,
+          ),
+      ],
+      shareWeights: [
+        for (final row in _rows(shareWeights))
+          CachedShareWeight(
+            setId: row['set_id']! as String,
+            memberId: row['member_id']! as String,
+            weight: '${row['weight']}',
+          ),
       ],
       unclassified: unclassified! as int,
     );
@@ -104,18 +133,27 @@ class SupabaseFinanceRemote implements FinanceRemote {
   }) async => [
     for (final row in await _pages(
       'transactions',
-      'id, account_id, paid_by_member_id, movement_date, amount_cents, '
-          'currency, description, counterparty, installment_plan_id, '
-          'deleted_at, created_at, updated_at',
+      'id, account_id, source, paid_by_member_id, movement_date, '
+          'booking_date, amount_cents, currency, original_amount_cents, '
+          'original_currency, exchange_rate, description, counterparty, '
+          'installment_plan_id, deleted_at, created_at, updated_at',
       (query) => _changed(query.gte('movement_date', from), changedSince),
     ))
       CachedTransaction(
         id: row['id']! as String,
         accountId: row['account_id'] as String?,
+        source: row['source']! as String,
         paidByMemberId: row['paid_by_member_id']! as String,
         movementDate: row['movement_date']! as String,
+        bookingDate: row['booking_date'] as String?,
         amountCents: row['amount_cents']! as int,
         currency: row['currency']! as String,
+        originalAmountCents: row['original_amount_cents'] as int?,
+        originalCurrency: row['original_currency'] as String?,
+        exchangeRate: switch (row['exchange_rate']) {
+          null => null,
+          final Object rate => '$rate',
+        },
         description: row['description'] as String?,
         counterparty: row['counterparty'] as String?,
         installmentPlanId: row['installment_plan_id'] as String?,
@@ -183,16 +221,89 @@ class SupabaseFinanceRemote implements FinanceRemote {
   ];
 
   @override
+  Future<List<CachedLineTag>> readLineTags() async => [
+    for (final row in await _pages(
+      'line_tags',
+      'line_id, tag_id',
+      (query) => query,
+      orderBy: 'line_id,tag_id',
+    ))
+      CachedLineTag(
+        lineId: row['line_id']! as String,
+        tagId: row['tag_id']! as String,
+      ),
+  ];
+
+  @override
+  Future<List<CachedShare>> readSharesOf(List<String> lineIds) async => [
+    for (final row in await _byIds(
+      'line_shares',
+      'line_id, member_id, weight, amount_cents',
+      'line_id',
+      lineIds,
+    ))
+      CachedShare(
+        lineId: row['line_id']! as String,
+        memberId: row['member_id']! as String,
+        weight: '${row['weight']}',
+        amountCents: row['amount_cents']! as int,
+      ),
+  ];
+
+  @override
+  Future<List<CachedLineTag>> readLineTagsOf(List<String> lineIds) async => [
+    for (final row in await _byIds(
+      'line_tags',
+      'line_id, tag_id',
+      'line_id',
+      lineIds,
+    ))
+      CachedLineTag(
+        lineId: row['line_id']! as String,
+        tagId: row['tag_id']! as String,
+      ),
+  ];
+
+  /// The rows of [table] whose [column] is one of [ids], a few ids at a
+  /// time.
+  Future<List<Map<String, dynamic>>> _byIds(
+    String table,
+    String columns,
+    String column,
+    List<String> ids,
+  ) async {
+    final rows = <Map<String, dynamic>>[];
+    for (var start = 0; start < ids.length; start += idsPerRead) {
+      final end = start + idsPerRead > ids.length
+          ? ids.length
+          : start + idsPerRead;
+      rows.addAll(
+        await _client
+            .from(table)
+            .select(columns)
+            .inFilter(column, ids.sublist(start, end))
+            .retry(enabled: false),
+      );
+    }
+    return rows;
+  }
+
+  @override
   Future<List<CachedTransfer>> readTransfers({String? changedSince}) async => [
     for (final row in await _pages(
       'transfers',
-      'id, from_account_id, to_account_id, origin, deleted_at, updated_at',
+      'id, from_account_id, to_account_id, out_transaction_id, '
+          'in_transaction_id, funded_transaction_id, origin, deleted_at, '
+          'updated_at',
       (query) => _changed(query, changedSince),
     ))
       CachedTransfer(
         id: row['id']! as String,
         fromAccountId: row['from_account_id']! as String,
         toAccountId: row['to_account_id']! as String,
+        outTransactionId: row['out_transaction_id'] as String?,
+        inTransactionId: row['in_transaction_id'] as String?,
+        fundedTransactionId: row['funded_transaction_id'] as String?,
         origin: row['origin']! as String,
         deletedAt: row['deleted_at'] as String?,
         updatedAt: row['updated_at']! as String,
@@ -272,6 +383,7 @@ class SupabaseFinanceRemote implements FinanceRemote {
     deletedAt: row['deleted_at'] as String?,
     createdAt: row['created_at']! as String,
     updatedAt: row['updated_at']! as String,
+    version: row['version']! as int,
   );
 
   static CachedMember _member(Map<String, dynamic> row) => CachedMember(
@@ -281,6 +393,7 @@ class SupabaseFinanceRemote implements FinanceRemote {
       _ => null,
     },
     startDate: row['start_date']! as String,
+    joinedAt: row['joined_at']! as String,
     active: row['left_at'] == null,
   );
 
@@ -297,6 +410,10 @@ class SupabaseFinanceRemote implements FinanceRemote {
     name: row['name']! as String,
     kind: row['kind']! as String,
     scope: row['scope']! as String,
+    ownerMemberId: row['owner_member_id'] as String?,
+    systemKey: row['system_key'] as String?,
+    deductible730Default: row['deductible_730_default']! as bool,
+    position: row['position']! as int,
     archived: row['archived_at'] != null,
   );
 
@@ -304,6 +421,7 @@ class SupabaseFinanceRemote implements FinanceRemote {
     id: row['id']! as String,
     name: row['name']! as String,
     scope: row['scope']! as String,
+    ownerMemberId: row['owner_member_id'] as String?,
     archived: row['archived_at'] != null,
   );
 
