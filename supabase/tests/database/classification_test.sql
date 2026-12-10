@@ -11,7 +11,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(121);
+select plan(124);
 
 create function pg_temp.login(user_id uuid)
 returns void
@@ -318,6 +318,11 @@ select pg_temp.movement(124, 'c4', '2031-04-23', -2599);
 select pg_temp.movement(125, 'c2', '2031-04-22', -4000);
 select pg_temp.movement(126, 'c3', '2031-04-30', 4000);
 select pg_temp.movement(127, 'c3', '2031-04-29', 4000);
+select pg_temp.movement(132, 'c2', '2031-04-24', -1800);
+select pg_temp.movement(133, 'c4', '2031-04-24', -1800);
+select pg_temp.movement(134, 'c2', '2031-04-24', -700);
+select pg_temp.movement(135, 'c4', '2031-04-24', -800);
+select pg_temp.movement(136, 'c2', '2031-04-26', -2599);
 select pg_temp.movement(130, 'c4', '2031-04-25', -1500, 'bruno.prova@example.com');
 select pg_temp.movement(131, 'c6', '2031-04-25', 1500, 'anna.prova@example.com');
 select pg_temp.movement(140, 'c4', '2031-03-25', -10000, null, pg_temp.id(501));
@@ -837,6 +842,32 @@ select is(
 );
 select is(pg_temp.info(pg_temp.line(127)) ->> 'kind', 'transfer', 'the other side is of the transfer');
 
+-- The funded payment, as in apply_transfers: its classification does not
+-- block it and stays; another amount or a payment already funded by an
+-- active transfer do.
+select public.classify_lines(jsonb_build_array(
+  pg_temp.op(133, 'expense', pg_temp.id(302), pg_temp.payer_only())
+));
+select is(
+  array[
+    public.set_manual_transfer(pg_temp.line(132), 1, pg_temp.acc('c4'), null, pg_temp.id(133)) ->> 'status',
+    pg_temp.info(pg_temp.line(133)) ->> 'kind',
+    pg_temp.info(pg_temp.line(133)) ->> 'category_id'
+  ],
+  array['ok', 'expense', pg_temp.id(302)::text],
+  'a funded payment already classified as an expense: the transfer is made and the expense stays'
+);
+select is(
+  public.set_manual_transfer(pg_temp.line(134), 1, pg_temp.acc('c4'), null, pg_temp.id(135)) ->> 'error',
+  'transfer_side_not_valid',
+  'a funded payment of another amount'
+);
+select is(
+  public.set_manual_transfer(pg_temp.line(136), 1, pg_temp.acc('c4'), null, pg_temp.id(124)) ->> 'error',
+  'transfer_side_not_valid',
+  'a payment already funded by another active transfer'
+);
+
 -- cancel_settlement
 
 reset role;
@@ -960,10 +991,11 @@ select is(
 
 -- The count of Anna at the end: 109 (refused in the group), 120 and 121
 -- (their manual transfer undone), the funded 124, 126 (not linked), 130
--- (settlement undone), the installment of March (plan with a category).
+-- (settlement undone), the installment of March (plan with a category),
+-- 134, 135 and 136 (transfers refused).
 
 select pg_temp.login('00000000-0000-4000-8000-00000000000a');
-select is(public.unclassified_count(), 7, 'the count to classify of Anna at the end');
+select is(public.unclassified_count(), 10, 'the count to classify of Anna at the end');
 select lives_ok('select pg_temp.check_deferred()', 'every check holds at the end');
 
 select * from finish();

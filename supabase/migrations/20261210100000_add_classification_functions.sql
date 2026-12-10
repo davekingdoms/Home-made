@@ -1139,9 +1139,12 @@ comment on function public.classify_plan(uuid, int, uuid, jsonb) is
 --     the line, a date within 7 days of the line, free for
 --     transfer_movement_state (a match undone in the past does not block
 --     it: only the automatic ones);
---   - funded_transaction_id (optional): only towards a PayPal account, from
---     an outflow: an outflow not deleted of that account, free, other than
---     other_transaction_id.
+--   - funded_transaction_id (optional): as in apply_transfers, only towards
+--     a PayPal account, from an outflow: a bank movement not deleted of
+--     that account with the same amount and currency as the line, other
+--     than other_transaction_id, in no transfer not deleted (not already
+--     funded). Its classification, a settlement or a transfer undone in the
+--     past do not block it, and it is not touched.
 -- Otherwise transfer_side_not_valid. Creates the transfer (origin manual);
 -- the line and the only line of the other movement take kind transfer and
 -- the transfer, no category, flags false, no tag, the share of 100% of the
@@ -1298,10 +1301,12 @@ begin
         and v_line.amount_cents < 0
         and t.account_id = v_other_account.id
         and t.deleted_at is null
-        and t.amount_cents < 0
+        and t.source = 'bank'
+        and t.amount_cents = v_line.amount_cents
+        and t.currency = v_transaction.currency
         and t.id is distinct from set_manual_transfer.other_transaction_id;
       if v_funded.id is null
-        or not (select s.free from public.transfer_movement_state(v_funded.id) as s)
+        or (select s.in_transfer from public.transfer_movement_state(v_funded.id) as s)
       then
         v_error := 'transfer_side_not_valid';
         exit op;
