@@ -45,7 +45,9 @@ select set_eq(
     'default_shares_at', 'set_default_shares', 'merge_categories',
     'set_initial_balances', 'member_balances', 'is_piggy_bank_member',
     'delete_my_demo_account', 'unclassified_count', 'my_spending_by_month',
-    'my_accounts_total'
+    'my_accounts_total', 'is_line_linked', 'classification_weights',
+    'weights_equivalent', 'classify_lines', 'set_line_amount', 'delete_line',
+    'cancel_transfer', 'cancel_settlement', 'classify_plan', 'set_manual_transfer'
   ],
   'the app calls only the support and RPC functions'
 );
