@@ -12,7 +12,7 @@ Le migrazioni stanno in `supabase/migrations/`, i test pgTAP in `supabase/tests/
 - **Valuta:** codice ISO 4217 in `char(3)`; `XXX` per un conto multivaluta.
 - **Date:** `date` per le date dei movimenti e le date di inizio; `timestamptz` per tutto il resto.
 - **Colonne comuni** su ogni tabella che si modifica: `version int not null default 1`, `created_at`, `updated_at`. Un trigger comune (`touch_row`) incrementa `version` e aggiorna `updated_at` a ogni `update`.
-- **Conflitti** (regola dell'app): l'app aggiorna con il filtro `version = <versione letta>`. Se non cambia nessuna riga, la riga è stata modificata altrove: l'app rilegge, riapplica la propria modifica (vince l'ultima) e mostra "Modificata da un altro dispositivo" o "da un altro membro".
+- **Conflitti** (regola dell'app): l'app aggiorna con il filtro `version = <versione letta>`. Se non cambia nessuna riga, la riga è stata modificata altrove: l'app rilegge, riapplica la propria modifica (vince l'ultima) e mostra "Modificata da un altro dispositivo" o "da un altro membro". Le **funzioni della classificazione** (sezione 5) ricevono la `version` letta e non forzano mai il salvataggio: con una versione diversa rispondono `unchanged` o `conflict`, e la regola "vince l'ultima" la applica l'app richiamandole con la versione nuova.
 - **Eliminazione logica** (`deleted_at`) per movimenti manuali, righe, giroconti, conguagli, piani a rate e voci dei salvadanai. Le righe con `deleted_at` restano visibili a chi le vedeva, così la cache dei dispositivi le toglie; non contano in nessun calcolo.
 - **RLS** attiva su ogni tabella; `anon` non ha nessun permesso. Le funzioni di supporto e quelle che toccano più righe sono `security definer` con `set search_path = ''` e nomi completi (`public.…`). Nelle policy `auth.uid()` si scrive `(select auth.uid())`.
 - **Operazioni su più righe** passano da funzioni (RPC), perché ogni chiamata REST è una transazione a sé e i vincoli sulle somme verrebbero violati a metà.
@@ -29,6 +29,7 @@ Le migrazioni stanno in `supabase/migrations/`, i test pgTAP in `supabase/tests/
 | `is_account_owner(account_id)` | Vero se il conto appartiene al membro attivo dell'utente. **Unico punto** in cui si decide la proprietà di un conto: un futuro conto cointestato cambierà solo questa funzione. |
 | `can_see_transaction(transaction_id)` | Vero se l'utente è il proprietario del conto o, per un movimento manuale senza conto, chi l'ha inserito o chi l'ha pagato. |
 | `can_see_line(line_id)` | Vero se: vede la transazione; oppure è chi ha pagato la riga o ha una quota; oppure la riga è un'entrata di un membro che mostra le proprie entrate, con data dalla data di inizio di chi guarda (sezione 7). |
+| `is_line_linked(line_id)` | Vero se la riga, che chi chiama può modificare, ha un giroconto, un conguaglio, un anticipo o è in un rimborso (`advance_repayments`); falso per una riga che non può modificare. Security definer: i rimborsi di un anticipo si vedono solo con la riga dell'anticipo. |
 | `max_household_members()` | `8`. Contano i membri attivi e gli inviti aperti. Per cambiarlo basta una migrazione di una riga. |
 | `split_cents(amount, weights, payer)` | La ripartizione in centesimi (sezione 6). |
 
@@ -306,6 +307,35 @@ PK (`line_id`, `member_id`). Ogni riga ha **almeno una quota**; la somma di `amo
 **Mia, Condivisa, Per un altro membro non si salvano**: si ricavano dalle quote (Mia = una quota sola, di chi ha pagato; Per… = chi ha pagato non ha quota; altrimenti Condivisa).
 RLS: **select** con `can_see_line`; nessuna scrittura diretta: solo `set_line_shares`.
 
+### Funzioni della classificazione
+Le usano E1, il foglio "Classifica N movimenti" (D1.8), E6 minimo e la coda offline. Nessuna colonna né tabella nuova.
+
+**Esito comune:** ogni operazione restituisce `{status, error, version}`, con `status` = `ok`, `unchanged`, `conflict` o `error`, `error` = la chiave dell'errore (null se non c'è) e `version` = la versione attuale della riga dopo l'operazione (o quella letta, in caso di conflitto; null per `not_found`).
+
+**Conflitti e ripetizioni** (senza tabelle nuove):
+- ogni operazione porta la `version` letta; se coincide l'operazione si applica;
+- se la riga (o il giroconto, il conguaglio, il piano) è **già nello stato chiesto** l'esito è `unchanged` e non si scrive niente, con qualunque versione: è la stessa operazione della coda offline mandata due volte;
+- altrimenti, con una versione diversa, `conflict` senza scrivere niente. Nessuna funzione forza il salvataggio: "vince l'ultima" (E1.9) la applica l'app, rileggendo e richiamando con la versione nuova;
+- la `version` sale sempre quando un'operazione cambia la riga, **anche se cambiano solo quote o tag** (`line_shares` e `line_tags` non hanno le colonne comuni): la funzione aggiorna anche la riga. Quando una categoria nuova porterebbe il proprio flag 730 al posto di quello chiesto, la riga si aggiorna due volte e la versione sale di due.
+
+**Errori:** chiavi nell'esito, mai valori nei messaggi; solo una chiamata con una forma sbagliata solleva l'errore (`invalid_ops`, `P0001`). I controlli differiti delle righe (somme, quote, categorie e tag) si eseguono dentro il blocco di ogni operazione (`set constraints all immediate`), così la loro chiave finisce nell'esito di quell'operazione.
+
+**Riga "come appena arrivata":** `kind`, `category_id`, `transfer_id`, `settlement_id` a null, `deductible_730` ed `excluded_from_budget` a false, nessun tag, una sola quota del 100% di chi ha pagato (peso 1). `installment_plan_id` resta.
+
+**Scelta delle quote** (`shares`): `{mode: 'payer_only'}` (chi ha pagato, peso 1), `{mode: 'household_default'}` (i pesi di `default_shares_at` alla data della riga, o del piano), `{mode: 'custom', weights: [{member_id, weight}]}` (pesi maggiori di zero, ogni membro una volta). Il confronto per `unchanged` usa le **proporzioni** dei pesi (peso diviso per la somma dei pesi di ciascun membro): `household_default` e `custom` equivalenti risultano uguali. Funzioni di supporto: `classification_weights(shares, on_date, payer)` e `weights_equivalent(a, b)`, security invoker.
+
+| Funzione | Cosa fa | Errori |
+|---|---|---|
+| `classify_lines(ops)` | E1 (una riga) e "Classifica N movimenti" (più righe). `ops` = da 1 a 500 elementi, ognuno con lo **stato completo voluto** della riga: `line_id`, `version`, `kind` (`expense`, `income`, `saving`), `category_id`, `shares`, `tag_ids` (sostituiscono i tag), `deductible_730` (null = valore predefinito della categoria), `excluded_from_budget`. Restituisce `[{line_id, status, error, version}]` nello stesso ordine. **Atomica per riga, non per gruppo:** ogni riga si salva tutta o niente, le altre vanno avanti ("2 non classificati: modificati altrove"). Spesa con entrambi i segni (un importo positivo è un reso o uno storno), Entrata solo positiva, Risparmio con entrambi i segni solo con la quota di chi ha pagato, senza categoria né tag; chi è solo coinvolto usa solo Spesa ed Entrata. Una rata si classifica anche diversamente dal piano: il collegamento al piano resta. Security invoker: stessi permessi delle scritture dirette. | sollevato: `invalid_ops`; nell'esito: `not_found` (riga che chi chiama non può modificare, o eliminata), `line_linked` (giroconto, conguaglio, anticipo o rimborso: prima si annulla l'abbinamento), `kind_not_allowed`, `saving_not_personal`, `category_required`, `category_kind_mismatch`, `category_archived`, `personal_category_not_owned` (anche una categoria che chi chiama non vede), `personal_tag_not_owned` (anche un tag che non vede), `no_members`, `member_not_eligible`, e le chiavi dei controlli differiti (`shared_line_personal_category`, `shared_line_personal_tag`, `shared_line_cash_difference`) |
+| `set_line_amount(line_id, version, amount_cents)` | E1.8: cambia l'importo di una riga che non è la prima (la riga non eliminata con `position` più bassa); la differenza va alla prima riga e le quote di entrambe si ricalcolano con gli stessi pesi. Solo chi vede la transazione. `unchanged` se la riga ha già quell'importo. Security invoker. | `not_found`, `first_line`, `line_linked` (la riga o la prima riga), `invalid_amount` (zero, segno diverso dalla transazione, prima riga che resterebbe a zero o cambierebbe segno) |
+| `delete_line(line_id, version)` | E1.8: eliminazione logica di una riga che non è la prima; il suo importo torna alla prima riga, le cui quote si ricalcolano. Solo chi vede la transazione. Riga già eliminata: `unchanged`. Security invoker. Dividere in righe resta `split_line`. | `not_found`, `first_line`, `line_linked` (la riga o la prima riga) |
+| `cancel_transfer(transfer_id, version)` | E1.11: annulla un giroconto, `auto` o `manual`. Solo il proprietario dei conti. Mette `deleted_at`; le righe dei movimenti in uscita e in entrata collegate al giroconto tornano come appena arrivate; il pagamento finanziato non si tocca. Già eliminato: `unchanged`. Security invoker. | `not_found` |
+| `cancel_settlement(settlement_id, version)` | E1.11: annulla un conguaglio. Solo il pagatore o il ricevente. Mette `deleted_at`; le righe collegate dei **due lati**, anche quella dell'altro membro, tornano come appena arrivate (quote scritte direttamente, con `split_cents`). Già eliminato: `unchanged`. Security definer: tocca la riga dell'altro membro; chi chiama si controlla con `current_member_id()`. La notifica all'altro membro arriva con le notifiche. | `not_found` |
+| `classify_plan(plan_id, version, category_id, shares)` | E6.2 minimo: categoria e pesi del piano (`household_default` alla data dell'acquisto se è dalla data di inizio del proprietario, altrimenti a quella data di inizio), poi le **rate arrivate e libere** (righe non eliminate del piano, senza tipo, senza giroconto, conguaglio, anticipo o rimborso) per cui `installment_plan_classifies` è vero prendono Spesa, la categoria, il suo flag 730 e i pesi del piano, come in `apply_installments`; le altre restano da classificare e si contano. Le rate già classificate **non si toccano**. Restituisce anche `classified` e `not_classified`. `unchanged`: stessa categoria, stesse proporzioni e nessuna rata libera che le prenderebbe. Solo il proprietario del conto del piano. Security definer: `installment_plan_classifies` è interna; chi chiama si controlla con `is_account_owner()`. | sollevato: `invalid_ops`; nell'esito: `not_found`, `plan_deleted`, `category_required`, `personal_category_not_owned`, `category_kind_mismatch` (solo spese), `category_archived`, `no_members`, `member_not_eligible` |
+| `set_manual_transfer(line_id, version, other_account_id, other_transaction_id, funded_transaction_id)` | E5.3: giroconto a mano da una riga senza collegamenti, tra due conti diversi dello stesso proprietario, non archiviati, di tipo `bank`, `card` o `paypal` (Contanti e conti manuali con l'inserimento manuale). Il verso viene dal segno della riga: un'uscita va dal suo conto all'altro, un'entrata al contrario. `other_transaction_id` (facoltativo): un movimento non eliminato dell'altro conto, nella stessa valuta, con importo opposto e uguale alla riga, data entro **±7 giorni**, libero per `transfer_movement_state` (un abbinamento annullato in passato non lo blocca). `funded_transaction_id` (facoltativo): solo da un'uscita verso PayPal, un'uscita libera e non eliminata di quel conto. Crea il giroconto `manual`; la riga e la riga unica dell'altro movimento prendono `kind = 'transfer'` e il giroconto, nessuna categoria, flag a false, nessun tag, quota del 100% di chi paga. `unchanged`: la riga è già in un giroconto manuale con gli stessi conti e gli stessi lati. Si annulla con `cancel_transfer`. Security definer: `transfer_movement_state` è interna; chi chiama si controlla con `can_see_transaction()`. | `not_found`, `line_linked`, `account_not_allowed` (anche una riga senza conto o su un conto non ammesso), `transfer_side_not_valid` |
+
+Gli id delle transazioni **restano** su giroconti e conguagli annullati: così `transfer_movement_state` e `settlement_movement_state` li vedono come annullati e il server non ricrea l'abbinamento. Le funzioni che toccano gli abbinamenti (`cancel_transfer`, `cancel_settlement`, `classify_plan`, `set_manual_transfer`) prendono lo stesso lock dei membri usato dagli abbinamenti automatici. `execute` solo ad `authenticated`.
+
 ## 6. Quote
 
 ### Calcolo dei centesimi (`split_cents`)
@@ -393,7 +423,7 @@ Funzione `merge_categories(from_id, into_id)`: sposta tutte le righe (anche quel
 | comuni | | |
 
 Le righe delle transazioni collegate hanno `kind = 'transfer'` e `transfer_id`. Vale per ricariche, addebito della carta di credito, banca → PayPal, PayPal → banca (mai un'entrata), prelievi (conto → contanti).
-RLS: tutto con `is_account_owner(from_account_id)`.
+RLS: tutto con `is_account_owner(from_account_id)`. Annullare un giroconto: `cancel_transfer`; giroconto a mano: `set_manual_transfer` (sezione 5, "Funzioni della classificazione").
 
 ### `installment_plans`
 | Colonna | Tipo | Note |
@@ -412,7 +442,7 @@ RLS: tutto con `is_account_owner(from_account_id)`.
 | `deleted_at` | timestamptz null | |
 | comuni | | |
 
-`installment_plan_shares` (`plan_id`, `member_id`, `weight`): pesi del piano; ogni rata li copia con `set_line_shares`. L'acquisto non è un movimento e non entra nel bilancio; **contano le rate** con data dalla data di inizio del membro proprietario del conto. RLS: il proprietario del conto e i membri con un peso sul piano.
+`installment_plan_shares` (`plan_id`, `member_id`, `weight`): pesi del piano; ogni rata li copia con `set_line_shares`. L'acquisto non è un movimento e non entra nel bilancio; **contano le rate** con data dalla data di inizio del membro proprietario del conto. RLS: il proprietario del conto e i membri con un peso sul piano. Categoria e pesi del piano, con le rate arrivate e libere: `classify_plan` (sezione 5, "Funzioni della classificazione").
 
 ## 10. Conguagli e saldi
 
@@ -433,7 +463,7 @@ RLS: tutto con `is_account_owner(from_account_id)`.
 
 Il primo lato che arriva crea il conguaglio; il secondo (stessa coppia, stesso importo e valuta, data entro ±3 giorni, lato libero) **si collega** a quello. L'abbinamento lo fa il server.
 Pagatore, ricevente e chi lo crea sono membri attivi della casa, con la data di inizio non successiva a `settled_on`, anche dal server (`member_not_eligible`); ogni lato è un movimento del suo membro. Quando il server ha collegato almeno un lato, dall'app importo e data non cambiano più (`settlement_linked`); l'eliminazione resta possibile.
-RLS: **select**, insert e update solo il pagatore e il ricevente. Dall'app solo conguagli `manual`, creati da uno dei due; cambiano solo importo, data ed eliminazione; i lati li collega il server.
+RLS: **select**, insert e update solo il pagatore e il ricevente. Dall'app solo conguagli `manual`, creati da uno dei due; cambiano solo importo, data ed eliminazione; i lati li collega il server. Annullare un conguaglio con le righe dei due lati: `cancel_settlement` (sezione 5, "Funzioni della classificazione").
 
 ### `initial_balances` — saldo iniziale tra i membri
 `household_id`, `member_id`, `amount_cents` (con segno: positivo = credito), `set_by_member_id`, comuni; PK (`household_id`, `member_id`).
@@ -524,6 +554,20 @@ Utenti inventati: **Anna**, **Bruno**, **Carla**; "Casa di prova" con 1, 2 e 3 m
 - Riga condivisa con categoria personale: rifiutata. Nessuna quota a un membro con data di inizio successiva alla riga.
 - Entrate: visibili agli altri con `show_income = true`, invisibili con `false`, invisibili prima della data di inizio di chi guarda.
 - Quote predefinite: la versione valida alla data della spesa.
+
+**Funzioni della classificazione** (Anna e Bruno in "Casa di prova", Carla che entra dopo, Dario da solo nella sua)
+- Permessi: `execute` ad `authenticated`, negato ad `anon`; `classify_lines`, `set_line_amount`, `delete_line` e `cancel_transfer` security invoker, `cancel_settlement`, `classify_plan` e `set_manual_transfer` security definer.
+- `classify_lines`: forma sbagliata (nessun elemento, 501, modo sconosciuto, id non uuid, peso a zero) senza scrivere niente; uno, due e tre membri; `household_default` con due righe di date diverse e due versioni delle quote predefinite; `custom`; `member_not_eligible` (altra casa, data di inizio successiva).
+- Ripetizione: tutte `unchanged` con le versioni invariate; `household_default` e `custom` equivalenti `unchanged`; versione che sale con soli tag o sole quote.
+- Tipi: entrata, reso positivo, Risparmio solo personale; entrata su un'uscita, altro tipo, categoria mancante, del tipo sbagliato, archiviata, non vista, tag non visto; flag 730 dalla categoria e flag chiesto che resta cambiando categoria.
+- Gruppo misto: `conflict`, categoria archiviata, categoria personale su una riga condivisa (errore di un controllo differito, preso dal blocco), due righe salvate davvero.
+- Chi è solo coinvolto: Spesa sì, Risparmio no, entrata solo vista e riga non vista `not_found`; importo, eliminazione e giroconto a mano `not_found`.
+- `set_line_amount` e `delete_line`: somma uguale alla transazione, quote ricalcolate, `first_line`, `invalid_amount`, ripetizione `unchanged`, `conflict`.
+- `cancel_transfer` di un giroconto `auto`: righe come appena arrivate, `apply_transfers` non lo ricrea; Bruno `not_found`; giroconto `manual` annullato.
+- `cancel_settlement` da Anna: anche la riga di Bruno torna come appena arrivata; Carla `not_found`; `apply_settlements` non lo ricrea.
+- `classify_plan`: rata libera classificata, rata con un membro non ancora entrato alla sua data che resta senza tipo, rata già classificata non toccata, ripetizione `unchanged`, errori, piano eliminato, Bruno `not_found`.
+- `set_manual_transfer`: tra due conti di Anna con e senza l'altro lato, verso PayPal con il pagamento finanziato, lato a 7 giorni sì e a 8 no, verso Contanti, verso un conto di Bruno o lo stesso conto `account_not_allowed`.
+- `unclassified_count()` coerente dopo le funzioni.
 
 **Conguagli e saldi**
 - Conguaglio visibile solo ai due membri; Carla vede solo i saldi netti.
