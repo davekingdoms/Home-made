@@ -961,21 +961,21 @@ Widget _transactionRow(BuildContext context) => Card(
 
 Widget _dangerDialog(BuildContext context) => const _Variants([
   DangerDialog(
-    title: 'Non vedrai più questa spesa',
-    text: 'Toglierai la tua quota e la spesa sparirà dai tuoi movimenti.',
+    title: 'Togliere la tua quota?',
+    text: 'La spesa sparirà dai tuoi movimenti.',
     action: 'Togli la mia quota',
   ),
   DangerDialog(
-    title: 'Cambiare la data della spesa?',
-    text: 'Le quote della riga restano come sono.',
-    action: 'Cambia la data',
-    checkboxLabel: 'Usa le quote predefinite del 3 gen (50/50)',
+    title: 'Cambiare la data?',
+    text: 'Le quote restano come sono.',
+    action: 'Cambia',
+    checkboxLabel: 'Usa le quote predefinite',
   ),
   DangerDialog(
-    title: 'Cambiare la data della spesa?',
-    text: 'Le quote della riga restano come sono.',
-    action: 'Cambia la data',
-    blockedReason: 'Carla non era ancora nella casa in quella data.',
+    title: 'Cambiare la data?',
+    text: 'Le quote restano come sono.',
+    action: 'Cambia',
+    blockedReason: 'Carla non era ancora nella casa.',
   ),
 ]);
 
