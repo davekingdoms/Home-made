@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:homemade/core/money/money.dart';
+import 'package:homemade/design/transaction_row.dart';
 import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/household/household_dates.dart';
@@ -93,9 +94,6 @@ enum AmountTone {
   /// A plan, which is not a movement: `onSurfaceVariant`.
   muted,
 }
-
-/// A small label under the subtitle: "Automatico", "Rata 2/3"…
-typedef RowTag = ({IconData icon, String label});
 
 /// A row of the list, with every text ready (D1.5, D1.6).
 @immutable
@@ -226,6 +224,23 @@ const Map<String, IconData> _kindIcons = {
   'saving': Symbols.savings_rounded,
 };
 
+/// What the queue says of a line, as a small label of its row.
+enum LineMark {
+  /// "Da inviare": the first try to send it got no answer.
+  unsent,
+
+  /// "Non salvato": Supabase refused it.
+  refused,
+}
+
+/// The labels of [marks], after the others of a row.
+List<RowTag> markTags(Iterable<LineMark> marks) => [
+  if (marks.contains(LineMark.unsent))
+    const RowTag(Symbols.schedule_rounded, 'Da inviare'),
+  if (marks.contains(LineMark.refused))
+    const RowTag(Symbols.error_rounded, 'Non salvato', error: true),
+];
+
 /// "Ex membro": a member who left, or whose profile is gone.
 const formerMember = 'Ex membro';
 
@@ -233,8 +248,11 @@ const formerMember = 'Ex membro';
 /// without a kind that is not linked to a plan to classify, and the plans
 /// of the own accounts without a category. The same rule as
 /// `unclassified_count()`.
-List<TransactionItem> inboxItems(FinanceSnapshot snapshot) {
-  final rows = _Rows(snapshot);
+List<TransactionItem> inboxItems(
+  FinanceSnapshot snapshot, {
+  Map<String, LineMark> marks = const {},
+}) {
+  final rows = _Rows(snapshot, marks);
   final linesByTransaction = <String, List<CachedLine>>{};
   for (final line in snapshot.lines) {
     (linesByTransaction[line.transactionId] ??= []).add(line);
@@ -249,7 +267,10 @@ List<TransactionItem> inboxItems(FinanceSnapshot snapshot) {
     for (final transaction in snapshot.transactions.values)
       if (transaction.paidByMemberId == snapshot.memberId &&
           (linesByTransaction[transaction.id] ?? const []).any(toClassify))
-        rows.inboxTransaction(transaction),
+        rows.inboxTransaction(
+          transaction,
+          linesByTransaction[transaction.id] ?? const [],
+        ),
     for (final plan in snapshot.plans.values)
       if (plan.categoryId == null) rows.plan(plan, inbox: true),
   ]..sort(_newestFirst);
@@ -261,8 +282,11 @@ int inboxCount(FinanceSnapshot snapshot) => inboxItems(snapshot).length;
 /// The rows of "Tutti" (D1.3): every line the own member paid or has a
 /// share of, and the plans of the own accounts bought from the start date.
 /// The income of the other members is not among them (section 2).
-List<TransactionItem> allItems(FinanceSnapshot snapshot) {
-  final rows = _Rows(snapshot);
+List<TransactionItem> allItems(
+  FinanceSnapshot snapshot, {
+  Map<String, LineMark> marks = const {},
+}) {
+  final rows = _Rows(snapshot, marks);
   final me = snapshot.memberId;
   final start = _date(snapshot.memberStartDate);
   return [
@@ -352,10 +376,13 @@ String _shortDate(DateTime date) =>
 
 /// Builds the rows of a snapshot.
 class _Rows {
-  new(this.s)
+  new(this.s, this.marks)
     : _alone = s.members.values.where((member) => member.active).length < 2;
 
   final FinanceSnapshot s;
+
+  /// The labels of the queue, by line.
+  final Map<String, LineMark> marks;
 
   /// With one member nothing is said about the shares (D1.12).
   final bool _alone;
@@ -386,7 +413,10 @@ class _Rows {
 
   String? _account(String? accountId) => s.accounts[accountId]?.displayName;
 
-  TransactionItem inboxTransaction(CachedTransaction transaction) {
+  TransactionItem inboxTransaction(
+    CachedTransaction transaction,
+    List<CachedLine> lines,
+  ) {
     final money = Money(
       transaction.amountCents,
       currency: transaction.currency,
@@ -395,7 +425,10 @@ class _Rows {
         transaction.counterparty ?? transaction.description ?? 'Movimento';
     final account = _account(transaction.accountId);
     final date = _date(transaction.movementDate);
-    final tags = [?_instalmentTag(transaction.installmentPlanId, transaction)];
+    final tags = [
+      ?_instalmentTag(transaction.installmentPlanId, transaction),
+      ...markTags([for (final line in lines) ?marks[line.id]]),
+    ];
     return TransactionItem(
       key: 'transaction:${transaction.id}',
       transactionId: transaction.id,
@@ -536,14 +569,15 @@ class _Rows {
             settlement != null &&
             settlement.origin != 'manual');
     final tags = <RowTag>[
-      if (automatic) (icon: Symbols.sync_rounded, label: 'Automatico'),
+      if (automatic) const RowTag(Symbols.sync_rounded, 'Automatico'),
       ?_instalmentTag(
         line.installmentPlanId ?? transaction?.installmentPlanId,
         transaction,
       ),
       if (line.excludedFromBudget)
-        (icon: Symbols.block_rounded, label: 'Fuori dal bilancio'),
-      if (line.deductible730) (icon: Symbols.receipt_rounded, label: '730'),
+        const RowTag(Symbols.block_rounded, 'Fuori dal bilancio'),
+      if (line.deductible730) const RowTag(Symbols.receipt_rounded, '730'),
+      ...markTags([?marks[line.id]]),
     ];
     final date = _date(line.movementDate);
     final subtitle = [what, ?where].join(' · ');
@@ -591,9 +625,9 @@ class _Rows {
     );
     if (index < 0) return null;
     final number = plan.installmentsBeforeStart + index + 1;
-    return (
-      icon: Symbols.calendar_month_rounded,
-      label: 'Rata $number/${plan.installmentsCount}',
+    return RowTag(
+      Symbols.calendar_month_rounded,
+      'Rata $number/${plan.installmentsCount}',
     );
   }
 

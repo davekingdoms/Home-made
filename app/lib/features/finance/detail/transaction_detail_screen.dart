@@ -1,0 +1,1600 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:homemade/core/money/money.dart';
+import 'package:homemade/design/content_column.dart';
+import 'package:homemade/design/cookie.dart';
+import 'package:homemade/design/danger_dialog.dart';
+import 'package:homemade/design/share_list.dart';
+import 'package:homemade/design/transaction_row.dart';
+import 'package:homemade/features/finance/cache/finance_cache.dart';
+import 'package:homemade/features/finance/cache/finance_controller.dart';
+import 'package:homemade/features/finance/cache/finance_database.dart';
+import 'package:homemade/features/finance/classification/classification_queue.dart';
+import 'package:homemade/features/finance/classification/line_state.dart';
+import 'package:homemade/features/finance/classification/refusal_texts.dart';
+import 'package:homemade/features/finance/detail/category_sheet.dart';
+import 'package:homemade/features/finance/detail/detail_model.dart';
+import 'package:homemade/features/finance/detail/detail_parts.dart';
+import 'package:homemade/features/finance/detail/kind_sheet.dart';
+import 'package:homemade/features/finance/detail/split_sheet.dart';
+import 'package:homemade/features/finance/detail/tag_sheet.dart';
+import 'package:homemade/features/finance/finance_bar.dart';
+import 'package:homemade/features/finance/transactions/transaction_list.dart';
+import 'package:homemade/features/finance/transactions/transactions_screen.dart';
+import 'package:homemade/features/finance/transactions/transactions_view.dart';
+import 'package:homemade/theme/app_button_styles.dart';
+import 'package:homemade/theme/app_colors.dart';
+import 'package:homemade/theme/app_text_theme.dart';
+import 'package:homemade/theme/dimens.dart';
+import 'package:homemade/theme/window_class.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// How long a snackbar with "Annulla" stays, and holds its operation.
+const _noticeTime = Duration(seconds: 10);
+
+/// How long "Aggiornata altrove" stays.
+const _updatedTime = Duration(seconds: 4);
+
+/// Height of the bar of "Classifica" on the phone: a snackbar goes above
+/// it.
+const _classifyBarHeight = 96.0;
+
+/// "Serve la connessione".
+const _needsNetwork = 'Serve la connessione';
+
+/// The rows of "Da classificare" with the filters of its view, as D1 shows
+/// them: the counter and the next one of E1 (E1.5).
+List<TransactionItem> inboxList(
+  FinanceState finance,
+  TransactionsViewState views,
+) {
+  final snapshot = finance.snapshot;
+  if (snapshot == null) return const [];
+  return filterItems(
+    inboxItems(snapshot, marks: lineMarks(finance.ops)),
+    views.filters[TransactionsView.inbox]!,
+  );
+}
+
+/// Transaction detail (E1, `docs/spec/dettaglio.md`): the movement and its
+/// lines, to classify or to correct. [fromInbox] when it opened from "Da
+/// classificare": the counter, and the next one after "Classifica". On an
+/// expanded window it sits in the pane of the double pane, without the bar.
+class TransactionDetailScreen extends ConsumerStatefulWidget {
+  const new({required this.transactionId, this.fromInbox = false, super.key});
+
+  final String transactionId;
+  final bool fromInbox;
+
+  @override
+  ConsumerState<TransactionDetailScreen> createState() =>
+      _TransactionDetailScreenState();
+}
+
+class _TransactionDetailScreenState
+    extends ConsumerState<TransactionDetailScreen> {
+  /// The choices not saved yet: of the lines to classify, until
+  /// "Classifica", and of a refused operation being corrected.
+  final _drafts = <String, LineState>{};
+
+  /// The refused operations being corrected: their banner goes.
+  final _correcting = <String>{};
+
+  bool _descriptionOpen = false;
+  bool _updatedElsewhere = false;
+  Timer? _updatedTimer;
+
+  /// The versions of the lines shown, and the ones the own operations
+  /// brought: a change of another version is "Aggiornata altrove".
+  Map<String, int>? _versions;
+  final _ownVersions = <String>{};
+
+  StreamSubscription<QueueEvent>? _events;
+  bool _seen = false;
+  bool _owner = true;
+  bool _leaving = false;
+
+  FinanceController get _controller =>
+      ref.read(financeControllerProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _events = _controller.events.listen(_onEvent);
+  }
+
+  @override
+  void dispose() {
+    unawaited(_events?.cancel());
+    _updatedTimer?.cancel();
+    super.dispose();
+  }
+
+  bool _mine(String lineId) {
+    final snapshot = ref.read(financeControllerProvider).snapshot;
+    return snapshot?.lines.any(
+          (line) =>
+              line.id == lineId && line.transactionId == widget.transactionId,
+        ) ??
+        false;
+  }
+
+  void _onEvent(QueueEvent event) {
+    if (!mounted) return;
+    switch (event) {
+      case SavedOverConflict(:final lineId, :final previous) when _mine(lineId):
+        _snack(
+          'Modificata anche altrove: vale la tua modifica',
+          onUndo: previous == null
+              ? null
+              : () => unawaited(_controller.classify(lineId, previous)),
+        );
+      case LineGone(:final lineId) when _seen && _isGone(lineId):
+        _leave();
+      default:
+        break;
+    }
+  }
+
+  bool _isGone(String lineId) {
+    final finance = ref.read(financeControllerProvider);
+    final snapshot = finance.snapshot;
+    return snapshot == null ||
+        detailOf(snapshot, finance.ops, widget.transactionId) == null;
+  }
+
+  /// The movement is no longer visible: a message, and back to the list.
+  void _leave() {
+    if (_leaving) return;
+    _leaving = true;
+    _snack(
+      _owner ? 'Movimento eliminato' : 'Non sei più coinvolto in questa spesa',
+    );
+    ref.read(transactionsViewControllerProvider.notifier).select(null);
+    GoRouter.of(context).go(transactionsPath);
+  }
+
+  void _onChange(FinanceState finance) {
+    final snapshot = finance.snapshot;
+    if (snapshot == null) return;
+    for (final op in finance.ops) {
+      if (op.returnedVersion case final version?) {
+        _ownVersions.add('${op.lineId}@$version');
+      }
+    }
+    final detail = detailOf(snapshot, finance.ops, widget.transactionId);
+    if (detail == null) {
+      if (_seen) _leave();
+      return;
+    }
+    _seen = true;
+    _owner = detail.owner;
+    final versions = {
+      for (final line in detail.lines) line.id: line.line.version,
+    };
+    final old = _versions;
+    _versions = versions;
+    if (old == null) return;
+    final elsewhere = versions.entries.any(
+      (entry) =>
+          old[entry.key] != null &&
+          old[entry.key] != entry.value &&
+          !_ownVersions.contains('${entry.key}@${entry.value}'),
+    );
+    if (elsewhere) {
+      _updatedTimer?.cancel();
+      setState(() => _updatedElsewhere = true);
+      _updatedTimer = Timer(_updatedTime, () {
+        if (mounted) setState(() => _updatedElsewhere = false);
+      });
+    }
+  }
+
+  /// A snackbar of E1; [onUndo] adds "Annulla", [onClosed] runs when it
+  /// goes without it.
+  void _snack(
+    String text, {
+    VoidCallback? onUndo,
+    VoidCallback? onClosed,
+    bool aboveClassify = false,
+  }) {
+    final embedded = WindowClass.of(context) == WindowClass.expanded;
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    final controller = messenger.showSnackBar(
+      SnackBar(
+        content: Text(text),
+        duration: onUndo == null ? const Duration(seconds: 4) : _noticeTime,
+        behavior: SnackBarBehavior.floating,
+        // With "Annulla" too it goes after its time: it holds an operation.
+        persist: false,
+        // In the pane the snackbar sits next to "Classifica".
+        margin: embedded
+            ? const EdgeInsets.fromLTRB(32, 0, 200, AppSpacing.lg)
+            : aboveClassify
+            ? const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                0,
+                AppSpacing.md,
+                _classifyBarHeight,
+              )
+            : null,
+        action: onUndo == null
+            ? null
+            : SnackBarAction(label: 'Annulla', onPressed: onUndo),
+      ),
+    );
+    if (onClosed != null) {
+      unawaited(
+        controller.closed.then((reason) {
+          if (reason != SnackBarClosedReason.action) onClosed();
+        }),
+      );
+    }
+  }
+
+  /// The state a change of [line] starts from.
+  LineState _stateFor(DetailLine line, FinanceSnapshot snapshot) =>
+      _drafts[line.id] ?? line.state(snapshot) ?? initialState(line.line);
+
+  /// [next] for [line]: kept until "Classifica" for a line to classify,
+  /// saved at once for a line classified.
+  Future<void> _apply(
+    DetailLine line,
+    LineState next, {
+    bool madePersonal = false,
+  }) async {
+    if (line.toClassify) {
+      setState(() => _drafts[line.id] = next);
+      return;
+    }
+    setState(() {
+      _drafts.remove(line.id);
+      _correcting.remove(line.id);
+    });
+    final enqueued = await _controller.classify(
+      line.id,
+      next,
+      hold: madePersonal,
+    );
+    if (madePersonal && enqueued != null && mounted) {
+      final controller = _controller;
+      _snack(
+        'Resa personale',
+        onUndo: () => unawaited(controller.undo(enqueued)),
+        onClosed: () => unawaited(controller.release(enqueued.op.id)),
+      );
+    }
+  }
+
+  /// "Classifica": the lines to classify with their choices, in one call.
+  Future<void> _classify(TransactionDetail detail) async {
+    final finance = ref.read(financeControllerProvider);
+    final snapshot = finance.snapshot!;
+    final before = inboxList(
+      finance,
+      ref.read(transactionsViewControllerProvider),
+    );
+    final ready = [
+      for (final line in detail.lines)
+        if (line.toClassify &&
+            !line.linked &&
+            complete(_stateFor(line, snapshot)))
+          line,
+    ];
+    final enqueued = <Enqueued>[];
+    for (final line in ready) {
+      final done = await _controller.classify(
+        line.id,
+        _stateFor(line, snapshot),
+        hold: true,
+      );
+      if (done != null) enqueued.add(done);
+    }
+    if (!mounted || enqueued.isEmpty) return;
+    setState(() {
+      for (final line in ready) {
+        _drafts.remove(line.id);
+        _correcting.remove(line.id);
+      }
+    });
+    // The snackbar outlives this page when the next one comes.
+    final controller = _controller;
+    _snack(
+      'Classificato',
+      aboveClassify: true,
+      onUndo: () {
+        for (final done in enqueued) {
+          unawaited(controller.undo(done));
+        }
+      },
+      onClosed: () {
+        for (final done in enqueued) {
+          unawaited(controller.release(done.op.id));
+        }
+      },
+    );
+    final after = ref.read(financeControllerProvider);
+    final left =
+        detailOf(
+          after.snapshot!,
+          after.ops,
+          widget.transactionId,
+        )?.toClassify ??
+        false;
+    if (widget.fromInbox && !left) _next(before);
+  }
+
+  /// The next one to classify after this one (E1.5): the one after it in
+  /// [before], or the first left; without one, back to the list.
+  void _next(List<TransactionItem> before) {
+    final after = inboxList(
+      ref.read(financeControllerProvider),
+      ref.read(transactionsViewControllerProvider),
+    );
+    final left = {for (final item in after) item.key};
+    final index = before.indexWhere(
+      (item) => item.transactionId == widget.transactionId,
+    );
+    TransactionItem? next;
+    for (final item in before.skip(index + 1)) {
+      if (left.contains(item.key)) {
+        next = item;
+        break;
+      }
+    }
+    next ??= after.firstOrNull;
+    final views = ref.read(transactionsViewControllerProvider.notifier);
+    final router = GoRouter.of(context);
+    if (next == null) {
+      views.select(null);
+      router.go(transactionsPath);
+    } else if (next.planId case final plan?) {
+      views.select(next.key);
+      unawaited(router.pushReplacement<void>('/finance/plans/$plan'));
+    } else {
+      views.select(next.key);
+      router.go(detailPath(next.transactionId!, inbox: true));
+    }
+  }
+
+  Future<void> _chooseKind(
+    TransactionDetail detail,
+    DetailLine line,
+    FinanceSnapshot snapshot,
+  ) async {
+    final state = _stateFor(line, snapshot);
+    final choice = await showKindSheet(
+      context,
+      snapshot: snapshot,
+      detail: detail,
+      line: line,
+      kind: state.kind,
+    );
+    if (choice is! KindPicked || !mounted) return;
+    final kind = choice.kind;
+    if (kind == state.kind) return;
+    final category = snapshot.categories[state.categoryId];
+    final next = kind == 'saving'
+        ? state.copyWith(
+            kind: kind,
+            categoryId: () => null,
+            shares: const PayerOnlyShares(),
+            tagIds: const [],
+            deductible730: () => null,
+            excludedFromBudget: false,
+          )
+        : state.copyWith(
+            kind: kind,
+            categoryId: () => category?.kind == kind ? category!.id : null,
+            deductible730: () => null,
+          );
+    await _apply(line, next);
+  }
+
+  Future<void> _chooseCategory(
+    DetailLine line,
+    FinanceSnapshot snapshot,
+    String subtitle,
+  ) async {
+    final state = _stateFor(line, snapshot);
+    final id = await showCategorySheet(
+      context,
+      snapshot: snapshot,
+      kind: state.kind,
+      shared: _shared(state, line, snapshot),
+      subtitle: subtitle,
+      selected: state.categoryId,
+    );
+    if (id == null || !mounted || id == state.categoryId) return;
+    await _apply(
+      line,
+      state.copyWith(categoryId: () => id, deductible730: () => null),
+    );
+  }
+
+  bool _shared(LineState state, DetailLine line, FinanceSnapshot snapshot) =>
+      weightsOf(
+        state.shares,
+        line.line,
+        snapshot,
+      ).keys.any((member) => member != line.line.paidByMemberId);
+
+  Future<void> _chooseShares(
+    TransactionDetail detail,
+    DetailLine line,
+    FinanceSnapshot snapshot,
+    String subtitle,
+  ) async {
+    final state = _stateFor(line, snapshot);
+    final choice = await showSplitSheet(
+      context,
+      snapshot: snapshot,
+      line: line.line,
+      shares: line.shares,
+      current: state.shares,
+      involvedOnly: !detail.owner,
+      subtitle: subtitle,
+    );
+    if (choice == null || !mounted) return;
+    final me = snapshot.memberId;
+    final holders = weightsOf(choice, line.line, snapshot).keys.toSet();
+    final payer = line.line.paidByMemberId;
+    var next = state.copyWith(shares: choice);
+
+    // Who is only involved and takes away the own share does not see the
+    // expense any more (E1.6).
+    if (!detail.owner && !holders.contains(me)) {
+      final confirmed = await confirmDanger(
+        context,
+        title: 'Non vedrai più questa spesa',
+        text:
+            'Toglierai la tua quota e la spesa sparirà dai tuoi '
+            'movimenti.',
+        action: 'Togli la mia quota',
+      );
+      if (!confirmed || !mounted) return;
+      await _controller.classify(line.id, next);
+      if (!mounted) return;
+      _leaving = true;
+      ref.read(transactionsViewControllerProvider.notifier).select(null);
+      GoRouter.of(context).go(transactionsPath);
+      return;
+    }
+
+    final shared = holders.any((member) => member != payer);
+    if (shared) {
+      // A shared line has only shared tags.
+      next = next.copyWith(
+        tagIds: [
+          for (final tag in next.tagIds)
+            if (snapshot.tags[tag]?.scope == 'shared') tag,
+        ],
+      );
+      final category = snapshot.categories[next.categoryId];
+      if (category != null && category.scope == 'personal') {
+        final resolved = await _personalCategory(
+          category.id,
+          category.name,
+          next,
+          snapshot,
+          subtitle,
+        );
+        if (resolved == null || !mounted) return;
+        next = resolved;
+      }
+    }
+    final wasShared = line.shares.any((share) => share.memberId != payer);
+    await _apply(
+      line,
+      next,
+      madePersonal: detail.owner && wasShared && !shared && !line.toClassify,
+    );
+  }
+
+  /// A personal category on a line that becomes shared (E2): another
+  /// category, shared, or the same one made shared. Null when given up.
+  Future<LineState?> _personalCategory(
+    String categoryId,
+    String name,
+    LineState next,
+    FinanceSnapshot snapshot,
+    String subtitle,
+  ) async {
+    final reachable = ref.read(financeControllerProvider).reachable;
+    final choice = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Categoria personale'),
+        content: Text(
+          'Questa riga ha una categoria personale ($name). Una spesa '
+          'condivisa usa una categoria condivisa.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Scegli una categoria condivisa'),
+          ),
+          TextButton(
+            onPressed: reachable ? () => Navigator.of(context).pop(true) : null,
+            child: Text(reachable ? 'Rendi condivisa «$name»' : _needsNetwork),
+          ),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return null;
+    if (choice) {
+      final result = await _controller.shareCategory(categoryId);
+      if (result == OnlineResult.done) return next;
+      if (mounted) {
+        _snack(
+          result == OnlineResult.offline
+              ? _needsNetwork
+              : result == OnlineResult.duplicate
+              ? 'Esiste già una categoria condivisa con questo nome'
+              : 'Non è stato possibile renderla condivisa. Riprova.',
+        );
+      }
+      return null;
+    }
+    final id = await showCategorySheet(
+      context,
+      snapshot: snapshot,
+      kind: next.kind,
+      shared: true,
+      subtitle: subtitle,
+    );
+    if (id == null) return null;
+    return next.copyWith(categoryId: () => id, deductible730: () => null);
+  }
+
+  Future<void> _chooseTags(
+    DetailLine line,
+    FinanceSnapshot snapshot,
+    String subtitle,
+  ) async {
+    final state = _stateFor(line, snapshot);
+    final tags = await showTagSheet(
+      context,
+      snapshot: snapshot,
+      shared: _shared(state, line, snapshot),
+      selected: state.tagIds,
+      subtitle: subtitle,
+    );
+    if (tags == null || !mounted) return;
+    await _apply(line, state.copyWith(tagIds: tags));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(financeControllerProvider, (_, next) => _onChange(next));
+    final finance = ref.watch(financeControllerProvider);
+    final views = ref.watch(transactionsViewControllerProvider);
+    final embedded = WindowClass.of(context) == WindowClass.expanded;
+    final snapshot = finance.snapshot;
+    final detail = snapshot == null
+        ? null
+        : detailOf(snapshot, finance.ops, widget.transactionId);
+    if (detail != null && _versions == null) {
+      _versions = {for (final line in detail.lines) line.id: line.line.version};
+      _seen = true;
+      _owner = detail.owner;
+    }
+    final offline =
+        !finance.reachable || finance.freshness == FinanceFreshness.offline;
+
+    String? counter;
+    if (widget.fromInbox && !embedded) {
+      final list = inboxList(finance, views);
+      final index = list.indexWhere(
+        (item) => item.transactionId == widget.transactionId,
+      );
+      if (index >= 0) counter = '${index + 1} di ${list.length}';
+    }
+
+    final Widget content;
+    if (snapshot == null || detail == null) {
+      content = snapshot == null && finance.freshness != FinanceFreshness.failed
+          ? const _Loading()
+          : _Unavailable(onRetry: () => unawaited(_controller.refresh()));
+    } else {
+      content = _content(detail, snapshot, finance, embedded: embedded);
+    }
+
+    final classify = detail != null && detail.toClassify
+        ? _ClassifyButton(
+            embedded: embedded,
+            onPressed: _canClassify(detail, snapshot!)
+                ? () => unawaited(_classify(detail))
+                : null,
+          )
+        : null;
+
+    if (embedded) {
+      return Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: 56,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [if (offline) const FinanceStatusChip('Offline')],
+              ),
+            ),
+            Expanded(child: content),
+            if (classify != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.xl,
+                  AppSpacing.sm,
+                  AppSpacing.xl,
+                  AppSpacing.lg,
+                ),
+                child: Align(alignment: Alignment.centerRight, child: classify),
+              ),
+          ],
+        ),
+      );
+    }
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: AppSizes.topBarHeight,
+              child: Row(
+                children: [
+                  const SizedBox(width: AppSpacing.xxs),
+                  IconButton(
+                    tooltip: 'Indietro',
+                    onPressed: () => _back(context),
+                    icon: const Icon(Symbols.arrow_back_rounded),
+                  ),
+                  Expanded(
+                    child: Center(
+                      child: counter == null
+                          ? null
+                          : Text(
+                              counter,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.amount,
+                            ),
+                    ),
+                  ),
+                  if (offline)
+                    const FinanceStatusChip('Offline')
+                  else
+                    const SizedBox(width: AppSizes.minTouchTarget + 4),
+                ],
+              ),
+            ),
+            Expanded(child: ContentColumn(child: content)),
+          ],
+        ),
+      ),
+      bottomNavigationBar: classify == null
+          ? null
+          : SafeArea(
+              child: Center(
+                heightFactor: 1,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppSizes.maxContentWidth,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                      AppSpacing.md,
+                      AppSpacing.xl,
+                    ),
+                    child: classify,
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+
+  void _back(BuildContext context) {
+    final router = GoRouter.of(context);
+    if (router.canPop()) {
+      router.pop();
+    } else {
+      router.go(transactionsPath);
+    }
+  }
+
+  bool _canClassify(TransactionDetail detail, FinanceSnapshot snapshot) =>
+      detail.lines.any(
+        (line) =>
+            line.toClassify &&
+            !line.linked &&
+            complete(_stateFor(line, snapshot)),
+      );
+
+  Widget _content(
+    TransactionDetail detail,
+    FinanceSnapshot snapshot,
+    FinanceState finance, {
+    required bool embedded,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final transaction = detail.transaction;
+    final many = detail.lines.length > 1;
+    final refusedLine = detail.lines
+        .where((line) => refused(line.op) && !_correcting.contains(line.id))
+        .firstOrNull;
+    final title =
+        detail.lines.first.line.counterparty ??
+        transaction?.description ??
+        'Movimento';
+    final String heading;
+    if (detail.owner) {
+      heading = many ? '${detail.lines.length} righe' : 'Classificazione';
+    } else {
+      heading = many ? 'Le tue righe' : 'La tua riga';
+    }
+    final padding = embedded ? 32.0 : AppSpacing.md;
+
+    return ListView(
+      padding: EdgeInsets.only(bottom: AppSpacing.xl + (embedded ? 0 : 60)),
+      children: [
+        if (refusedLine != null)
+          _RefusedBanner(
+            text: refusalText(
+              refusedLine.op!.errorKey,
+              memberName: ineligibleMember(
+                snapshot,
+                refusedLine.line,
+                LineState.decode(refusedLine.op!.state),
+              ),
+            ),
+            onCorrect: () => setState(() {
+              _correcting.add(refusedLine.id);
+              _drafts[refusedLine.id] = LineState.decode(refusedLine.op!.state);
+            }),
+            onDiscard: () => unawaited(_controller.discard(refusedLine.op!.id)),
+          ),
+        _Header(
+          detail: detail,
+          snapshot: snapshot,
+          title: title,
+          ops: finance.ops,
+          embedded: embedded,
+          updatedElsewhere: _updatedElsewhere,
+        ),
+        if (transaction != null &&
+            (transaction.description != null ||
+                bookingText(transaction) != null))
+          Padding(
+            padding: EdgeInsets.fromLTRB(padding, AppSpacing.sm, padding, 0),
+            child: _Description(
+              transaction: transaction,
+              open: _descriptionOpen,
+              onTap: () => setState(() => _descriptionOpen = !_descriptionOpen),
+            ),
+          ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            embedded ? padding : AppSpacing.lg,
+            AppSpacing.lg,
+            padding,
+            AppSpacing.xs,
+          ),
+          child: Semantics(
+            header: true,
+            child: Text(
+              heading,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+        for (final (index, line) in detail.lines.indexed)
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              padding,
+              0,
+              padding,
+              many ? AppSpacing.sm : 0,
+            ),
+            child: many
+                ? _LineCard(
+                    title: detail.owner ? 'Riga ${index + 1}' : null,
+                    amount: Money(
+                      line.line.amountCents,
+                      currency: transaction?.currency ?? Money.euro,
+                    ).abs().format(),
+                    child: _entries(detail, line, snapshot, finance, title),
+                  )
+                : _entries(detail, line, snapshot, finance, title),
+          ),
+      ],
+    );
+  }
+
+  Widget _entries(
+    TransactionDetail detail,
+    DetailLine line,
+    FinanceSnapshot snapshot,
+    FinanceState finance,
+    String title,
+  ) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final state = _stateFor(line, snapshot);
+    final pending = line.toClassify || _drafts.containsKey(line.id);
+    final editable = !line.linked;
+    final kind = line.line.kind ?? state.kind;
+    final amount = Money(line.line.amountCents).abs().format();
+    final categoryText = categoryLabel(snapshot, state.categoryId);
+    final kindText = kindLabel(state.kind, line.line.amountCents);
+    final many = manyMembers(snapshot);
+    final category = categoryText ?? kindText;
+    final e3Subtitle = '$title · riga $category · $amount';
+    final e2Subtitle = '$title · riga $kindText · $amount';
+    final withCategory = kind == 'expense' || kind == 'income';
+
+    final weights = weightsOf(state.shares, line.line, snapshot);
+    final shares = pending && weights.isNotEmpty
+        ? previewShares(line.line, weights, snapshot)
+        : line.shares;
+    final ordered = [
+      ...shares.where((share) => share.memberId == line.line.paidByMemberId),
+      ...shares.where((share) => share.memberId != line.line.paidByMemberId),
+    ];
+    final transfer = snapshot.transfers[line.line.transferId];
+    final plan = snapshot.plans[line.line.installmentPlanId];
+
+    final entries = <Widget>[
+      DetailEntry(
+        icon: Symbols.swap_vert_rounded,
+        title: 'Tipo',
+        value: line.line.kind == 'transfer'
+            ? 'Giroconto'
+            : line.line.kind == 'settlement'
+            ? 'Conguaglio'
+            : kindText,
+        strongValue: pending,
+        onTap: editable
+            ? () => unawaited(_chooseKind(detail, line, snapshot))
+            : null,
+      ),
+      if (withCategory)
+        DetailEntry(
+          icon: Symbols.category_rounded,
+          title: 'Categoria',
+          value: categoryText ?? 'Da scegliere',
+          strongValue: pending && categoryText != null,
+          onTap: editable
+              ? () => unawaited(_chooseCategory(line, snapshot, e2Subtitle))
+              : null,
+        ),
+      if (many && kind != 'transfer' && kind != 'settlement') ...[
+        DetailEntry(
+          icon: Symbols.group_rounded,
+          title: 'Ripartizione',
+          value: sharingLabel(snapshot, line.line.paidByMemberId, {
+            for (final share in shares) share.memberId,
+          }),
+          strongValue: pending,
+          onTap: editable && kind != 'saving'
+              ? () =>
+                    unawaited(_chooseShares(detail, line, snapshot, e3Subtitle))
+              : null,
+        ),
+        ColoredBox(
+          color: scheme.surfaceContainerHigh,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(50, 0, AppSpacing.md, 12),
+            child: ShareList(
+              entries: [
+                for (final share in ordered)
+                  (
+                    name: memberName(snapshot, share.memberId),
+                    avatar: avatarName(snapshot, share.memberId),
+                    note: share.memberId == line.line.paidByMemberId
+                        ? 'ha pagato'
+                        : null,
+                    amount: Money(share.amountCents).abs().format(),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+      if (withCategory)
+        DetailEntry(
+          icon: Symbols.sell_rounded,
+          title: 'Tag',
+          value: tagsLabel(snapshot, state.tagIds),
+          onTap: editable
+              ? () => unawaited(_chooseTags(line, snapshot, e2Subtitle))
+              : null,
+        ),
+      if (transfer != null)
+        _LinkEntry(
+          text: _transferText(snapshot, transfer),
+          onTap: _linkedTransaction(snapshot, transfer, detail),
+        ),
+      if (line.line.settlementId != null)
+        const DetailEntry(
+          icon: Symbols.link_rounded,
+          title: 'Collegamento',
+          value: 'Conguaglio',
+        ),
+      if (plan != null)
+        DetailEntry(
+          icon: Symbols.calendar_month_rounded,
+          title: 'Piano a rate',
+          value: plan.merchant,
+          onTap: () => unawaited(
+            GoRouter.of(context).push<void>('/finance/plans/${plan.id}'),
+          ),
+        ),
+      if (kind == 'expense')
+        DetailSwitch(
+          icon: Symbols.receipt_rounded,
+          title: 'Detraibile 730',
+          value:
+              state.deductible730 ??
+              snapshot.categories[state.categoryId]?.deductible730Default ??
+              false,
+          onChanged: editable
+              ? (value) => unawaited(
+                  _apply(line, state.copyWith(deductible730: () => value)),
+                )
+              : null,
+        ),
+      if (withCategory)
+        DetailSwitch(
+          icon: Symbols.block_rounded,
+          title: 'Fuori dal bilancio',
+          value: state.excludedFromBudget,
+          onChanged: editable
+              ? (value) => unawaited(
+                  _apply(line, state.copyWith(excludedFromBudget: value)),
+                )
+              : null,
+        ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        EntryGroup(children: entries),
+        if (!editable)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xs,
+              AppSpacing.xs,
+              AppSpacing.xs,
+              0,
+            ),
+            child: Text(
+              'Annulla prima il collegamento',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// "Giroconto · Banca Uno → PayPal".
+  String _transferText(FinanceSnapshot snapshot, CachedTransfer transfer) {
+    final from = snapshot.accounts[transfer.fromAccountId]?.displayName;
+    final to = snapshot.accounts[transfer.toAccountId]?.displayName;
+    return from != null && to != null
+        ? 'Giroconto · $from ${TransactionRow.arrow} $to'
+        : 'Giroconto';
+  }
+
+  /// The other movement of [transfer], when the cache has it.
+  VoidCallback? _linkedTransaction(
+    FinanceSnapshot snapshot,
+    CachedTransfer transfer,
+    TransactionDetail detail,
+  ) {
+    final other = [
+      transfer.outTransactionId,
+      transfer.inTransactionId,
+    ].where((id) => id != null && id != detail.transactionId).firstOrNull;
+    if (other == null || !snapshot.transactions.containsKey(other)) {
+      return null;
+    }
+    return () => GoRouter.of(context).go(detailPath(other));
+  }
+}
+
+/// The circle, the counterparty, the amount, the date with the account or
+/// the payer, and the labels.
+class _Header extends StatelessWidget {
+  const new({
+    required this.detail,
+    required this.snapshot,
+    required this.title,
+    required this.ops,
+    required this.embedded,
+    required this.updatedElsewhere,
+  });
+
+  final TransactionDetail detail;
+  final FinanceSnapshot snapshot;
+  final String title;
+  final List<PendingOp> ops;
+  final bool embedded;
+  final bool updatedElsewhere;
+
+  static const circle = 56.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final transaction = detail.transaction;
+    final cents = detailAmount(detail);
+    final money = Money(cents, currency: transaction?.currency ?? Money.euro);
+    final date = DateTime.parse(detail.lines.first.line.movementDate);
+    final variant = scheme.onSurfaceVariant;
+    final dateStyle = theme.textTheme.bodySmall?.copyWith(color: variant);
+    final account = snapshot.accounts[transaction?.accountId]?.displayName;
+    final toClassify = detail.toClassify;
+
+    final first = detail.lines.first;
+    final lineItem = allItems(
+      snapshot,
+      marks: lineMarks(ops),
+    ).where((item) => item.key == 'line:${first.id}').firstOrNull;
+    final labels = <RowTag>[
+      if (toClassify && detail.owner)
+        const RowTag(Symbols.inbox_rounded, 'Da classificare'),
+      ...?lineItem?.tags,
+      if (lineItem == null) ...markTags([?lineMarks(ops)[first.id]]),
+    ];
+    final exchange = transaction == null ? null : exchangeText(transaction);
+
+    final icon = Container(
+      width: circle,
+      height: circle,
+      decoration: ShapeDecoration(
+        shape: const CircleBorder(),
+        color: toClassify ? scheme.surfaceContainerHighest : scheme.primary,
+      ),
+      child: Icon(
+        detailIcon(snapshot, detail),
+        size: 28,
+        color: toClassify ? variant : scheme.onPrimary,
+      ),
+    );
+    final amount = Text(
+      money.format(sign: MoneySign.always),
+      style: theme.textTheme.headlineMedium?.listAmount.copyWith(
+        color: cents > 0 ? context.appColors.credito : scheme.onSurface,
+      ),
+    );
+    final when = Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 6,
+      children: [
+        Text(
+          detail.owner
+              ? [longDate(date), ?account].join(' · ')
+              : '${longDate(date)} ·',
+          style: dateStyle,
+        ),
+        if (!detail.owner) ...[
+          ExcludeSemantics(
+            child: _SmallCookie(name: avatarName(snapshot, detail.payerId)),
+          ),
+          Text(
+            'Pagata da ${memberName(snapshot, detail.payerId)}',
+            style: dateStyle,
+          ),
+        ],
+      ],
+    );
+    final extra = [
+      if (exchange != null) Text(exchange, style: dateStyle),
+      if (updatedElsewhere)
+        Semantics(
+          liveRegion: true,
+          child: Text('Aggiornata altrove', style: dateStyle),
+        ),
+      if (labels.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.xxs),
+          child: Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              for (final label in labels)
+                DetailLabel(
+                  icon: label.icon,
+                  label: label.label,
+                  error: label.error,
+                ),
+            ],
+          ),
+        ),
+    ];
+
+    if (embedded) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpacing.xxs,
+          children: [
+            Row(
+              spacing: AppSpacing.md,
+              children: [
+                ExcludeSemantics(child: icon),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.titleLarge,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      when,
+                    ],
+                  ),
+                ),
+                amount,
+              ],
+            ),
+            ...extra,
+          ],
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.xxs,
+        AppSpacing.lg,
+        0,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpacing.xxs,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+            child: ExcludeSemantics(child: icon),
+          ),
+          Text(
+            title,
+            style: theme.textTheme.titleLarge,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          amount,
+          when,
+          ...extra,
+        ],
+      ),
+    );
+  }
+}
+
+/// The avatar of the payer, 24, in the date line.
+class _SmallCookie extends StatelessWidget {
+  const new({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => CookieAvatar(
+    name: name,
+    size: ShareList.avatarSize,
+    style: Theme.of(context).textTheme.labelSmall,
+  );
+}
+
+/// "Descrizione della banca", with the booking date when it is another one:
+/// it opens to show the text of the bank.
+class _Description extends StatelessWidget {
+  const new({
+    required this.transaction,
+    required this.open,
+    required this.onTap,
+  });
+
+  final CachedTransaction transaction;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final variant = scheme.onSurfaceVariant;
+    final booking = bookingText(transaction);
+    return Semantics(
+      expanded: open,
+      button: true,
+      child: Material(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadii.inner),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.xs,
+              AppSpacing.sm,
+              AppSpacing.xs,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 32),
+                  child: Row(
+                    spacing: AppSpacing.sm,
+                    children: [
+                      Icon(
+                        Symbols.notes_rounded,
+                        size: AppSizes.iconSmall,
+                        color: variant,
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Descrizione della banca',
+                              style: withWeight(
+                                theme.textTheme.labelLarge!,
+                                FontWeight.w400,
+                              ),
+                            ),
+                            if (booking != null)
+                              Text(
+                                booking,
+                                style: withWeight(
+                                  theme.textTheme.labelMedium!,
+                                  FontWeight.w400,
+                                ).copyWith(color: variant),
+                              ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        open
+                            ? Symbols.expand_less_rounded
+                            : Symbols.expand_more_rounded,
+                        size: 22,
+                        color: variant,
+                      ),
+                    ],
+                  ),
+                ),
+                if (open && transaction.description != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(32, AppSpacing.xs, 0, 4),
+                    child: Text(
+                      transaction.description!,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A card of a line when the transaction has more than one: "Riga 1" with
+/// its amount, and the entries.
+class _LineCard extends StatelessWidget {
+  const new({required this.amount, required this.child, this.title});
+
+  final String? title;
+  final String amount;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(AppRadii.card),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.xxs,
+          AppSpacing.md,
+          AppSpacing.xxs,
+          AppSpacing.xxs,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpacing.sm,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title ?? '',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  Text(amount, style: theme.textTheme.titleMedium?.listAmount),
+                ],
+              ),
+            ),
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The movement linked to the line: "Giroconto · Banca Uno → PayPal", with
+/// the arrow as an icon.
+class _LinkEntry extends StatelessWidget {
+  const new({required this.text, this.onTap});
+
+  final String text;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final variant = scheme.onSurfaceVariant;
+    return Material(
+      color: scheme.surfaceContainerHigh,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: DetailEntry.minHeight),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              6,
+              AppSpacing.sm,
+              6,
+            ),
+            child: Row(
+              spacing: AppSpacing.sm,
+              children: [
+                Icon(Symbols.link_rounded, size: 22, color: variant),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        for (final (index, part)
+                            in text.split(TransactionRow.arrow).indexed) ...[
+                          if (index > 0)
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Icon(
+                                Symbols.arrow_forward_rounded,
+                                size: 16,
+                                color: scheme.onSurface,
+                              ),
+                            ),
+                          TextSpan(text: part),
+                        ],
+                      ],
+                    ),
+                    style: theme.textTheme.bodyLarge,
+                  ),
+                ),
+                if (onTap != null)
+                  Icon(Symbols.chevron_right_rounded, size: 22, color: variant),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Non salvato: «motivo»" with "Correggi" and "Scarta", at the top of E1.
+class _RefusedBanner extends StatelessWidget {
+  const new({
+    required this.text,
+    required this.onCorrect,
+    required this.onDiscard,
+  });
+
+  final String text;
+  final VoidCallback onCorrect;
+  final VoidCallback onDiscard;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.sm,
+      ),
+      child: Material(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(AppRadii.inner),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.xs,
+            AppSpacing.xxs,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                liveRegion: true,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpacing.xs,
+                  children: [
+                    Icon(
+                      Symbols.error_rounded,
+                      size: AppSizes.iconSmall,
+                      color: scheme.error,
+                    ),
+                    Expanded(
+                      child: Text(
+                        'Non salvato: «$text»',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.error,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(onPressed: onDiscard, child: const Text('Scarta')),
+                  TextButton(
+                    onPressed: onCorrect,
+                    child: const Text('Correggi'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Classifica", fixed at the bottom.
+class _ClassifyButton extends StatelessWidget {
+  const new({required this.embedded, required this.onPressed});
+
+  final bool embedded;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+    style: FilledButton.styleFrom(
+      minimumSize: embedded
+          ? const Size(0, AppSizes.buttonHeight)
+          : const Size.fromHeight(AppSizes.fab),
+      padding: const EdgeInsets.symmetric(horizontal: 28),
+    ),
+    onPressed: onPressed,
+    child: const Text('Classifica'),
+  );
+}
+
+/// The header and the entries as still shapes, while the first update
+/// runs.
+class _Loading extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = Theme.of(context).colorScheme.surfaceContainerHighest;
+    Widget bar(double width, double height) => Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: shape,
+        borderRadius: BorderRadius.circular(AppRadii.small),
+      ),
+    );
+    return Semantics(
+      label: 'Caricamento del movimento',
+      child: ExcludeSemantics(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpacing.sm,
+            children: [
+              Container(
+                width: _Header.circle,
+                height: _Header.circle,
+                decoration: ShapeDecoration(
+                  shape: const CircleBorder(),
+                  color: shape,
+                ),
+              ),
+              bar(180, 22),
+              bar(120, 28),
+              bar(200, 14),
+              const SizedBox(height: AppSpacing.md),
+              for (var i = 0; i < 4; i++) bar(double.infinity, 48),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Movimento non disponibile", with "Riprova".
+class _Unavailable extends StatelessWidget {
+  const new({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: AppSpacing.sm,
+          children: [
+            Icon(
+              Symbols.cloud_off_rounded,
+              size: 48,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            Text(
+              'Movimento non disponibile',
+              style: theme.textTheme.titleLarge,
+              textAlign: TextAlign.center,
+            ),
+            FilledButton.tonal(
+              style: context.buttonStyles.tonal,
+              onPressed: onRetry,
+              child: const Text('Riprova'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

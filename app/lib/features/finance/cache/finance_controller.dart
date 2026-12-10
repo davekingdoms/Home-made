@@ -112,6 +112,16 @@ bool notSentYet(PendingOp? op) =>
 /// Whether Supabase refused [op]: "Non salvato".
 bool refused(PendingOp? op) => op != null && op.status == OpStatus.rejected;
 
+/// The labels of the queue on the rows of Transactions (D1.5): "Da
+/// inviare" and "Non salvato", by line.
+Map<String, LineMark> lineMarks(List<PendingOp> ops) => {
+  for (final op in ops)
+    if (notSentYet(op))
+      op.lineId: LineMark.unsent
+    else if (refused(op))
+      op.lineId: LineMark.refused,
+};
+
 /// What an action that needs the network gives back.
 enum OnlineResult {
   /// Done.
@@ -440,26 +450,36 @@ class FinanceController extends _$FinanceController {
     return result;
   });
 
-  /// A new category, with an id made on the device (E2).
+  /// A new category, with an id made on the device (E2); with
+  /// [newMacro] the macro is made first, shared, with [parentId] as its id.
   Future<OnlineResult> createCategory({
     required String id,
     required String parentId,
     required String name,
     required String kind,
     required bool personal,
-  }) => _write(
-    (householdId, memberId) => ref
-        .read(classificationRemoteProvider)
-        .insertCategory(
-          id: id,
-          householdId: householdId,
-          parentId: parentId,
-          name: name,
-          kind: kind,
-          scope: personal ? 'personal' : 'shared',
-          ownerMemberId: personal ? memberId : null,
-        ),
-  );
+    String? newMacro,
+  }) => _write((householdId, memberId) async {
+    final remote = ref.read(classificationRemoteProvider);
+    if (newMacro != null) {
+      await remote.insertCategory(
+        id: parentId,
+        householdId: householdId,
+        name: newMacro,
+        kind: kind,
+        scope: 'shared',
+      );
+    }
+    await remote.insertCategory(
+      id: id,
+      householdId: householdId,
+      parentId: parentId,
+      name: name,
+      kind: kind,
+      scope: personal ? 'personal' : 'shared',
+      ownerMemberId: personal ? memberId : null,
+    );
+  });
 
   /// A personal category made shared (E2).
   Future<OnlineResult> shareCategory(String id) => _write(
@@ -496,7 +516,10 @@ class FinanceController extends _$FinanceController {
         ).timeout(ClassificationQueue.timeout);
         return true;
       });
-      return done == null ? OnlineResult.offline : OnlineResult.done;
+      if (done == null) return OnlineResult.offline;
+      // The new category or tag is in the cache before the sheet uses it.
+      await refresh();
+      return OnlineResult.done;
     } on DuplicateNameException {
       return OnlineResult.duplicate;
     } on Object {

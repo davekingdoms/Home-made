@@ -39,11 +39,24 @@ bool isTransactionsDetail(String path) =>
 double doublePaneListWidth(double windowWidth) =>
     windowWidth >= 1200 ? 412 : 360;
 
-/// The rows of the view [view] of [snapshot], before the filters.
+/// The rows of the view [view] of [snapshot], before the filters, with the
+/// labels of the queue [marks].
 List<TransactionItem> itemsOf(
   FinanceSnapshot snapshot,
-  TransactionsView view,
-) => view == TransactionsView.inbox ? inboxItems(snapshot) : allItems(snapshot);
+  TransactionsView view, {
+  Map<String, LineMark> marks = const {},
+}) => view == TransactionsView.inbox
+    ? inboxItems(snapshot, marks: marks)
+    : allItems(snapshot, marks: marks);
+
+/// Query of E1 opened from "Da classificare": the counter and the next one
+/// to classify (`docs/spec/dettaglio.md`, E1.5).
+const fromInbox = 'inbox';
+
+/// The path of E1 of [transactionId]; [inbox] when it opens from "Da
+/// classificare".
+String detailPath(String transactionId, {bool inbox = false}) =>
+    '$transactionsPath/$transactionId${inbox ? '?from=$fromInbox' : ''}';
 
 /// "8", "99+".
 String countLabel(int count) => count > 99 ? '99+' : '$count';
@@ -86,7 +99,9 @@ class TransactionsLayout extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppRadii.card),
               ),
               clipBehavior: Clip.antiAlias,
-              child: child,
+              // The snackbars of the detail stay in the pane, next to
+              // "Classifica", also when it passes to the next one.
+              child: ScaffoldMessenger(child: child),
             ),
           ),
         ),
@@ -205,7 +220,9 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
     }
     final snapshot = finance.snapshot;
     final filters = views.current;
-    final all = snapshot == null ? null : itemsOf(snapshot, _view);
+    final all = snapshot == null
+        ? null
+        : itemsOf(snapshot, _view, marks: lineMarks(finance.ops));
     final items = all == null ? null : filterItems(all, filters);
     final theme = Theme.of(context);
 
@@ -434,7 +451,9 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
       }
       return;
     }
-    router.go('$transactionsPath/${item.transactionId}');
+    router.go(
+      detailPath(item.transactionId!, inbox: _view == TransactionsView.inbox),
+    );
   }
 
   Future<void> _choosePeriod(TransactionFilters filters, DateTime today) =>
