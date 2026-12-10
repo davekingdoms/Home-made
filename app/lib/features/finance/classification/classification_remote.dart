@@ -79,10 +79,10 @@ abstract interface class ClassificationRemote {
   Future<void> insertCategory({
     required String id,
     required String householdId,
-    required String parentId,
     required String name,
     required String kind,
     required String scope,
+    String? parentId,
     String? ownerMemberId,
   });
 

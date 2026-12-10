@@ -638,10 +638,10 @@ class FakeClassificationRemote implements ClassificationRemote {
   Future<void> insertCategory({
     required String id,
     required String householdId,
-    required String parentId,
     required String name,
     required String kind,
     required String scope,
+    String? parentId,
     String? ownerMemberId,
   }) async {
     await _check();
