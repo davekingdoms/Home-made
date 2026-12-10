@@ -13,6 +13,8 @@ import 'package:homemade/design/hub_header.dart';
 import 'package:homemade/features/auth/auth_repository.dart';
 import 'package:homemade/features/auth/device_lock.dart';
 import 'package:homemade/features/device/device_repository.dart';
+import 'package:homemade/features/finance/cache/finance_controller.dart';
+import 'package:homemade/features/finance/cache/finance_remote.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/household/invite_link.dart';
@@ -26,6 +28,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'fake_auth_repository.dart';
 import 'fakes.dart';
+import 'finance_fakes.dart';
 
 /// Configuration of the tests, with invented addresses.
 const testConfig = AppConfig(
@@ -71,7 +74,9 @@ void usePhoneWindow() {
 /// [sharedTexts] collects what the app hands to the share sheet; [flavor]
 /// is the flavor of the build, for the invite links and the settings.
 /// [locationAccess] and [cities] default to a permission granted and the
-/// invented [testCities].
+/// invented [testCities]. [finance] defaults to finances without movements,
+/// with the number to classify of [hub] (the same function on Supabase);
+/// [financeDatabases] to caches in memory.
 Future<GoRouter> pumpApp(
   WidgetTester tester, {
   String location = '/',
@@ -94,8 +99,11 @@ Future<GoRouter> pumpApp(
   CitySource? cities,
   PreferencesRepository? preferences,
   SystemSettings? systemSettings,
+  FakeFinanceRemote? finance,
+  FinanceDatabaseOpener? financeDatabases,
 }) async {
   if (window != null) setWindow(tester, window);
+  final hubRepository = hub ?? FakeHubRepository();
   final container = ProviderContainer(
     overrides: [
       appConfigProvider.overrideWithValue(config),
@@ -109,7 +117,18 @@ Future<GoRouter> pumpApp(
       householdRepositoryProvider.overrideWithValue(
         households ?? FakeHouseholdRepository(),
       ),
-      hubRepositoryProvider.overrideWithValue(hub ?? FakeHubRepository()),
+      hubRepositoryProvider.overrideWithValue(hubRepository),
+      financeRemoteProvider.overrideWithValue(
+        finance ??
+            FakeFinanceRemote(
+              unclassifiedOf: hubRepository is FakeHubRepository
+                  ? () => hubRepository.data.unclassified
+                  : null,
+            ),
+      ),
+      financeDatabaseOpenerProvider.overrideWithValue(
+        financeDatabases ?? MemoryDatabases().opener,
+      ),
       if (wallClock != null)
         wallClockProvider.overrideWithValue(wallClock)
       else if (now != null)

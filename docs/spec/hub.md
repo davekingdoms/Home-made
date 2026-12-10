@@ -67,15 +67,16 @@ Nessuna barra laterale. Al cambio di classe i dati restano, senza una nuova lett
 - **Senza posto nemmeno così** (finestra bassa, testo grande) le righe scendono insieme fino a `0,75 × base`; sotto, la colonna scorre. Dentro una riga bassa si riduce prima il grafico, poi il contenuto intero.
 
 ## 6. Dati e stati
-- **Lettura** all'apertura dell'hub, al ritorno sull'hub da un'altra schermata e al ritorno in primo piano, mai a intervalli; durante la lettura restano i valori di prima; al massimo 8 secondi di attesa. L'ultima lettura riuscita resta **solo in memoria**, con l'ora, e si dimentica con la sessione: nessun dato delle finanze si salva sul dispositivo.
+- **Lettura** all'apertura dell'hub, al ritorno sull'hub da un'altra schermata e al ritorno in primo piano, mai a intervalli; durante la lettura restano i valori di prima; al massimo 8 secondi di attesa. L'ultima lettura riuscita resta in memoria, con l'ora, e si salva come **istantanea** nella cache delle finanze dell'account ([`movimenti.md`](movimenti.md), sezione 1), che si cancella quando si esce dall'account o lo si elimina. Senza una lettura in memoria (per esempio a un nuovo avvio senza rete) l'hub mostra l'istantanea, come una lettura in memoria. L'apertura dell'hub aggiorna anche la cache.
+- **Da classificare:** il biscotto mostra il numero salvato nella cache, lo stesso del badge di Movimenti; il biscotto apre Movimenti (D1) nella vista "Da classificare".
 
 | Stato | Cosa si vede |
 |---|---|
 | Caricamento | intestazione e casa subito; nella card e nelle tessere forme piene `surfaceContainerHighest` al posto dei testi, ferme. Card e biscotto si toccano, la pillola no |
 | Lettura riuscita | i valori, nessun chip |
-| Nessuna rete, con una lettura in memoria | i valori di quella lettura e "Offline · dati delle 9:40" |
-| Errore del server, con una lettura in memoria | i valori di quella lettura e "Non aggiornato" |
-| Nessuna lettura in memoria | "—" e "Non aggiornato"; la pillola è "Il tuo saldo", senza testo, e apre C2; nessun grafico |
+| Nessuna rete, con una lettura in memoria o un'istantanea | i valori di quella lettura e "Offline · dati delle 9:40" |
+| Errore del server, con una lettura in memoria o un'istantanea | i valori di quella lettura e "Non aggiornato" |
+| Nessuna lettura in memoria né istantanea | "—" e "Non aggiornato"; la pillola è "Il tuo saldo", senza testo, e apre C2; nessun grafico |
 | Prima della data di inizio della casa | card "La casa parte il" e la data ("1° gennaio", con l'anno se è un altro); biscotto "—"; pillola "—" e "dal 1° gennaio"; nessun badge sulla casa. Lettore: "Finanze, la casa parte il 1° gennaio" e "Da classificare: nessun dato prima della data di inizio" |
 | Nessuna banca collegata, primo avvio | "Per iniziare"; gli altri valori come sono, anche zero |
 

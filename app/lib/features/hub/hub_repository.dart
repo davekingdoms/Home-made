@@ -28,6 +28,39 @@ class HubData {
     this.bankProblems = const [],
   });
 
+  /// The numbers of [json], written by [toJson].
+  factory fromJson(Map<String, Object?> json) => HubData(
+    today: DateTime.parse(json['today']! as String),
+    householdName: json['household_name']! as String,
+    householdStartDate: DateTime.parse(json['household_start_date']! as String),
+    memberStartDate: DateTime.parse(json['member_start_date']! as String),
+    activeMembers: json['active_members']! as int,
+    displayName: json['display_name']! as String,
+    avatarUrl: json['avatar_url'] as String?,
+    unclassified: json['unclassified']! as int,
+    spendingByMonth: (json['spending_by_month']! as List<Object?>).cast<int>(),
+    hasBank: json['has_bank']! as bool,
+    cashSet: json['cash_set']! as bool,
+    accountsTotalCents: json['accounts_total_cents'] as int?,
+    netBalanceCents: json['net_balance_cents'] as int?,
+    bankProblems: [
+      for (final problem in json['bank_problems']! as List<Object?>)
+        if (problem case {
+          'kind': final String kind,
+          'bank_name': final String bankName,
+          'days_left': final int? daysLeft,
+        })
+          BankProblem(
+            kind: BankProblemKind.values.byName(kind),
+            bankName: bankName,
+            daysLeft: daysLeft,
+          ),
+    ],
+  );
+
+  /// Whether the own member is alone in the household.
+  bool get alone => activeMembers < 2;
+
   /// Local date of the device the numbers are of.
   final DateTime today;
 
@@ -69,8 +102,49 @@ class HubData {
   /// Whether the household has not started yet.
   bool get beforeStart => today.isBefore(householdStartDate);
 
-  /// Whether the own member is alone in the household.
-  bool get alone => activeMembers < 2;
+  /// The same numbers, with [count] to classify: the one of the cache of the
+  /// finances, which the badge of Movimenti shows too.
+  HubData withUnclassified(int count) => HubData(
+    today: today,
+    householdName: householdName,
+    householdStartDate: householdStartDate,
+    memberStartDate: memberStartDate,
+    activeMembers: activeMembers,
+    displayName: displayName,
+    avatarUrl: avatarUrl,
+    unclassified: count,
+    spendingByMonth: spendingByMonth,
+    hasBank: hasBank,
+    cashSet: cashSet,
+    accountsTotalCents: accountsTotalCents,
+    netBalanceCents: netBalanceCents,
+    bankProblems: bankProblems,
+  );
+
+  /// The numbers as the snapshot in the cache of the finances keeps them.
+  Map<String, Object?> toJson() => {
+    'today': today.toIso8601String(),
+    'household_name': householdName,
+    'household_start_date': householdStartDate.toIso8601String(),
+    'member_start_date': memberStartDate.toIso8601String(),
+    'active_members': activeMembers,
+    'display_name': displayName,
+    'avatar_url': avatarUrl,
+    'unclassified': unclassified,
+    'spending_by_month': spendingByMonth,
+    'has_bank': hasBank,
+    'cash_set': cashSet,
+    'accounts_total_cents': accountsTotalCents,
+    'net_balance_cents': netBalanceCents,
+    'bank_problems': [
+      for (final problem in bankProblems)
+        {
+          'kind': problem.kind.name,
+          'bank_name': problem.bankName,
+          'days_left': problem.daysLeft,
+        },
+    ],
+  };
 }
 
 /// The numbers of the hub on Supabase.

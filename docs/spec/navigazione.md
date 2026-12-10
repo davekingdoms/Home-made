@@ -20,7 +20,8 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
   - **Offline:** lo stato si legge da Supabase (proprio profilo, `user_settings`, membro attivo) e si salva sul dispositivo per account. Senza risposta (rete assente o nessuna risposta entro 8 secondi) o con un errore di Supabase si usa l'ultimo stato salvato. Senza stato salvato la schermata d'avvio mostra "Nessuna connessione. Controlla la rete e riprova." (o "Non è stato possibile caricare i dati. Riprova." se Supabase risponde con un errore) e il tasto "Riprova".
   - **Destinazione chiesta:** un link a una schermata interna resta valido dopo i passi: la schermata chiesta passa da un passo all'altro nel parametro `from` e si apre quando non manca più nulla, se è un percorso dell'app e non una schermata dei passi attivi (`/start`, A2, A3, A7 con le sue sottorotte, `/household/…`, e A11, `/location`); altrimenti l'hub. Le schermate dei passi non sono mai una destinazione: anche all'avvio a freddo un percorso `/household/…` passa dalla schermata d'avvio e diventa A7. Dopo "Esci" si dimentica: il nuovo accesso apre l'hub.
   - **Link d'invito:** il router lo riconosce prima di ogni altro controllo, ne fa l'invito in sospeso (valore del dispositivo, [`accesso.md`](accesso.md), sezione 1) e prosegue come se fosse stata chiesta la schermata d'ingresso: il link non è mai una destinazione (`from`) né una rotta mostrata. Un link senza token o codice validi si ignora.
-- **Finanze:** barra Riepilogo · Movimenti · Analisi · Conti, con etichette sempre visibili (badge su Movimenti in arrivo). Ogni scheda ricorda il proprio stato (filtri, scorrimento): una pila di navigazione per scheda (`StatefulShellRoute.indexedStack`).
+- **Finanze:** barra Riepilogo · Movimenti · Analisi · Conti, con etichette sempre visibili e il badge su Movimenti. Ogni scheda ricorda il proprio stato (filtri, scorrimento): una pila di navigazione per scheda (`StatefulShellRoute.indexedStack`).
+- **Badge di Movimenti:** il numero da classificare di `unclassified_count()` salvato nella cache delle finanze, lo stesso del biscotto dell'hub e del segmento "Da classificare" ([`movimenti.md`](movimenti.md), D1.10); nascosto a 0, "99+" oltre 99; etichetta "Movimenti, 8 da classificare". Sulle due barre.
 - **Tasto "+":** specifico per sezione; in Finanze apre il menu F1, da cui si apre F2.
 - **Tasto indietro di Android:** chiude il foglio → chiude il dettaglio → dalla seconda, terza o quarta scheda torna alla prima (Riepilogo) → dalla prima torna all'hub → dall'hub esce dall'app. Indietro predittivo attivo.
 - **Impostazioni:** si aprono dall'avatar dell'hub; l'indietro torna all'hub.
@@ -71,6 +72,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | C3 | Dettaglio persona | `/finance/summary/balances/people/:personId` | C2 |
 | C4 | Salvadanai | `/finance/summary/savings` | C1 (card dei salvadanai) |
 | E1 | Dettaglio transazione | `/finance/transactions/:transactionId` | D1 |
+| E6 | Dettaglio del piano a rate | `/finance/plans/:planId` | D1; E1 delle rate |
 | F2 | Nuovo movimento | `/finance/new/:kind` (`cash-expense`, `income`, `transfer`) | F1 |
 | G2 | Report | `/finance/analytics/reports` | G1 |
 | H2 | Dettaglio conto | `/finance/accounts/:accountId` | H1 |
@@ -92,7 +94,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | F1 | Menu "+" | tasto "+" di C1 e D1 |
 | H3 | Riconciliazione contanti | H2 |
 
-Totale: 31 schermate e 8 fogli. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
+Totale: 32 schermate e 8 fogli. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
 
 ## 4. Indice delle schermate e catalogo dei componenti (sviluppo)
 
@@ -105,13 +107,13 @@ Totale: 31 schermate e 8 fogli. Le impostazioni dell'hub stanno in Aspetto (I3),
 Una sola app adattiva, regolata dalla **larghezza della finestra**, non dal dispositivo: da Android 16 (SDK 36), sui dispositivi con lato corto ≥ 600 dp, i blocchi di orientamento e ridimensionamento sono ignorati, quindi un tablet può mostrare l'app in una finestra stretta (schermo diviso, finestra mobile).
 
 1. **Classi di larghezza** Material 3: compatta < 600 dp (layout del telefono), media 600–839 dp, estesa ≥ 840 dp. Si calcolano dalla larghezza della finestra, mai dal dispositivo né dal display, in un solo punto del codice.
-2. **Barra laterale:** da 600 dp la barra in basso di Finanze diventa un `NavigationRail` con le stesse quattro schede ed etichette sempre visibili; il "+" sta in cima (nel `leading`), solo su Riepilogo e Movimenti come in basso: nelle altre schede il suo spazio resta vuoto. Il badge su Movimenti arriva con l'iterazione 5, sulle due barre. "‹ Finanze" resta in alto. Stessa `StatefulShellRoute` e stesso tasto indietro: cambia solo il guscio della sezione. Al cambio di classe (finestra ridimensionata, rotazione, schermo diviso) la scheda scelta e la sua pila non si perdono.
+2. **Barra laterale:** da 600 dp la barra in basso di Finanze diventa un `NavigationRail` con le stesse quattro schede ed etichette sempre visibili; il "+" sta in cima (nel `leading`), solo su Riepilogo e Movimenti come in basso: nelle altre schede il suo spazio resta vuoto. Il badge su Movimenti sta sulle due barre (sezione 2). "‹ Finanze" resta in alto. Stessa `StatefulShellRoute` e stesso tasto indietro: cambia solo il guscio della sezione. Al cambio di classe (finestra ridimensionata, rotazione, schermo diviso) la scheda scelta e la sua pila non si perdono.
 3. **Tutte le altre schermate:** layout del telefono centrato, larghezza massima circa 640 dp.
-4. **Layout dedicati** solo per l'hub (B1) e per Movimenti + dettaglio dalla classe estesa (elenco a sinistra, E1 a destra). Nel doppio pannello `/finance/transactions/:transactionId` si apre nel pannello destro con la barra laterale visibile: la rotta di E1 passa dentro la scheda Movimenti e, nella classe compatta, la barra si nasconde sui dettagli. Un altro layout dedicato solo con una motivazione nella specifica del gruppo.
+4. **Layout dedicati** solo per l'hub (B1) e per Movimenti + dettaglio dalla classe estesa (elenco a sinistra, E1 o E6 a destra, [`movimenti.md`](movimenti.md), Tablet). Le rotte di E1 (`/finance/transactions/:transactionId`) ed E6 (`/finance/plans/:planId`, che si apre sopra l'elenco senza esserne una sottorotta) stanno **dentro la scheda Movimenti**: nella classe estesa si aprono nel pannello destro con la barra laterale visibile; nelle classi compatta e media coprono tutto lo schermo, barra in basso o laterale compresa, con la freccia indietro. Nella classe estesa, sulla scheda Movimenti, la barra in alto della sezione non c'è: "‹ Finanze" sta in cima alla colonna dell'elenco e la barra laterale parte dall'alto. Un altro layout dedicato solo con una motivazione nella specifica del gruppo.
 5. **Fogli dal basso:** restano fogli, larghezza massima 640 dp, scritta nel tema.
 6. **Orientamento:** telefono solo in verticale; tablet in entrambi gli orientamenti; lo stato si conserva quando la finestra cambia. È un telefono il dispositivo con il lato corto del **display** (non della finestra) sotto i 600 dp: lo decide l'app all'avvio e a ogni cambio del display (pieghevole aperto o chiuso). Nessun blocco nel manifest, che fermerebbe anche i tablet fino ad Android 15.
 7. **Golden test** in formato tablet solo per la barra laterale, l'hub e Movimenti + dettaglio.
 
 ## 6. Da definire
 
-- Badge di Movimenti.
+Niente per ora.

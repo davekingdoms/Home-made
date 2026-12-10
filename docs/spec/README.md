@@ -9,7 +9,8 @@ Una specifica per modulo, da leggere prima di scrivere codice. Descrivono compor
 | [`accesso.md`](accesso.md) | Accesso con Google, sblocco, primo accesso, casa, inviti, posizione, primo avvio di Finanze | Pronta |
 | [`hub.md`](hub.md) | Hub: intestazione, casa notturna, avvisi, sezioni, altezze, stati, finestre, etichette della casa in Aspetto | Completa per la fase 1 |
 | [`categorie.md`](categorie.md) | Categorie iniziali, gestione delle categorie condivise e personali, righe e quote, flag 730, Differenza di cassa, salvadanai | Pronta |
+| [`movimenti.md`](movimenti.md) | Movimenti (D1): cache sul dispositivo, Da classificare e Tutti, riga movimento, piani e giroconti, selezione multipla, ricerca; filtri (D2); doppio pannello sul tablet | Pronta; nel codice dalla 5.1, per parti |
 | [`schema.md`](schema.md) | Tabelle, colonne, vincoli, policy RLS e funzioni del database | Pronta |
 | [`sincronizzazione.md`](sincronizzazione.md) | Sincronizzazione bancaria lato server con Enable Banking: credenziali, collegamento, grezzo e deduplicazione, normalizzazione, abbinamenti, programmazione, test | Pronta |
 
-In arrivo: riepilogo e saldi, movimenti, dettaglio della transazione, inserimento manuale, analisi, conti, impostazioni.
+In arrivo: riepilogo e saldi, dettaglio della transazione, inserimento manuale, analisi, conti, impostazioni.

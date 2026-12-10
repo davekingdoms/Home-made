@@ -1,14 +1,17 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:homemade/core/router/screen_catalog.dart';
 import 'package:homemade/design/fade_through_stack.dart';
 import 'package:homemade/design/section_rail.dart';
 import 'package:homemade/features/finance/accounts/accounts_routes.dart';
 import 'package:homemade/features/finance/analytics/analytics_routes.dart';
+import 'package:homemade/features/finance/cache/finance_controller.dart';
+import 'package:homemade/features/finance/finance_bar.dart';
 import 'package:homemade/features/finance/manual_entry/manual_entry_routes.dart';
 import 'package:homemade/features/finance/summary/summary_routes.dart';
 import 'package:homemade/features/finance/transactions/transactions_routes.dart';
+import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:homemade/theme/window_class.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,7 +29,7 @@ RouteBase financeRoute(GlobalKey<NavigatorState> rootKey) => StatefulShellRoute(
       ),
   branches: [
     summaryBranch(rootKey),
-    transactionsBranch(rootKey),
+    transactionsBranch(),
     analyticsBranch(rootKey),
     accountsBranch(rootKey),
   ],
@@ -44,15 +47,32 @@ const List<_Tab> _tabs = [
   (icon: Symbols.account_balance_rounded, label: 'Conti'),
 ];
 
-/// The icon of [tab], filled when [selected]. A badge (Movimenti, iteration
-/// 5) goes around it here, and shows on both bars.
-Widget _tabIcon(_Tab tab, {required bool selected}) =>
-    selected ? Icon(tab.icon, fill: 1) : Icon(tab.icon);
+/// Index of Movimenti among the tabs.
+const _transactionsTab = 1;
+
+/// The icon of [tab], filled when [selected], with the badge of Movimenti
+/// on both bars: the number to classify, hidden at 0, "99+" from 100
+/// (`docs/spec/movimenti.md`, D1.10).
+Widget _tabIcon(_Tab tab, {required bool selected, required int unclassified}) {
+  final icon = selected ? Icon(tab.icon, fill: 1) : Icon(tab.icon);
+  if (tab != _tabs[_transactionsTab] || unclassified == 0) return icon;
+  return Badge(label: Text(countLabel(unclassified)), child: icon);
+}
+
+/// What the screen reader says for Movimenti: "Movimenti, 8 da
+/// classificare".
+String _tabLabel(_Tab tab, int unclassified) =>
+    tab == _tabs[_transactionsTab] && unclassified > 0
+    ? '${tab.label}, $unclassified da classificare'
+    : tab.label;
 
 /// Top bar with "‹ Finanze", navigation bar and "+" button around the
 /// Finance tabs. The bar is at the bottom on a compact window and at the
 /// side from the medium class (`docs/spec/navigazione.md`, section 5).
-class FinanceShell extends StatelessWidget {
+///
+/// The details of Movimenti (E1, E6) are inside its tab: below the expanded
+/// class they cover the whole screen, so the bars and the "+" button hide.
+class FinanceShell extends ConsumerWidget {
   const new({required this.navigationShell, super.key});
 
   final StatefulNavigationShell navigationShell;
@@ -61,10 +81,24 @@ class FinanceShell extends StatelessWidget {
   static const _tabsWithAddButton = 2;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final index = navigationShell.currentIndex;
-    final sideBar = WindowClass.of(context).hasSideBar;
-    final addButton = index < _tabsWithAddButton
+    final windowClass = WindowClass.of(context);
+    final finance = ref.watch(financeControllerProvider);
+    final unclassified = finance.unclassified ?? 0;
+    final detail =
+        windowClass != WindowClass.expanded &&
+        index == _transactionsTab &&
+        isTransactionsDetail(shownPath(context));
+    final sideBar = windowClass.hasSideBar && !detail;
+    // In the double pane the list has "‹ Finanze" at its top, and the side
+    // bar starts at the top of the window.
+    final ownBar =
+        windowClass == WindowClass.expanded && index == _transactionsTab;
+    final status = index != _transactionsTab
+        ? null
+        : financeStatusText(finance.freshness);
+    final addButton = !detail && index < _tabsWithAddButton
         ? FloatingActionButton(
             tooltip: 'Aggiungi',
             onPressed: () => unawaited(showManualEntryMenu(context)),
@@ -86,43 +120,60 @@ class FinanceShell extends StatelessWidget {
         if (!didPop) navigationShell.goBranch(0);
       },
       child: Scaffold(
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          titleSpacing: 4,
-          title: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: () => context.go(screenByCode('B1').location!),
-              icon: const Icon(Symbols.chevron_left_rounded),
-              label: const Text('Finanze'),
-            ),
-          ),
-        ),
+        appBar: detail || ownBar
+            ? null
+            : AppBar(
+                automaticallyImplyLeading: false,
+                titleSpacing: 4,
+                title: const Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FinanceBackButton(),
+                ),
+                actions: [?status == null ? null : FinanceStatusChip(status)],
+              ),
         // The tabs stay in the same place of the tree, with or without the
         // side bar next to them: when the window changes class their
         // navigators and stacks are kept.
-        body: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (sideBar)
-              SectionRail(
-                selectedIndex: index,
-                onDestinationSelected: select,
-                action: addButton,
-                destinations: [
-                  for (final tab in _tabs)
-                    NavigationRailDestination(
-                      icon: _tabIcon(tab, selected: false),
-                      selectedIcon: _tabIcon(tab, selected: true),
-                      label: Text(tab.label),
-                    ),
-                ],
-              ),
-            Expanded(child: navigationShell),
-          ],
+        body: SafeArea(
+          // Without the top bar the side bar goes up to the status bar; a
+          // detail has a bar of its own.
+          top: ownBar && !detail,
+          bottom: false,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (sideBar)
+                SectionRail(
+                  selectedIndex: index,
+                  onDestinationSelected: select,
+                  action: addButton,
+                  destinations: [
+                    for (final tab in _tabs)
+                      NavigationRailDestination(
+                        icon: _tabIcon(
+                          tab,
+                          selected: false,
+                          unclassified: unclassified,
+                        ),
+                        selectedIcon: _tabIcon(
+                          tab,
+                          selected: true,
+                          unclassified: unclassified,
+                        ),
+                        label: Semantics(
+                          label: _tabLabel(tab, unclassified),
+                          excludeSemantics: true,
+                          child: Text(tab.label),
+                        ),
+                      ),
+                  ],
+                ),
+              Expanded(child: navigationShell),
+            ],
+          ),
         ),
         floatingActionButton: sideBar ? null : addButton,
-        bottomNavigationBar: sideBar
+        bottomNavigationBar: sideBar || detail
             ? null
             : NavigationBar(
                 selectedIndex: index,
@@ -130,9 +181,18 @@ class FinanceShell extends StatelessWidget {
                 destinations: [
                   for (final tab in _tabs)
                     NavigationDestination(
-                      icon: _tabIcon(tab, selected: false),
-                      selectedIcon: _tabIcon(tab, selected: true),
+                      icon: _tabIcon(
+                        tab,
+                        selected: false,
+                        unclassified: unclassified,
+                      ),
+                      selectedIcon: _tabIcon(
+                        tab,
+                        selected: true,
+                        unclassified: unclassified,
+                      ),
                       label: tab.label,
+                      tooltip: _tabLabel(tab, unclassified),
                     ),
                 ],
               ),

@@ -9,6 +9,7 @@ import 'package:homemade/core/storage/local_store.dart';
 import 'package:homemade/features/auth/auth_repository.dart';
 import 'package:homemade/features/auth/device_lock.dart';
 import 'package:homemade/features/device/device_registry.dart';
+import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/household/invite_link.dart';
 import 'package:homemade/features/household/pending_invite.dart';
 import 'package:homemade/features/location/location_choice.dart';
@@ -43,6 +44,7 @@ class StartupGate extends ChangeNotifier
     required this._devices,
     required this._lock,
     this._preferences,
+    this._eraseFinances,
     DateTime Function()? now,
     Duration Function()? clock,
   }) : _now = now ?? DateTime.now,
@@ -86,6 +88,10 @@ class StartupGate extends ChangeNotifier
 
   /// The preferences of the account, read with its state.
   final PreferencesStore? _preferences;
+
+  /// Erases the cache of the finances of an account, by its id: "Esci" and
+  /// the deletion of the account. It never throws.
+  final Future<void> Function(String userId)? _eraseFinances;
 
   final DateTime Function() _now;
 
@@ -345,14 +351,18 @@ class StartupGate extends ChangeNotifier
   }
 
   /// "Esci": deletes the row of the device (without waiting long for the
-  /// network), forgets the device id and the state of the account on this
-  /// installation, then closes the session. It never throws.
+  /// network), forgets the device id, the state of the account and the
+  /// cache of its finances on this installation, then closes the session.
+  /// It never throws.
   Future<void> signOut() async {
     final userId = _userId;
     _signingOut = true;
     try {
       await _devices.forget();
-      if (userId != null) await _store.remove(storeKey(userId));
+      if (userId != null) {
+        await _store.remove(storeKey(userId));
+        await _eraseFinances?.call(userId);
+      }
       await _auth.signOut();
     } finally {
       _signingOut = false;
@@ -366,6 +376,7 @@ class StartupGate extends ChangeNotifier
   ///
   /// It throws when the deletion fails: I2 tells the user and stays.
   Future<void> deleteDemoAccount() async {
+    final userId = _userId;
     // Marked before the call: once the account is gone the client may close
     // the session by itself, and that is no lost session. A failure clears
     // the mark again, so a session lost later still says so.
@@ -373,6 +384,7 @@ class StartupGate extends ChangeNotifier
     try {
       await _accounts.deleteDemoAccount();
       await _devices.forget(deleteRow: false);
+      if (userId != null) await _eraseFinances?.call(userId);
       try {
         await _store.clear();
       } on Object catch (error) {
@@ -715,6 +727,8 @@ StartupGate startupGate(Ref ref) {
     devices: ref.watch(deviceRegistryProvider),
     lock: ref.watch(deviceLockProvider),
     preferences: ref.watch(preferencesStoreProvider),
+    eraseFinances: (userId) =>
+        ref.read(financeControllerProvider.notifier).erase(userId),
     clock: ref.watch(monotonicClockProvider),
   );
   final lifecycle = AppLifecycleListener(

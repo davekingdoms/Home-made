@@ -223,7 +223,7 @@ const screenCatalog = <ScreenEntry>[
     'Movimenti',
     ScreenLevel.section,
     path: '/finance/transactions',
-    opens: ['E1', 'D2'],
+    opens: ['E1', 'E6', 'D2'],
   ),
   ScreenEntry(
     'G1',
@@ -266,6 +266,14 @@ const screenCatalog = <ScreenEntry>[
     ScreenLevel.detail,
     path: '/finance/transactions/:transactionId',
     opens: ['E2', 'E3', 'E4', 'E5'],
+  ),
+  // Next to D1, not under it: pushed on top of the list.
+  ScreenEntry(
+    'E6',
+    'Dettaglio del piano a rate',
+    ScreenLevel.detail,
+    path: '/finance/plans/:planId',
+    opensOnTop: true,
   ),
   ScreenEntry(
     'F2',
