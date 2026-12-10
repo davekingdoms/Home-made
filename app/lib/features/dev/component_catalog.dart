@@ -2,6 +2,7 @@ import 'package:homemade/core/money/money.dart';
 import 'package:homemade/design/balance_bar.dart';
 import 'package:homemade/design/chip_arrow_label.dart';
 import 'package:homemade/design/cookie.dart';
+import 'package:homemade/design/danger_dialog.dart';
 import 'package:homemade/design/diagonal_band.dart';
 import 'package:homemade/design/highlight_card.dart';
 import 'package:homemade/design/hub_feature_card.dart';
@@ -18,6 +19,7 @@ import 'package:homemade/design/palette_radio_tile.dart';
 import 'package:homemade/design/qr_code_box.dart';
 import 'package:homemade/design/quick_tiles.dart';
 import 'package:homemade/design/section_rail.dart';
+import 'package:homemade/design/share_list.dart';
 import 'package:homemade/design/transaction_row.dart';
 import 'package:homemade/features/hub/bank_problems.dart';
 import 'package:homemade/features/hub/finance_section.dart';
@@ -91,6 +93,13 @@ const componentCatalog = <CatalogEntry>[
   ),
   CatalogEntry('number_tile', 'Tessera numerica', _numberTile),
   CatalogEntry('transaction_row', 'Riga movimento', _transactionRow),
+  CatalogEntry('danger_dialog', 'Conferma con tasto rosso', _dangerDialog),
+  CatalogEntry('share_list', 'Elenco delle quote', _shareList),
+  CatalogEntry(
+    'member_share_tile',
+    'Elenco dei membri con spunta e quota',
+    _memberShareTile,
+  ),
   CatalogEntry('balance_bar', 'Barra dei Saldi', _balanceBar),
   CatalogEntry('numeric_keypad', 'Tastierino numerico', _numericKeypad),
   CatalogEntry('refresh_indicator', 'Trascina per aggiornare', _refresh),
@@ -908,7 +917,7 @@ Widget _transactionRow(BuildContext context) => Card(
         title: 'Ricarica di prova',
         subtitle: 'Giroconto · Banca Uno → Carta di prova',
         amount: const Money(-5000).format(),
-        tags: const [(icon: Symbols.sync_rounded, label: 'Automatico')],
+        tags: const [RowTag(Symbols.sync_rounded, 'Automatico')],
         semanticLabel: 'Ricarica di prova, 50,00 euro in uscita',
       ),
       TransactionRow(
@@ -928,6 +937,107 @@ Widget _transactionRow(BuildContext context) => Card(
         amount: const Money(245000).format(sign: MoneySign.always),
         tone: TransactionRowTone.income,
         semanticLabel: 'Stipendio di prova, 2.450,00 euro in entrata',
+      ),
+      TransactionRow(
+        icon: Symbols.shopping_cart_rounded,
+        title: 'Mercato del Borgo',
+        subtitle: 'Alimentari · Banca Uno',
+        amount: const Money(-2210).format(),
+        tags: const [RowTag(Symbols.schedule_rounded, 'Da inviare')],
+        semanticLabel: 'Mercato del Borgo, 22,10 euro in uscita, da inviare',
+      ),
+      TransactionRow(
+        icon: Symbols.north_east_rounded,
+        classified: false,
+        title: 'Negozio di prova',
+        subtitle: 'Da classificare · Banca Uno',
+        amount: const Money(-1290).format(),
+        tags: const [RowTag(Symbols.error_rounded, 'Non salvato', error: true)],
+        semanticLabel: 'Negozio di prova, 12,90 euro in uscita, non salvato',
+      ),
+    ],
+  ),
+);
+
+Widget _dangerDialog(BuildContext context) => const _Variants([
+  DangerDialog(
+    title: 'Non vedrai più questa spesa',
+    text: 'Toglierai la tua quota e la spesa sparirà dai tuoi movimenti.',
+    action: 'Togli la mia quota',
+  ),
+  DangerDialog(
+    title: 'Cambiare la data della spesa?',
+    text: 'Le quote della riga restano come sono.',
+    action: 'Cambia la data',
+    checkboxLabel: 'Usa le quote predefinite del 3 gen (50/50)',
+  ),
+  DangerDialog(
+    title: 'Cambiare la data della spesa?',
+    text: 'Le quote della riga restano come sono.',
+    action: 'Cambia la data',
+    blockedReason: 'Carla non era ancora nella casa in quella data.',
+  ),
+]);
+
+Widget _shareList(BuildContext context) => Card(
+  child: Padding(
+    padding: const EdgeInsets.all(AppSpacing.cardPadding),
+    child: ShareList(
+      entries: [
+        (
+          name: 'Tu',
+          avatar: _members[0],
+          note: 'ha pagato',
+          amount: const Money(3120).format(),
+        ),
+        (
+          name: _members[1],
+          avatar: _members[1],
+          note: null,
+          amount: const Money(3120).format(),
+        ),
+        (
+          name: 'Ex membro',
+          avatar: 'Ex membro',
+          note: null,
+          amount: const Money(1000).format(),
+        ),
+      ],
+    ),
+  ),
+);
+
+Widget _memberShareTile(BuildContext context) => Card(
+  clipBehavior: Clip.antiAlias,
+  child: Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      MemberShareTile(
+        name: 'Tu',
+        avatar: _members[0],
+        note: 'ha pagato',
+        included: true,
+        fixed: true,
+        amount: const Money(4000).format(),
+        percent: '64,1%',
+        onToggle: (_) {},
+        onTapAmount: _noop,
+        onAutomatic: _noop,
+      ),
+      MemberShareTile(
+        name: _members[1],
+        included: true,
+        amount: const Money(2240).format(),
+        percent: '35,9%',
+        onToggle: (_) {},
+        onTapAmount: _noop,
+      ),
+      MemberShareTile(
+        name: _members[2],
+        note: 'Nella casa dal 17 nov',
+        included: false,
+        enabled: false,
+        amount: '—',
       ),
     ],
   ),
