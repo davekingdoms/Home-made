@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +9,7 @@ import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/cache/finance_remote.dart';
+import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/household/household_dates.dart';
 
 import 'helpers/fake_auth_repository.dart';
@@ -244,6 +245,23 @@ void main() {
     expect((await next.read())!.lines, hasLength(1));
   });
 
+  test('a line back to classify loses its kind and category', () async {
+    remote.addMovement(
+      transactionOf('t1', cents: -8240, date: '2031-12-05', minute: 10),
+      kind: 'transfer',
+      categoryId: groceryId,
+    );
+    await update();
+    remote.lines['line-t1'] = remote.lines['line-t1']!.copyWith(
+      kind: const Value(null),
+      categoryId: const Value(null),
+      updatedAt: serverTime(40),
+    );
+    final line = (await update()).lines.single;
+    expect(line.kind, isNull);
+    expect(line.categoryId, isNull);
+  });
+
   group('controller', () {
     late Directory dir;
     late FakeAuthRepository auth;
@@ -265,6 +283,9 @@ void main() {
         overrides: [
           authRepositoryProvider.overrideWithValue(auth),
           financeRemoteProvider.overrideWithValue(remote),
+          classificationRemoteProvider.overrideWithValue(
+            FakeClassificationRemote(remote),
+          ),
           financeDatabaseOpenerProvider.overrideWithValue(open),
           wallClockProvider.overrideWithValue(() => _now),
         ],

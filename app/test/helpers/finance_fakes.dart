@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:homemade/core/money/split_cents.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/cache/finance_remote.dart';
+import 'package:homemade/features/finance/classification/classification_remote.dart';
 
 /// Invented ids of the household of the tests: Anna (the own member),
 /// Bruno and Carla.
@@ -42,7 +44,70 @@ CachedMember member(
   id: id,
   displayName: active ? name : null,
   startDate: start,
+  // Anna joined first, then Bruno, then Carla: the ties of the shares.
+  joinedAt: DateTime.utc(
+    2031,
+    3,
+  ).add(Duration(days: _joinOrder(id))).toIso8601String(),
   active: active,
+);
+
+int _joinOrder(String id) => switch (id) {
+  annaId => 0,
+  brunoId => 1,
+  carlaId => 2,
+  _ => 3,
+};
+
+/// An invented category, shared unless [owner] says whose it is.
+CachedCategory categoryOf(
+  String id,
+  String name, {
+  String? parent,
+  String kind = 'expense',
+  String? owner,
+  bool deductible = false,
+  bool archived = false,
+  int position = 0,
+}) => CachedCategory(
+  id: id,
+  parentId: parent,
+  name: name,
+  kind: kind,
+  scope: owner == null ? 'shared' : 'personal',
+  ownerMemberId: owner,
+  deductible730Default: deductible,
+  position: position,
+  archived: archived,
+);
+
+/// An invented tag, shared unless [owner] says whose it is.
+CachedTag tagOf(String id, String name, {String? owner}) => CachedTag(
+  id: id,
+  name: name,
+  scope: owner == null ? 'shared' : 'personal',
+  ownerMemberId: owner,
+  archived: false,
+);
+
+/// A transfer between two own accounts.
+CachedTransfer transferOf(
+  String id, {
+  required String from,
+  required String to,
+  String? outId,
+  String? inId,
+  String? fundedId,
+  String origin = 'auto',
+}) => CachedTransfer(
+  id: id,
+  fromAccountId: from,
+  toAccountId: to,
+  outTransactionId: outId,
+  inTransactionId: inId,
+  fundedTransactionId: fundedId,
+  origin: origin,
+  updatedAt: serverTime(0),
 );
 
 /// Anna and Bruno.
@@ -73,29 +138,10 @@ List<CachedAccount> ownAccounts() => const [
   ),
 ];
 
-List<CachedCategory> someCategories() => const [
-  CachedCategory(
-    id: foodId,
-    name: 'Cibo',
-    kind: 'expense',
-    scope: 'shared',
-    archived: false,
-  ),
-  CachedCategory(
-    id: groceryId,
-    parentId: foodId,
-    name: 'Alimentari',
-    kind: 'expense',
-    scope: 'shared',
-    archived: false,
-  ),
-  CachedCategory(
-    id: salaryId,
-    name: 'Stipendio',
-    kind: 'income',
-    scope: 'shared',
-    archived: false,
-  ),
+List<CachedCategory> someCategories() => [
+  categoryOf(foodId, 'Cibo'),
+  categoryOf(groceryId, 'Alimentari', parent: foodId),
+  categoryOf(salaryId, 'Stipendio', kind: 'income'),
 ];
 
 /// A transaction, of Anna unless [paidBy] says otherwise.
@@ -110,13 +156,23 @@ CachedTransaction transactionOf(
   String? planId,
   int minute = 0,
   String? deletedAt,
+  String source = 'bank',
+  String? bookingDate,
+  int? originalCents,
+  String? originalCurrency,
+  String? exchangeRate,
 }) => CachedTransaction(
   id: id,
   accountId: accountId,
+  source: source,
   paidByMemberId: paidBy,
   movementDate: date,
+  bookingDate: bookingDate,
   amountCents: cents,
   currency: 'EUR',
+  originalAmountCents: originalCents,
+  originalCurrency: originalCurrency,
+  exchangeRate: exchangeRate,
   description: description,
   counterparty: counterparty,
   installmentPlanId: planId,
@@ -142,10 +198,12 @@ CachedLine lineOf(
   bool deductible = false,
   int minute = 0,
   String? deletedAt,
+  int position = 1,
+  int version = 1,
 }) => CachedLine(
   id: id,
   transactionId: transactionId,
-  position: 1,
+  position: position,
   amountCents: cents,
   kind: kind,
   categoryId: categoryId,
@@ -160,12 +218,18 @@ CachedLine lineOf(
   deletedAt: deletedAt,
   createdAt: serverTime(minute),
   updatedAt: serverTime(minute),
+  version: version,
 );
 
-CachedShare shareOf(String lineId, String memberId, int cents) => CachedShare(
+CachedShare shareOf(
+  String lineId,
+  String memberId,
+  int cents, {
+  String weight = '1',
+}) => CachedShare(
   lineId: lineId,
   memberId: memberId,
-  weight: '1',
+  weight: weight,
   amountCents: cents,
 );
 
@@ -204,12 +268,18 @@ class FakeFinanceRemote implements FinanceRemote {
        categories = categories ?? someCategories();
 
   String memberId = annaId;
+  String householdId = 'household-test';
   String householdStartDate = startDate;
   List<CachedMember> members;
   List<CachedAccount> accounts;
   List<CachedCategory> categories;
   List<CachedTag> tags = [];
   List<CachedPlan> plans = [];
+
+  /// The default shares: from [startDate], 1 for each member.
+  List<CachedShareSet>? shareSets;
+  List<CachedShareWeight>? shareWeights;
+  final lineTags = <CachedLineTag>[];
 
   /// Rows by id, deleted ones included: the changes bring them.
   final transactions = <String, CachedTransaction>{};
@@ -284,12 +354,27 @@ class FakeFinanceRemote implements FinanceRemote {
     _check();
     return FinanceBasics(
       memberId: memberId,
+      householdId: householdId,
       householdStartDate: householdStartDate,
       members: members,
       accounts: accounts,
       categories: categories,
       tags: tags,
       plans: plans,
+      shareSets:
+          shareSets ??
+          [CachedShareSet(id: 'set-1', validFrom: householdStartDate)],
+      shareWeights:
+          shareWeights ??
+          [
+            for (final member in members)
+              if (member.active)
+                CachedShareWeight(
+                  setId: 'set-1',
+                  memberId: member.id,
+                  weight: '1',
+                ),
+          ],
       unclassified: unclassified,
     );
   }
@@ -354,6 +439,33 @@ class FakeFinanceRemote implements FinanceRemote {
   }
 
   @override
+  Future<List<CachedLineTag>> readLineTags() async {
+    _check();
+    return [
+      for (final tag in lineTags)
+        if (lines[tag.lineId]?.deletedAt == null) tag,
+    ];
+  }
+
+  @override
+  Future<List<CachedShare>> readSharesOf(List<String> lineIds) async {
+    _check();
+    return [
+      for (final share in shares)
+        if (lineIds.contains(share.lineId)) share,
+    ];
+  }
+
+  @override
+  Future<List<CachedLineTag>> readLineTagsOf(List<String> lineIds) async {
+    _check();
+    return [
+      for (final tag in lineTags)
+        if (lineIds.contains(tag.lineId)) tag,
+    ];
+  }
+
+  @override
   Future<List<CachedTransfer>> readTransfers({String? changedSince}) async {
     _check();
     return [
@@ -375,6 +487,214 @@ class FakeFinanceRemote implements FinanceRemote {
             : _since(row.updatedAt, changedSince))
           row,
     ];
+  }
+}
+
+/// [ClassificationRemote] in memory: it changes the rows of [finance] as
+/// Supabase would, unless [scripted] answers are waiting.
+class FakeClassificationRemote implements ClassificationRemote {
+  new(this.finance);
+
+  final FakeFinanceRemote finance;
+
+  /// The `ops` of every call of `classify_lines`.
+  final calls = <List<Map<String, Object?>>>[];
+
+  /// The calls of `set_manual_transfer`.
+  final transferCalls = <Map<String, Object?>>[];
+
+  /// When set, every call throws it.
+  Exception? error;
+
+  /// When set, every call waits for it.
+  Completer<void>? gate;
+
+  /// Answers given in place of the work, one list per call.
+  final scripted = <List<OpResult>>[];
+
+  /// The answer of the next `set_manual_transfer`, in place of the work.
+  OpResult? transferAnswer;
+
+  /// A server time later than every row before it.
+  int _minute = 1000;
+  String _later() => serverTime(_minute++);
+
+  Future<void> _check() async {
+    await gate?.future;
+    final error = this.error;
+    if (error != null) throw error;
+  }
+
+  @override
+  Future<List<OpResult>> classifyLines(List<Map<String, Object?>> ops) async {
+    calls.add(ops);
+    await _check();
+    if (scripted.isNotEmpty) return scripted.removeAt(0);
+    return [for (final op in ops) _classify(op)];
+  }
+
+  OpResult _classify(Map<String, Object?> op) {
+    final id = op['line_id']! as String;
+    final line = finance.lines[id];
+    if (line == null || line.deletedAt != null) {
+      return const OpResult(status: 'error', error: 'not_found');
+    }
+    if (line.version != op['version']) {
+      return OpResult(status: 'conflict', version: line.version);
+    }
+    final categoryId = op['category_id'] as String?;
+    final category = finance.categories
+        .where((category) => category.id == categoryId)
+        .firstOrNull;
+    final shares = op['shares']! as Map<String, Object?>;
+    final weights = switch (shares['mode']) {
+      'payer_only' => {line.paidByMemberId: '1'},
+      'household_default' => {
+        for (final member in finance.members)
+          if (member.active) member.id: '1',
+      },
+      _ => {
+        for (final item
+            in (shares['weights']! as List<Object?>)
+                .cast<Map<String, Object?>>())
+          item['member_id']! as String: '${item['weight']}',
+      },
+    };
+    final cents = splitCents(line.amountCents, {
+      for (final MapEntry(:key, :value) in weights.entries)
+        key: (weight: value, joinedAt: DateTime.utc(2031)),
+    }, payer: line.paidByMemberId);
+    final version = line.version + 1;
+    finance.lines[id] = line.copyWith(
+      kind: Value(op['kind']! as String),
+      categoryId: Value(categoryId),
+      deductible730:
+          op['deductible_730'] as bool? ??
+          category?.deductible730Default ??
+          false,
+      excludedFromBudget: op['excluded_from_budget']! as bool,
+      version: version,
+      updatedAt: _later(),
+    );
+    finance.shares
+      ..removeWhere((share) => share.lineId == id)
+      ..addAll([
+        for (final MapEntry(:key, :value) in cents.entries)
+          shareOf(id, key, value, weight: weights[key]!),
+      ]);
+    finance.lineTags
+      ..removeWhere((tag) => tag.lineId == id)
+      ..addAll([
+        for (final tag in (op['tag_ids']! as List<Object?>).cast<String>())
+          CachedLineTag(lineId: id, tagId: tag),
+      ]);
+    return OpResult(status: 'ok', version: version);
+  }
+
+  @override
+  Future<OpResult> setManualTransfer({
+    required String lineId,
+    required int version,
+    required String otherAccountId,
+    String? otherTransactionId,
+    String? fundedTransactionId,
+  }) async {
+    transferCalls.add({
+      'line_id': lineId,
+      'version': version,
+      'other_account_id': otherAccountId,
+      'other_transaction_id': otherTransactionId,
+      'funded_transaction_id': fundedTransactionId,
+    });
+    await _check();
+    if (transferAnswer case final answer?) return answer;
+    final line = finance.lines[lineId]!;
+    final transaction = finance.transactions[line.transactionId]!;
+    final id = 'transfer-${transferCalls.length}';
+    final out = line.amountCents < 0;
+    finance.transfers[id] = transferOf(
+      id,
+      from: out ? transaction.accountId! : otherAccountId,
+      to: out ? otherAccountId : transaction.accountId!,
+      outId: out ? transaction.id : otherTransactionId,
+      inId: out ? otherTransactionId : transaction.id,
+      fundedId: fundedTransactionId,
+      origin: 'manual',
+    );
+    finance.lines[lineId] = line.copyWith(
+      kind: const Value('transfer'),
+      transferId: Value(id),
+      categoryId: const Value(null),
+      version: line.version + 1,
+      updatedAt: _later(),
+    );
+    return OpResult(status: 'ok', version: line.version + 1);
+  }
+
+  bool _taken(String name, bool Function(String other) same) =>
+      same(name.trim().toLowerCase());
+
+  @override
+  Future<void> insertCategory({
+    required String id,
+    required String householdId,
+    required String parentId,
+    required String name,
+    required String kind,
+    required String scope,
+    String? ownerMemberId,
+  }) async {
+    await _check();
+    if (scope == 'shared' &&
+        _taken(
+          name,
+          (lower) => finance.categories.any(
+            (category) =>
+                category.scope == 'shared' &&
+                category.parentId == parentId &&
+                category.kind == kind &&
+                category.name.toLowerCase() == lower,
+          ),
+        )) {
+      throw const DuplicateNameException();
+    }
+    finance.categories = [
+      ...finance.categories,
+      categoryOf(id, name, parent: parentId, kind: kind, owner: ownerMemberId),
+    ];
+  }
+
+  @override
+  Future<void> shareCategory(String id) async {
+    await _check();
+    finance.categories = [
+      for (final category in finance.categories)
+        if (category.id == id)
+          category.copyWith(scope: 'shared', ownerMemberId: const Value(null))
+        else
+          category,
+    ];
+  }
+
+  @override
+  Future<void> insertTag({
+    required String id,
+    required String householdId,
+    required String name,
+    required String scope,
+    String? ownerMemberId,
+  }) async {
+    await _check();
+    if (scope == 'shared' &&
+        _taken(
+          name,
+          (lower) => finance.tags.any(
+            (tag) => tag.scope == 'shared' && tag.name.toLowerCase() == lower,
+          ),
+        )) {
+      throw const DuplicateNameException();
+    }
+    finance.tags = [...finance.tags, tagOf(id, name, owner: ownerMemberId)];
   }
 }
 

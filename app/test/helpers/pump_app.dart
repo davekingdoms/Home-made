@@ -15,6 +15,7 @@ import 'package:homemade/features/auth/device_lock.dart';
 import 'package:homemade/features/device/device_repository.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_remote.dart';
+import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/household/invite_link.dart';
@@ -76,6 +77,7 @@ void usePhoneWindow() {
 /// [locationAccess] and [cities] default to a permission granted and the
 /// invented [testCities]. [finance] defaults to finances without movements,
 /// with the number to classify of [hub] (the same function on Supabase);
+/// [classification] to writes that change [finance] as Supabase would;
 /// [financeDatabases] to caches in memory.
 Future<GoRouter> pumpApp(
   WidgetTester tester, {
@@ -100,10 +102,18 @@ Future<GoRouter> pumpApp(
   PreferencesRepository? preferences,
   SystemSettings? systemSettings,
   FakeFinanceRemote? finance,
+  FakeClassificationRemote? classification,
   FinanceDatabaseOpener? financeDatabases,
 }) async {
   if (window != null) setWindow(tester, window);
   final hubRepository = hub ?? FakeHubRepository();
+  final financeRemote =
+      finance ??
+      FakeFinanceRemote(
+        unclassifiedOf: hubRepository is FakeHubRepository
+            ? () => hubRepository.data.unclassified
+            : null,
+      );
   final container = ProviderContainer(
     overrides: [
       appConfigProvider.overrideWithValue(config),
@@ -118,13 +128,9 @@ Future<GoRouter> pumpApp(
         households ?? FakeHouseholdRepository(),
       ),
       hubRepositoryProvider.overrideWithValue(hubRepository),
-      financeRemoteProvider.overrideWithValue(
-        finance ??
-            FakeFinanceRemote(
-              unclassifiedOf: hubRepository is FakeHubRepository
-                  ? () => hubRepository.data.unclassified
-                  : null,
-            ),
+      financeRemoteProvider.overrideWithValue(financeRemote),
+      classificationRemoteProvider.overrideWithValue(
+        classification ?? FakeClassificationRemote(financeRemote),
       ),
       financeDatabaseOpenerProvider.overrideWithValue(
         financeDatabases ?? MemoryDatabases().opener,

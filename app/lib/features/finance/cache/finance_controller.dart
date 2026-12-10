@@ -10,6 +10,9 @@ import 'package:homemade/features/auth/auth_repository.dart';
 import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/cache/finance_remote.dart';
+import 'package:homemade/features/finance/classification/classification_queue.dart';
+import 'package:homemade/features/finance/classification/classification_remote.dart';
+import 'package:homemade/features/finance/classification/line_state.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -49,35 +52,122 @@ class FinanceState {
     this.freshness = FinanceFreshness.loading,
     this.snapshot,
     this.updating = false,
+    this.ops = const [],
+    this.reachable = true,
   });
 
   final FinanceFreshness freshness;
 
-  /// Everything saved; null before the first update.
+  /// Everything saved, with the operations waiting to be sent applied on
+  /// top (`docs/spec/dettaglio.md`, section 1); null before the first
+  /// update.
   final FinanceSnapshot? snapshot;
 
   /// Whether an update is running.
   final bool updating;
 
-  /// The number to classify, as `unclassified_count()` gave it at the last
-  /// update: the badge, the cookie of the hub and the segment show this one.
+  /// The operations kept on the device, in the order they were made.
+  final List<PendingOp> ops;
+
+  /// Whether the last contact with Supabase got an answer: without one the
+  /// actions that need the network are off ("Serve la connessione").
+  final bool reachable;
+
+  /// The number to classify: `unclassified_count()` at the last update,
+  /// less the items the operations waiting classify. The badge, the cookie
+  /// of the hub and the segment show this one.
   int? get unclassified => snapshot?.unclassified;
+
+  /// The operation of [lineId] that is waiting or refused, if any.
+  PendingOp? opOf(String lineId) {
+    PendingOp? found;
+    for (final op in ops) {
+      if (op.lineId != lineId || op.op != OpKind.classifyLine) continue;
+      if (op.status == OpStatus.sent && found != null) continue;
+      found = op;
+    }
+    return found;
+  }
+
+  FinanceState copyWith({
+    FinanceFreshness? freshness,
+    FinanceSnapshot? Function()? snapshot,
+    bool? updating,
+    List<PendingOp>? ops,
+    bool? reachable,
+  }) => FinanceState(
+    freshness: freshness ?? this.freshness,
+    snapshot: snapshot == null ? this.snapshot : snapshot(),
+    updating: updating ?? this.updating,
+    ops: ops ?? this.ops,
+    reachable: reachable ?? this.reachable,
+  );
+}
+
+/// Whether an operation of [op] is still to go after a first try that got
+/// no answer: "Da inviare".
+bool notSentYet(PendingOp? op) =>
+    op != null && op.status == OpStatus.pending && op.attempts > 0;
+
+/// Whether Supabase refused [op]: "Non salvato".
+bool refused(PendingOp? op) => op != null && op.status == OpStatus.rejected;
+
+/// What an action that needs the network gives back.
+enum OnlineResult {
+  /// Done.
+  done,
+
+  /// No answer: "Serve la connessione".
+  offline,
+
+  /// The name is already used.
+  duplicate,
+
+  /// Supabase answered with an error.
+  failed,
 }
 
 /// Keeps the cache of the finances of the signed-in account
-/// (`docs/spec/movimenti.md`, section 1): it opens it, updates it when
-/// Transactions or the hub open ([refresh]), when the app comes back to the
-/// foreground and with "pull to refresh", and erases it when the user leaves
-/// the account ([erase]). One update at a time; a failure leaves the cache
-/// as it was.
+/// (`docs/spec/movimenti.md`, section 1) and the queue of its
+/// classifications (`docs/spec/dettaglio.md`, section 1): it opens it,
+/// updates it when Transactions or the hub open ([refresh]), when the app
+/// comes back to the foreground and with "pull to refresh", sends the
+/// operations waiting, and erases everything when the user leaves the
+/// account ([erase]). One call to Supabase at a time; a failure leaves the
+/// cache as it was.
 @Riverpod(keepAlive: true)
 class FinanceController extends _$FinanceController {
   /// Longest wait for an update.
   static const updateTimeout = Duration(seconds: 30);
 
+  /// Waits before sending again after a sending without an answer, then
+  /// [lastRetry] each time.
+  static const retries = [
+    Duration(seconds: 5),
+    Duration(seconds: 15),
+    Duration(seconds: 30),
+    Duration(seconds: 60),
+  ];
+  static const lastRetry = Duration(minutes: 5);
+
+  /// How long a snackbar with "Annulla" holds its operation, at most.
+  static const holdTime = Duration(seconds: 10);
+
   String? _userId;
   FinanceCache? _cache;
+  ClassificationQueue? _queue;
+  FinanceSnapshot? _raw;
   Future<void>? _running;
+  Future<void> _calls = Future.value();
+  Future<SendResult>? _sending;
+  bool _foreground = true;
+  int _failures = 0;
+  Timer? _retry;
+  Timer? _hold;
+  final _events = StreamController<QueueEvent>.broadcast();
+
+  /// What the sendings tell: conflicts won, lines gone, operations refused.
+  Stream<QueueEvent> get events => _events.stream;
 
   @override
   FinanceState build() {
@@ -87,60 +177,357 @@ class FinanceController extends _$FinanceController {
     }
 
     auth.hasSession.addListener(onSession);
-    final lifecycle = AppLifecycleListener(onShow: () => unawaited(refresh()));
+    final lifecycle = AppLifecycleListener(
+      onShow: () {
+        _foreground = true;
+        unawaited(refresh());
+      },
+      onHide: () {
+        _foreground = false;
+        _retry?.cancel();
+        unawaited(_releaseAllAndSend());
+      },
+    );
     ref.onDispose(() {
       auth.hasSession.removeListener(onSession);
       lifecycle.dispose();
+      _retry?.cancel();
+      _hold?.cancel();
       final cache = _cache;
       _cache = null;
+      _queue = null;
+      _raw = null;
       _userId = null;
       if (cache != null) unawaited(_closeQuietly(cache));
     });
     return const FinanceState();
   }
 
-  /// Updates the cache; while an update runs, it waits for that one.
+  /// Updates the cache, then sends what waits; while an update runs, it
+  /// waits for that one.
   Future<void> refresh() =>
-      _running ??= _refresh().whenComplete(() => _running = null);
+      _running ??= _exclusive(_refresh).whenComplete(() => _running = null);
+
+  /// Runs [call] after the calls to Supabase already running.
+  Future<T> _exclusive<T>(Future<T> Function() call) {
+    final result = _calls.then((_) => call());
+    _calls = result.then((_) {}, onError: (_) {});
+    return result;
+  }
 
   Future<void> _refresh() async {
     final cache = await _open();
     if (cache == null) return;
     final userId = _userId;
-    state = FinanceState(
-      freshness: state.freshness,
-      snapshot: state.snapshot,
-      updating: true,
-    );
+    state = state.copyWith(updating: true);
     try {
       final now = ref.read(wallClockProvider);
       await cache
           .update(ref.read(financeRemoteProvider), now())
           .timeout(updateTimeout);
-      final snapshot = await cache.read();
       if (userId != _userId) return;
-      _checkCount(snapshot);
-      state = FinanceState(
-        freshness: FinanceFreshness.fresh,
-        snapshot: snapshot,
-      );
+      await _publish(freshness: FinanceFreshness.fresh, reachable: true);
+      _checkCount(_raw);
     } on Object catch (error) {
       developer.log(
         'update failed: ${remoteErrorCode(error)}',
         name: 'finance',
       );
       if (userId != _userId) return;
-      final snapshot = state.snapshot;
       final answered =
           error is Error || RemoteFailure.of(error) == RemoteFailure.server;
-      state = FinanceState(
-        freshness: snapshot == null
+      state = state.copyWith(
+        freshness: state.snapshot == null
             ? FinanceFreshness.failed
             : answered
             ? FinanceFreshness.notUpdated
             : FinanceFreshness.offline,
-        snapshot: snapshot,
+        updating: false,
+        reachable: answered,
       );
+      return;
+    }
+    // After an update that went well, what waits goes.
+    unawaited(send());
+  }
+
+  /// Reads the cache and its operations again and shows them.
+  Future<void> _publish({FinanceFreshness? freshness, bool? reachable}) async {
+    final cache = _cache;
+    final queue = _queue;
+    if (cache == null || queue == null) return;
+    final userId = _userId;
+    var raw = await cache.read();
+    if (raw != null) await queue.settle(raw);
+    final ops = await cache.readOps();
+    if (userId != _userId) return;
+    _raw = raw;
+    raw = raw == null ? null : applyOps(raw, ops);
+    state = FinanceState(
+      freshness: freshness ?? state.freshness,
+      snapshot: raw,
+      ops: ops,
+      reachable: reachable ?? state.reachable,
+    );
+  }
+
+  /// Saves [state] for the line [lineId]: an operation of the queue, on
+  /// screen at once. [hold] keeps it on the device while a snackbar with
+  /// "Annulla" shows ([holdTime] at most, or until [release]). Null when the
+  /// line is not in the cache.
+  Future<Enqueued?> classify(
+    String lineId,
+    LineState state, {
+    bool hold = false,
+    bool reapplyOnConflict = true,
+  }) async {
+    final queue = _queue;
+    final raw = _raw;
+    final line = raw?.lines.where((line) => line.id == lineId).firstOrNull;
+    if (queue == null || line == null) return null;
+    final enqueued = await queue.enqueue(
+      line: line,
+      state: state,
+      reapplyOnConflict: reapplyOnConflict,
+      hold: hold ? holdTime : null,
+    );
+    await _publish();
+    if (hold) {
+      _scheduleRelease();
+    } else {
+      unawaited(send());
+    }
+    return enqueued;
+  }
+
+  /// "Annulla" of a snackbar: the operation goes, and the line is as it was.
+  Future<void> undo(Enqueued enqueued) async {
+    await _queue?.undo(enqueued);
+    await _publish();
+  }
+
+  /// The snackbar of [id] closed: it can leave.
+  Future<void> release(String id) async {
+    await _queue?.release(id);
+    unawaited(send());
+  }
+
+  /// "Scarta": the refused operation [id] goes.
+  Future<void> discard(String id) async {
+    await _queue?.discard(id);
+    await _publish();
+  }
+
+  /// Sends the operations waiting, one sending at a time; while one runs,
+  /// it waits for that one.
+  Future<SendResult> send() =>
+      _sending ??= _exclusive(_send).whenComplete(() => _sending = null);
+
+  Future<SendResult> _send() async {
+    final userId = _userId;
+    var result = SendResult.nothing;
+    // More than one call's worth, or operations made while one ran: at most
+    // a few calls in a row.
+    for (var call = 0; call < _callsInARow; call++) {
+      final queue = _queue;
+      if (queue == null || userId != _userId) break;
+      if (!await queue.hasReady()) break;
+      final outcome = await queue.send(
+        ref.read(financeRemoteProvider),
+        ref.read(classificationRemoteProvider),
+      );
+      if (userId != _userId) break;
+      if (outcome.result != SendResult.nothing || call == 0) {
+        result = outcome.result;
+      }
+      if (outcome.result == SendResult.failed) {
+        _failures++;
+        await _publish(reachable: false);
+        _scheduleRetry();
+        break;
+      }
+      if (outcome.result == SendResult.nothing) break;
+      _failures = 0;
+      _retry?.cancel();
+      await _publish(reachable: true);
+      outcome.events.forEach(_events.add);
+    }
+    _scheduleRelease();
+    return result;
+  }
+
+  /// Calls of `classify_lines` one after the other in one sending.
+  static const _callsInARow = 5;
+
+  /// Before leaving the account: one sending, then how many operations are
+  /// still waiting (the refused ones do not count).
+  Future<int> flush() async {
+    await _queue?.releaseAll();
+    await send();
+    return state.ops.where((op) => op.status == OpStatus.pending).length;
+  }
+
+  Future<void> _releaseAllAndSend() async {
+    await _queue?.releaseAll();
+    await send();
+  }
+
+  /// The next sending after one without an answer: 5 s, 15 s, 30 s, 60 s,
+  /// then every 5 minutes, only in the foreground.
+  void _scheduleRetry() {
+    _retry?.cancel();
+    if (!_foreground) return;
+    final wait = _failures <= retries.length
+        ? retries[_failures - 1]
+        : lastRetry;
+    _retry = Timer(wait, () => unawaited(send()));
+  }
+
+  /// A timer for the next held operation.
+  void _scheduleRelease() {
+    _hold?.cancel();
+    final queue = _queue;
+    if (queue == null) return;
+    unawaited(
+      queue.nextRelease().then((next) {
+        if (next == null) return;
+        final wait = next.difference(ref.read(wallClockProvider)());
+        _hold?.cancel();
+        _hold = Timer(
+          wait.isNegative ? Duration.zero : wait + const Duration(seconds: 1),
+          () => unawaited(send()),
+        );
+      }),
+    );
+  }
+
+  /// A transfer by hand (`set_manual_transfer`, E5.3): never in the queue.
+  /// A conflict reads the line again and tries once more; then the cache is
+  /// updated. Null without an answer.
+  Future<OpResult?> setManualTransfer({
+    required String lineId,
+    required String otherAccountId,
+    String? otherTransactionId,
+    String? fundedTransactionId,
+  }) => _online(() async {
+    final writes = ref.read(classificationRemoteProvider);
+    final reads = ref.read(financeRemoteProvider);
+    var version = _raw?.lines
+        .where((line) => line.id == lineId)
+        .firstOrNull
+        ?.version;
+    if (version == null) {
+      return const OpResult(status: 'error', error: 'not_found');
+    }
+    var result = const OpResult(status: 'conflict');
+    for (var attempt = 0; attempt < 2; attempt++) {
+      result = await writes
+          .setManualTransfer(
+            lineId: lineId,
+            version: version!,
+            otherAccountId: otherAccountId,
+            otherTransactionId: otherTransactionId,
+            fundedTransactionId: fundedTransactionId,
+          )
+          .timeout(ClassificationQueue.timeout);
+      if (result.status != 'conflict') break;
+      final lines = await reads.readLinesById([lineId]);
+      version = lines.firstOrNull?.version;
+      if (version == null) {
+        return const OpResult(status: 'error', error: 'not_found');
+      }
+    }
+    return result;
+  });
+
+  /// A new category, with an id made on the device (E2).
+  Future<OnlineResult> createCategory({
+    required String id,
+    required String parentId,
+    required String name,
+    required String kind,
+    required bool personal,
+  }) => _write(
+    (householdId, memberId) => ref
+        .read(classificationRemoteProvider)
+        .insertCategory(
+          id: id,
+          householdId: householdId,
+          parentId: parentId,
+          name: name,
+          kind: kind,
+          scope: personal ? 'personal' : 'shared',
+          ownerMemberId: personal ? memberId : null,
+        ),
+  );
+
+  /// A personal category made shared (E2).
+  Future<OnlineResult> shareCategory(String id) => _write(
+    (_, _) => ref.read(classificationRemoteProvider).shareCategory(id),
+  );
+
+  /// A new tag, with an id made on the device.
+  Future<OnlineResult> createTag({
+    required String id,
+    required String name,
+    required bool personal,
+  }) => _write(
+    (householdId, memberId) => ref
+        .read(classificationRemoteProvider)
+        .insertTag(
+          id: id,
+          householdId: householdId,
+          name: name,
+          scope: personal ? 'personal' : 'shared',
+          ownerMemberId: personal ? memberId : null,
+        ),
+  );
+
+  Future<OnlineResult> _write(
+    Future<void> Function(String householdId, String memberId) write,
+  ) async {
+    final raw = _raw;
+    if (raw == null) return OnlineResult.failed;
+    try {
+      final done = await _online(() async {
+        await write(
+          raw.householdId,
+          raw.memberId,
+        ).timeout(ClassificationQueue.timeout);
+        return true;
+      });
+      return done == null ? OnlineResult.offline : OnlineResult.done;
+    } on DuplicateNameException {
+      return OnlineResult.duplicate;
+    } on Object {
+      return OnlineResult.failed;
+    }
+  }
+
+  /// Runs [call], which needs the network, among the calls to Supabase;
+  /// null without an answer. The cache is updated afterwards. An error of
+  /// Supabase is thrown.
+  Future<T?> _online<T>(Future<T> Function() call) async {
+    try {
+      final result = await _exclusive(call);
+      state = state.copyWith(reachable: true);
+      unawaited(refresh());
+      return result;
+    } on DuplicateNameException {
+      state = state.copyWith(reachable: true);
+      rethrow;
+    } on Object catch (error) {
+      developer.log(
+        'online action failed: ${remoteErrorCode(error)}',
+        name: 'finance',
+      );
+      if (RemoteFailure.of(error) == RemoteFailure.connection &&
+          error is! Error) {
+        state = state.copyWith(reachable: false);
+        return null;
+      }
+      state = state.copyWith(reachable: true);
+      rethrow;
     }
   }
 
@@ -156,29 +543,27 @@ class FinanceController extends _$FinanceController {
     if (cache == null) return;
     await cache.saveHub(json);
     await cache.saveUnclassified(unclassified);
-    final snapshot = state.snapshot;
-    if (snapshot != null && snapshot.unclassified != unclassified) {
-      state = FinanceState(
-        freshness: state.freshness,
-        snapshot: await cache.read(),
-        updating: state.updating,
-      );
-    }
+    if (_raw != null && _raw!.unclassified != unclassified) await _publish();
   }
 
-  /// Erases the cache of [userId]: "Esci" and the deletion of the account.
-  /// It never throws.
+  /// Erases the cache of [userId], the operations waiting included: "Esci"
+  /// and the deletion of the account. It never throws.
   Future<void> erase(String userId) async {
     try {
       FinanceCache cache;
       if (userId == _userId && _cache != null) {
         cache = _cache!;
         _cache = null;
+        _queue = null;
+        _raw = null;
         _userId = null;
       } else {
         cache = FinanceCache(ref.read(financeDatabaseOpenerProvider)(userId));
       }
+      _retry?.cancel();
+      _hold?.cancel();
       await _running?.catchError((_) {});
+      await _sending?.catchError((_) => SendResult.nothing);
       await cache.clear();
       await cache.close();
     } on Object catch (error) {
@@ -197,14 +582,17 @@ class FinanceController extends _$FinanceController {
     final cache = FinanceCache(ref.read(financeDatabaseOpenerProvider)(userId));
     _userId = userId;
     _cache = cache;
-    final snapshot = await cache.read();
+    _queue = ClassificationQueue(
+      cache: cache,
+      now: ref.read(wallClockProvider),
+    );
+    final raw = await cache.read();
     if (userId == _userId) {
-      state = FinanceState(
-        // The saved data shows at once; the chip waits for the update.
-        freshness: snapshot == null
+      // The saved data shows at once; the chip waits for the update.
+      await _publish(
+        freshness: raw == null
             ? FinanceFreshness.loading
             : FinanceFreshness.fresh,
-        snapshot: snapshot,
       );
     }
     return cache;
@@ -214,7 +602,12 @@ class FinanceController extends _$FinanceController {
   Future<void> _close() async {
     final cache = _cache;
     _cache = null;
+    _queue = null;
+    _raw = null;
     _userId = null;
+    _retry?.cancel();
+    _hold?.cancel();
+    _failures = 0;
     state = const FinanceState();
     if (cache != null) await _closeQuietly(cache);
   }
