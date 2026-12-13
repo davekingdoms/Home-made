@@ -19,6 +19,7 @@ import 'package:homemade/design/palette_radio_tile.dart';
 import 'package:homemade/design/qr_code_box.dart';
 import 'package:homemade/design/quick_tiles.dart';
 import 'package:homemade/design/section_rail.dart';
+import 'package:homemade/design/selection_bar.dart';
 import 'package:homemade/design/share_list.dart';
 import 'package:homemade/design/transaction_row.dart';
 import 'package:homemade/features/hub/bank_problems.dart';
@@ -93,6 +94,8 @@ const componentCatalog = <CatalogEntry>[
   ),
   CatalogEntry('number_tile', 'Tessera numerica', _numberTile),
   CatalogEntry('transaction_row', 'Riga movimento', _transactionRow),
+  CatalogEntry('selection_bar', 'Barra di selezione', _selectionBar),
+  CatalogEntry('total_row', 'Riga di totale', _totalRow),
   CatalogEntry('danger_dialog', 'Conferma con tasto rosso', _dangerDialog),
   CatalogEntry('share_list', 'Elenco delle quote', _shareList),
   CatalogEntry(
@@ -955,9 +958,65 @@ Widget _transactionRow(BuildContext context) => Card(
         tags: const [RowTag(Symbols.error_rounded, 'Non salvato', error: true)],
         semanticLabel: 'Negozio di prova, 12,90 euro in uscita, non salvato',
       ),
+      TransactionRow(
+        icon: Symbols.north_east_rounded,
+        classified: false,
+        title: 'Mercato del Borgo',
+        subtitle: 'Da classificare · Banca Uno',
+        amount: const Money(-4520).format(),
+        check: RowCheck.on,
+        semanticLabel: 'Mercato del Borgo, 45,20 euro in uscita, scelto',
+        onTap: _noop,
+      ),
+      TransactionRow(
+        icon: Symbols.south_west_rounded,
+        classified: false,
+        title: 'Bonifico di prova',
+        subtitle: 'Da classificare · Banca Uno',
+        amount: const Money(4500).format(sign: MoneySign.always),
+        tone: TransactionRowTone.income,
+        check: RowCheck.off,
+        semanticLabel: 'Bonifico di prova, 45,00 euro in entrata',
+        onTap: _noop,
+      ),
+      TransactionRow(
+        icon: Symbols.calendar_month_rounded,
+        classified: false,
+        title: 'Negozio di prova',
+        subtitle: 'Piano in 3 rate · 1/3 pagate · Carta di prova',
+        amount: '3 × ${const Money(3333).format()}',
+        tone: TransactionRowTone.muted,
+        check: RowCheck.disabled,
+        semanticLabel: 'Negozio di prova, piano in 3 rate',
+      ),
     ],
   ),
 );
+
+Widget _selectionBar(BuildContext context) => const _Variants([
+  SelectionBar(count: 3, onClose: _noop, onAll: _noop),
+  SelectionActionBar(
+    label: 'Classifica 3 movimenti',
+    onPressed: _noop,
+    note: 'Il piano a rate non si seleziona: si classifica dal suo dettaglio.',
+  ),
+  SelectionActionBar(
+    label: 'Classifica 2 movimenti',
+    onPressed: null,
+    note: 'Seleziona solo uscite o solo entrate',
+  ),
+]);
+
+Widget _totalRow(BuildContext context) => _Variants([
+  TotalRow(
+    label: 'Tua quota: ${const Money(81200).format()}',
+    count: '24 movimenti',
+  ),
+  TotalRow(
+    label: 'Totale: ${const Money(123456).format()}',
+    count: '1 movimento',
+  ),
+]);
 
 Widget _dangerDialog(BuildContext context) => const _Variants([
   DangerDialog(
