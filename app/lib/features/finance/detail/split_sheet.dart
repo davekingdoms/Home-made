@@ -127,6 +127,67 @@ Map<String, String> withAverage(
   };
 }
 
+/// The weights after [member] is ticked in E3 (`docs/spec/dettaglio.md`,
+/// E3): [weights] are the ones of the draft, [ticked] the members already
+/// ticked whose share is not by hand, [defaults] the default weights at the
+/// date of the line. The newcomer weighs the sum of the weights of [ticked]
+/// times its default weight, divided by the sum of their default weights:
+/// from "Mia" ticking the other member gives the same shares as "Con
+/// tutti". When the newcomer or one of [ticked] has no default weight, the
+/// average of [ticked] ([withAverage]).
+///
+/// No division: every weight of [weights] is multiplied by the sum of the
+/// default weights and the newcomer takes the product of the two others,
+/// so the proportions are exact; the common factor goes.
+Map<String, String> weightsWith(
+  Map<String, String> weights,
+  Iterable<String> ticked,
+  String member,
+  Map<String, String> defaults,
+) {
+  final others = [...ticked]..remove(member);
+  if (others.isEmpty) {
+    return {...weights, member: defaults[member] ?? '1'};
+  }
+  final known =
+      defaults.containsKey(member) &&
+      others.every(
+        (other) => defaults.containsKey(other) && weights.containsKey(other),
+      );
+  if (!known) {
+    return {
+      ...weights,
+      member: withAverage(
+        {for (final other in others) other: ?weights[other]},
+        [member],
+      )[member]!,
+    };
+  }
+  BigInt sum(Iterable<String> values) =>
+      values.fold(BigInt.zero, (total, value) => total + weightUnits(value));
+  final current = sum([for (final other in others) weights[other]!]);
+  final usual = sum([for (final other in others) defaults[other]!]);
+  if (current == BigInt.zero || usual == BigInt.zero) {
+    return withAverage(
+      {for (final other in others) other: ?weights[other]},
+      [member],
+    );
+  }
+  final scaled = <String, BigInt>{
+    for (final MapEntry(:key, :value) in weights.entries)
+      if (key != member) key: weightUnits(value) * usual,
+    member: current * weightUnits(defaults[member]!),
+  };
+  final common = scaled.values.fold(
+    BigInt.zero,
+    (gcd, units) => gcd.gcd(units),
+  );
+  return {
+    for (final MapEntry(:key, :value) in scaled.entries)
+      key: '${common == BigInt.zero ? value : value ~/ common}',
+  };
+}
+
 /// Whole ten-thousandths as a decimal number: "1.5", "3120".
 String _unitsText(BigInt units) {
   final whole = units ~/ BigInt.from(10000);
@@ -148,6 +209,43 @@ String percentOf(int cents, int total) {
 /// The shortcuts of E3.
 enum _Shortcut { mine, all }
 
+/// What E3 splits: one line, or the total of the lines chosen in
+/// "Classifica N movimenti" (`docs/spec/movimenti.md`, D1.8).
+@immutable
+class SplitTarget {
+  const new({required this.total, required this.payer, required this.dates});
+
+  /// One line.
+  new line(CachedLine line)
+    : total = line.amountCents.abs(),
+      payer = line.paidByMemberId,
+      dates = [line.movementDate];
+
+  /// The amount, without the sign.
+  final int total;
+  final String payer;
+
+  /// The dates of the expense, `YYYY-MM-DD`: a member can be ticked only
+  /// if every one is from their start date; "Con tutti" shows the default
+  /// shares of the last one.
+  final List<String> dates;
+
+  String get first => dates.reduce((a, b) => a.compareTo(b) <= 0 ? a : b);
+  String get last => dates.reduce((a, b) => a.compareTo(b) >= 0 ? a : b);
+}
+
+/// The weights [choice] gives on [target]: the default shares of its last
+/// date for "Con tutti".
+Map<String, String> targetWeights(
+  ShareChoice choice,
+  SplitTarget target,
+  FinanceSnapshot snapshot,
+) => switch (choice) {
+  PayerOnlyShares() => {target.payer: '1'},
+  DefaultShares() => defaultWeightsAt(snapshot, target.last),
+  CustomShares(:final weights) => weights,
+};
+
 /// Opens E3 for [line], whose shares are [shares] now; the choice, or null.
 Future<ShareChoice?> showSplitSheet(
   BuildContext context, {
@@ -161,10 +259,28 @@ Future<ShareChoice?> showSplitSheet(
   context,
   (context) => SplitSheet(
     snapshot: snapshot,
-    line: line,
-    shares: shares,
+    target: SplitTarget.line(line),
     current: current,
     involvedOnly: involvedOnly,
+    subtitle: subtitle,
+  ),
+);
+
+/// Opens E3 on the total of the lines of "Classifica N movimenti": the
+/// same weights for every line; the cents, line by line, are the server's.
+Future<ShareChoice?> showGroupSplitSheet(
+  BuildContext context, {
+  required FinanceSnapshot snapshot,
+  required SplitTarget target,
+  required ShareChoice current,
+  required String subtitle,
+}) => showDetailSheet<ShareChoice>(
+  context,
+  (context) => SplitSheet(
+    snapshot: snapshot,
+    target: target,
+    current: current,
+    involvedOnly: false,
     subtitle: subtitle,
   ),
 );
@@ -174,8 +290,7 @@ Future<ShareChoice?> showSplitSheet(
 class SplitSheet extends StatefulWidget {
   const new({
     required this.snapshot,
-    required this.line,
-    required this.shares,
+    required this.target,
     required this.current,
     required this.involvedOnly,
     required this.subtitle,
@@ -183,8 +298,7 @@ class SplitSheet extends StatefulWidget {
   });
 
   final FinanceSnapshot snapshot;
-  final CachedLine line;
-  final List<CachedShare> shares;
+  final SplitTarget target;
   final ShareChoice current;
 
   /// Who is only involved has no "Mia".
@@ -199,21 +313,19 @@ class _SplitSheetState extends State<SplitSheet> {
   late SplitDraft _draft;
 
   FinanceSnapshot get _s => widget.snapshot;
-  CachedLine get _line => widget.line;
-  int get _total => _line.amountCents.abs();
+  SplitTarget get _target => widget.target;
+  String get _payer => _target.payer;
+  int get _total => _target.total;
 
-  /// The members who can be ticked at the date of the line.
+  /// The members who can be ticked at every date.
   late final Set<String> _eligible = {
     for (final member in _s.members.values)
-      if (member.active && member.startDate.compareTo(_line.movementDate) <= 0)
+      if (member.active && member.startDate.compareTo(_target.first) <= 0)
         member.id,
   };
 
-  /// The weights of "Con tutti" at the date of the line.
-  late final Map<String, String> _defaults = defaultWeightsAt(
-    _s,
-    _line.movementDate,
-  );
+  /// The weights of "Con tutti", at the last date.
+  late final Map<String, String> _defaults = defaultWeightsAt(_s, _target.last);
 
   late final Map<String, DateTime> _joined = {
     for (final member in _s.members.keys) member: joinedAtOf(_s, member),
@@ -222,10 +334,10 @@ class _SplitSheetState extends State<SplitSheet> {
   @override
   void initState() {
     super.initState();
-    final weights = weightsOf(widget.current, _line, _s);
+    final weights = targetWeights(widget.current, _target, _s);
     _draft = SplitDraft(
       total: _total,
-      payer: _line.paidByMemberId,
+      payer: _payer,
       included: {...weights.keys},
       fixed: const {},
       weights: weights,
@@ -237,9 +349,9 @@ class _SplitSheetState extends State<SplitSheet> {
 
   void _mine() => _set(
     _draft.copyWith(
-      included: {_line.paidByMemberId},
+      included: {_payer},
       fixed: const {},
-      weights: {_line.paidByMemberId: '1'},
+      weights: {_payer: '1'},
     ),
   );
 
@@ -257,15 +369,9 @@ class _SplitSheetState extends State<SplitSheet> {
     var weights = _draft.weights;
     if (on) {
       included.add(member);
-      if (!weights.containsKey(member)) {
-        // A member who comes in takes the average weight of the others not
-        // fixed: the same share when the weights are equal.
-        final others = {for (final free in _draft.free) free: ?weights[free]};
-        weights = {
-          ...weights,
-          member: withAverage(others, [member])[member]!,
-        };
-      }
+      // A member who comes in weighs as the default shares say, in
+      // proportion to the others not fixed.
+      weights = weightsWith(weights, _draft.free, member, _defaults);
     } else {
       included.remove(member);
     }
@@ -290,8 +396,7 @@ class _SplitSheetState extends State<SplitSheet> {
   }
 
   bool get _mineSelected =>
-      _draft.fixed.isEmpty &&
-      setEquals(_draft.included, {_line.paidByMemberId});
+      _draft.fixed.isEmpty && setEquals(_draft.included, {_payer});
 
   bool get _allSelected {
     if (_draft.fixed.isNotEmpty || _defaults.isEmpty) return false;
@@ -399,11 +504,7 @@ class _SplitSheetState extends State<SplitSheet> {
                                 ),
                               ),
                               TextSpan(
-                                text: sharingLabel(
-                                  _s,
-                                  _line.paidByMemberId,
-                                  included,
-                                ),
+                                text: sharingLabel(_s, _payer, included),
                                 style:
                                     withWeight(
                                       theme.textTheme.bodyMedium!,
@@ -497,7 +598,7 @@ class _SplitSheetState extends State<SplitSheet> {
     final dentro = _draft.included.contains(id);
     final eligible = _eligible.contains(id);
     final notYet =
-        member.active && member.startDate.compareTo(_line.movementDate) > 0;
+        member.active && member.startDate.compareTo(_target.first) > 0;
     final cents = shares[id] ?? 0;
     final name = memberName(_s, id);
     final start = DateTime.parse(member.startDate);
@@ -506,7 +607,7 @@ class _SplitSheetState extends State<SplitSheet> {
       note = 'Nella casa dal ${start.day} ${_shortMonth(start)}';
     } else if (!member.active) {
       note = formerMember;
-    } else if (id == _line.paidByMemberId) {
+    } else if (id == _payer) {
       note = 'ha pagato';
     } else if (!dentro) {
       note = 'fuori da questa riga';

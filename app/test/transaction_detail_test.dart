@@ -6,6 +6,7 @@ import 'package:homemade/core/money/money.dart';
 import 'package:homemade/core/router/screen_catalog.dart';
 import 'package:homemade/design/danger_dialog.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
+import 'package:homemade/features/finance/classification/refusal_texts.dart';
 import 'package:homemade/features/finance/detail/split_sheet.dart';
 import 'package:homemade/features/finance/detail/transaction_detail_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
@@ -422,6 +423,51 @@ void main() {
         brunoId: '3120',
       });
       expect(withAverage(const {}, [brunoId]), {brunoId: '1'});
+    });
+
+    /// The shares of [weights] on 62,40 €, with [draft].
+    Map<String, int> sharesOf(Map<String, String> weights) =>
+        draft(included: weights.keys.toSet(), weights: weights).shares;
+
+    test('ticked from "Mia", a member weighs as the default shares: the '
+        'same as "Con tutti"', () {
+      final weights = weightsWith({annaId: '1'}, [annaId], brunoId, {
+        annaId: '3',
+        brunoId: '2',
+      });
+      expect(sharesOf(weights), sharesOf(const {annaId: '3', brunoId: '2'}));
+      expect(sharesOf(weights), {annaId: 3744, brunoId: 2496});
+    });
+
+    test('with Anna and Bruno at 50/50 and defaults 1/1/1, Carla ticked '
+        'takes a third', () {
+      final weights = weightsWith(
+        {annaId: '3120', brunoId: '3120'},
+        [annaId, brunoId],
+        carlaId,
+        {annaId: '1', brunoId: '1', carlaId: '1'},
+      );
+      expect(sharesOf(weights), {annaId: 2080, brunoId: 2080, carlaId: 2080});
+    });
+
+    test('without a default weight for the newcomer, the average', () {
+      expect(
+        weightsWith(
+          {annaId: '3120', brunoId: '3120'},
+          [annaId, brunoId],
+          carlaId,
+          {annaId: '1', brunoId: '1'},
+        )[carlaId],
+        '3120',
+      );
+      expect(
+        weightsWith({annaId: '2'}, [annaId], brunoId, const {})[brunoId],
+        '2',
+      );
+    });
+
+    test('the conflict says "modificato altrove"', () {
+      expect(refusalText('conflict'), 'modificato altrove');
     });
   });
 
