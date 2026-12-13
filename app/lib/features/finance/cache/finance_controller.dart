@@ -122,6 +122,31 @@ Map<String, LineMark> lineMarks(List<PendingOp> ops) => {
       op.lineId: LineMark.refused,
 };
 
+/// How "Classifica N movimenti" went (`docs/spec/movimenti.md`, D1.8).
+@immutable
+class BulkOutcome {
+  const new({
+    required this.answered,
+    this.saved = const {},
+    this.refused = const {},
+    this.gone = const {},
+  });
+
+  /// Whether Supabase answered this sending: without an answer the
+  /// operations stay waiting ("Da inviare").
+  final bool answered;
+
+  /// The lines saved.
+  final Set<String> saved;
+
+  /// The lines not saved, with the key of the reason: their operations are
+  /// already out of the queue.
+  final Map<String, String> refused;
+
+  /// The lines that can no longer be changed (`not_found`).
+  final Set<String> gone;
+}
+
 /// What an action that needs the network gives back.
 enum OnlineResult {
   /// Done.
@@ -174,6 +199,10 @@ class FinanceController extends _$FinanceController {
   int _failures = 0;
   Timer? _retry;
   Timer? _hold;
+
+  /// The lines of "Classifica N movimenti" being sent: their refusals are
+  /// told by the selection, not by "Non salvato".
+  final _bulk = <String>{};
   final _events = StreamController<QueueEvent>.broadcast();
 
   /// What the sendings tell: conflicts won, lines gone, operations refused.
@@ -310,6 +339,98 @@ class FinanceController extends _$FinanceController {
     return enqueued;
   }
 
+  /// "Classifica N movimenti" (`docs/spec/movimenti.md`, D1.8): one
+  /// operation for each line of [states], without "Annulla" and without
+  /// sending again on a conflict, then a sending at once. What Supabase
+  /// refuses in this sending leaves the queue: the lines stay chosen, with
+  /// no "Non salvato". Without an answer the operations stay waiting; an
+  /// answer that comes later follows the queue ("Non salvato").
+  Future<BulkOutcome> classifyMany(Map<String, LineState> states) async {
+    final queue = _queue;
+    final raw = _raw;
+    if (queue == null || raw == null) {
+      return const BulkOutcome(answered: false);
+    }
+    final lines = {for (final line in raw.lines) line.id: line};
+    final ids = <String>{};
+    final gone = <String>{};
+    for (final MapEntry(:key, :value) in states.entries) {
+      final line = lines[key];
+      if (line == null) {
+        gone.add(key);
+        continue;
+      }
+      await queue.enqueue(line: line, state: value, reapplyOnConflict: false);
+      ids.add(key);
+    }
+    await _publish();
+    if (ids.isEmpty) return BulkOutcome(answered: true, gone: gone);
+
+    bool waiting() => state.ops.any(
+      (op) => ids.contains(op.lineId) && op.status == OpStatus.pending,
+    );
+    _bulk.addAll(ids);
+    var answered = true;
+    try {
+      // A sending already running may not carry these operations: after
+      // it, one more.
+      for (var round = 0; round < _bulkRounds && waiting(); round++) {
+        for (var running = _sending; running != null; running = _sending) {
+          await running;
+        }
+        if (await send() == SendResult.failed) {
+          answered = false;
+          break;
+        }
+      }
+    } finally {
+      _bulk.removeAll(ids);
+    }
+    if (!answered) return BulkOutcome(answered: false, gone: gone);
+
+    final saved = <String>{};
+    final refused = <String, String>{};
+    final known = {
+      for (final line in _raw?.lines ?? const <CachedLine>[]) line.id,
+    };
+    for (final id in ids) {
+      final op = state.ops
+          .where((op) => op.lineId == id && op.op == OpKind.classifyLine)
+          .lastOrNull;
+      switch (op?.status) {
+        case OpStatus.sent:
+          saved.add(id);
+        case OpStatus.rejected:
+          refused[id] = op!.errorKey ?? 'unexpected';
+          await queue.discard(op.id);
+        case OpStatus.pending:
+          // Not sent in the rounds: it stays waiting.
+          break;
+        default:
+          if (known.contains(id)) {
+            saved.add(id);
+          } else {
+            gone.add(id);
+          }
+      }
+    }
+    if (refused.isNotEmpty) await _publish();
+    developer.log(
+      'bulk classify: ${ids.length} lines, ${saved.length} saved, '
+      '${refused.length} refused, ${gone.length} not found',
+      name: 'finance',
+    );
+    return BulkOutcome(
+      answered: true,
+      saved: saved,
+      refused: refused,
+      gone: gone,
+    );
+  }
+
+  /// Sendings at most for "Classifica N movimenti".
+  static const _bulkRounds = 3;
+
   /// "Annulla" of a snackbar: the operation goes, and the line is as it was.
   Future<void> undo(Enqueued enqueued) async {
     await _queue?.undo(enqueued);
@@ -360,7 +481,17 @@ class FinanceController extends _$FinanceController {
       _failures = 0;
       _retry?.cancel();
       await _publish(reachable: true);
-      outcome.events.forEach(_events.add);
+      for (final event in outcome.events) {
+        if (event case LinesRejected(:final lineIds)) {
+          final told = [
+            for (final id in lineIds)
+              if (!_bulk.contains(id)) id,
+          ];
+          if (told.isNotEmpty) _events.add(LinesRejected(told));
+        } else {
+          _events.add(event);
+        }
+      }
     }
     _scheduleRelease();
     return result;
