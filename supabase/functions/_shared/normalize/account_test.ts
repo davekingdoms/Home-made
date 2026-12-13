@@ -72,7 +72,7 @@ Deno.test("default names never use the name sent by the bank", () => {
   );
   assertEquals(
     defaultDisplayName("paypal", "PayPal", undefined, "anna@example.com"),
-    "anna@example.com",
+    "PayPal",
   );
   assertEquals(
     defaultDisplayName("paypal", "PayPal", undefined, null),
@@ -110,14 +110,14 @@ Deno.test("linked accounts of a session: bank, card, no uid", () => {
   assertEquals(linkedAccount("Banca di Prova", savings!), null);
 });
 
-Deno.test("linked account of PayPal: email of the account, several currencies", () => {
+Deno.test("linked account of PayPal: named PayPal, the email apart, several currencies", () => {
   assertEquals(linkedAccount("PayPal", paypal.accounts[0]!), {
     uid: "00000000-0000-4000-8000-0000000000a4",
     kind: "paypal",
     cash_account_type: "OTHR",
     currency: "XXX",
     identifier: "anna.paypal@example.com",
-    display_name: "anna.paypal@example.com",
+    display_name: "PayPal",
     paypal_email: "anna.paypal@example.com",
   });
 });

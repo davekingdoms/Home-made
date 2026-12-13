@@ -258,7 +258,7 @@ Deno.test("PayPal in several currencies: the email of the account", async () => 
     cash_account_type: "OTHR",
     currency: "XXX",
     identifier: "anna.paypal@example.com",
-    display_name: "anna.paypal@example.com",
+    display_name: "PayPal",
     paypal_email: "anna.paypal@example.com",
     balances: [
       {

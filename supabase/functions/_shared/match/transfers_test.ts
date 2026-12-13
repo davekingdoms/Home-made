@@ -31,6 +31,7 @@ const CACC: CandidateAccount = {
   connection_id: "connessione-credem",
   aspsp_name: "Credito Emiliano",
   cash_account_type: "CACC",
+  funding_account_id: null,
 };
 const CARD: CandidateAccount = {
   id: "carta-credem",
@@ -38,6 +39,7 @@ const CARD: CandidateAccount = {
   connection_id: "connessione-credem",
   aspsp_name: "Credito Emiliano",
   cash_account_type: "CARD",
+  funding_account_id: null,
 };
 const HYPE: CandidateAccount = {
   id: "conto-hype",
@@ -45,6 +47,7 @@ const HYPE: CandidateAccount = {
   connection_id: "connessione-hype",
   aspsp_name: "HYPE",
   cash_account_type: "CACC",
+  funding_account_id: null,
 };
 const PAYPAL: CandidateAccount = {
   id: "conto-paypal",
@@ -52,6 +55,7 @@ const PAYPAL: CandidateAccount = {
   connection_id: "connessione-paypal",
   aspsp_name: "PayPal",
   cash_account_type: "OTHR",
+  funding_account_id: null,
 };
 
 /** The pages of Anna imported on each account. */
@@ -290,6 +294,7 @@ const OTHER_BANK: CandidateAccount = {
   connection_id: "connessione-altra-banca",
   aspsp_name: "Banca di Prova",
   cash_account_type: "CACC",
+  funding_account_id: null,
 };
 const OTHER_CARD: CandidateAccount = {
   id: "carta-altra-banca",
@@ -297,6 +302,7 @@ const OTHER_CARD: CandidateAccount = {
   connection_id: "connessione-altra-banca",
   aspsp_name: "Banca di Prova",
   cash_account_type: "CARD",
+  funding_account_id: null,
 };
 
 function movement(
@@ -536,6 +542,116 @@ Deno.test("to PayPal: from a card too; never from the PayPal account; two PayPal
       movement("e", HYPE, "2031-03-12", 1500),
     ]),
     [],
+  );
+});
+
+Deno.test("to PayPal: the PayPal account funded by the account of the charge, else the only one without a funding account", () => {
+  const funded = { ...PAYPAL, funding_account_id: CACC.id };
+  const debit = movement("a", CACC, "2031-03-12", -1500, TO_PAYPAL);
+  // One PayPal account funded by the account: the transfer goes there.
+  assertEquals(match([CACC, funded], [debit]), [transfer(CACC, funded, "a")]);
+  // From an account that funds no PayPal account: the only one without a
+  // funding account, as before; none without one.
+  assertEquals(
+    match([CACC, HYPE, funded], [
+      movement("h", HYPE, "2031-03-12", -800, TO_PAYPAL),
+    ]),
+    [],
+  );
+  const unset = { ...PAYPAL, id: "conto-paypal-2", connection_id: "c-2" };
+  assertEquals(
+    match([CACC, HYPE, funded, unset], [
+      debit,
+      movement("h", HYPE, "2031-03-12", -800, TO_PAYPAL),
+    ]),
+    [transfer(CACC, funded, "a"), transfer(HYPE, unset, "h")],
+  );
+});
+
+Deno.test("to PayPal: two PayPal accounts with two funding accounts, two PayPal accounts funded by the same account", () => {
+  const first = { ...PAYPAL, funding_account_id: CACC.id };
+  const second = {
+    ...PAYPAL,
+    id: "conto-paypal-2",
+    connection_id: "c-2",
+    funding_account_id: HYPE.id,
+  };
+  assertEquals(
+    match([CACC, HYPE, first, second], [
+      movement("a", CACC, "2031-03-12", -1500, TO_PAYPAL),
+      movement("h", HYPE, "2031-03-12", -800, TO_PAYPAL),
+      movement("p", PAYPAL, "2031-03-10", -1500),
+      movement("q", second, "2031-03-11", -800),
+    ]),
+    [
+      transfer(CACC, first, "a", null, "p"),
+      transfer(HYPE, second, "h", null, "q"),
+    ],
+  );
+  const same = { ...second, funding_account_id: CACC.id };
+  assertEquals(
+    match([CACC, first, same], [
+      movement("a", CACC, "2031-03-12", -1500, TO_PAYPAL),
+    ]),
+    [],
+  );
+});
+
+Deno.test("to PayPal: a payment of a greater amount only with the funding account and as the only candidate", () => {
+  const funded = { ...PAYPAL, funding_account_id: CACC.id };
+  const debit = movement("a", CACC, "2031-03-12", -3000, TO_PAYPAL);
+  const greater = movement("p", PAYPAL, "2031-03-10", -7500);
+  // Split between the balance and the bank: funded.
+  assertEquals(
+    match([CACC, funded], [debit, greater]),
+    [transfer(CACC, funded, "a", null, "p")],
+  );
+  // Without the funding account (or with another one): never greater.
+  assertEquals(match([CACC, PAYPAL], [debit, greater]), [
+    transfer(CACC, PAYPAL, "a"),
+  ]);
+  // Same days as the same amount; same sign and currency; free.
+  for (
+    const payment of [
+      movement("p", PAYPAL, "2031-03-04", -7500),
+      movement("p", PAYPAL, "2031-03-13", -7500),
+      movement("p", PAYPAL, "2031-03-10", -2999),
+      movement("p", PAYPAL, "2031-03-10", 7500),
+      movement("p", PAYPAL, "2031-03-10", -7500, { currency: "USD" }),
+      movement("p", PAYPAL, "2031-03-10", -7500, { in_transfer: true }),
+    ]
+  ) {
+    assertEquals(match([CACC, funded], [debit, payment]), [
+      transfer(CACC, funded, "a"),
+    ]);
+  }
+  // Two greater candidates: no funded payment.
+  assertEquals(
+    match([CACC, funded], [
+      debit,
+      greater,
+      movement("p2", PAYPAL, "2031-03-11", -4000),
+    ]),
+    [transfer(CACC, funded, "a")],
+  );
+  // The same amount wins over a greater one.
+  assertEquals(
+    match([CACC, funded], [
+      debit,
+      greater,
+      movement("p2", PAYPAL, "2031-03-11", -3000),
+    ]),
+    [transfer(CACC, funded, "a", null, "p2")],
+  );
+  // Two payments of the same amount on a par: none, and no greater one.
+  assertEquals(
+    match([CACC, funded], [
+      debit,
+      greater,
+      movement("p2", PAYPAL, "2031-03-11", -3000),
+      movement("p3", PAYPAL, "2031-03-09", -3000),
+    ]),
+    [transfer(CACC, funded, "a")],
   );
 });
 
