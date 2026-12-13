@@ -68,29 +68,33 @@ Componente "Riga movimento" (`ListTile` personalizzato), altezza minima 64, marg
 - **Giroconti:** non compaiono mai in Da classificare quando li ha riconosciuti il server; in Tutti sottotitolo **"Giroconto · Banca Uno → PayPal"** (o "PayPal → Conto Due", "Conto → Contanti"), etichetta "Automatico", importo secondo il segno. Senza PayPal collegato l'addebito verso PayPal va in Da classificare come una spesa qualsiasi; l'accredito da PayPal senza PayPal collegato pure (collegamento tardivo con "Trasforma in giroconti" nell'iterazione 9). L'annullamento di un abbinamento automatico si fa da E1.
 
 ### D1.7 Riga di totale
-- Compare in Tutti **solo quando il filtro Tipo = Spesa è attivo** (sempre quando si arriva da C1): **"Tua quota: 812,00 €"** (titleMedium, cifre tabellari) con il numero delle righe ("24 movimenti"). Somma delle **tue quote** sulle righe filtrate, con le stesse regole del Riepilogo (righe Spesa, nel bilancio, dalla tua data di inizio): **il numero è uguale a quello del Riepilogo**.
+- Compare in Tutti **solo quando il filtro Tipo è soltanto Spesa** (sempre quando si arriva da C1), anche sui risultati della ricerca: **"Tua quota: 812,00 €"** (titleMedium, cifre tabellari) con il numero delle righe sommate ("24 movimenti"). Somma delle **tue quote** sulle righe filtrate di tipo Spesa **nel bilancio** (anche se "Mostra anche fuori dal bilancio" è acceso), dalla tua data di inizio: una Spesa con importo positivo (reso o storno) **abbassa** il totale. Le stesse regole del Riepilogo, con lo stesso calcolo: **il numero è uguale a quello del Riepilogo**.
 - Con un membro: "Totale: 1.234,56 €".
 
 ### D1.8 Selezione multipla
 - **Dove:** solo in **Da classificare**.
 - **Entrata:** pressione lunga su una riga o "Seleziona". La barra in alto diventa la **barra di selezione** ([`stile.md`](stile.md)): "✕" (annulla), **"N selezionati"**, a destra **"Tutti"** (seleziona tutto l'elenco filtrato). Pressione su un'intestazione del giorno = seleziona il giorno. Le righe mostrano una casella al posto dell'icona; le selezionate hanno sfondo `secondaryContainer`.
-- **I piani a rate non si selezionano** (casella disattivata): si classificano da E6.
-- **In basso** al posto della barra di navigazione: bottone principale **"Classifica"** (con il numero).
+- **Selezionabili:** solo le transazioni con **una sola riga senza tipo**. **I piani a rate non si selezionano** (casella disattivata, riga attenuata e in fondo "Il piano a rate non si seleziona: si classifica dal suo dettaglio."): si classificano da E6. Una transazione con più righe senza tipo ha la casella disattivata e "Si classifica dal dettaglio" (le righe si dividono per classificarle in modo diverso). "Tutti" e il giorno prendono solo le selezionabili; la selezione vale anche sui risultati della ricerca; indietro esce dalla selezione.
+- **In basso** al posto della barra di navigazione e del FAB: bottone principale **"Classifica 3 movimenti"**.
 - **Uscite ed entrate insieme:** "Classifica" disattivato con la nota **"Seleziona solo uscite o solo entrate"**.
-- **Foglio "Classifica N movimenti"** (livello 3, senza rotta propria):
-  - **Tipo:** **Spesa** o **Entrata** (con le uscite anche **Risparmio**), segmented button, predefinito Spesa per le uscite, Entrata per le entrate;
-  - **Categoria** → foglio E2; categorie condivise se la ripartizione non è Mia;
-  - **Ripartizione:** scorciatoie **Mia** / **Con tutti** e "Personalizzata" → E3 con gli stessi pesi per tutte le righe; **i centesimi li calcola il server riga per riga**, con le quote predefinite valide alla **data di ciascuna**; con un membro la scelta non compare;
-  - **Tag** facoltativi (solo condivisi se la ripartizione non è Mia); flag 730 dalla categoria;
-  - riepilogo "N movimenti · −312,40 €" e bottone **"Classifica"**.
+- **Foglio "Classifica N movimenti"** (livello 3, senza rotta propria), sotto il titolo "3 uscite · −166,39 €" (o "2 entrate · +…"):
+  - **Tipo:** segmented button **Spesa | Risparmio** per le uscite, **Entrata | Risparmio** per le entrate, predefinito Spesa o Entrata; con Risparmio spariscono Categoria, Ripartizione e Tag (sempre solo di chi ha pagato, senza categoria né tag);
+  - **Categoria** → foglio E2 a scelta singola, con le sue regole (categorie condivise se la ripartizione non è Mia);
+  - **Ripartizione:** chip **Mia** (predefinita, come in E1.4) / **Con tutti**, con la nota "Quote predefinite alla data di ogni movimento (oggi 50/50 con Bruno).", e **"Personalizzata ›"** → E3 sul **totale della selezione** (sotto il titolo "3 movimenti · −166,39 €"): quote in euro e "a mano" sul totale, pesi = quote risultanti, **gli stessi per tutte le righe** (`custom`); **i centesimi li calcola il server riga per riga**, con le quote predefinite valide alla **data di ciascuna** per Con tutti. Un membro non idoneo per almeno una riga (uscito, o con la data di inizio successiva alla più vecchia) è attenuato con "Nella casa dal 3 gen". Con un membro la scelta non compare;
+  - **Tag** facoltativi, a scelta multipla (solo condivisi se la ripartizione non è Mia); 730 = valore predefinito della categoria, fuori dal bilancio spento (valori iniziali di E1.4);
+  - nota "Giroconti, rimborsi, anticipi e divisione in righe: uno per uno dal dettaglio." e bottone **"Classifica 3 movimenti"**, attivo con il tipo e, per Spesa ed Entrata, la categoria;
+  - categoria personale e ripartizione che diventa condivisa: lo stesso dialogo di E2; i tag personali si tolgono; "+ Nuova categoria" e "+ Nuovo tag" solo con la rete.
 - **Fuori dalla selezione** (uno per uno da E1): giroconto, conguaglio, anticipo, rimborso, divisione in righe, cambio di data.
-- **Esito:** le righe classificate escono dall'elenco; snackbar **"12 movimenti classificati"**. Se alcune sono cambiate altrove (conflitto di `version`) o non accettano la categoria: **"2 non classificati: modificati altrove"**, restano selezionate.
-- **Offline:** la classificazione va nella coda offline ([`dettaglio.md`](dettaglio.md), sezione 1) con lo stesso esito al ritorno della rete.
+- **Invio:** un'operazione per riga nella coda ([`dettaglio.md`](dettaglio.md), sezione 1), **senza riapplicazione** in caso di conflitto e **senza trattenuta né "Annulla"**, poi subito un invio; durante l'invio il bottone mostra l'avanzamento e la selezione è bloccata (al più il tempo massimo della coda, 30 s). Più di 500 righe: più chiamate, nell'ordine.
+- **Esito arrivato con questo invio:** le righe salvate escono dall'elenco; snackbar **"12 movimenti classificati"**. Le non salvate **si tolgono dalla coda** (niente "Non salvato") e **restano selezionate**, con lo snackbar: tutte per conflitto di `version` → **"2 non classificati: modificati altrove"**; un solo motivo → **"2 non classificati: «la categoria è stata archiviata»"** (i motivi della sezione 1 di [`dettaglio.md`](dettaglio.md)); motivi diversi → **"2 non classificati"**. Se sono tutte non salvate la selezione resta aperta.
+- **Invio non riuscito o senza rete:** le operazioni restano in attesa, la selezione si chiude, le righe escono da Da classificare con "Da inviare"; snackbar **"12 movimenti da inviare"**. L'esito che arriva dopo segue la coda: le non salvate diventano "Non salvato" con "Correggi" e "Scarta" in E1.
 
 ### D1.9 Ricerca
 - L'icona Cerca sostituisce titolo e barra con un campo ("Cerca movimenti") e la freccia indietro.
-- Cerca in **controparte, categoria, tag e importo** (scritto come "82,40" o "82"); nella **descrizione grezza della banca** solo nelle proprie transazioni.
-- Cerca in **tutto il periodo** dalla propria data di inizio, ignorando il filtro del mese; tiene gli altri filtri e la vista (Da classificare o Tutti). Risultati con le stesse intestazioni di giorno e mese.
+- I risultati arrivano **250 ms** dopo l'ultimo tasto; il confronto è per sottostringa, **senza maiuscole né accenti**. Il testo cercato non va mai nei log.
+- Cerca in **controparte, titolo** (delle proprie transazioni e dei piani), **nome della categoria e della sua macro, nomi dei tag e importo**; nella **descrizione grezza della banca** solo nelle proprie transazioni.
+- **Importo:** un numero intero ("82") trova le righe con parte intera 82 (da 82,00 a 82,99, di entrambi i segni); un numero con la virgola ("82,4", "82,40") l'importo esatto.
+- Cerca in **tutto il periodo** dalla propria data di inizio, ignorando il filtro del mese (il chip Periodo non c'è durante la ricerca); tiene i Conti, i filtri di D2 e la vista (Da classificare o Tutti). Risultati con le stesse intestazioni di giorno e mese, la riga di totale (D1.7) e la selezione (D1.8). Funziona uguale offline.
 - Nessun risultato: "Nessun movimento trovato per «…»".
 
 ### D1.10 Badge di Movimenti
@@ -115,20 +119,22 @@ Componente "Riga movimento" (`ListTile` personalizzato), altezza minima 64, marg
 ## D2 — Filtri (foglio dal basso)
 
 ### D2.1 Contenuti
-Foglio di livello 3, maniglia, titolo **"Filtri"**, scorrimento interno. Sezioni (chip a scelta multipla salvo dove detto):
+Foglio di livello 3, maniglia, titolo **"Filtri"**, scorrimento interno. Si apre dal chip **"Filtri"** di Tutti, che porta il numero dei filtri attivi (**"Filtri · 2"**: un valore scelto vale uno; "Mostra anche fuori dal bilancio" spento non conta); accanto, ogni valore scelto è un chip con la **"✕"** che lo toglie ("Spesa ✕", "Condivise ✕"). Le scelte valgono con **"Mostra N movimenti"**. Sezioni (chip a scelta multipla salvo dove detto):
 1. **Ripartizione:** **Personali** (righe Mia) · **Condivise** (righe con una tua quota e almeno un altro membro coinvolto, comprese quelle pagate da altri per te) · **Per altri membri** (pagate da te senza tua quota). Personali + Condivise = tutte le righe con una tua quota, senza sovrapposizioni, come nel Riepilogo.
 2. **Pagato da:** chip dei membri (tu compreso, ex membri come "Ex membro" solo se hanno righe).
 3. **Condivisa con:** chip degli altri membri: righe in cui quel membro ha una quota.
-4. **Tipo:** Spesa, Entrata, Risparmio, Giroconto, Conguaglio, Anticipo, Rimborso.
+4. **Tipo:** Spesa, Entrata, Risparmio, Giroconto, Conguaglio (solo con due o più membri), Anticipo, Rimborso.
 5. **Categoria:** riga "Tutte le categorie ›" → foglio E2 **a scelta multipla** (caselle, macro che seleziona le sue sottocategorie, categorie di spesa e di entrata con le intestazioni, sezione "Archiviate", "Azzera" e "Applica (N)": [`dettaglio.md`](dettaglio.md), E2); scelte mostrate come chip con la "✕".
 6. **Tag:** come Categoria.
-7. **Altro:** interruttori **"Solo detraibili 730"**, **"Solo rimborsabili"**, **"Mostra anche fuori dal bilancio"** (predefinito acceso).
-- **In fondo**, fissi: bottone di testo **"Azzera"** e bottone principale **"Mostra N movimenti"** (il numero si aggiorna a ogni scelta).
+7. **Altro:** interruttori **"Solo detraibili 730"**, **"Solo rimborsabili"** (righe Anticipo), **"Mostra anche fuori dal bilancio"** (predefinito acceso).
+- **In fondo**, fissi: bottone di testo **"Azzera"** e bottone principale **"Mostra N movimenti"** (il numero si aggiorna a ogni scelta, contato sulla cache con le operazioni in attesa sopra).
+- I piani a rate di Tutti restano solo senza filtri di D2 (non sono righe).
 - Periodo e Conti **non** stanno nel foglio: sono i chip in D1 (Periodo: mese con le frecce o "Tutto il periodo"; Conti: solo i propri, a scelta multipla; con un conto scelto restano solo le tue transazioni).
 
 ### D2.2 Regole
 - I filtri valgono **solo in Tutti**; in Da classificare ci sono solo Periodo e Conti (il chip "Filtri" non c'è).
-- **Aperti dal Riepilogo:** "Condivise (tua quota)" → Tutti con mese corrente, Tipo = Spesa, Ripartizione = Condivise, fuori dal bilancio esclusi; "Personali" → lo stesso con Ripartizione = Personali. **Sostituiscono** i filtri di Tutti; si azzerano con "Azzera" o togliendo i chip.
+- **Aperti dal Riepilogo:** "Condivise (tua quota)" → `/finance/transactions?view=all&split=shared` = Tutti con mese corrente, Tipo = Spesa, Ripartizione = Condivise, fuori dal bilancio esclusi; "Personali" → `?view=all&split=personal`, lo stesso con Ripartizione = Personali. **Sostituiscono** i filtri di Tutti; poi l'indirizzo torna `/finance/transactions`. Si azzerano con "Azzera" o togliendo i chip.
+- Restano per la vista Tutti come Periodo e Conti; si applicano sulla cache con le operazioni in attesa sopra, come l'elenco.
 - Con un membro: niente Ripartizione, Pagato da, Condivisa con.
 - **Tablet:** foglio largo al massimo 640 dp (nella classe estesa sopra l'elenco).
 
