@@ -558,28 +558,32 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
                           _chooseShares(plan, snapshot, shares, categoryId),
                         ),
                 ),
-                ColoredBox(
-                  color: scheme.surfaceContainerHigh,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      50,
-                      0,
-                      AppSpacing.md,
-                      12,
-                    ),
-                    child: ShareList(
-                      entries: [
-                        for (final id in ordered)
-                          (
-                            name: memberName(snapshot, id),
-                            avatar: avatarName(snapshot, id),
-                            note: id == snapshot.memberId ? 'ha pagato' : null,
-                            amount: Money(cents[id]!).format(),
-                          ),
-                      ],
+                // "Mia" has no list, as in the reference of E6.
+                if (cents.length > 1 || !cents.containsKey(snapshot.memberId))
+                  ColoredBox(
+                    color: scheme.surfaceContainerHigh,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        50,
+                        0,
+                        AppSpacing.md,
+                        12,
+                      ),
+                      child: ShareList(
+                        entries: [
+                          for (final id in ordered)
+                            (
+                              name: memberName(snapshot, id),
+                              avatar: avatarName(snapshot, id),
+                              note: id == snapshot.memberId
+                                  ? 'ha pagato'
+                                  : null,
+                              amount: Money(cents[id]!).format(),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
               ],
             ],
           ),
