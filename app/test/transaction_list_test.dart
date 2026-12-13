@@ -34,6 +34,7 @@ FinanceSnapshot _snapshot({
     categories: {for (final row in someCategories()) row.id: row},
     tags: const {},
     plans: {for (final row in plans) row.id: row},
+    planShares: const {},
     members: {for (final row in members ?? twoMembers()) row.id: row},
     transfers: {for (final row in transfers) row.id: row},
     settlements: {for (final row in settlements) row.id: row},

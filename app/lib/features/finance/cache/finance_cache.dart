@@ -19,6 +19,7 @@ class FinanceSnapshot {
     required this.categories,
     required this.tags,
     required this.plans,
+    required this.planShares,
     required this.members,
     required this.transfers,
     required this.settlements,
@@ -48,6 +49,10 @@ class FinanceSnapshot {
   final Map<String, CachedCategory> categories;
   final Map<String, CachedTag> tags;
   final Map<String, CachedPlan> plans;
+
+  /// The weights of the plans by plan id, by member, as Supabase writes
+  /// them.
+  final Map<String, Map<String, String>> planShares;
   final Map<String, CachedMember> members;
   final Map<String, CachedTransfer> transfers;
   final Map<String, CachedSettlement> settlements;
@@ -82,6 +87,7 @@ class FinanceSnapshot {
     categories: categories,
     tags: tags,
     plans: plans,
+    planShares: planShares,
     members: members,
     transfers: transfers,
     settlements: settlements,
@@ -203,6 +209,7 @@ class FinanceCache {
       await _replace(_db.cachedCategories, basics.categories);
       await _replace(_db.cachedTags, basics.tags);
       await _replace(_db.cachedPlans, basics.plans);
+      await _replace(_db.cachedPlanShares, basics.planShares);
       await _replace(_db.cachedShareSets, basics.shareSets);
       await _replace(_db.cachedShareWeights, basics.shareWeights);
 
@@ -303,6 +310,10 @@ class FinanceCache {
     for (final weight in await _db.select(_db.cachedShareWeights).get()) {
       (weights[weight.setId] ??= {})[weight.memberId] = weight.weight;
     }
+    final planShares = <String, Map<String, String>>{};
+    for (final share in await _db.select(_db.cachedPlanShares).get()) {
+      (planShares[share.planId] ??= {})[share.memberId] = share.weight;
+    }
     final sets = await _db.select(_db.cachedShareSets).get()
       ..sort((a, b) => a.validFrom.compareTo(b.validFrom));
     return FinanceSnapshot(
@@ -331,6 +342,7 @@ class FinanceCache {
       plans: {
         for (final row in await _db.select(_db.cachedPlans).get()) row.id: row,
       },
+      planShares: planShares,
       members: {
         for (final row in await _db.select(_db.cachedMembers).get())
           row.id: row,

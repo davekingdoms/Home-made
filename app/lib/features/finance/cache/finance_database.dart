@@ -5,8 +5,10 @@ part 'finance_database.g.dart';
 
 /// Version of the shape of the cache. When it changes the copies are made
 /// again from scratch; from version 2 the operations waiting to be sent
-/// ([PendingOps]) stay.
-const financeCacheVersion = 2;
+/// ([PendingOps]) stay. Version 3: the `version` of transactions, transfers
+/// and plans, the weights of the plans, the funding account and the email
+/// of the PayPal accounts.
+const financeCacheVersion = 3;
 
 /// The first version that keeps [PendingOps] across a change of version.
 const _firstVersionWithPendingOps = 2;
@@ -99,6 +101,9 @@ class CachedTransactions extends Table {
   TextColumn get createdAt => text()();
   TextColumn get updatedAt => text()();
 
+  /// `version`: the change of date compares it.
+  IntColumn get version => integer()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
@@ -110,6 +115,13 @@ class CachedAccounts extends Table {
   TextColumn get kind => text()();
   TextColumn get displayName => text()();
   BoolColumn get archived => boolean()();
+
+  /// PayPal only: the bank or card account that funds it.
+  TextColumn get fundingAccountId => text().nullable()();
+
+  /// PayPal only: the email of the account, for "PayPal (email)". Never
+  /// the IBAN or the card of the other accounts.
+  TextColumn get identifier => text().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -166,8 +178,24 @@ class CachedPlans extends Table {
   TextColumn get categoryId => text().nullable()();
   TextColumn get status => text()();
 
+  /// `version`, which `classify_plan` compares.
+  IntColumn get version => integer()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Weights of the plans of the own accounts (`installment_plan_shares`).
+@DataClassName('CachedPlanShare')
+class CachedPlanShares extends Table {
+  TextColumn get planId => text()();
+  TextColumn get memberId => text()();
+
+  /// `numeric` as Supabase writes it.
+  TextColumn get weight => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {planId, memberId};
 }
 
 /// Members of the household, also the ones who left, with the name shown;
@@ -204,6 +232,9 @@ class CachedTransfers extends Table {
   /// Always null in the cache: a deleted transfer leaves it.
   TextColumn get deletedAt => text().nullable()();
   TextColumn get updatedAt => text()();
+
+  /// `version`, which `cancel_transfer` compares.
+  IntColumn get version => integer()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -320,6 +351,7 @@ class CacheEntries extends Table {
     CachedCategories,
     CachedTags,
     CachedPlans,
+    CachedPlanShares,
     CachedMembers,
     CachedTransfers,
     CachedSettlements,

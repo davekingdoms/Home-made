@@ -41,7 +41,13 @@ class SupabaseFinanceRemote implements FinanceRemote {
       // The policies show the own ones only.
       _client
           .from('accounts')
-          .select('id, kind, display_name, archived_at')
+          .select('id, kind, display_name, archived_at, funding_account_id')
+          .retry(enabled: false),
+      // The email of the PayPal accounts only: never the IBAN or the card.
+      _client
+          .from('accounts')
+          .select('id, identifier')
+          .eq('kind', 'paypal')
           .retry(enabled: false),
       _client
           .from('categories')
@@ -58,7 +64,8 @@ class SupabaseFinanceRemote implements FinanceRemote {
           .from('installment_plans')
           .select(
             'id, account_id, merchant, total_cents, installments_count, '
-            'purchase_date, installments_before_start, category_id, status',
+            'purchase_date, installments_before_start, category_id, status, '
+            'version',
           )
           .isFilter('deleted_at', null)
           .retry(enabled: false),
@@ -71,18 +78,24 @@ class SupabaseFinanceRemote implements FinanceRemote {
           .from('default_share_weights')
           .select('set_id, member_id, weight')
           .retry(enabled: false),
+      _client
+          .from('installment_plan_shares')
+          .select('plan_id, member_id, weight')
+          .retry(enabled: false),
     ]);
     final [
       memberId,
       household,
       members,
       accounts,
+      paypalEmails,
       categories,
       tags,
       plans,
       unclassified,
       shareSets,
       shareWeights,
+      planShares,
     ] = results;
     final (householdId, startDate) = switch (household) {
       {'id': final String id, 'start_date': final String date} => (id, date),
@@ -91,8 +104,19 @@ class SupabaseFinanceRemote implements FinanceRemote {
     if (memberId is! String) {
       throw StateError('no member for the signed-in user');
     }
-    final ownAccounts = [for (final row in _rows(accounts)) _account(row)];
+    final emails = {
+      for (final row in _rows(paypalEmails))
+        row['id']! as String: row['identifier'] as String?,
+    };
+    final ownAccounts = [
+      for (final row in _rows(accounts)) _account(row, emails),
+    ];
     final ownIds = {for (final account in ownAccounts) account.id};
+    final ownPlans = [
+      for (final row in _rows(plans))
+        if (ownIds.contains(row['account_id'])) _plan(row),
+    ];
+    final ownPlanIds = {for (final plan in ownPlans) plan.id};
     return FinanceBasics(
       memberId: memberId,
       householdId: householdId,
@@ -103,9 +127,15 @@ class SupabaseFinanceRemote implements FinanceRemote {
       tags: [for (final row in _rows(tags)) _tag(row)],
       // Also the plans where the own member has a weight are visible: only
       // the ones of the own accounts count here.
-      plans: [
-        for (final row in _rows(plans))
-          if (ownIds.contains(row['account_id'])) _plan(row),
+      plans: ownPlans,
+      planShares: [
+        for (final row in _rows(planShares))
+          if (ownPlanIds.contains(row['plan_id']))
+            CachedPlanShare(
+              planId: row['plan_id']! as String,
+              memberId: row['member_id']! as String,
+              weight: '${row['weight']}',
+            ),
       ],
       shareSets: [
         for (final row in _rows(shareSets))
@@ -136,7 +166,7 @@ class SupabaseFinanceRemote implements FinanceRemote {
       'id, account_id, source, paid_by_member_id, movement_date, '
           'booking_date, amount_cents, currency, original_amount_cents, '
           'original_currency, exchange_rate, description, counterparty, '
-          'installment_plan_id, deleted_at, created_at, updated_at',
+          'installment_plan_id, deleted_at, created_at, updated_at, version',
       (query) => _changed(query.gte('movement_date', from), changedSince),
     ))
       CachedTransaction(
@@ -160,6 +190,7 @@ class SupabaseFinanceRemote implements FinanceRemote {
         deletedAt: row['deleted_at'] as String?,
         createdAt: row['created_at']! as String,
         updatedAt: row['updated_at']! as String,
+        version: row['version']! as int,
       ),
   ];
 
@@ -294,7 +325,7 @@ class SupabaseFinanceRemote implements FinanceRemote {
       'transfers',
       'id, from_account_id, to_account_id, out_transaction_id, '
           'in_transaction_id, funded_transaction_id, origin, deleted_at, '
-          'updated_at',
+          'updated_at, version',
       (query) => _changed(query, changedSince),
     ))
       CachedTransfer(
@@ -307,6 +338,7 @@ class SupabaseFinanceRemote implements FinanceRemote {
         origin: row['origin']! as String,
         deletedAt: row['deleted_at'] as String?,
         updatedAt: row['updated_at']! as String,
+        version: row['version']! as int,
       ),
   ];
 
@@ -397,11 +429,16 @@ class SupabaseFinanceRemote implements FinanceRemote {
     active: row['left_at'] == null,
   );
 
-  static CachedAccount _account(Map<String, dynamic> row) => CachedAccount(
+  static CachedAccount _account(
+    Map<String, dynamic> row,
+    Map<String, String?> paypalEmails,
+  ) => CachedAccount(
     id: row['id']! as String,
     kind: row['kind']! as String,
     displayName: row['display_name']! as String,
     archived: row['archived_at'] != null,
+    fundingAccountId: row['funding_account_id'] as String?,
+    identifier: row['kind'] == 'paypal' ? paypalEmails[row['id']] : null,
   );
 
   static CachedCategory _category(Map<String, dynamic> row) => CachedCategory(
@@ -435,5 +472,6 @@ class SupabaseFinanceRemote implements FinanceRemote {
     installmentsBeforeStart: row['installments_before_start']! as int,
     categoryId: row['category_id'] as String?,
     status: row['status']! as String,
+    version: row['version']! as int,
   );
 }

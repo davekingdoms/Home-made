@@ -17,6 +17,7 @@ class FinanceBasics {
     required this.categories,
     required this.tags,
     required this.plans,
+    required this.planShares,
     required this.shareSets,
     required this.shareWeights,
     required this.unclassified,
@@ -42,6 +43,9 @@ class FinanceBasics {
 
   /// The plans of the own accounts, not deleted.
   final List<CachedPlan> plans;
+
+  /// The weights of those plans.
+  final List<CachedPlanShare> planShares;
 
   /// The versions of the default shares, with their weights.
   final List<CachedShareSet> shareSets;

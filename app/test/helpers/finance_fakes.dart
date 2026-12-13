@@ -99,6 +99,7 @@ CachedTransfer transferOf(
   String? inId,
   String? fundedId,
   String origin = 'auto',
+  int version = 1,
 }) => CachedTransfer(
   id: id,
   fromAccountId: from,
@@ -108,6 +109,7 @@ CachedTransfer transferOf(
   fundedTransactionId: fundedId,
   origin: origin,
   updatedAt: serverTime(0),
+  version: version,
 );
 
 /// Anna and Bruno.
@@ -161,6 +163,7 @@ CachedTransaction transactionOf(
   int? originalCents,
   String? originalCurrency,
   String? exchangeRate,
+  int version = 1,
 }) => CachedTransaction(
   id: id,
   accountId: accountId,
@@ -179,6 +182,7 @@ CachedTransaction transactionOf(
   deletedAt: deletedAt,
   createdAt: serverTime(minute),
   updatedAt: serverTime(minute),
+  version: version,
 );
 
 /// The line of a transaction: [id] and the transaction id.
@@ -242,6 +246,7 @@ CachedPlan planOf(
   int beforeStart = 0,
   String? categoryId,
   String accountId = paypalId,
+  int version = 1,
 }) => CachedPlan(
   id: id,
   accountId: accountId,
@@ -252,6 +257,7 @@ CachedPlan planOf(
   installmentsBeforeStart: beforeStart,
   categoryId: categoryId,
   status: 'active',
+  version: version,
 );
 
 /// [FinanceRemote] in memory, with the policies already applied: what its
@@ -275,6 +281,7 @@ class FakeFinanceRemote implements FinanceRemote {
   List<CachedCategory> categories;
   List<CachedTag> tags = [];
   List<CachedPlan> plans = [];
+  List<CachedPlanShare> planShares = [];
 
   /// The default shares: from [startDate], 1 for each member.
   List<CachedShareSet>? shareSets;
@@ -361,6 +368,7 @@ class FakeFinanceRemote implements FinanceRemote {
       categories: categories,
       tags: tags,
       plans: plans,
+      planShares: planShares,
       shareSets:
           shareSets ??
           [CachedShareSet(id: 'set-1', validFrom: householdStartDate)],

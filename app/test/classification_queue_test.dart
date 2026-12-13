@@ -395,6 +395,29 @@ void main() {
       expect((await next.readOps()).single.id, 'op-kept');
     });
 
+    test('a cache of version 2 becomes version 3 and keeps the '
+        'operations waiting', () async {
+      expect(financeCacheVersion, 3);
+      final old = FinanceCache(
+        FinanceDatabase.withVersion(NativeDatabase(file), 2),
+      );
+      await old.update(finance, now);
+      final first = (await old.read())!.lines.first;
+      await ClassificationQueue(
+        cache: old,
+        now: () => now,
+        newId: () => 'op-v2',
+      ).enqueue(line: first, state: grocery);
+      await old.close();
+
+      final current = FinanceCache(FinanceDatabase(NativeDatabase(file)));
+      addTearDown(current.close);
+      expect(await current.read(), isNull);
+      expect((await current.readOps()).single.id, 'op-v2');
+      await current.update(finance, now);
+      expect((await current.read())!.lines, hasLength(2));
+    });
+
     test('"Esci" erases the operations too', () async {
       await queue.enqueue(line: await line('line-t1'), state: grocery);
       await cache.clear();
