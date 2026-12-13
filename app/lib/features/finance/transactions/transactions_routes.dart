@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:homemade/core/router/screen_catalog.dart';
 import 'package:homemade/design/placeholder_screen.dart';
+import 'package:homemade/features/finance/detail/transaction_detail_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:homemade/theme/window_class.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,7 +23,11 @@ StatefulShellBranch transactionsBranch() => StatefulShellBranch(
           routes: [
             GoRoute(
               path: ':transactionId',
-              builder: (context, state) => _detail(context, 'E1'),
+              builder: (context, state) => TransactionDetailScreen(
+                key: ValueKey(state.uri.toString()),
+                transactionId: state.pathParameters['transactionId']!,
+                fromInbox: state.uri.queryParameters['from'] == fromInbox,
+              ),
             ),
           ],
         ),
@@ -35,7 +40,7 @@ StatefulShellBranch transactionsBranch() => StatefulShellBranch(
   ],
 );
 
-/// The placeholder of the detail [code]: in the pane of an expanded window
+/// The placeholder of the detail [code] (E6): in the pane of an expanded window
 /// it has no bar of its own.
 Widget _detail(BuildContext context, String code) => PlaceholderScreen(
   entry: screenByCode(code),

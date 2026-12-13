@@ -71,7 +71,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | C2 | Saldi | `/finance/summary/balances` | pillola dell'hub con due o più membri; C1 (card del conguaglio) |
 | C3 | Dettaglio persona | `/finance/summary/balances/people/:personId` | C2 |
 | C4 | Salvadanai | `/finance/summary/savings` | C1 (card dei salvadanai) |
-| E1 | Dettaglio transazione | `/finance/transactions/:transactionId` | D1 |
+| E1 | Dettaglio transazione | `/finance/transactions/:transactionId`; con `?from=inbox` quando si apre da Da classificare (contatore e prossimo da classificare, [`dettaglio.md`](dettaglio.md), E1.5) | D1 |
 | E6 | Dettaglio del piano a rate | `/finance/plans/:planId` | D1; E1 delle rate |
 | F2 | Nuovo movimento | `/finance/new/:kind` (`cash-expense`, `income`, `transfer`) | F1 |
 | G2 | Report | `/finance/analytics/reports` | G1 |
@@ -91,10 +91,13 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | E3 | Ripartizione | E1; F2 |
 | E4 | Rimborsabile da terzi | E1 |
 | E5 | Tipo di movimento | E1 |
+| — | Tag | E1 |
 | F1 | Menu "+" | tasto "+" di C1 e D1 |
 | H3 | Riconciliazione contanti | H2 |
 
-Totale: 32 schermate e 8 fogli. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
+Totale: 32 schermate e 8 fogli, più il foglio dei tag senza un codice proprio. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
+
+E2, E3, E5 e il foglio dei tag non hanno una rotta: sono fogli dal basso (`showModalBottomSheet`) aperti da E1, e nella classe estesa stanno al centro, larghi al massimo 640 dp (sezione 5).
 
 ## 4. Indice delle schermate e catalogo dei componenti (sviluppo)
 

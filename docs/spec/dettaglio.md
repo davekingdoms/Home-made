@@ -1,0 +1,160 @@
+# Dettaglio e classificazione
+
+Schermata **E1 Dettaglio transazione**, fogli **E2 Categoria**, **E3 Ripartizione**, **E4 Rimborsabile da terzi**, **E5 Tipo di movimento** e schermata **E6 Dettaglio del piano a rate**. Membri ed esempi inventati: Anna (chi usa l'app), Bruno, Carla; importi ed esercenti di fantasia. Funzioni del server: [`schema.md`](schema.md), sezione 5, "Funzioni della classificazione". Elenco e doppio pannello: [`movimenti.md`](movimenti.md). Rotte: [`navigazione.md`](navigazione.md). Componenti: [`stile.md`](stile.md).
+
+**Quando arriva cosa.** Iterazione 5: E1 (con il prossimo da classificare e il pannello destro), E2, E3, E5 per Spesa, Entrata, "Spesa (reso o storno)", Risparmio senza salvadanaio e Giroconto a mano tra conti delle banche, carte e PayPal, coda offline (PR 5.3); divisione in righe, cambio di data, annullamento dei giroconti, conferma con tasto rosso e parte minima di E6 (PR 5.5). Iterazione 6: Conguaglio in E5 e annullamento dei conguagli. Iterazione 7: Contanti e conti manuali nel giroconto. Iterazione 8: E4, Rimborso, "Ricevuto in contanti". Iterazione 9: resto di E6. Iterazione 10: salvadanaio nel Risparmio. Iterazione 11: notifiche e gestione delle categorie.
+
+## 1. Scritture e coda offline
+
+- **Ogni scrittura della classificazione passa dalla coda** (`pending_ops`, nella cache dell'account, [`movimenti.md`](movimenti.md), sezione 1): un'operazione = una riga con lo **stato completo voluto** (tipo, categoria, quote, tag, flag) e la `version` letta; si invia con `classify_lines`. Più modifiche della stessa riga prima dell'invio si **uniscono**: vale l'ultima, con la `version` letta per prima.
+- **Sullo schermo subito:** elenco, badge, hub ed E1 mostrano la riga con le operazioni in attesa applicate sopra la cache. Il badge e il biscotto dell'hub = numero salvato di `unclassified_count()` meno gli elementi di Da classificare che le operazioni in attesa classificano, finché l'aggiornamento successivo non rilegge il numero. Un'operazione inviata resta sopra la cache finché la cache non ha la riga con la `version` restituita.
+- **Invio:** subito con la rete; altrimenti a ogni ritorno in primo piano, dopo ogni aggiornamento riuscito della cache, a ogni operazione nuova e con tentativi a intervalli crescenti (5 s, 15 s, 30 s, 60 s, poi ogni 5 minuti) mentre l'app è in primo piano. Le operazioni in attesa partono insieme, nell'ordine di creazione, al più 500 per chiamata. Un errore di rete o del server (non un esito) lascia l'operazione in attesa.
+- **Con "Annulla" nello snackbar** ("Classificato", "Resa personale"): l'operazione resta sul dispositivo finché lo snackbar è visibile, al più 10 secondi, e parte quando si chiude o l'app va in secondo piano; "Annulla" la toglie e la riga torna com'era. Così una riga da classificare torna da classificare senza una funzione apposta.
+- **Esiti per riga** (`{status, error, version}`):
+  - `ok` e `unchanged`: salvata;
+  - `conflict` da E1: **vince l'ultima** (E1.9): l'app rilegge la riga, aggiorna la cache e rimanda lo stesso stato con la versione nuova, al più due volte; poi snackbar "Modificata anche altrove: vale la tua modifica" con "Annulla", che rimanda lo stato riletto (solo se era classificato). Dal foglio "Classifica N movimenti" (PR 5.4) **niente** riapplicazione: la riga resta selezionata ("2 non classificati: modificati altrove");
+  - `error` con `not_found`: l'operazione si toglie, la cache si aggiorna; con E1 aperto "Movimento eliminato" (proprietario) o "Non sei più coinvolto in questa spesa" e si torna all'elenco;
+  - ogni altro `error`: l'operazione resta come **rifiutata dal server**: la riga torna come la vede il server, con l'etichetta **"Non salvato"** (icona `error`, in `error`) in Movimenti; in E1, in alto, **"Non salvato: «motivo»"** in `error` con **"Correggi"** (riapre le scelte rifiutate) e **"Scarta"**. Al ritorno della rete, se ce ne sono: snackbar "1 modifica non salvata · Vedi" (apre E1, o Da classificare/Tutti se sono più di una).
+- **Etichetta "Da inviare"** (icona `schedule`) sulla riga e in E1 quando la prima prova d'invio non è andata.
+- **Motivi** (chiavi di [`schema.md`](schema.md), sezione 5): `category_required` "manca la categoria"; `category_kind_mismatch` "la categoria non va con il tipo"; `category_archived` "la categoria è stata archiviata"; `personal_category_not_owned` "la categoria non è più disponibile"; `personal_tag_not_owned` "un tag non è più disponibile"; `shared_line_personal_category` "una spesa condivisa usa una categoria condivisa"; `shared_line_personal_tag` "una spesa condivisa usa solo tag condivisi"; `shared_line_cash_difference` "la Differenza di cassa non si divide"; `kind_not_allowed` "questo tipo non è possibile per questo movimento"; `saving_not_personal` "un risparmio è solo di chi ha pagato"; `no_members` "nessun membro nella ripartizione"; `member_not_eligible` "Bruno non può avere una quota in questa data" (il nome lo trova l'app tra i membri usciti o con la data di inizio successiva; se non lo trova, "un membro non può avere una quota in questa data"); `line_linked` "il movimento è collegato a un giroconto o a un conguaglio"; ogni altra chiave "errore imprevisto". Nessun valore nei messaggi.
+- **Solo con la rete** (niente coda): giroconto a mano (`set_manual_transfer`), nuova categoria, nuovo tag, categoria resa condivisa; offline sono disattivati con **"Serve la connessione"**.
+- **Uscita dall'account** con operazioni in attesa: prima si prova a inviarle; se ne restano, conferma con tasto rosso "Uscire senza inviare le modifiche?" · "N modifiche non sono ancora state inviate e andranno perse." · "Esci comunque".
+- Dall'iterazione 7 la coda porta anche i movimenti nuovi (inserimento idempotente per id), con le etichette "Da inviare" e "Non inviato".
+
+## 2. Regole comuni
+
+- **Classificazione solo a mano**, niente suggerimenti. Il tipo iniziale secondo il segno (Spesa per le uscite, Entrata per le entrate) è il valore predefinito del modulo.
+- **Visibilità:** chi è solo coinvolto vede solo le righe in cui è coinvolto (data, controparte e pagatore copiati sulla riga, importo della riga, quote); mai il totale, il conto, la descrizione della banca, né quante altre righe ci sono.
+- **Permessi:** chi è solo coinvolto cambia tipo (Spesa, Entrata, Anticipo), categoria, 730, fuori dal bilancio, quote e tag della riga; il proprietario della transazione anche data, divisione in righe, collegamenti ed eliminazione (solo movimenti manuali). I movimenti importati non si eliminano.
+- **Date:** nessun movimento prima della data di inizio di chi paga, nessuna quota prima della data di inizio del membro.
+- **Quote:** pesi e centesimi li calcola il server; l'app usa lo stesso calcolo (`split_cents`, [`schema.md`](schema.md), sezione 6) solo per l'anteprima, con gli stessi casi di test. Mia, Condivisa e Per… sono il risultato delle quote; ogni riga ha almeno una quota; una riga condivisa ha solo categoria e tag condivisi.
+- **Nessuna nota** nella fase 1.
+- **Importi:** cifre tabellari, segno meno tipografico, formato italiano; entrate in `credito` con "+", uscite in `onSurface` con "−".
+- Testo di sistema fino al 200%, con scorrimento.
+
+## E1 — Dettaglio transazione
+
+### E1.1 Scopo
+Vedere un movimento e classificarne le righe; correggere una classificazione; vedere e (dalla PR 5.5) gestire collegamenti e abbinamenti automatici.
+
+### E1.2 Struttura (telefono)
+Rotta `/finance/transactions/:transactionId` dentro la scheda Movimenti; aperta da Da classificare con `?from=inbox`. Dall'alto:
+1. **Barra** (64): freccia indietro; con `?from=inbox` il contatore **"3 di 12"** al centro (posizione nell'elenco di Da classificare con i suoi filtri / elementi rimasti); a destra il menu **⋮** con le sole azioni possibili (dalla PR 5.5; senza azioni il menu non c'è).
+2. **Intestazione:** cerchio 56 con l'icona (macrocategoria; da classificare le frecce `south_west`/`north_east` su `surfaceContainerHighest`; giroconto `swap_horiz`; conguaglio `handshake`; rata `calendar_month`); **controparte** (titleLarge, fino a due righe); **importo** (headlineMedium 600, colore secondo il segno): per il proprietario il totale della transazione, per chi è solo coinvolto l'importo della sua riga; sotto **data della spesa** ("ven 6 novembre 2026") · **conto** (solo proprietario) oppure avatar 24 e **"Pagata da Bruno"**.
+3. **Etichette** (labelSmall con icona 14): "Da classificare" (`inbox`), "Automatico", "Rata 2/3", "Fuori dal bilancio", "730", "Da inviare", "Non salvato".
+4. **Valuta estera** (sola lettura): "12,00 USD · cambio 0,92" sotto l'importo quando la valuta originale non è EUR.
+5. **Solo proprietario:** riga apribile **"Descrizione della banca"** (bodySmall), con **"Contabilizzata il 9 nov"** come seconda riga quando la data contabile è diversa.
+6. **Righe:** con una riga le voci sotto l'intestazione **"Classificazione"**; con più righe l'intestazione **"2 righe"** e una card per riga (`surfaceContainerLow`, raggio 28) **"Riga 1"**, **"Riga 2"** con l'importo in alto. Chi è solo coinvolto: **"La tua riga"**, o **"Le tue righe"** con card senza numero.
+7. **Voci di una riga** (icona, titolo, valore a destra, freccia):
+   - **Tipo** → E5;
+   - **Categoria** → E2 (per i tipi che la prevedono);
+   - **Ripartizione** → E3, con 2 o più membri: valore = risultato ("Mia", "Condivisa con Bruno", "Condivisa · 3 membri", "Per Bruno", "Per te"); sotto, l'**elenco delle quote** (avatar a biscotto 24, nome, "ha pagato" sotto chi paga, "Ex membro" per chi è uscito, importo);
+   - **Tag** → foglio dei tag;
+   - **Rimborsabile da terzi** → E4 (iterazione 8; solo Spesa e Anticipo);
+   - **Salvadanaio** (iterazione 10; solo Risparmio);
+   - **Collegamenti** (giroconto, conguaglio, piano, rimborso): riga con il movimento collegato ("Giroconto · Banca Uno → PayPal"), tocco → il suo dettaglio se visibile;
+   - interruttori **"Detraibile 730"** (solo Spesa; predefinito dalla categoria) e **"Fuori dal bilancio"** (solo Spesa ed Entrata).
+8. **Bottone fisso in basso** solo per un movimento da classificare: **"Classifica"**.
+
+### E1.3 Con uno, due, tre o più membri
+- **1:** niente voce Ripartizione né elenco delle quote; niente Conguaglio in E5.
+- **2:** "Condivisa con Bruno", "Pagata da Bruno".
+- **3 o più:** "Condivisa · 3 membri" e l'elenco delle quote con tutti i nomi.
+
+### E1.4 Classificare
+- **Da classificare:** le scelte restano in sospeso finché non si tocca **"Classifica"**, attivo quando almeno una riga senza tipo ha il tipo e, se serve, la categoria; salva quelle righe in **una sola chiamata** di `classify_lines` (atomica per riga), così una riga condivisa non diventa visibile agli altri prima di avere un tipo. Le righe ancora senza tipo restano da fare.
+- **Valori iniziali:** tipo secondo il segno; ripartizione Mia; categoria vuota; tag nessuno; 730 dalla categoria; fuori dal bilancio spento.
+- **Già classificato:** ogni foglio salva alla sua conferma, ogni interruttore al tocco; nessun bottone in fondo.
+- Una riga con un collegamento (giroconto, conguaglio, anticipo, rimborso) non si riclassifica: le voci sono in sola lettura e la nota dice "Annulla prima il collegamento" (dal menu ⋮, PR 5.5).
+
+### E1.5 Il prossimo da classificare
+- **Aperta da Da classificare:** quando la transazione non ha più righe senza tipo, E1 passa al **prossimo** dell'elenco filtrato (il successivo; dopo l'ultimo, il primo rimasto), con la transizione shared axis orizzontale, il contatore aggiornato e lo snackbar **"Classificato"** con **"Annulla"**. La rotta si **sostituisce**: l'indietro torna sempre all'elenco. Senza altri elementi si torna all'elenco con "Tutto classificato". Un piano a rate come prossimo apre E6.
+- **Aperta da altrove** (Tutti, hub, Riepilogo, ricerca): dopo il salvataggio resta su E1.
+
+### E1.6 Chi è solo coinvolto
+- Solo le sue righe; niente conto, descrizione della banca, contabilizzazione, menu, collegamenti.
+- Tipi permessi: Spesa, Entrata, Anticipo; gli altri disattivati con **"Solo chi ha pagato"**.
+- Togliere la propria quota (in E3) chiede la conferma con tasto rosso: **"Non vedrai più questa spesa"** · "Toglierai la tua quota e la spesa sparirà dai tuoi movimenti." · **"Togli la mia quota"**; poi si torna all'elenco.
+
+### E1.7 Cambio di data (PR 5.5)
+Solo il proprietario, dal menu ⋮. Movimento importato: calendario con le date prima della propria data di inizio e dopo oggi disattivate, poi la conferma con tasto rosso **"Cambiare la data della spesa?"** con la casella **"Usa le quote predefinite del 3 gen (50/50)"** quando alla nuova data erano diverse, o la variante bloccata quando un membro coinvolto non era ancora nella casa. Movimento manuale (iterazione 7): senza conferma, stessi limiti.
+
+### E1.8 Righe (PR 5.5)
+"Dividi in righe" (solo proprietario): la riga nuova eredita tipo, categoria, flag e quote; la prima riga tiene il resto ("Resta sulla prima riga: 62,40 €"; "La prima riga non può restare a zero"). Importo di una riga che non è la prima modificabile, la differenza va alla prima; "Elimina riga" riporta l'importo alla prima.
+
+### E1.9 Conflitti e aggiornamenti
+- **Conflitto di `version` al salvataggio:** vince l'ultima (sezione 1), con lo snackbar **"Modificata anche altrove: vale la tua modifica"** e "Annulla".
+- **Riga cambiata mentre E1 è aperto** (rilevato a ogni aggiornamento della cache): E1 si aggiorna e mostra per 4 secondi **"Aggiornata altrove"** (bodySmall, `onSurfaceVariant`). Le scelte in sospeso di una riga da classificare restano.
+- **Riga non più visibile** o movimento eliminato: **"Non sei più coinvolto in questa spesa"** / **"Movimento eliminato"** e si torna all'elenco.
+- **Riapplicazione rifiutata:** la modifica diventa "Non salvato" con il motivo (sezione 1).
+
+### E1.10 Conferma con tasto rosso
+Dialogo M3: titolo (headlineSmall), testo (bodyMedium), eventuale casella; "Annulla" come bottone di testo e tasto d'azione in `error`/`onError`; variante bloccata con il motivo in `error` e il tasto disattivato. Per azioni distruttive o difficili da annullare ([`stile.md`](stile.md)).
+
+### E1.11 Annullare un abbinamento automatico (PR 5.5 e iterazione 6)
+Dal menu ⋮, con la conferma con tasto rosso; l'abbinamento annullato non si ricrea: **"Non è un giroconto"** (`cancel_transfer`), **"Non è un conguaglio"** (`cancel_settlement`, per entrambi i membri, con la notifica all'altro). Un conguaglio PayPal in un'altra valuta si classifica come Spesa, Entrata o Giroconto; Conguaglio è disattivato con **"Solo in euro per ora"**.
+
+### E1.12 Stati
+- **Caricamento:** intestazione e voci segnaposto.
+- **Offline:** chip "Offline"; tipo (Spesa, Entrata, Risparmio, reso), categoria, quote, tag e flag si cambiano (coda, sezione 1); giroconto, nuova categoria o tag, dividere, cambiare la data, collegare, annullare abbinamenti, E4 ed eliminare sono disattivati con **"Serve la connessione"**.
+- **Errore senza dati:** "Movimento non disponibile" con "Riprova".
+
+### E1.13 Tablet
+- **Compatta e media:** come il telefono (media centrata, 640 dp).
+- **Estesa (≥ 840):** E1 nel **pannello destro** del doppio pannello: niente barra né contatore, ⋮ in alto a destra nel pannello, **"Classifica"** fisso in fondo al pannello; dopo la classificazione il pannello passa al prossimo e lo snackbar "Classificato · Annulla" compare accanto a "Classifica", in fondo al pannello. I fogli E2–E5 si aprono al centro, larghi al massimo 640 dp.
+
+## E2 — Categoria (foglio)
+- Foglio a tutta altezza senza rotta, maniglia, titolo "Categoria", sotto **la riga che si classifica** ("Mercato Centrale · riga Spesa · 62,40 €"), campo **"Cerca categoria"**.
+- **"Recenti"** come chip: le ultime 5 categorie usate da te per quel tipo, dalla cache (ordine, non suggerimento).
+- **Macrocategorie** apribili con le sottocategorie e il loro numero; categorie di spesa per Spesa, Anticipo e "Spesa (reso o storno)", di entrata per Entrata.
+- **Riga condivisa:** solo categorie condivise. **Riga Mia:** anche le proprie personali. Archiviate escluse.
+- In fondo **"+ Nuova categoria"** (solo con la rete): nome, macro (esistente, o nuova solo condivisa), **Condivisa / Personale** (personale solo su una riga Mia). Nome già usato: "Esiste già una categoria con questo nome".
+- **Categoria personale su una riga che diventa condivisa** (da E3): "Questa riga ha una categoria personale (Giardinaggio). Una spesa condivisa usa una categoria condivisa." · **"Scegli una categoria condivisa"** / **"Rendi condivisa «Giardinaggio»"** (solo con la rete).
+- **Scelta multipla** (filtri di D2, PR 5.4): caselle, macro a metà, sezione "Archiviate", spese ed entrate insieme, "Applica (N)" e "Azzera".
+
+## Tag (foglio)
+Foglio senza rotta come E2, a scelta multipla: tag non archiviati (solo condivisi su una riga condivisa), ricerca, **"+ Nuovo tag"** (solo con la rete, condiviso o personale come le categorie), "Fatto".
+
+## E3 — Ripartizione (foglio)
+- Foglio senza rotta: titolo e riga (controparte, categoria, importo), scorciatoie **Mia** (solo chi ha pagato) e **Con tutti** (quote predefinite valide alla data della spesa), **risultato**, **elenco di tutti i membri** con avatar, nome, quota e spunta, "Conferma". Per chi è solo coinvolto la scorciatoia Mia non c'è.
+- Toccando l'importo di un membro spuntato si scrive la quota **in euro** (tastierino); sotto l'importo la **percentuale**. I pesi non si vedono mai.
+- La quota scritta resta **fissa**, con **"a mano"** (labelSmall in `primary`), il bordo in `primary` e una **"×"** per tornare automatica; il resto si divide tra gli altri membri spuntati non fissi secondo i loro pesi attuali.
+- Tutte le quote spuntate fisse e somma diversa dall'importo: **"Mancano 3,20 €"** / **"Troppo 3,20 €"** in `error` con l'icona, sopra "Tocca un importo per cambiare la quota"; Conferma disattivato. Una quota a zero non è ammessa: si toglie la spunta.
+- Evidenziata la scorciatoia che corrisponde alle quote; altrimenti il risultato dice **"Personalizzata"**.
+- **Salvataggio:** Mia → `payer_only`; Con tutti → `household_default`; altrimenti `custom` con pesi = le quote risultanti in centesimi.
+- Nessun membro spuntato: **"Scegli almeno un membro"**, Conferma disattivato.
+- Membri con la data di inizio successiva alla data della spesa: riga attenuata, spunta disattivata, **"Nella casa dal 17 nov"**. Ex membri solo se hanno già una quota, in sola lettura.
+- **Spesa condivisa resa personale** dal proprietario: snackbar **"Resa personale"** con "Annulla".
+- Con un membro E3 non si apre. Le notifiche (iterazione 11) avvisano i membri aggiunti, tolti o con la quota cambiata.
+
+## E4 — Rimborsabile da terzi (iterazione 8)
+Persona dalla propria rubrica o nuova; importo atteso (se minore e chi apre è il proprietario, la riga si divide: Anticipo con l'importo atteso, il resto con il tipo di prima); creditori = i membri coinvolti secondo le loro quote ("Ti dovrà 20,00 €"); la riga diventa Anticipo; "Non rimborsabile" la riporta a Spesa senza rimborsi collegati.
+
+## E5 — Tipo di movimento (foglio)
+
+### E5.1 Voci
+- **Uscita:** Spesa, Risparmio, Giroconto, Conguaglio, Anticipo.
+- **Entrata:** Entrata, Rimborso, Giroconto, Conguaglio, Risparmio, "Spesa (reso o storno)".
+
+Spiegazioni: Spesa "Conta nelle spese, con categoria e ripartizione"; Risparmio "Soldi messi da parte, sempre tuoi" (in entrata "Prelievo da soldi messi da parte"); Giroconto "Verso un altro tuo conto" / "Da un altro tuo conto"; Conguaglio "Pagamento a un membro per pareggiare" / "Da un membro per pareggiare"; Anticipo "Pagato per una persona esterna, che ti rimborserà"; Entrata "Stipendio, vendite, regali ricevuti"; Rimborso "Da una persona esterna, per un anticipo"; "Spesa (reso o storno)" "Abbassa una spesa: reso, storno, rimborso di un negozio".
+
+### E5.2 Disponibilità
+- Chi è solo coinvolto: Spesa, Entrata, Anticipo; le altre disattivate con "Solo chi ha pagato".
+- Con un membro niente Conguaglio; in un'altra valuta Conguaglio disattivato con "Solo in euro per ora".
+- Le voci che arrivano più avanti (Conguaglio fino all'iterazione 6, Anticipo e Rimborso fino all'iterazione 8) sono **disattivate** con **"Non ancora disponibile"**.
+- Giroconto offline: disattivato con "Serve la connessione".
+
+### E5.3 Cosa chiede ogni tipo
+- **Spesa / Entrata:** categoria obbligatoria, ripartizione, tag, 730 (Spesa), fuori dal bilancio, rimborsabile (Spesa, iterazione 8).
+- **"Spesa (reso o storno)":** Spesa con importo positivo nella sua categoria di spesa, con le quote che si scelgono: abbassa la spesa.
+- **Risparmio:** sempre Mia, niente categoria né tag; salvadanaio facoltativo dall'iterazione 10.
+- **Giroconto (a mano), solo con la rete:** **"Verso"** (uscita) o **"Da"** (entrata) uno dei propri conti **delle banche, carte o PayPal**, non archiviati e diversi dal conto della riga; Contanti e conti manuali disattivati con "Non ancora disponibile" fino all'iterazione 7. Poi facoltativi **"Collega il movimento"** (movimenti dell'altro conto nella stessa valuta, importo uguale e segno opposto, entro ±7 giorni, senza giroconto o conguaglio) o, da un'uscita verso PayPal, **"Collega il pagamento finanziato"** (movimenti importati del conto PayPal con lo stesso importo e valuta, entro ±7 giorni, senza giroconto). Il foglio si chiude con **"Crea giroconto"** e salva con `set_manual_transfer`; la riga diventa Giroconto, Mia, senza categoria né tag. Esiti: `account_not_allowed` "Questo conto non può fare giroconti a mano"; `transfer_side_not_valid` "Il movimento scelto non è più collegabile"; `line_linked` come nella sezione 1. Si annulla con "Non è un giroconto" (PR 5.5).
+- **Conguaglio (a mano, iterazione 6):** con chi; "Collega a un conguaglio segnato a mano" o "Crea un conguaglio".
+- **Anticipo:** apre E4 (iterazione 8).
+- **Rimborso (iterazione 8):** "Abbina a un anticipo" o "Spesa prima dell'inizio" (fuori dal bilancio).
+
+## Rimborsi (iterazione 8)
+Un movimento di rimborso si collega a un solo anticipo, con importo non oltre il residuo; un bonifico che copre più anticipi si divide in righe.
+
+## E6 — Dettaglio del piano a rate
+Rotta `/finance/plans/:planId` dentro la scheda Movimenti. Parte minima nella PR 5.5: categoria e ripartizione del piano con `classify_plan` e le rate arrivate e libere; il resto (annullamento, applicazione alle rate già classificate, rate previste) nell'iterazione 9.

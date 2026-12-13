@@ -5,6 +5,28 @@ import 'package:homemade/theme/text_scale.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// A small label of a [TransactionRow] (labelSmall with an icon 14):
+/// "Automatico", "Rata 2/3", "Da inviare"; [error] in `error`, as
+/// "Non salvato".
+@immutable
+class RowTag {
+  const new(this.icon, this.label, {this.error = false});
+
+  final IconData icon;
+  final String label;
+  final bool error;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RowTag &&
+      other.icon == icon &&
+      other.label == label &&
+      other.error == error;
+
+  @override
+  int get hashCode => Object.hash(icon, label, error);
+}
+
 /// Colour of the amount of a [TransactionRow]: never the only signal, the
 /// sign is always written.
 enum TransactionRowTone {
@@ -67,8 +89,8 @@ class TransactionRow extends StatelessWidget {
   /// "tua quota 41,20 €".
   final String? share;
 
-  /// Small labels: "Automatico", "Rata 2/3"…
-  final List<({IconData icon, String label})> tags;
+  /// Small labels: "Automatico", "Rata 2/3", "Non salvato"…
+  final List<RowTag> tags;
 
   final String semanticLabel;
 
@@ -156,10 +178,16 @@ class TransactionRow extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   spacing: AppSpacing.xxs,
                   children: [
-                    Icon(tag.icon, size: tagIconSize, color: variant),
+                    Icon(
+                      tag.icon,
+                      size: tagIconSize,
+                      color: tag.error ? scheme.error : variant,
+                    ),
                     Text(
                       tag.label,
-                      style: text.labelSmall?.copyWith(color: variant),
+                      style: text.labelSmall?.copyWith(
+                        color: tag.error ? scheme.error : variant,
+                      ),
                     ),
                   ],
                 ),

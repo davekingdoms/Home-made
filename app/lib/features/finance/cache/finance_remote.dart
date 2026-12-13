@@ -10,17 +10,23 @@ part 'finance_remote.g.dart';
 class FinanceBasics {
   const new({
     required this.memberId,
+    required this.householdId,
     required this.householdStartDate,
     required this.members,
     required this.accounts,
     required this.categories,
     required this.tags,
     required this.plans,
+    required this.shareSets,
+    required this.shareWeights,
     required this.unclassified,
   });
 
   /// The own active member.
   final String memberId;
+
+  /// The household of the own member: new categories and tags need it.
+  final String householdId;
 
   /// `YYYY-MM-DD`.
   final String householdStartDate;
@@ -36,6 +42,10 @@ class FinanceBasics {
 
   /// The plans of the own accounts, not deleted.
   final List<CachedPlan> plans;
+
+  /// The versions of the default shares, with their weights.
+  final List<CachedShareSet> shareSets;
+  final List<CachedShareWeight> shareWeights;
 
   /// `unclassified_count()`.
   final int unclassified;
@@ -69,6 +79,15 @@ abstract interface class FinanceRemote {
 
   /// Every visible share.
   Future<List<CachedShare>> readShares();
+
+  /// Every visible tag of a line.
+  Future<List<CachedLineTag>> readLineTags();
+
+  /// The shares of the lines [lineIds]: a line read again after a conflict.
+  Future<List<CachedShare>> readSharesOf(List<String> lineIds);
+
+  /// The tags of the lines [lineIds].
+  Future<List<CachedLineTag>> readLineTagsOf(List<String> lineIds);
 
   Future<List<CachedTransfer>> readTransfers({String? changedSince});
 

@@ -24,9 +24,11 @@ FinanceSnapshot _snapshot({
   return FinanceSnapshot(
     memberId: annaId,
     memberStartDate: startDate,
+    householdId: 'household-test',
     householdStartDate: startDate,
     lines: lines,
     shares: byLine,
+    lineTags: const {},
     transactions: {for (final row in transactions) row.id: row},
     accounts: {for (final row in ownAccounts()) row.id: row},
     categories: {for (final row in someCategories()) row.id: row},
@@ -35,6 +37,7 @@ FinanceSnapshot _snapshot({
     members: {for (final row in members ?? twoMembers()) row.id: row},
     transfers: {for (final row in transfers) row.id: row},
     settlements: {for (final row in settlements) row.id: row},
+    shareSets: const [],
     unclassified: unclassified,
     refreshedAt: DateTime(2031, 12, 6),
   );
@@ -435,15 +438,7 @@ void main() {
           ),
         ],
         shares: [shareOf('l1', annaId, -4500), shareOf('l2', annaId, -3333)],
-        transfers: [
-          CachedTransfer(
-            id: 'tr1',
-            fromAccountId: bankId,
-            toAccountId: paypalId,
-            origin: 'auto',
-            updatedAt: serverTime(0),
-          ),
-        ],
+        transfers: [transferOf('tr1', from: bankId, to: paypalId)],
       );
       final items = allItems(snapshot);
       final transfer = items.first;

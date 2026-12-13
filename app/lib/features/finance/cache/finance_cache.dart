@@ -9,9 +9,11 @@ class FinanceSnapshot {
   const new({
     required this.memberId,
     required this.memberStartDate,
+    required this.householdId,
     required this.householdStartDate,
     required this.lines,
     required this.shares,
+    required this.lineTags,
     required this.transactions,
     required this.accounts,
     required this.categories,
@@ -20,6 +22,7 @@ class FinanceSnapshot {
     required this.members,
     required this.transfers,
     required this.settlements,
+    required this.shareSets,
     required this.unclassified,
     required this.refreshedAt,
   });
@@ -29,12 +32,16 @@ class FinanceSnapshot {
 
   /// `YYYY-MM-DD`.
   final String memberStartDate;
+  final String householdId;
   final String householdStartDate;
 
   final List<CachedLine> lines;
 
   /// Shares by line id.
   final Map<String, List<CachedShare>> shares;
+
+  /// Tag ids by line id.
+  final Map<String, List<String>> lineTags;
 
   final Map<String, CachedTransaction> transactions;
   final Map<String, CachedAccount> accounts;
@@ -45,17 +52,60 @@ class FinanceSnapshot {
   final Map<String, CachedTransfer> transfers;
   final Map<String, CachedSettlement> settlements;
 
+  /// The versions of the default shares, from the oldest, with their
+  /// weights by member.
+  final List<ShareSet> shareSets;
+
   /// `unclassified_count()` at the last update.
   final int unclassified;
 
   /// When the last update ended, by the clock of the device.
   final DateTime refreshedAt;
+
+  /// The same snapshot with other [lines], [shares], [lineTags] and
+  /// [unclassified]: the operations waiting to be sent, applied on top.
+  FinanceSnapshot copyWith({
+    List<CachedLine>? lines,
+    Map<String, List<CachedShare>>? shares,
+    Map<String, List<String>>? lineTags,
+    int? unclassified,
+  }) => FinanceSnapshot(
+    memberId: memberId,
+    memberStartDate: memberStartDate,
+    householdId: householdId,
+    householdStartDate: householdStartDate,
+    lines: lines ?? this.lines,
+    shares: shares ?? this.shares,
+    lineTags: lineTags ?? this.lineTags,
+    transactions: transactions,
+    accounts: accounts,
+    categories: categories,
+    tags: tags,
+    plans: plans,
+    members: members,
+    transfers: transfers,
+    settlements: settlements,
+    shareSets: shareSets,
+    unclassified: unclassified ?? this.unclassified,
+    refreshedAt: refreshedAt,
+  );
+}
+
+/// A version of the default shares of the household: from [validFrom],
+/// `YYYY-MM-DD`, the [weights] by member, as Supabase writes them.
+@immutable
+class ShareSet {
+  const new({required this.validFrom, required this.weights});
+
+  final String validFrom;
+  final Map<String, String> weights;
 }
 
 /// Keys of [CacheEntries].
 abstract final class _Keys {
   static const memberId = 'member_id';
   static const memberStartDate = 'member_start_date';
+  static const householdId = 'household_id';
   static const householdStartDate = 'household_start_date';
   static const unclassified = 'unclassified';
   static const refreshedAt = 'refreshed_at';
@@ -132,12 +182,16 @@ class FinanceCache {
         ? const <CachedLine>[]
         : await remote.readLinesById(missing);
     final shares = await remote.readShares();
+    final lineTags = await remote.readLineTags();
 
     await _db.transaction(() async {
       if (full) {
-        // The snapshot of the hub stays; the marks of the changes go.
+        // The snapshot of the hub and the operations waiting to be sent
+        // stay; the marks of the changes go.
         for (final table in _db.allTables) {
-          if (table != _db.cacheEntries) await _db.delete(table).go();
+          if (table != _db.cacheEntries && table != _db.pendingOps) {
+            await _db.delete(table).go();
+          }
         }
         await (_db.delete(
           _db.cacheEntries,
@@ -149,6 +203,8 @@ class FinanceCache {
       await _replace(_db.cachedCategories, basics.categories);
       await _replace(_db.cachedTags, basics.tags);
       await _replace(_db.cachedPlans, basics.plans);
+      await _replace(_db.cachedShareSets, basics.shareSets);
+      await _replace(_db.cachedShareWeights, basics.shareWeights);
 
       await _merge(
         _db.cachedTransactions,
@@ -186,6 +242,10 @@ class FinanceCache {
         for (final share in shares)
           if (lineIds.contains(share.lineId)) share,
       ]);
+      await _replace(_db.cachedLineTags, [
+        for (final tag in lineTags)
+          if (lineIds.contains(tag.lineId)) tag,
+      ]);
       // A transaction without a line in the cache says nothing.
       final transactionIds = {
         for (final line in await _db.select(_db.cachedLines).get())
@@ -197,6 +257,7 @@ class FinanceCache {
 
       await _put(_Keys.memberId, basics.memberId);
       await _put(_Keys.memberStartDate, from);
+      await _put(_Keys.householdId, basics.householdId);
       await _put(_Keys.householdStartDate, basics.householdStartDate);
       await _put(_Keys.unclassified, '${basics.unclassified}');
       await _put(_Keys.refreshedAt, now.toIso8601String());
@@ -221,8 +282,10 @@ class FinanceCache {
     final memberId = entries[_Keys.memberId];
     final memberStart = entries[_Keys.memberStartDate];
     final householdStart = entries[_Keys.householdStartDate];
+    final householdId = entries[_Keys.householdId];
     final refreshedAt = entries[_Keys.refreshedAt];
     if (memberId == null ||
+        householdId == null ||
         memberStart == null ||
         householdStart == null ||
         refreshedAt == null) {
@@ -232,12 +295,24 @@ class FinanceCache {
     for (final share in await _db.select(_db.cachedShares).get()) {
       (shares[share.lineId] ??= []).add(share);
     }
+    final lineTags = <String, List<String>>{};
+    for (final tag in await _db.select(_db.cachedLineTags).get()) {
+      (lineTags[tag.lineId] ??= []).add(tag.tagId);
+    }
+    final weights = <String, Map<String, String>>{};
+    for (final weight in await _db.select(_db.cachedShareWeights).get()) {
+      (weights[weight.setId] ??= {})[weight.memberId] = weight.weight;
+    }
+    final sets = await _db.select(_db.cachedShareSets).get()
+      ..sort((a, b) => a.validFrom.compareTo(b.validFrom));
     return FinanceSnapshot(
       memberId: memberId,
       memberStartDate: memberStart,
+      householdId: householdId,
       householdStartDate: householdStart,
       lines: await _db.select(_db.cachedLines).get(),
       shares: shares,
+      lineTags: lineTags,
       transactions: {
         for (final row in await _db.select(_db.cachedTransactions).get())
           row.id: row,
@@ -268,10 +343,92 @@ class FinanceCache {
         for (final row in await _db.select(_db.cachedSettlements).get())
           row.id: row,
       },
+      shareSets: [
+        for (final set in sets)
+          ShareSet(validFrom: set.validFrom, weights: weights[set.id] ?? {}),
+      ],
       unclassified: int.parse(entries[_Keys.unclassified] ?? '0'),
       refreshedAt: DateTime.parse(refreshedAt),
     );
   }
+
+  /// Writes [lines] over the cache: the lines read again after a conflict
+  /// or an answer of Supabase. A line that is deleted, or missing from what
+  /// was asked ([asked]), leaves with its shares and tags.
+  Future<void> putLines(List<CachedLine> lines, {List<String>? asked}) =>
+      _db.transaction(() async {
+        final arrived = {for (final line in lines) line.id};
+        final gone = [
+          for (final line in lines)
+            if (line.deletedAt != null) line.id,
+          for (final id in asked ?? const <String>[])
+            if (!arrived.contains(id)) id,
+        ];
+        await _db.batch(
+          (batch) => batch.insertAllOnConflictUpdate(_db.cachedLines, [
+            for (final line in lines)
+              if (line.deletedAt == null) _Whole(line),
+          ]),
+        );
+        if (gone.isNotEmpty) await removeLines(gone);
+      });
+
+  /// Writes the [shares] and [tags] of the lines [lineIds] over theirs.
+  Future<void> putLineDetails(
+    List<String> lineIds,
+    List<CachedShare> shares,
+    List<CachedLineTag> tags,
+  ) => _db.transaction(() async {
+    final cached = {
+      for (final line in await (_db.select(
+        _db.cachedLines,
+      )..where((row) => row.id.isIn(lineIds))).get())
+        line.id,
+    };
+    await (_db.delete(
+      _db.cachedShares,
+    )..where((row) => row.lineId.isIn(lineIds))).go();
+    await (_db.delete(
+      _db.cachedLineTags,
+    )..where((row) => row.lineId.isIn(lineIds))).go();
+    await _db.batch((batch) {
+      batch
+        ..insertAll(_db.cachedShares, [
+          for (final share in shares)
+            if (cached.contains(share.lineId)) share,
+        ])
+        ..insertAll(_db.cachedLineTags, [
+          for (final tag in tags)
+            if (cached.contains(tag.lineId)) tag,
+        ]);
+    });
+  });
+
+  /// Removes the lines [ids], with their shares and tags.
+  Future<void> removeLines(List<String> ids) => _db.transaction(() async {
+    await (_db.delete(_db.cachedLines)..where((row) => row.id.isIn(ids))).go();
+    await (_db.delete(
+      _db.cachedShares,
+    )..where((row) => row.lineId.isIn(ids))).go();
+    await (_db.delete(
+      _db.cachedLineTags,
+    )..where((row) => row.lineId.isIn(ids))).go();
+  });
+
+  /// The operations kept on the device, in the order they were made.
+  Future<List<PendingOp>> readOps() =>
+      (_db.select(_db.pendingOps)..orderBy([
+            (op) => OrderingTerm.asc(op.createdAt),
+            (op) => OrderingTerm.asc(op.id),
+          ]))
+          .get();
+
+  /// Writes [op] over the one with its id.
+  Future<void> putOp(PendingOp op) =>
+      _db.into(_db.pendingOps).insertOnConflictUpdate(_Whole(op));
+
+  Future<void> deleteOp(String id) =>
+      (_db.delete(_db.pendingOps)..where((op) => op.id.equals(id))).go();
 
   /// The number to classify of the last update, or of the hub; null before
   /// the first.
@@ -345,8 +502,21 @@ class FinanceCache {
     await _db.batch(
       (batch) => batch.insertAllOnConflictUpdate(table, [
         for (final row in rows)
-          if (!leaves(row)) row,
+          if (!leaves(row)) _Whole(row),
       ]),
     );
   }
+}
+
+/// [row] with every column, the null ones too: drift leaves out the null
+/// values of a data class, and an update would keep the old ones (a line
+/// back to classify would keep its kind).
+class _Whole<D> implements Insertable<D> {
+  const new(this.row);
+
+  final Insertable<D> row;
+
+  @override
+  Map<String, Expression<Object>> toColumns(bool nullToAbsent) =>
+      row.toColumns(false);
 }

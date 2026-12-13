@@ -9,7 +9,7 @@ Specifica della scheda Movimenti (D1), del foglio dei filtri (D2) e del doppio p
 - **Aggiornamento:** all'apertura di Movimenti o dell'hub e con "trascina per aggiornare". Si leggono le righe cambiate dall'ultimo aggiornamento (con un margine) e poi l'elenco degli id visibili dalla propria data di inizio: le righe che non sono più visibili (quota tolta da un altro membro, riga eliminata) **escono dalla cache**.
 - **Da classificare:** il numero viene da `unclassified_count()` ed è salvato con la cache; l'elenco segue la stessa regola sui dati salvati.
 - **Ricerca:** sempre sulla cache, anche online.
-- **Scritture:** coda offline con l'iterazione 5 (in [`dettaglio.md`](dettaglio.md)).
+- **Scritture:** coda offline delle classificazioni: [`dettaglio.md`](dettaglio.md), sezione 1. I numeri di Da classificare (badge, biscotto dell'hub, segmento) sono quello salvato di `unclassified_count()` meno gli elementi che le operazioni in attesa classificano, mai sotto zero, fino all'aggiornamento successivo.
 
 ## 2. Regole comuni
 - **Niente suggerimenti né regole automatiche:** ogni movimento si classifica a mano; la riga movimento esiste solo nella variante normale ([`stile.md`](stile.md)).
@@ -56,8 +56,8 @@ Componente "Riga movimento" (`ListTile` personalizzato), altezza minima 64, marg
   - se la riga coinvolge altri membri, una seconda riga: **"Condivisa con Bruno"** (2 membri) / **"Condivisa · 3 membri"** / **"Per Bruno"** (pagata da te senza tua quota; per più membri **"Per 2 membri"**) / **"Per te"** (pagata da un altro, solo tua quota).
   - **Niente avatar né iniziali nella riga**: solo testo; avatar nell'elenco delle quote di E1. Nessun colore per membro.
 - **A destra:** **importo della riga** (bodyLarge 600, cifre tabellari, colore secondo il segno). Sotto, per le righe condivise, **"tua quota 41,20 €"** (bodySmall in `onSurfaceVariant`).
-- **Etichette piccole** sotto il sottotitolo, solo quando servono (labelSmall in `onSurfaceVariant` con icona 14): "Automatico" (giroconto o conguaglio creato dal server), "Rata 2/3", "Fuori dal bilancio", "730".
-- **Tocco** → E1 (`/finance/transactions/:transactionId`); per un piano → **E6** Dettaglio del piano a rate (rotta `/finance/plans/:planId`). **Pressione lunga** → selezione multipla (solo Da classificare, D1.8).
+- **Etichette piccole** sotto il sottotitolo, solo quando servono (labelSmall in `onSurfaceVariant` con icona 14): "Automatico" (giroconto o conguaglio creato dal server), "Rata 2/3", "Fuori dal bilancio", "730"; dalla coda offline "Da inviare" e "Non salvato" (in `error`), [`dettaglio.md`](dettaglio.md), sezione 1.
+- **Tocco** → E1 (`/finance/transactions/:transactionId`, con `?from=inbox` da Da classificare); per un piano → **E6** Dettaglio del piano a rate (rotta `/finance/plans/:planId`). **Pressione lunga** → selezione multipla (solo Da classificare, D1.8).
 - **Gesti: nessuno scorrimento laterale** (nessuna azione sicura da un gesto solo; conflitto con l'indietro predittivo).
 - **Accessibilità:** etichetta unica, es. "Mercato Centrale, 82,40 euro in uscita, Alimentari, condivisa con Bruno, tua quota 41,20 euro, 18 novembre".
 
@@ -85,7 +85,7 @@ Componente "Riga movimento" (`ListTile` personalizzato), altezza minima 64, marg
   - riepilogo "N movimenti · −312,40 €" e bottone **"Classifica"**.
 - **Fuori dalla selezione** (uno per uno da E1): giroconto, conguaglio, anticipo, rimborso, divisione in righe, cambio di data.
 - **Esito:** le righe classificate escono dall'elenco; snackbar **"12 movimenti classificati"**. Se alcune sono cambiate altrove (conflitto di `version`) o non accettano la categoria: **"2 non classificati: modificati altrove"**, restano selezionate.
-- **Offline:** la classificazione va nella coda offline (iterazione 5) con lo stesso esito al ritorno della rete.
+- **Offline:** la classificazione va nella coda offline ([`dettaglio.md`](dettaglio.md), sezione 1) con lo stesso esito al ritorno della rete.
 
 ### D1.9 Ricerca
 - L'icona Cerca sostituisce titolo e barra con un campo ("Cerca movimenti") e la freccia indietro.
@@ -102,7 +102,7 @@ Componente "Riga movimento" (`ListTile` personalizzato), altezza minima 64, marg
 - **Filtri o ricerca senza risultati:** **"Nessun movimento con questi filtri"** e bottone di testo **"Togli i filtri"**.
 - **Nessuna banca collegata e nessun movimento:** **"Collega la tua banca"** (→ Conti; H4 dall'iterazione 7) e "Oppure aggiungi una spesa con +".
 - **Prima della data di inizio:** **"La casa parte il 1° marzo. I movimenti compaiono da quel giorno."**; il piano nato prima della data di inizio compare comunque in Da classificare.
-- **Offline:** ultimi dati salvati e chip **"Offline"** nella barra; ricerca e filtri sui dati salvati (la ricerca lavora sempre sulla cache).
+- **Offline:** ultimi dati salvati e chip **"Offline"** nella barra; ricerca e filtri sui dati salvati (la ricerca lavora sempre sulla cache); le classificazioni vanno nella coda ([`dettaglio.md`](dettaglio.md), sezione 1).
 - **Errore senza dati salvati:** "Movimenti non disponibili" con "Riprova".
 - **Trascina per aggiornare:** rilegge i dati dal server e aggiorna la cache; dall'iterazione 7 avvia anche la sincronizzazione manuale dei propri conti, come nel Riepilogo.
 - **Transazioni provvisorie:** funzione futura (notifiche delle app bancarie); quando arriverà: riga in Tutti con l'etichetta **"Provvisoria"**, fuori dal badge, non classificabile finché non arriva il dato della banca. Niente nella fase 1.

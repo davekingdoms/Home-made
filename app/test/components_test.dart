@@ -42,7 +42,7 @@ void main() {
       final titles = componentCatalog.map((entry) => entry.title).toSet();
       expect(ids, hasLength(componentCatalog.length));
       expect(titles, hasLength(componentCatalog.length));
-      expect(componentCatalog, hasLength(33));
+      expect(componentCatalog, hasLength(36));
     });
 
     for (final entry in componentCatalog) {
@@ -487,7 +487,7 @@ void main() {
           secondLine: 'Condivisa con Bruno',
           amount: '−45,20 €',
           share: 'tua quota 22,60 €',
-          tags: const [(icon: Symbols.receipt_rounded, label: '730')],
+          tags: const [RowTag(Symbols.receipt_rounded, '730')],
           semanticLabel: 'Mercato del Borgo, 45,20 euro in uscita',
           onTap: () => taps++,
         ),

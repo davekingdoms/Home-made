@@ -6,6 +6,7 @@ import 'package:homemade/design/section_rail.dart';
 import 'package:homemade/design/transaction_row.dart';
 import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
+import 'package:homemade/features/finance/detail/transaction_detail_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -316,7 +317,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(router.location, '$transactionsPath/t1');
-      expect(find.text('E1 · Dettaglio transazione'), findsOneWidget);
+      expect(find.byType(TransactionDetailScreen), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.byType(FloatingActionButton), findsNothing);
 
@@ -368,7 +369,13 @@ void main() {
     testWidgets('the cookie of the hub shows the number of the badge', (
       tester,
     ) async {
-      await pumpApp(tester, now: _now, finance: _finances(unclassified: 5));
+      // The hub reads the same function: the same number.
+      await pumpApp(
+        tester,
+        now: _now,
+        finance: _finances(unclassified: 5),
+        hub: FakeHubRepository(hubData(unclassified: 5)),
+      );
       expect(
         find.descendant(of: find.byType(CookieTile), matching: find.text('5')),
         findsOneWidget,
@@ -468,7 +475,7 @@ void main() {
       await tester.tap(find.text('Bonifico di prova'));
       await tester.pumpAndSettle();
       expect(router.location, '$transactionsPath/t2');
-      expect(find.text('E1 · Dettaglio transazione'), findsOneWidget);
+      expect(find.byType(TransactionDetailScreen), findsOneWidget);
       expect(_rail, findsOneWidget);
       expect(find.byType(TransactionsList), findsOneWidget);
       expect(
@@ -537,7 +544,7 @@ void main() {
       setWindow(tester, const Size(400, 800));
       await tester.pumpAndSettle();
       expect(router.location, '$transactionsPath/t1');
-      expect(find.text('E1 · Dettaglio transazione'), findsOneWidget);
+      expect(find.byType(TransactionDetailScreen), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
 
       await systemBack(tester);

@@ -12,6 +12,8 @@ import 'package:homemade/features/device/device_repository.dart';
 import 'package:homemade/features/device/supabase_device_repository.dart';
 import 'package:homemade/features/finance/cache/finance_remote.dart';
 import 'package:homemade/features/finance/cache/supabase_finance_remote.dart';
+import 'package:homemade/features/finance/classification/classification_remote.dart';
+import 'package:homemade/features/finance/classification/supabase_classification_remote.dart';
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/household/supabase_household_repository.dart';
 import 'package:homemade/features/hub/hub_repository.dart';
@@ -77,6 +79,9 @@ Future<void> main() async {
       ),
       financeRemoteProvider.overrideWithValue(
         SupabaseFinanceRemote(supabase.client),
+      ),
+      classificationRemoteProvider.overrideWithValue(
+        SupabaseClassificationRemote(supabase.client),
       ),
       preferencesRepositoryProvider.overrideWithValue(
         SupabasePreferencesRepository(supabase.client),

@@ -4,6 +4,7 @@ import 'package:homemade/features/auth/sign_in_screen.dart';
 import 'package:homemade/features/auth/unlock_screen.dart';
 import 'package:homemade/features/auth/welcome_screen.dart';
 import 'package:homemade/features/dev/screen_index_screen.dart';
+import 'package:homemade/features/finance/detail/transaction_detail_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:homemade/features/household/create_household_screen.dart';
 import 'package:homemade/features/household/household_choice_screen.dart';
@@ -17,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'helpers/fake_auth_repository.dart';
 import 'helpers/fakes.dart';
+import 'helpers/finance_fakes.dart';
 import 'helpers/pump_app.dart';
 
 /// Narrows [finder] to the open bottom sheet: the screen under it stays
@@ -144,6 +146,12 @@ void main() {
             case 'D1':
               expect(find.byType(TransactionsList), findsOneWidget);
               expect(find.byType(NavigationBar), findsOneWidget);
+              return;
+            case 'E1':
+              // The example id is not in the cache.
+              expect(find.byType(TransactionDetailScreen), findsOneWidget);
+              expect(find.text('Movimento non disponibile'), findsOneWidget);
+              expect(find.byType(NavigationBar), findsNothing);
               return;
           }
           expect(find.text(entry.label), findsOneWidget);
@@ -320,17 +328,27 @@ void main() {
     testWidgets('closes the sheet, then the detail, then leaves the tab', (
       tester,
     ) async {
+      final finance = FakeFinanceRemote()
+        ..addMovement(
+          transactionOf(
+            exampleId,
+            cents: -8240,
+            date: startDate,
+            counterparty: 'Mercato Centrale',
+          ),
+        );
       final router = await pumpApp(
         tester,
         location: '/finance/transactions/$exampleId',
+        finance: finance,
       );
-      await tester.tap(find.byKey(const ValueKey('open-E2')));
+      await tester.tap(find.text('Tipo'));
       await tester.pumpAndSettle();
-      expect(inSheet(find.text('E2 · Scelta categoria')), findsOneWidget);
+      expect(inSheet(find.text('Tipo di movimento')), findsOneWidget);
 
       await systemBack(tester);
       expect(find.byType(BottomSheet), findsNothing);
-      expect(find.text('E1 · Dettaglio transazione'), findsOneWidget);
+      expect(find.byType(TransactionDetailScreen), findsOneWidget);
 
       await systemBack(tester);
       expect(find.byType(TransactionsList), findsOneWidget);
