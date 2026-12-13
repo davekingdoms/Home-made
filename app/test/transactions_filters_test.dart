@@ -512,6 +512,14 @@ void main() {
       await tester.tap(find.byTooltip('Cerca movimenti'));
       await tester.pumpAndSettle();
       expect(find.byType(TransactionsSearchField), findsOneWidget);
+      // The field takes the focus at once, with the keyboard.
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
       await tester.enterText(find.byType(TextField), 'mercato');
       await tester.pump(const Duration(milliseconds: 100));
       // Not yet: 250 ms after the last key.
