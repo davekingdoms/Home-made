@@ -395,12 +395,10 @@ class _BulkClassifyFormState extends ConsumerState<BulkClassifyForm> {
             heading('Tipo'),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: widget.inPane ? 320 : double.infinity,
-                ),
+              child: SizedBox(
+                width: widget.inPane ? 320 : double.infinity,
                 child: SegmentedButton<String>(
-                  expandedInsets: widget.inPane ? null : EdgeInsets.zero,
+                  expandedInsets: EdgeInsets.zero,
                   segments: [
                     if (selection.incomes)
                       const ButtonSegment(
