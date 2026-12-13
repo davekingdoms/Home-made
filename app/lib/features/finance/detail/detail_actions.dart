@@ -1,0 +1,956 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:homemade/core/money/money.dart';
+import 'package:homemade/design/danger_dialog.dart';
+import 'package:homemade/design/numeric_keypad.dart';
+import 'package:homemade/features/finance/cache/finance_cache.dart';
+import 'package:homemade/features/finance/cache/finance_controller.dart';
+import 'package:homemade/features/finance/cache/finance_database.dart';
+import 'package:homemade/features/finance/classification/classification_remote.dart';
+import 'package:homemade/features/finance/classification/line_state.dart';
+import 'package:homemade/features/finance/classification/refusal_texts.dart';
+import 'package:homemade/features/finance/detail/detail_model.dart';
+import 'package:homemade/features/finance/detail/detail_parts.dart';
+import 'package:homemade/features/finance/detail/split_sheet.dart';
+import 'package:homemade/features/household/household_dates.dart';
+import 'package:homemade/theme/app_text_theme.dart';
+import 'package:homemade/theme/dimens.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
+
+/// "Serve la connessione": the actions of the menu offline (E1.12).
+const needsConnection = 'Serve la connessione';
+
+/// Changes of the movement still on the device stop a direct action.
+const blockedByChanges =
+    'Prima invia o scarta le modifiche di questo movimento';
+
+/// A conflict again after one more try.
+const changedElsewhere = 'Modificato altrove: riprova';
+
+/// The actions of the menu ⋮ of E1 (PR 5.5): only for the owner.
+enum DetailAction {
+  /// "Dividi in righe" (E1.8).
+  split,
+
+  /// "Cambia la data" (E1.7).
+  date,
+
+  /// "Non è un giroconto" or "Annulla il giroconto" (E1.11).
+  cancelTransfer,
+}
+
+/// An item of the menu ⋮: off with [note] when it cannot run.
+@immutable
+class DetailMenuItem {
+  const new(this.action, this.label, {this.note});
+
+  final DetailAction action;
+  final String label;
+
+  /// Why the item is off: "Serve la connessione", "Le rate non si
+  /// dividono".
+  final String? note;
+
+  bool get enabled => note == null;
+}
+
+/// The transfer of a line of [detail], if the cache has it.
+CachedTransfer? detailTransfer(
+  TransactionDetail detail,
+  FinanceSnapshot snapshot,
+) {
+  for (final line in detail.lines) {
+    if (snapshot.transfers[line.line.transferId] case final transfer?) {
+      return transfer;
+    }
+  }
+  return null;
+}
+
+/// The items of the menu ⋮ of [detail]; empty for who is only involved, and
+/// then the menu is not there.
+List<DetailMenuItem> detailMenuItems(
+  TransactionDetail detail,
+  FinanceSnapshot snapshot, {
+  required bool offline,
+}) {
+  final transaction = detail.transaction;
+  if (transaction == null) return const [];
+  final first = detail.lines.first.line;
+  final String? splitNote;
+  if (first.installmentPlanId != null ||
+      transaction.installmentPlanId != null) {
+    splitNote = 'Le rate non si dividono';
+  } else if (detail.lines.first.linked) {
+    splitNote = 'Annulla prima il collegamento';
+  } else {
+    splitNote = offline ? needsConnection : null;
+  }
+  final transfer = detailTransfer(detail, snapshot);
+  return [
+    DetailMenuItem(DetailAction.split, 'Dividi in righe', note: splitNote),
+    if (transaction.source == 'bank')
+      DetailMenuItem(
+        DetailAction.date,
+        'Cambia la data',
+        note: offline ? needsConnection : null,
+      ),
+    if (transfer != null)
+      DetailMenuItem(
+        DetailAction.cancelTransfer,
+        transferCancelLabel(transfer),
+        note: offline ? needsConnection : null,
+      ),
+  ];
+}
+
+/// "Non è un giroconto" for a transfer found by the server, "Annulla il
+/// giroconto" for one made by hand.
+String transferCancelLabel(CachedTransfer transfer) =>
+    transfer.origin == 'manual' ? 'Annulla il giroconto' : 'Non è un giroconto';
+
+/// The menu ⋮ of E1: the items possible, the ones off with their note.
+class DetailMenu extends StatelessWidget {
+  const new({required this.items, required this.onSelected, super.key});
+
+  final List<DetailMenuItem> items;
+  final ValueChanged<DetailAction> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return PopupMenuButton<DetailAction>(
+      tooltip: 'Altre azioni',
+      icon: const Icon(Symbols.more_vert_rounded),
+      onSelected: onSelected,
+      itemBuilder: (context) => [
+        for (final item in items)
+          PopupMenuItem(
+            value: item.action,
+            enabled: item.enabled,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(item.label),
+                if (item.note case final note?)
+                  Text(
+                    note,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The text of a refusal at the start of a snackbar: "La data è prima
+/// dell'inizio".
+String capitalized(String text) =>
+    text.isEmpty ? text : '${text[0].toUpperCase()}${text.substring(1)}';
+
+/// What the snackbar says after a direct action: [done] when saved, else
+/// why it did not go. [refusal] reads the key of a refusal.
+String directMessage<T>(
+  Direct<T> outcome, {
+  required String done,
+  String Function(String? key)? refusal,
+}) => switch (outcome.status) {
+  DirectStatus.done => done,
+  DirectStatus.blocked => blockedByChanges,
+  DirectStatus.offline => needsConnection,
+  DirectStatus.conflict => changedElsewhere,
+  DirectStatus.refused => capitalized(
+    refusal?.call(outcome.error) ?? refusalText(outcome.error),
+  ),
+  DirectStatus.failed => capitalized(unexpectedRefusal),
+};
+
+/// The ids of the lines of [detail]: their operations stop a direct
+/// action.
+Set<String> lineIdsOf(TransactionDetail detail) => {
+  for (final line in detail.lines) line.id,
+};
+
+// Dividi in righe (E1.8)
+
+/// "Dividi in righe" of the first line of [detail]: one call of
+/// `split_line` with the ids made on the device.
+Future<void> splitFirstLine(
+  BuildContext context,
+  WidgetRef ref,
+  TransactionDetail detail,
+  FinanceSnapshot snapshot,
+  void Function(String text) snack,
+) async {
+  final first = detail.lines.first.line;
+  final title =
+      first.counterparty ?? detail.transaction?.description ?? 'Movimento';
+  final total = Money(
+    detailAmount(detail),
+    currency: detail.transaction?.currency ?? Money.euro,
+  ).abs().format();
+  final parts = await showDetailSheet<List<int>>(
+    context,
+    (context) => SplitLinesSheet(
+      subtitle: '$title · $total',
+      firstCents: first.amountCents,
+    ),
+  );
+  if (parts == null || parts.isEmpty || !context.mounted) return;
+  final sign = first.amountCents.sign;
+  final ids = [for (final _ in parts) const Uuid().v4()];
+  final outcome = await ref
+      .read(financeControllerProvider.notifier)
+      .direct<OpResult>(
+        lineIds: lineIdsOf(detail),
+        call: (_) => ref
+            .read(classificationRemoteProvider)
+            .splitLine(
+              lineId: first.id,
+              parts: [
+                for (final (index, cents) in parts.indexed)
+                  (id: ids[index], cents: cents * sign),
+              ],
+            ),
+        outcome: (result) => result,
+      );
+  snack(
+    directMessage(
+      outcome,
+      done: 'Diviso in ${detail.lines.length + parts.length} righe',
+    ),
+  );
+}
+
+/// The sheet "Dividi in righe": a line for each new part with its amount
+/// (keypad) and the "×", "+ Aggiungi riga", what stays on the first line,
+/// "Dividi". It pops the cents of the parts, positive.
+class SplitLinesSheet extends StatefulWidget {
+  const new({required this.subtitle, required this.firstCents, super.key});
+
+  /// Counterparty and amount.
+  final String subtitle;
+
+  /// The amount of the first line, signed.
+  final int firstCents;
+
+  @override
+  State<SplitLinesSheet> createState() => _SplitLinesSheetState();
+}
+
+class _SplitLinesSheetState extends State<SplitLinesSheet> {
+  final _parts = <int>[0];
+
+  int get _rest =>
+      widget.firstCents.abs() - _parts.fold(0, (sum, cents) => sum + cents);
+
+  bool get _valid => _parts.any((cents) => cents > 0) && _rest > 0;
+
+  Future<void> _write(int index) async {
+    final cents = await showDialog<int>(
+      context: context,
+      builder: (context) =>
+          AmountDialog(title: 'Riga ${index + 2}', initial: _parts[index]),
+    );
+    if (cents == null || !mounted) return;
+    setState(() => _parts[index] = cents);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpacing.md,
+          children: [
+            SheetTitle('Dividi in righe', subtitle: widget.subtitle),
+            EntryGroup(
+              children: [
+                for (final (index, cents) in _parts.indexed)
+                  _PartRow(
+                    label: 'Riga ${index + 2}',
+                    amount: cents == 0 ? 'Importo' : Money(cents).format(),
+                    onTap: () => unawaited(_write(index)),
+                    onRemove: _parts.length == 1
+                        ? null
+                        : () => setState(() => _parts.removeAt(index)),
+                  ),
+              ],
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => setState(() => _parts.add(0)),
+                icon: const Icon(Symbols.add_rounded),
+                label: const Text('Aggiungi riga'),
+              ),
+            ),
+            Semantics(
+              liveRegion: true,
+              child: _rest > 0
+                  ? Text(
+                      'Resta sulla prima riga: ${Money(_rest).format()}',
+                      style: theme.textTheme.bodyMedium?.amount,
+                    )
+                  : Row(
+                      spacing: AppSpacing.xs,
+                      children: [
+                        Icon(
+                          Symbols.error_rounded,
+                          size: AppSizes.iconSmall,
+                          color: scheme.error,
+                        ),
+                        Expanded(
+                          child: Text(
+                            'La prima riga non può restare a zero',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.error,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+            FilledButton(
+              onPressed: _valid
+                  ? () => Navigator.of(context).pop([
+                      for (final cents in _parts)
+                        if (cents > 0) cents,
+                    ])
+                  : null,
+              child: const Text('Dividi'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A new part: its label, the amount to tap and the "×".
+class _PartRow extends StatelessWidget {
+  const new({
+    required this.label,
+    required this.amount,
+    required this.onTap,
+    required this.onRemove,
+  });
+
+  final String label;
+  final String amount;
+  final VoidCallback onTap;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Material(
+      color: scheme.surfaceContainerHigh,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: DetailEntry.minHeight),
+        child: Padding(
+          padding: const EdgeInsets.only(left: AppSpacing.md),
+          child: Row(
+            spacing: AppSpacing.xs,
+            children: [
+              Expanded(child: Text(label, style: theme.textTheme.bodyLarge)),
+              TextButton(
+                onPressed: onTap,
+                child: Text(amount, style: theme.textTheme.titleMedium?.amount),
+              ),
+              IconButton(
+                tooltip: 'Togli $label',
+                onPressed: onRemove,
+                icon: const Icon(Symbols.close_rounded),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// Una riga dalla seconda in poi (E1.8)
+
+/// What the sheet of a line pops.
+sealed class LineEdit {
+  const new();
+}
+
+/// "Salva" with the new amount, positive.
+class SaveLineAmount extends LineEdit {
+  const new(this.cents);
+
+  final int cents;
+}
+
+/// "Elimina riga".
+class DeleteLine extends LineEdit {
+  const new();
+}
+
+/// The sheet of the line [index] (from the second): its amount with the
+/// keypad, the difference to the first line, "Elimina riga" and "Salva";
+/// a line with a link only reads.
+Future<void> editLine(
+  BuildContext context,
+  WidgetRef ref,
+  TransactionDetail detail,
+  int index,
+  void Function(String text) snack,
+) async {
+  final line = detail.lines[index];
+  final first = detail.lines.first.line;
+  final edit = await showDetailSheet<LineEdit>(
+    context,
+    (context) => LineAmountSheet(
+      number: index + 1,
+      lineCents: line.line.amountCents,
+      firstCents: first.amountCents,
+      linked:
+          line.linked || first.transferId != null || first.settlementId != null,
+    ),
+  );
+  if (edit == null || !context.mounted) return;
+  final remote = ref.read(classificationRemoteProvider);
+  int? versionOf(FinanceSnapshot saved) =>
+      saved.lines.where((other) => other.id == line.id).firstOrNull?.version;
+  final outcome = await ref
+      .read(financeControllerProvider.notifier)
+      .direct<OpResult>(
+        lineIds: lineIdsOf(detail),
+        stillValid: (saved) => versionOf(saved) != null,
+        call: (saved) => switch (edit) {
+          SaveLineAmount(:final cents) => remote.setLineAmount(
+            lineId: line.id,
+            version: versionOf(saved) ?? line.line.version,
+            amountCents: cents * line.line.amountCents.sign,
+          ),
+          DeleteLine() => remote.deleteLine(
+            lineId: line.id,
+            version: versionOf(saved) ?? line.line.version,
+          ),
+        },
+        outcome: (result) => result,
+      );
+  snack(
+    directMessage(
+      outcome,
+      done: switch (edit) {
+        SaveLineAmount() => 'Importo salvato',
+        DeleteLine() => 'Riga eliminata',
+      },
+    ),
+  );
+}
+
+/// The sheet "Riga 2": the amount with the keypad, under it "La differenza
+/// va alla riga 1 (resta 52,40 €)", "Elimina riga" ("L'importo torna alla
+/// riga 1") and "Salva". A line with a link: the amount only reads.
+class LineAmountSheet extends StatefulWidget {
+  const new({
+    required this.number,
+    required this.lineCents,
+    required this.firstCents,
+    required this.linked,
+    super.key,
+  });
+
+  /// 2, 3…
+  final int number;
+
+  /// The amounts of this line and of the first one, signed.
+  final int lineCents;
+  final int firstCents;
+  final bool linked;
+
+  @override
+  State<LineAmountSheet> createState() => _LineAmountSheetState();
+}
+
+class _LineAmountSheetState extends State<LineAmountSheet> {
+  /// What was typed: euros, then optionally a comma and up to two digits.
+  String _typed = '';
+
+  int get _cents {
+    if (_typed.isEmpty) return widget.lineCents.abs();
+    final [euros, ...rest] = _typed.split(',');
+    final cents = rest.isEmpty ? '00' : rest.single.padRight(2, '0');
+    return int.parse(euros.isEmpty ? '0' : euros) * 100 + int.parse(cents);
+  }
+
+  /// What the first line keeps, positive when it keeps its sign.
+  int get _rest => widget.firstCents.abs() + widget.lineCents.abs() - _cents;
+
+  void _digit(int digit) => setState(() {
+    final parts = _typed.split(',');
+    if (parts.length == 2 && parts[1].length == 2) return;
+    if (parts.length == 1 && parts[0].length >= 7) return;
+    _typed = _typed == '0' ? '$digit' : '$_typed$digit';
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final variant = theme.textTheme.bodyMedium?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    final valid = _cents > 0 && _rest > 0;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpacing.md,
+          children: [
+            SheetTitle('Riga ${widget.number}'),
+            Center(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  Money(_cents).format(),
+                  style: theme.textTheme.headlineMedium?.amount,
+                ),
+              ),
+            ),
+            if (widget.linked)
+              Text('Annulla prima il collegamento', style: variant)
+            else ...[
+              if (_cents > 0 && _rest > 0)
+                Text(
+                  'La differenza va alla riga 1 '
+                  '(resta ${Money(_rest).format()})',
+                  style: variant,
+                )
+              else
+                Text(
+                  'La prima riga non può restare a zero',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.error,
+                  ),
+                ),
+              Center(
+                child: SizedBox(
+                  width: 280,
+                  child: NumericKeypad(
+                    onDigit: _digit,
+                    onDecimalSeparator: _typed.contains(',')
+                        ? null
+                        : () => setState(
+                            () => _typed = _typed.isEmpty ? '0,' : '$_typed,',
+                          ),
+                    onBackspace: _typed.isEmpty
+                        ? null
+                        : () => setState(
+                            () =>
+                                _typed = _typed.substring(0, _typed.length - 1),
+                          ),
+                  ),
+                ),
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        TextButton(
+                          onPressed: () =>
+                              Navigator.of(context).pop(const DeleteLine()),
+                          child: const Text('Elimina riga'),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(left: AppSpacing.sm),
+                          child: Text(
+                            "L'importo torna alla riga 1",
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: valid
+                        ? () =>
+                              Navigator.of(context).pop(SaveLineAmount(_cents))
+                        : null,
+                    child: const Text('Salva'),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Cambio di data (E1.7)
+
+/// "3 gen", "1° gen": a short date of the texts.
+String shortDayText(String date) {
+  final day = DateTime.parse(date);
+  final number = day.day == 1 ? '1°' : '${day.day}';
+  return '$number ${italianMonth(day).substring(0, 3)}';
+}
+
+/// [weights] in proportions: each weight over their sum.
+Map<String, double> _proportions(Map<String, String> weights) {
+  final values = {
+    for (final MapEntry(:key, :value) in weights.entries)
+      key: double.parse(value),
+  };
+  final sum = values.values.fold<double>(0, (total, value) => total + value);
+  return {
+    for (final MapEntry(:key, :value) in values.entries) key: value / sum,
+  };
+}
+
+/// Whether the weights [a] and [b] have the same members in the same
+/// proportions; never when either is empty.
+bool sameProportions(Map<String, String> a, Map<String, String> b) {
+  if (a.isEmpty || b.isEmpty) return false;
+  final pa = _proportions(a);
+  final pb = _proportions(b);
+  if (!setEquals(pa.keys.toSet(), pb.keys.toSet())) return false;
+  return pa.entries.every(
+    (entry) => (entry.value - pb[entry.key]!).abs() < 1e-6,
+  );
+}
+
+/// What the confirmation of a new date says (A55-6, A55-7, A55-8).
+@immutable
+class DateChange {
+  const new({
+    required this.current,
+    required this.next,
+    this.defaultLines = const [],
+    this.defaultsText,
+    this.blockedReason,
+  });
+
+  /// The date now and the one chosen, `YYYY-MM-DD`.
+  final String current;
+  final String next;
+
+  /// The lines whose shares are the default ones at [current], and the
+  /// default ones at [next] are different: "Usa le quote predefinite…".
+  final List<DetailLine> defaultLines;
+
+  /// "Usa le quote predefinite del 3 gen (50/50)".
+  final String? defaultsText;
+
+  /// A member with a share who starts after [next].
+  final String? blockedReason;
+}
+
+/// The confirmation of [next] for [detail].
+DateChange dateChangeOf(
+  TransactionDetail detail,
+  FinanceSnapshot snapshot,
+  String next,
+) {
+  final current = detail.transaction!.movementDate;
+  // A member with a share who starts after the new date.
+  for (final line in detail.lines) {
+    for (final share in line.shares) {
+      final member = snapshot.members[share.memberId];
+      if (member == null || member.startDate.compareTo(next) <= 0) continue;
+      final name = memberNameInText(snapshot, member.id);
+      return DateChange(
+        current: current,
+        next: next,
+        blockedReason:
+            '$name entra nella casa il ${shortDayText(member.startDate)}: '
+            'a questa data non può avere una quota. Togli la sua quota o '
+            "scegli un'altra data.",
+      );
+    }
+  }
+  final before = defaultWeightsAt(snapshot, current);
+  final after = defaultWeightsAt(snapshot, next);
+  if (after.isEmpty || sameProportions(before, after)) {
+    return DateChange(current: current, next: next);
+  }
+  final lines = [
+    for (final line in detail.lines)
+      if ((line.line.kind == 'expense' || line.line.kind == 'income') &&
+          !line.linked &&
+          sameProportions({
+            for (final share in line.shares) share.memberId: share.weight,
+          }, before))
+        line,
+  ];
+  if (lines.isEmpty) return DateChange(current: current, next: next);
+  final ordered = after.keys.toList()
+    ..sort(
+      (a, b) => joinedAtOf(snapshot, a).compareTo(joinedAtOf(snapshot, b)),
+    );
+  final proportions = _proportions(after);
+  final percents = [for (final id in ordered) (proportions[id]! * 100).floor()]
+      .join('/');
+  return DateChange(
+    current: current,
+    next: next,
+    defaultLines: lines,
+    defaultsText:
+        'Usa le quote predefinite del ${shortDayText(next)} ($percents)',
+  );
+}
+
+/// "Cambia la data": the calendar, the confirmation with the red button,
+/// the update of the date and, with the box, an operation of the queue for
+/// each line with the default shares.
+Future<void> changeDate(
+  BuildContext context,
+  WidgetRef ref,
+  TransactionDetail detail,
+  FinanceSnapshot snapshot,
+  DateTime today,
+  void Function(String text) snack,
+) async {
+  final transaction = detail.transaction!;
+  final start =
+      snapshot.members[transaction.paidByMemberId]?.startDate ??
+      snapshot.memberStartDate;
+  final picked = await showDialog<DateTime>(
+    context: context,
+    builder: (context) => MovementDateDialog(
+      initial: DateTime.parse(transaction.movementDate),
+      first: DateTime.parse(start),
+      last: DateTime(today.year, today.month, today.day),
+    ),
+  );
+  if (picked == null || !context.mounted) return;
+  final next = dayOf(picked);
+  if (next == transaction.movementDate) return;
+  final change = dateChangeOf(detail, snapshot, next);
+  var useDefaults = change.defaultsText != null;
+  final confirmed =
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => DangerDialog(
+          title: 'Cambiare la data della spesa?',
+          text:
+              'La data attuale è il ${shortDayText(change.current)}. '
+              'La data cambia il mese in cui conta la spesa e le quote '
+              'predefinite usate da «Con tutti».',
+          action: 'Cambia data',
+          checkboxLabel: change.blockedReason == null
+              ? change.defaultsText
+              : null,
+          initiallyChecked: true,
+          onChecked: (value) => useDefaults = value,
+          blockedReason: change.blockedReason,
+        ),
+      ) ??
+      false;
+  if (!confirmed || !context.mounted) return;
+  final controller = ref.read(financeControllerProvider.notifier);
+  final outcome = await controller.direct<OpResult>(
+    lineIds: lineIdsOf(detail),
+    stillValid: (saved) => saved.transactions.containsKey(transaction.id),
+    call: (saved) => ref
+        .read(classificationRemoteProvider)
+        .setMovementDate(
+          transactionId: transaction.id,
+          version:
+              saved.transactions[transaction.id]?.version ??
+              transaction.version,
+          date: next,
+        ),
+    outcome: (result) => result,
+  );
+  if (outcome.status == DirectStatus.done &&
+      useDefaults &&
+      change.defaultsText != null) {
+    final saved = ref.read(financeControllerProvider).snapshot;
+    for (final line in change.defaultLines) {
+      final state = saved == null
+          ? null
+          : detailOf(saved, const [], detail.transactionId)?.lines
+                .where((other) => other.id == line.id)
+                .firstOrNull
+                ?.state(saved);
+      final from = state ?? line.state(snapshot);
+      if (from == null) continue;
+      await controller.classify(
+        line.id,
+        from.copyWith(shares: const DefaultShares()),
+      );
+    }
+  }
+  snack(
+    directMessage(
+      outcome,
+      done: 'Data cambiata',
+      refusal: (key) => key == memberNotEligible
+          ? refusalText(key)
+          : refusalTexts[key] ?? unexpectedRefusal,
+    ),
+  );
+}
+
+/// `YYYY-MM-DD` of [date].
+String dayOf(DateTime date) =>
+    '${date.year.toString().padLeft(4, '0')}-'
+    '${date.month.toString().padLeft(2, '0')}-'
+    '${date.day.toString().padLeft(2, '0')}';
+
+/// The M3 calendar of the change of date: the days before [first] (the
+/// start date of who paid) and after [last] (today) off, and the note on
+/// the start date under it.
+class MovementDateDialog extends StatefulWidget {
+  const new({
+    required this.initial,
+    required this.first,
+    required this.last,
+    super.key,
+  });
+
+  final DateTime initial;
+  final DateTime first;
+  final DateTime last;
+
+  @override
+  State<MovementDateDialog> createState() => _MovementDateDialogState();
+}
+
+class _MovementDateDialogState extends State<MovementDateDialog> {
+  late DateTime _date = widget.initial.isAfter(widget.last)
+      ? widget.last
+      : widget.initial.isBefore(widget.first)
+      ? widget.first
+      : widget.initial;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Dialog(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              CalendarDatePicker(
+                initialDate: _date,
+                firstDate: widget.first,
+                lastDate: widget.last,
+                onDateChanged: (date) => setState(() => _date = date),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: Text(
+                  'Prima del ${shortDayText(dayOf(widget.first))} la casa '
+                  'non tiene traccia dei movimenti.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Annulla'),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(_date),
+                      child: const Text('OK'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// Annullare un giroconto (E1.11)
+
+/// "Non è un giroconto" / "Annulla il giroconto": the confirmation with
+/// the red button, then `cancel_transfer` with the version of the
+/// transfer. The lines go back to classify; E1 stays.
+Future<void> cancelTransfer(
+  BuildContext context,
+  WidgetRef ref,
+  TransactionDetail detail,
+  CachedTransfer transfer,
+  void Function(String text) snack,
+) async {
+  final label = transferCancelLabel(transfer);
+  final confirmed = await confirmDanger(
+    context,
+    title: label,
+    text:
+        'I due movimenti tornano da classificare e non verranno più '
+        'abbinati in automatico.',
+    action: 'Annulla giroconto',
+  );
+  if (!confirmed || !context.mounted) return;
+  final outcome = await ref
+      .read(financeControllerProvider.notifier)
+      .direct<OpResult>(
+        lineIds: {
+          ...lineIdsOf(detail),
+          for (final line
+              in ref.read(financeControllerProvider).snapshot?.lines ??
+                  const <CachedLine>[])
+            if (line.transferId == transfer.id) line.id,
+        },
+        stillValid: (saved) => saved.transfers.containsKey(transfer.id),
+        call: (saved) => ref
+            .read(classificationRemoteProvider)
+            .cancelTransfer(
+              transferId: transfer.id,
+              version:
+                  saved.transfers[transfer.id]?.version ?? transfer.version,
+            ),
+        outcome: (result) => result,
+      );
+  snack(
+    directMessage(
+      outcome,
+      done: 'Giroconto annullato',
+      refusal: (key) => key == 'not_found' ? transferGone : refusalText(key),
+    ),
+  );
+}

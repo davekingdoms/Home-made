@@ -41,6 +41,42 @@ class OpResult {
   String toString() => 'OpResult($status, $error, $version)';
 }
 
+/// The outcome of `classify_plan` (E6): the [result], and how many free
+/// instalments took the classification of the plan or stayed to classify.
+@immutable
+class PlanResult {
+  const new({
+    required this.result,
+    this.classified = 0,
+    this.notClassified = 0,
+  });
+
+  /// From the answer of Supabase.
+  factory fromJson(Map<String, Object?> json) => PlanResult(
+    result: OpResult.fromJson(json),
+    classified: json['classified'] as int? ?? 0,
+    notClassified: json['not_classified'] as int? ?? 0,
+  );
+
+  final OpResult result;
+  final int classified;
+  final int notClassified;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PlanResult &&
+      other.result == result &&
+      other.classified == classified &&
+      other.notClassified == notClassified;
+
+  @override
+  int get hashCode => Object.hash(result, classified, notClassified);
+}
+
+/// A new line of `split_line`: the `id` made on the device and its cents,
+/// with the sign of the line.
+typedef LinePart = ({String id, int cents});
+
 /// `classify_lines` refused the shape of the call (`invalid_ops`).
 class InvalidOpsException implements Exception {
   const new();
@@ -72,6 +108,57 @@ abstract interface class ClassificationRemote {
     required String otherAccountId,
     String? otherTransactionId,
     String? fundedTransactionId,
+  });
+
+  /// `split_line` (E1.8): new lines [parts] from [lineId]. Its errors come
+  /// as outcomes: `invalid_parts`; `not_found` when the line cannot be
+  /// split by the caller.
+  Future<OpResult> splitLine({
+    required String lineId,
+    required List<LinePart> parts,
+  });
+
+  /// `set_line_amount` (E1.8).
+  Future<OpResult> setLineAmount({
+    required String lineId,
+    required int version,
+    required int amountCents,
+  });
+
+  /// `delete_line` (E1.8).
+  Future<OpResult> deleteLine({required String lineId, required int version});
+
+  /// The date of the expense of a bank movement (E1.7): an update of
+  /// `transactions.movement_date` with the filter on [version]. No row
+  /// changed: `conflict`. A refusal of the server
+  /// (`movement_before_start_date`, `member_not_eligible`) comes as an
+  /// outcome; the version is the new one of the transaction.
+  Future<OpResult> setMovementDate({
+    required String transactionId,
+    required int version,
+    required String date,
+  });
+
+  /// `cancel_transfer` (E1.11).
+  Future<OpResult> cancelTransfer({
+    required String transferId,
+    required int version,
+  });
+
+  /// `classify_plan` (E6): the category and the [shares] of the plan, in
+  /// the shape of `classify_lines`.
+  Future<PlanResult> classifyPlan({
+    required String planId,
+    required int version,
+    required String categoryId,
+    required Map<String, Object?> shares,
+  });
+
+  /// The funding account of a PayPal account (I13), or none. A refusal
+  /// (`funding_account_not_valid`) comes as an outcome.
+  Future<OpResult> setFundingAccount({
+    required String accountId,
+    String? fundingAccountId,
   });
 
   /// Inserts a category with the id made on the device. Throws

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:homemade/core/money/money.dart';
+import 'package:homemade/features/finance/accounts/account_name.dart';
 import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
@@ -430,7 +431,12 @@ class _TransferStepState extends ConsumerState<_TransferStep> {
           final byKind = (_allowed.contains(a.kind) ? 0 : 1).compareTo(
             _allowed.contains(b.kind) ? 0 : 1,
           );
-          return byKind != 0 ? byKind : a.displayName.compareTo(b.displayName);
+          return byKind != 0
+              ? byKind
+              : accountLabel(
+                  widget.snapshot.accounts.values,
+                  a,
+                ).compareTo(accountLabel(widget.snapshot.accounts.values, b));
         });
     final chosen = widget.snapshot.accounts[_account];
     final movements = chosen == null
@@ -528,7 +534,7 @@ class _TransferStepState extends ConsumerState<_TransferStep> {
             children: [
               for (final account in accounts)
                 _RadioRow(
-                  title: account.displayName,
+                  title: accountLabel(widget.snapshot.accounts.values, account),
                   subtitle: _allowed.contains(account.kind) ? null : _notYet,
                   selected: _account == account.id,
                   enabled: _allowed.contains(account.kind) && !_saving,

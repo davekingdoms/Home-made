@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:homemade/core/money/money.dart';
 import 'package:homemade/design/transaction_row.dart';
+import 'package:homemade/features/finance/accounts/account_name.dart';
 import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/household/household_dates.dart';
@@ -484,6 +485,36 @@ List<TransactionItem> filterItems(
       item,
 ];
 
+/// [items] without the charges of the bank that fund a PayPal payment in
+/// [items] too (A55-16): a payment is one row, the charge only in its
+/// description. A filter that leaves out the payment (the account of the
+/// charge alone, Tipo = Giroconto) shows the charge again.
+List<TransactionItem> withoutFundingCharges(
+  List<TransactionItem> items,
+  FinanceSnapshot snapshot,
+) {
+  final shown = {
+    for (final item in items)
+      for (final line in item.lines) line.transactionId,
+  };
+  bool hidden(TransactionItem item) {
+    if (item.planId != null || item.lines.length != 1) return false;
+    final line = item.lines.single;
+    final transfer = snapshot.transfers[line.transferId];
+    final funded = transfer?.fundedTransactionId;
+    return transfer != null &&
+        transfer.deletedAt == null &&
+        funded != null &&
+        transfer.outTransactionId == line.transactionId &&
+        shown.contains(funded);
+  }
+
+  return [
+    for (final item in items)
+      if (!hidden(item)) item,
+  ];
+}
+
 /// The sharing of [line] for the own member of [snapshot]; null when the
 /// own member neither paid it nor has a share of it.
 SplitFilter? splitOf(CachedLine line, FinanceSnapshot snapshot) {
@@ -730,7 +761,7 @@ class _Rows {
         : formerMember;
   }
 
-  String? _account(String? accountId) => s.accounts[accountId]?.displayName;
+  String? _account(String? accountId) => accountName(s.accounts, accountId);
 
   TransactionItem inboxTransaction(
     CachedTransaction transaction,

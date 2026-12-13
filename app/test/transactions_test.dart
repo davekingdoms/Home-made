@@ -7,6 +7,7 @@ import 'package:homemade/design/transaction_row.dart';
 import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/detail/transaction_detail_screen.dart';
+import 'package:homemade/features/finance/plans/plan_detail_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -340,7 +341,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Pushed on top of the list: the address stays the one of D1.
-      expect(find.text('E6 · Dettaglio del piano a rate'), findsOneWidget);
+      expect(find.byType(PlanDetailScreen), findsOneWidget);
+      expect(find.text('Classificazione del piano'), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
 
       await systemBack(tester);
@@ -490,8 +492,8 @@ void main() {
       // A plan replaces the detail in the pane.
       await tester.tap(find.text('Moda Online'));
       await tester.pumpAndSettle();
-      expect(find.text('E6 · Dettaglio del piano a rate'), findsOneWidget);
-      expect(find.text('E1 · Dettaglio transazione'), findsNothing);
+      expect(find.byType(PlanDetailScreen), findsOneWidget);
+      expect(find.byType(TransactionDetailScreen), findsNothing);
 
       // Back closes the detail first.
       await systemBack(tester);

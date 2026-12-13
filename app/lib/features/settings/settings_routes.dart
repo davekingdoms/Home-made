@@ -8,6 +8,7 @@ import 'package:homemade/features/dev/screen_index_screen.dart';
 import 'package:homemade/features/household/invite_screen.dart';
 import 'package:homemade/features/settings/account_screen.dart';
 import 'package:homemade/features/settings/appearance_screen.dart';
+import 'package:homemade/features/settings/paypal_settings_screen.dart';
 import 'package:homemade/theme/app_button_styles.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -59,6 +60,10 @@ RouteBase settingsRoute({String? flavor = AppFlavor.current}) =>
             placeholderRoute('I6', path: 'categories'),
             placeholderRoute('I7', path: 'tags'),
             placeholderRoute('I8', path: 'people'),
+            GoRoute(
+              path: 'paypal',
+              builder: (context, state) => const PaypalSettingsScreen(),
+            ),
           ],
         ),
         placeholderRoute('I9', path: 'security'),

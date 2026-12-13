@@ -381,8 +381,8 @@ class _SplitSheetState extends State<SplitSheet> {
   Future<void> _write(String member) async {
     final cents = await showDialog<int>(
       context: context,
-      builder: (context) => _AmountDialog(
-        name: memberName(_s, member),
+      builder: (context) => AmountDialog(
+        title: 'Quota di ${memberName(_s, member)}',
         initial: _draft.shares[member] ?? 0,
       ),
     );
@@ -649,18 +649,20 @@ String _shortMonth(DateTime date) => const [
   'dic',
 ][date.month - 1];
 
-/// The share of a member in euro, with the keypad. It pops the cents.
-class _AmountDialog extends StatefulWidget {
-  const new({required this.name, required this.initial});
+/// An amount in euro with the keypad: the share of a member, the amount of
+/// a line. It pops the cents, positive.
+class AmountDialog extends StatefulWidget {
+  const new({required this.title, required this.initial, super.key});
 
-  final String name;
+  /// "Quota di Bruno", "Riga 2".
+  final String title;
   final int initial;
 
   @override
-  State<_AmountDialog> createState() => _AmountDialogState();
+  State<AmountDialog> createState() => _AmountDialogState();
 }
 
-class _AmountDialogState extends State<_AmountDialog> {
+class _AmountDialogState extends State<AmountDialog> {
   /// What was typed: euros, then optionally a comma and up to two digits.
   String _typed = '';
 
@@ -682,7 +684,7 @@ class _AmountDialogState extends State<_AmountDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return AlertDialog(
-      title: Text('Quota di ${widget.name}'),
+      title: Text(widget.title),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         spacing: AppSpacing.md,

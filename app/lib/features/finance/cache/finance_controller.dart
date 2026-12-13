@@ -162,6 +162,40 @@ enum OnlineResult {
   failed,
 }
 
+/// How a direct action of E1, E6 or I13 went (A55-3): never in the queue.
+enum DirectStatus {
+  /// Saved (`ok` or `unchanged`); the cache is updated.
+  done,
+
+  /// Changes of the movement wait, sent and not yet in the cache, or
+  /// refused: "Prima invia o scarta le modifiche di questo movimento".
+  blocked,
+
+  /// No answer: "Serve la connessione".
+  offline,
+
+  /// A conflict again after one more try with the new version: "Modificato
+  /// altrove: riprova".
+  conflict,
+
+  /// Refused by Supabase, with the key in [Direct.error].
+  refused,
+
+  /// Supabase answered with an error that is not a key.
+  failed,
+}
+
+/// The outcome of a direct action: its [status], the key of a refusal and
+/// the answer of Supabase.
+@immutable
+class Direct<T> {
+  const new(this.status, {this.error, this.value});
+
+  final DirectStatus status;
+  final String? error;
+  final T? value;
+}
+
 /// Keeps the cache of the finances of the signed-in account
 /// (`docs/spec/movimenti.md`, section 1) and the queue of its
 /// classifications (`docs/spec/dettaglio.md`, section 1): it opens it,
@@ -581,6 +615,59 @@ class FinanceController extends _$FinanceController {
     return result;
   });
 
+  /// A direct action (A55-3): only with the network, never in the queue.
+  /// First the queue is sent; if operations on [lineIds] still wait, sent
+  /// and not yet in the cache, or refused, nothing starts (`blocked`). Then
+  /// [call] runs with the cache as Supabase saved it (the versions to send);
+  /// a conflict updates the cache and runs [call] once more, if [stillValid]
+  /// says the action still makes sense with the new cache. After an action
+  /// saved the cache is updated before the answer. [outcome] reads the
+  /// common outcome from the answer.
+  Future<Direct<T>> direct<T>({
+    required Set<String> lineIds,
+    required Future<T> Function(FinanceSnapshot saved) call,
+    required OpResult Function(T answer) outcome,
+    bool Function(FinanceSnapshot saved)? stillValid,
+  }) async {
+    if (_raw == null) return const Direct(DirectStatus.failed);
+    await send();
+    if (_waiting(lineIds)) {
+      await refresh();
+      if (_waiting(lineIds)) return const Direct(DirectStatus.blocked);
+    }
+    T? answer;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final saved = _raw;
+      if (saved == null) return const Direct(DirectStatus.failed);
+      if (attempt > 0 && !(stillValid?.call(saved) ?? true)) {
+        return const Direct(DirectStatus.conflict);
+      }
+      try {
+        answer = await _online(
+          () => call(saved).timeout(ClassificationQueue.timeout),
+          refreshAfter: false,
+        );
+      } on Object {
+        return const Direct(DirectStatus.failed);
+      }
+      if (answer == null) return const Direct(DirectStatus.offline);
+      final result = outcome(answer);
+      if (result.status != 'conflict') {
+        await refresh();
+        return result.saved
+            ? Direct(DirectStatus.done, value: answer)
+            : Direct(DirectStatus.refused, error: result.error, value: answer);
+      }
+      await refresh();
+    }
+    return Direct(DirectStatus.conflict, value: answer);
+  }
+
+  /// Whether an operation on [lineIds] is kept on the device: waiting,
+  /// sent and not yet in the cache, or refused.
+  bool _waiting(Set<String> lineIds) =>
+      state.ops.any((op) => lineIds.contains(op.lineId));
+
   /// A new category, with an id made on the device (E2); with
   /// [newMacro] the macro is made first, shared, with [parentId] as its id.
   Future<OnlineResult> createCategory({
@@ -661,11 +748,14 @@ class FinanceController extends _$FinanceController {
   /// Runs [call], which needs the network, among the calls to Supabase;
   /// null without an answer. The cache is updated afterwards. An error of
   /// Supabase is thrown.
-  Future<T?> _online<T>(Future<T> Function() call) async {
+  Future<T?> _online<T>(
+    Future<T> Function() call, {
+    bool refreshAfter = true,
+  }) async {
     try {
       final result = await _exclusive(call);
       state = state.copyWith(reachable: true);
-      unawaited(refresh());
+      if (refreshAfter) unawaited(refresh());
       return result;
     } on DuplicateNameException {
       state = state.copyWith(reachable: true);

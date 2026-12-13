@@ -87,10 +87,10 @@ void main() {
         from: bankId,
         to: paypalId,
         version: 3,
+      )
+      ..addMovement(
+        transactionOf('t1', cents: -1000, date: '2031-12-01', version: 2),
       );
-    remote.addMovement(
-      transactionOf('t1', cents: -1000, date: '2031-12-01', version: 2),
-    );
     final snapshot = await update();
     expect(snapshot.transactions['t1']!.version, 2);
     expect(snapshot.transfers['tr-1']!.version, 3);

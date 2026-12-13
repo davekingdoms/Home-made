@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:homemade/core/money/split_cents.dart';
+import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/cache/finance_remote.dart';
@@ -259,6 +260,45 @@ CachedPlan planOf(
   status: 'active',
   version: version,
 );
+
+/// A snapshot of invented finances: Anna is the own member.
+FinanceSnapshot snapshotOf({
+  List<CachedTransaction> transactions = const [],
+  List<CachedLine> lines = const [],
+  List<CachedShare> shares = const [],
+  List<CachedPlan> plans = const [],
+  Map<String, Map<String, String>> planShares = const {},
+  List<CachedMember>? members,
+  List<CachedAccount>? accounts,
+  List<CachedTransfer> transfers = const [],
+  List<ShareSet> shareSets = const [],
+}) {
+  final byLine = <String, List<CachedShare>>{};
+  for (final share in shares) {
+    (byLine[share.lineId] ??= []).add(share);
+  }
+  return FinanceSnapshot(
+    memberId: annaId,
+    memberStartDate: startDate,
+    householdId: 'household-test',
+    householdStartDate: startDate,
+    lines: lines,
+    shares: byLine,
+    lineTags: const {},
+    transactions: {for (final row in transactions) row.id: row},
+    accounts: {for (final row in accounts ?? ownAccounts()) row.id: row},
+    categories: {for (final row in someCategories()) row.id: row},
+    tags: const {},
+    plans: {for (final row in plans) row.id: row},
+    planShares: planShares,
+    members: {for (final row in members ?? twoMembers()) row.id: row},
+    transfers: {for (final row in transfers) row.id: row},
+    settlements: const {},
+    shareSets: shareSets,
+    unclassified: 0,
+    refreshedAt: DateTime(2031, 12, 6),
+  );
+}
 
 /// [FinanceRemote] in memory, with the policies already applied: what its
 /// lists hold is what the own member sees.
@@ -637,6 +677,360 @@ class FakeClassificationRemote implements ClassificationRemote {
       updatedAt: _later(),
     );
     return OpResult(status: 'ok', version: line.version + 1);
+  }
+
+  /// The direct actions called (A55-3), by name, with their arguments.
+  final directCalls = <(String, Map<String, Object?>)>[];
+
+  /// Answers given in place of the work, by name of the direct action, one
+  /// per call.
+  final directAnswers = <String, List<Object>>{};
+
+  Future<T?> _direct<T>(String name, Map<String, Object?> args) async {
+    directCalls.add((name, args));
+    await _check();
+    final answers = directAnswers[name];
+    if (answers != null && answers.isNotEmpty) return answers.removeAt(0) as T;
+    return null;
+  }
+
+  /// The shares of [lineId] from [weights], on [cents].
+  void _reshare(String lineId, int cents, Map<String, String> weights) {
+    final line = finance.lines[lineId]!;
+    final split = splitCents(cents, {
+      for (final MapEntry(:key, :value) in weights.entries)
+        key: (weight: value, joinedAt: DateTime.utc(2031)),
+    }, payer: line.paidByMemberId);
+    finance.shares
+      ..removeWhere((share) => share.lineId == lineId)
+      ..addAll([
+        for (final MapEntry(:key, :value) in split.entries)
+          shareOf(lineId, key, value, weight: weights[key]!),
+      ]);
+  }
+
+  Map<String, String> _weightsOf(String lineId) => {
+    for (final share in finance.shares)
+      if (share.lineId == lineId) share.memberId: share.weight,
+  };
+
+  /// The line of [transactionId] with the lowest position, not deleted.
+  CachedLine? _first(String transactionId) =>
+      (finance.lines.values
+              .where(
+                (line) =>
+                    line.transactionId == transactionId &&
+                    line.deletedAt == null,
+              )
+              .toList()
+            ..sort((a, b) => a.position.compareTo(b.position)))
+          .firstOrNull;
+
+  void _setAmount(String lineId, int cents) {
+    final line = finance.lines[lineId]!;
+    finance.lines[lineId] = line.copyWith(
+      amountCents: cents,
+      version: line.version + 1,
+      updatedAt: _later(),
+    );
+    _reshare(lineId, cents, _weightsOf(lineId));
+  }
+
+  @override
+  Future<OpResult> splitLine({
+    required String lineId,
+    required List<LinePart> parts,
+  }) async {
+    final scripted = await _direct<OpResult>('split_line', {
+      'line_id': lineId,
+      'parts': [for (final part in parts) (part.id, part.cents)],
+    });
+    if (scripted != null) return scripted;
+    final line = finance.lines[lineId];
+    if (line == null) {
+      return const OpResult(status: 'error', error: 'not_found');
+    }
+    if (parts.every((part) => finance.lines.containsKey(part.id))) {
+      return const OpResult(status: 'ok');
+    }
+    final sum = parts.fold(0, (total, part) => total + part.cents);
+    if (parts.any((part) => part.cents.sign != line.amountCents.sign) ||
+        sum.abs() >= line.amountCents.abs()) {
+      return const OpResult(status: 'error', error: 'invalid_parts');
+    }
+    final weights = _weightsOf(lineId);
+    var position = finance.lines.values
+        .where((other) => other.transactionId == line.transactionId)
+        .fold(0, (top, other) => other.position > top ? other.position : top);
+    for (final part in parts) {
+      finance.lines[part.id] = line.copyWith(
+        id: part.id,
+        position: ++position,
+        amountCents: part.cents,
+        version: 1,
+        createdAt: _later(),
+        updatedAt: _later(),
+      );
+      _reshare(part.id, part.cents, weights);
+    }
+    _setAmount(lineId, line.amountCents - sum);
+    return const OpResult(status: 'ok');
+  }
+
+  @override
+  Future<OpResult> setLineAmount({
+    required String lineId,
+    required int version,
+    required int amountCents,
+  }) async {
+    final scripted = await _direct<OpResult>('set_line_amount', {
+      'line_id': lineId,
+      'version': version,
+      'amount_cents': amountCents,
+    });
+    if (scripted != null) return scripted;
+    final line = finance.lines[lineId];
+    if (line == null || line.deletedAt != null) {
+      return const OpResult(status: 'error', error: 'not_found');
+    }
+    final first = _first(line.transactionId)!;
+    if (first.id == lineId) {
+      return const OpResult(status: 'error', error: 'first_line');
+    }
+    if (line.amountCents == amountCents) {
+      return OpResult(status: 'unchanged', version: line.version);
+    }
+    if (line.version != version) {
+      return OpResult(status: 'conflict', version: line.version);
+    }
+    final rest = first.amountCents + line.amountCents - amountCents;
+    if (amountCents == 0 ||
+        amountCents.sign != line.amountCents.sign ||
+        rest == 0 ||
+        rest.sign != first.amountCents.sign) {
+      return const OpResult(status: 'error', error: 'invalid_amount');
+    }
+    _setAmount(lineId, amountCents);
+    _setAmount(first.id, rest);
+    return OpResult(status: 'ok', version: finance.lines[lineId]!.version);
+  }
+
+  @override
+  Future<OpResult> deleteLine({
+    required String lineId,
+    required int version,
+  }) async {
+    final scripted = await _direct<OpResult>('delete_line', {
+      'line_id': lineId,
+      'version': version,
+    });
+    if (scripted != null) return scripted;
+    final line = finance.lines[lineId];
+    if (line == null) {
+      return const OpResult(status: 'error', error: 'not_found');
+    }
+    if (line.deletedAt != null) {
+      return OpResult(status: 'unchanged', version: line.version);
+    }
+    final first = _first(line.transactionId)!;
+    if (first.id == lineId) {
+      return const OpResult(status: 'error', error: 'first_line');
+    }
+    if (line.version != version) {
+      return OpResult(status: 'conflict', version: line.version);
+    }
+    finance.lines[lineId] = line.copyWith(
+      deletedAt: Value(_later()),
+      version: line.version + 1,
+      updatedAt: _later(),
+    );
+    _setAmount(first.id, first.amountCents + line.amountCents);
+    return OpResult(status: 'ok', version: line.version + 1);
+  }
+
+  @override
+  Future<OpResult> setMovementDate({
+    required String transactionId,
+    required int version,
+    required String date,
+  }) async {
+    final scripted = await _direct<OpResult>('set_movement_date', {
+      'transaction_id': transactionId,
+      'version': version,
+      'date': date,
+    });
+    if (scripted != null) return scripted;
+    final transaction = finance.transactions[transactionId]!;
+    if (transaction.version != version) {
+      return const OpResult(status: 'conflict');
+    }
+    final starts = {
+      for (final member in finance.members) member.id: member.startDate,
+    };
+    if (date.compareTo(starts[transaction.paidByMemberId]!) < 0) {
+      return const OpResult(
+        status: 'error',
+        error: 'movement_before_start_date',
+      );
+    }
+    final lineIds = [
+      for (final line in finance.lines.values)
+        if (line.transactionId == transactionId && line.deletedAt == null)
+          line.id,
+    ];
+    if (finance.shares.any(
+      (share) =>
+          lineIds.contains(share.lineId) &&
+          date.compareTo(starts[share.memberId]!) < 0,
+    )) {
+      return const OpResult(status: 'error', error: 'member_not_eligible');
+    }
+    finance.transactions[transactionId] = transaction.copyWith(
+      movementDate: date,
+      version: transaction.version + 1,
+      updatedAt: _later(),
+    );
+    for (final id in lineIds) {
+      final line = finance.lines[id]!;
+      finance.lines[id] = line.copyWith(
+        movementDate: date,
+        version: line.version + 1,
+        updatedAt: _later(),
+      );
+    }
+    return OpResult(status: 'ok', version: transaction.version + 1);
+  }
+
+  @override
+  Future<OpResult> cancelTransfer({
+    required String transferId,
+    required int version,
+  }) async {
+    final scripted = await _direct<OpResult>('cancel_transfer', {
+      'transfer_id': transferId,
+      'version': version,
+    });
+    if (scripted != null) return scripted;
+    final transfer = finance.transfers[transferId];
+    if (transfer == null) {
+      return const OpResult(status: 'error', error: 'not_found');
+    }
+    if (transfer.deletedAt != null) {
+      return OpResult(status: 'unchanged', version: transfer.version);
+    }
+    if (transfer.version != version) {
+      return OpResult(status: 'conflict', version: transfer.version);
+    }
+    finance.transfers[transferId] = transfer.copyWith(
+      deletedAt: Value(_later()),
+      version: transfer.version + 1,
+      updatedAt: _later(),
+    );
+    for (final line in [...finance.lines.values]) {
+      if (line.transferId != transferId) continue;
+      finance.lines[line.id] = line.copyWith(
+        kind: const Value(null),
+        transferId: const Value(null),
+        categoryId: const Value(null),
+        version: line.version + 1,
+        updatedAt: _later(),
+      );
+      _reshare(line.id, line.amountCents, {line.paidByMemberId: '1'});
+    }
+    return OpResult(status: 'ok', version: transfer.version + 1);
+  }
+
+  @override
+  Future<PlanResult> classifyPlan({
+    required String planId,
+    required int version,
+    required String categoryId,
+    required Map<String, Object?> shares,
+  }) async {
+    final scripted = await _direct<PlanResult>('classify_plan', {
+      'plan_id': planId,
+      'version': version,
+      'category_id': categoryId,
+      'shares': shares,
+    });
+    if (scripted != null) return scripted;
+    final index = finance.plans.indexWhere((plan) => plan.id == planId);
+    if (index < 0) {
+      return const PlanResult(
+        result: OpResult(status: 'error', error: 'not_found'),
+      );
+    }
+    final plan = finance.plans[index];
+    if (plan.version != version) {
+      return PlanResult(
+        result: OpResult(status: 'conflict', version: plan.version),
+      );
+    }
+    final weights = switch (shares['mode']) {
+      'payer_only' => {annaId: '1'},
+      'household_default' => {
+        for (final member in finance.members)
+          if (member.active) member.id: '1',
+      },
+      _ => {
+        for (final item
+            in (shares['weights']! as List<Object?>)
+                .cast<Map<String, Object?>>())
+          item['member_id']! as String: '${item['weight']}',
+      },
+    };
+    finance.plans[index] = plan.copyWith(
+      categoryId: Value(categoryId),
+      version: plan.version + 1,
+    );
+    finance.planShares
+      ..removeWhere((share) => share.planId == planId)
+      ..addAll([
+        for (final MapEntry(:key, :value) in weights.entries)
+          CachedPlanShare(planId: planId, memberId: key, weight: value),
+      ]);
+    var classified = 0;
+    for (final line in [...finance.lines.values]) {
+      if (line.installmentPlanId != planId ||
+          line.deletedAt != null ||
+          line.kind != null ||
+          line.transferId != null ||
+          line.settlementId != null) {
+        continue;
+      }
+      finance.lines[line.id] = line.copyWith(
+        kind: const Value('expense'),
+        categoryId: Value(categoryId),
+        version: line.version + 1,
+        updatedAt: _later(),
+      );
+      _reshare(line.id, line.amountCents, weights);
+      classified++;
+    }
+    return PlanResult(
+      result: OpResult(status: 'ok', version: plan.version + 1),
+      classified: classified,
+    );
+  }
+
+  @override
+  Future<OpResult> setFundingAccount({
+    required String accountId,
+    String? fundingAccountId,
+  }) async {
+    final scripted = await _direct<OpResult>('set_funding_account', {
+      'account_id': accountId,
+      'funding_account_id': fundingAccountId,
+    });
+    if (scripted != null) return scripted;
+    finance.accounts = [
+      for (final account in finance.accounts)
+        if (account.id == accountId)
+          account.copyWith(fundingAccountId: Value(fundingAccountId))
+        else
+          account,
+    ];
+    return const OpResult(status: 'ok');
   }
 
   bool _taken(String name, bool Function(String other) same) =>
