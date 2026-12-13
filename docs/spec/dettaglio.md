@@ -105,7 +105,7 @@ Dal menu ⋮, con la conferma con tasto rosso; l'abbinamento annullato non si ri
 - **Estesa (≥ 840):** E1 nel **pannello destro** del doppio pannello: niente barra né contatore, ⋮ in alto a destra nel pannello, **"Classifica"** fisso in fondo al pannello; dopo la classificazione il pannello passa al prossimo e lo snackbar "Classificato · Annulla" compare accanto a "Classifica", in fondo al pannello. I fogli E2–E5 si aprono al centro, larghi al massimo 640 dp.
 
 ## E2 — Categoria (foglio)
-- Foglio a tutta altezza senza rotta, maniglia, titolo "Categoria", sotto **la riga che si classifica** ("Mercato Centrale · riga Spesa · 62,40 €"), campo **"Cerca categoria"**.
+- Foglio a tutta altezza senza rotta, maniglia, titolo "Categoria", sotto **la riga che si classifica** ("Alimentari Uno · riga Spesa · 62,40 €"), campo **"Cerca categoria"**.
 - **"Recenti"** come chip: le ultime 5 categorie usate da te per quel tipo, dalla cache (ordine, non suggerimento).
 - **Macrocategorie** apribili con le sottocategorie e il loro numero; categorie di spesa per Spesa, Anticipo e "Spesa (reso o storno)", di entrata per Entrata.
 - **Riga condivisa:** solo categorie condivise. **Riga Mia:** anche le proprie personali. Archiviate escluse.

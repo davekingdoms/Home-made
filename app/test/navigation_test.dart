@@ -346,7 +346,7 @@ void main() {
             exampleId,
             cents: -8240,
             date: startDate,
-            counterparty: 'Mercato Centrale',
+            counterparty: 'Alimentari Uno',
           ),
         );
       final router = await pumpApp(

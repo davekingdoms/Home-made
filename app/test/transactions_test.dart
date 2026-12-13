@@ -33,7 +33,7 @@ FakeFinanceRemote _finances({int unclassified = 3}) {
         't1',
         cents: -8240,
         date: '2031-12-06',
-        counterparty: 'Mercato Centrale',
+        counterparty: 'Alimentari Uno',
         minute: 2,
       ),
     )
@@ -101,7 +101,7 @@ void main() {
 
       expect(find.text('Movimenti'), findsWidgets);
       expect(_titles(tester), [
-        'Mercato Centrale',
+        'Alimentari Uno',
         'Bonifico di prova',
         'Moda Online',
       ]);
@@ -173,14 +173,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Dicembre'), findsOneWidget);
-      expect(_titles(tester), ['Mercato Centrale', 'Bonifico di prova']);
+      expect(_titles(tester), ['Alimentari Uno', 'Bonifico di prova']);
 
       await tester.tap(find.text('Dicembre'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tutto il periodo').last);
       await tester.pumpAndSettle();
       expect(_titles(tester), [
-        'Mercato Centrale',
+        'Alimentari Uno',
         'Bonifico di prova',
         'Casa Arredi',
       ]);
@@ -314,7 +314,7 @@ void main() {
         now: _now,
         finance: _finances(),
       );
-      await tester.tap(find.text('Mercato Centrale'));
+      await tester.tap(find.text('Alimentari Uno'));
       await tester.pumpAndSettle();
 
       expect(router.location, '$transactionsPath/t1');
@@ -365,7 +365,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(router.location, transactionsPath);
       expect(find.text('Tutto il periodo'), findsOneWidget);
-      expect(_titles(tester).first, 'Mercato Centrale');
+      expect(_titles(tester).first, 'Alimentari Uno');
     });
 
     testWidgets('the cookie of the hub shows the number of the badge', (
@@ -540,7 +540,7 @@ void main() {
       );
       await tester.tap(find.text('Tutti').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Mercato Centrale'));
+      await tester.tap(find.text('Alimentari Uno'));
       await tester.pumpAndSettle();
 
       setWindow(tester, const Size(400, 800));

@@ -25,8 +25,8 @@ FakeFinanceRemote _finances() => FakeFinanceRemote(unclassified: 2)
       't1',
       cents: -8240,
       date: '2031-12-05',
-      counterparty: 'Mercato Centrale',
-      description: 'PAGAMENTO POS MERCATO CENTRALE',
+      counterparty: 'Alimentari Uno',
+      description: 'PAGAMENTO POS ALIMENTARI UNO',
       minute: 3,
     ),
   )
@@ -86,7 +86,7 @@ void main() {
       finance: finance,
       classification: server,
     );
-    await _tap(tester, 'Mercato Centrale');
+    await _tap(tester, 'Alimentari Uno');
     expect(router.location, '$transactionsPath/t1');
     expect(find.text('1 di 2'), findsOneWidget);
     expect(find.text('Da classificare'), findsOneWidget);
@@ -123,7 +123,7 @@ void main() {
       finance: finance,
       classification: server,
     );
-    await _tap(tester, 'Mercato Centrale');
+    await _tap(tester, 'Alimentari Uno');
     await _chooseGrocery(tester);
     await _tap(tester, 'Classifica');
     await _tap(tester, 'Annulla');
@@ -133,7 +133,7 @@ void main() {
     expect(router.location, '$transactionsPath/t2');
     router.go(transactionsPath);
     await tester.pumpAndSettle();
-    expect(find.text('Mercato Centrale'), findsOneWidget);
+    expect(find.text('Alimentari Uno'), findsOneWidget);
   });
 
   testWidgets('a movement classified: a switch saves at once', (tester) async {

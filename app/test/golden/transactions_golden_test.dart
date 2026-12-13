@@ -95,7 +95,7 @@ FakeFinanceRemote _inbox() {
     ),
   );
   add('t1', 4500, '2031-11-20', 'Bonifico di prova');
-  add('t2', -8240, '2031-11-20', 'Mercato Centrale');
+  add('t2', -8240, '2031-11-20', 'Alimentari Uno');
   add('t3', -6000, '2031-11-19', 'Distributore Nord', accountId: _contoDue);
   add('t4', -2399, '2031-11-19', 'Negozio Online', accountId: cardId);
   add(
@@ -177,7 +177,7 @@ FakeFinanceRemote _all({bool alone = false}) {
     'a1',
     -8240,
     '2031-11-20',
-    'Mercato Centrale',
+    'Alimentari Uno',
     categoryId: 'grocery',
     shares: alone ? null : {annaId: -4120, brunoId: -4120},
   );
@@ -400,7 +400,7 @@ void main() {
 
   testWidgets('the search, with results of every day', (tester) async {
     await pump(tester, _all(), all: true);
-    await search(tester, 'mercato');
+    await search(tester, 'alimentari uno');
     await expectLater(
       find.byType(FinanceShell),
       matchesGoldenFile('goldens/transactions_search_phone_dark.png'),
@@ -419,7 +419,7 @@ void main() {
   /// Three expenses chosen in Da classificare.
   Future<void> choose(WidgetTester tester) async {
     await tap(tester, 'Seleziona');
-    await tap(tester, 'Mercato Centrale');
+    await tap(tester, 'Alimentari Uno');
     await tap(tester, 'Negozio Online');
     await tap(tester, 'Distributore Nord');
   }

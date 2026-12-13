@@ -59,7 +59,7 @@ Componente "Riga movimento" (`ListTile` personalizzato), altezza minima 64, marg
 - **Etichette piccole** sotto il sottotitolo, solo quando servono (labelSmall in `onSurfaceVariant` con icona 14): "Automatico" (giroconto o conguaglio creato dal server), "Rata 2/3", "Fuori dal bilancio", "730"; dalla coda offline "Da inviare" e "Non salvato" (in `error`), [`dettaglio.md`](dettaglio.md), sezione 1.
 - **Tocco** → E1 (`/finance/transactions/:transactionId`, con `?from=inbox` da Da classificare); per un piano → **E6** Dettaglio del piano a rate (rotta `/finance/plans/:planId`). **Pressione lunga** → selezione multipla (solo Da classificare, D1.8).
 - **Gesti: nessuno scorrimento laterale** (nessuna azione sicura da un gesto solo; conflitto con l'indietro predittivo).
-- **Accessibilità:** etichetta unica, es. "Mercato Centrale, 82,40 euro in uscita, Alimentari, condivisa con Bruno, tua quota 41,20 euro, 18 novembre".
+- **Accessibilità:** etichetta unica, es. "Alimentari Uno, 82,40 euro in uscita, Alimentari, condivisa con Bruno, tua quota 41,20 euro, 18 novembre".
 
 ### D1.6 Piani a rate e giroconti
 - **Piano in Da classificare:** una riga con icona `calendar_month`, titolo = esercente, sottotitolo **"Piano in 3 rate · 1/3 pagate · PayPal"**, a destra **"3 × 33,33 €"** in `onSurfaceVariant` (la rata = totale ÷ numero di rate, arrotondata per difetto al centesimo; il piano non è un movimento e non entra nel bilancio). Le sue rate già arrivate e senza tipo **non compaiono a parte**: stanno in E6 e si classificano con il piano (categoria e quote sul piano). Il piano conta **1** nel badge.

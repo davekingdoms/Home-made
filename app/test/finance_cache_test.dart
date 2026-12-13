@@ -107,7 +107,7 @@ void main() {
         't1',
         cents: -8240,
         date: '2031-12-05',
-        counterparty: 'Mercato Centrale',
+        counterparty: 'Alimentari Uno',
         minute: 10,
       ),
     );

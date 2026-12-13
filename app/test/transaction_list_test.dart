@@ -103,7 +103,7 @@ void main() {
           _movement(
             't1',
             cents: -8240,
-            counterparty: 'Mercato Centrale',
+            counterparty: 'Alimentari Uno',
             minute: 1,
           ),
           _movement(
@@ -117,7 +117,7 @@ void main() {
       );
       expect(items.map((item) => item.title), [
         'Bonifico di prova',
-        'Mercato Centrale',
+        'Alimentari Uno',
       ]);
       final income = items.first;
       expect(income.icon, Symbols.south_west_rounded);
@@ -131,7 +131,7 @@ void main() {
       expect(expense.tone, AmountTone.expense);
       expect(
         expense.semanticLabel,
-        'Mercato Centrale, 82,40 euro in uscita, da classificare, Banca Uno, '
+        'Alimentari Uno, 82,40 euro in uscita, da classificare, Banca Uno, '
         '5 dicembre',
       );
       expect(expense.transactionId, 't1');
@@ -236,7 +236,7 @@ void main() {
             date: '2031-12-05',
             kind: 'expense',
             categoryId: groceryId,
-            counterparty: 'Mercato Centrale',
+            counterparty: 'Alimentari Uno',
           ),
         ],
         shares: [shareOf('l1', annaId, -4120), shareOf('l1', brunoId, -4120)],
@@ -249,7 +249,7 @@ void main() {
       expect(item.share, 'tua quota 41,20 €');
       expect(
         item.semanticLabel,
-        'Mercato Centrale, 82,40 euro in uscita, Alimentari, Banca Uno, '
+        'Alimentari Uno, 82,40 euro in uscita, Alimentari, Banca Uno, '
         'condivisa con Bruno, tua quota 41,20 euro, 5 dicembre',
       );
     });
