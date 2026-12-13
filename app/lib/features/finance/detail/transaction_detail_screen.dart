@@ -42,9 +42,6 @@ const _updatedTime = Duration(seconds: 4);
 /// it.
 const _classifyBarHeight = 96.0;
 
-/// "Serve la connessione".
-const _needsNetwork = 'Serve la connessione';
-
 /// The rows of "Da classificare" with the filters of its view, as D1 shows
 /// them: the counter and the next one of E1 (E1.5).
 List<TransactionItem> inboxList(
@@ -476,8 +473,7 @@ class _TransactionDetailScreenState
       final category = snapshot.categories[next.categoryId];
       if (category != null && category.scope == 'personal') {
         final resolved = await _personalCategory(
-          category.id,
-          category.name,
+          category,
           next,
           snapshot,
           subtitle,
@@ -497,56 +493,24 @@ class _TransactionDetailScreenState
   /// A personal category on a line that becomes shared (E2): another
   /// category, shared, or the same one made shared. Null when given up.
   Future<LineState?> _personalCategory(
-    String categoryId,
-    String name,
+    CachedCategory category,
     LineState next,
     FinanceSnapshot snapshot,
     String subtitle,
   ) async {
-    final reachable = ref.read(financeControllerProvider).reachable;
-    final choice = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Categoria personale'),
-        content: Text(
-          'Questa riga ha una categoria personale ($name). Una spesa '
-          'condivisa usa una categoria condivisa.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Scegli una categoria condivisa'),
-          ),
-          TextButton(
-            onPressed: reachable ? () => Navigator.of(context).pop(true) : null,
-            child: Text(reachable ? 'Rendi condivisa «$name»' : _needsNetwork),
-          ),
-        ],
-      ),
-    );
-    if (choice == null || !mounted) return null;
-    if (choice) {
-      final result = await _controller.shareCategory(categoryId);
-      if (result == OnlineResult.done) return next;
-      if (mounted) {
-        _snack(
-          result == OnlineResult.offline
-              ? _needsNetwork
-              : result == OnlineResult.duplicate
-              ? 'Esiste già una categoria condivisa con questo nome'
-              : 'Non è stato possibile renderla condivisa. Riprova.',
-        );
-      }
-      return null;
-    }
-    final id = await showCategorySheet(
+    final id = await resolvePersonalCategory(
       context,
-      snapshot: snapshot,
+      ref,
+      category: category,
       kind: next.kind,
-      shared: true,
+      snapshot: snapshot,
       subtitle: subtitle,
+      onMessage: (text) {
+        if (mounted) _snack(text);
+      },
     );
     if (id == null) return null;
+    if (id == category.id) return next;
     return next.copyWith(categoryId: () => id, deductible730: () => null);
   }
 

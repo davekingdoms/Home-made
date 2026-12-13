@@ -11,7 +11,14 @@ part 'transactions_view.g.dart';
 /// when the window changes class (`docs/spec/movimenti.md`, Tablet).
 @immutable
 class TransactionsViewState {
-  const new({required this.view, required this.filters, this.selectedKey});
+  const new({
+    required this.view,
+    required this.filters,
+    this.selectedKey,
+    this.query,
+    this.chosen,
+    this.classifying = false,
+  });
 
   final TransactionsView view;
   final Map<TransactionsView, TransactionFilters> filters;
@@ -19,16 +26,36 @@ class TransactionsViewState {
   /// The row whose detail is open in the double pane.
   final String? selectedKey;
 
+  /// The text searched (D1.9), 250 ms after the last key; null when the
+  /// search is closed, empty while nothing is written.
+  final String? query;
+
+  /// The keys of the rows chosen in the multiple selection (D1.8); null
+  /// outside it.
+  final Set<String>? chosen;
+
+  /// Whether "Classifica N movimenti" is sending: the selection is locked.
+  final bool classifying;
+
   TransactionFilters get current => filters[view]!;
+
+  bool get searching => query != null;
+  bool get selecting => chosen != null;
 
   TransactionsViewState copyWith({
     TransactionsView? view,
     Map<TransactionsView, TransactionFilters>? filters,
     String? Function()? selectedKey,
+    String? Function()? query,
+    Set<String>? Function()? chosen,
+    bool? classifying,
   }) => TransactionsViewState(
     view: view ?? this.view,
     filters: filters ?? this.filters,
     selectedKey: selectedKey == null ? this.selectedKey : selectedKey(),
+    query: query == null ? this.query : query(),
+    chosen: chosen == null ? this.chosen : chosen(),
+    classifying: classifying ?? this.classifying,
   );
 }
 
@@ -59,16 +86,74 @@ class TransactionsViewController extends _$TransactionsViewController {
     );
   }
 
-  void show(TransactionsView view) => state = state.copyWith(view: view);
+  /// Shows [view]; the selection, only of "Da classificare", ends.
+  void show(TransactionsView view) => state = state.copyWith(
+    view: view,
+    chosen: view == state.view ? null : () => null,
+  );
 
   void setFilters(TransactionFilters filters) {
     _offsets.remove(state.view);
     state = state.copyWith(filters: {...state.filters, state.view: filters});
   }
 
-  /// "Togli i filtri": every day and every account.
+  /// "Togli i filtri": every day and every account, and nothing of D2.
   void clearFilters() =>
       setFilters(const TransactionFilters(period: TransactionPeriod.all()));
+
+  /// "Condivise (tua quota)" or "Personali" of the Summary (D2.2): "Tutti"
+  /// with the current month, Spesa, that sharing and only the lines in the
+  /// budget, in place of the filters of "Tutti".
+  void openFromSummary(SplitFilter split) {
+    final today = dateOnly(ref.read(wallClockProvider)());
+    _offsets.remove(TransactionsView.all);
+    state = state.copyWith(
+      view: TransactionsView.all,
+      chosen: () => null,
+      query: () => null,
+      filters: {
+        ...state.filters,
+        TransactionsView.all: TransactionFilters(
+          period: TransactionPeriod.month(today),
+          lines: LineFilters.fromSummary(split),
+        ),
+      },
+    );
+  }
+
+  /// Opens the search, or writes the text searched.
+  void search(String query) =>
+      state = state.copyWith(query: () => query, chosen: () => null);
+
+  /// Closes the search.
+  void closeSearch() => state = state.copyWith(query: () => null);
+
+  /// Starts the multiple selection, with [keys] chosen.
+  void startSelection([Set<String> keys = const {}]) =>
+      state = state.copyWith(chosen: () => {...keys});
+
+  /// Chooses [keys] when [on], or leaves them.
+  void choose(Iterable<String> keys, {required bool on}) {
+    final chosen = state.chosen;
+    if (chosen == null || state.classifying) return;
+    state = state.copyWith(
+      chosen: () => on ? {...chosen, ...keys} : ({...chosen}..removeAll(keys)),
+    );
+  }
+
+  /// Keeps only [keys] among the rows chosen: the others left the list.
+  void keepChosen(Set<String> keys) {
+    final chosen = state.chosen;
+    if (chosen == null || chosen.every(keys.contains)) return;
+    state = state.copyWith(chosen: () => chosen.intersection(keys));
+  }
+
+  /// Ends the selection.
+  void endSelection() =>
+      state = state.copyWith(chosen: () => null, classifying: false);
+
+  void setClassifying({required bool on}) =>
+      state = state.copyWith(classifying: on);
 
   double offsetOf(TransactionsView view) => _offsets[view] ?? 0;
 

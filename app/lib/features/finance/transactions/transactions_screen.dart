@@ -2,13 +2,20 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:homemade/core/money/money.dart';
 import 'package:homemade/core/router/screen_catalog.dart';
 import 'package:homemade/design/chip_arrow_label.dart';
 import 'package:homemade/design/content_column.dart';
+import 'package:homemade/design/selection_bar.dart';
 import 'package:homemade/design/transaction_row.dart';
 import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
+import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/finance_bar.dart';
+import 'package:homemade/features/finance/summary/expense_total.dart';
+import 'package:homemade/features/finance/transactions/bulk_classify.dart';
+import 'package:homemade/features/finance/transactions/filters_sheet.dart';
+import 'package:homemade/features/finance/transactions/search_field.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:homemade/features/finance/transactions/transactions_view.dart';
 import 'package:homemade/features/household/household_dates.dart';
@@ -49,6 +56,48 @@ List<TransactionItem> itemsOf(
     ? inboxItems(snapshot, marks: marks)
     : allItems(snapshot, marks: marks);
 
+/// The rows D1 shows: the view with its filters or, while something is
+/// searched, every day from the start date with the accounts and the
+/// filters of D2 (D1.9). Null before the first update.
+List<TransactionItem>? shownItems(
+  FinanceState finance,
+  TransactionsViewState views,
+) {
+  final snapshot = finance.snapshot;
+  if (snapshot == null) return null;
+  final all = itemsOf(snapshot, views.view, marks: lineMarks(finance.ops));
+  final query = views.query?.trim() ?? '';
+  final filtered = filterItems(
+    all,
+    views.current,
+    snapshot: snapshot,
+    ignorePeriod: query.isNotEmpty,
+  );
+  if (query.isEmpty) return filtered;
+  return [
+    for (final item in filtered)
+      if (matchesSearch(item, snapshot, query)) item,
+  ];
+}
+
+/// The total row of [items] (D1.7), in "Tutti" when the kind is only
+/// Spesa; null otherwise.
+ExpenseTotal? shownTotal(
+  FinanceSnapshot snapshot,
+  TransactionsViewState views,
+  List<TransactionItem> items,
+) {
+  if (views.view != TransactionsView.all || !views.current.lines.expensesOnly) {
+    return null;
+  }
+  return expenseTotal(
+    [for (final item in items) ...item.lines],
+    snapshot.shares,
+    memberId: snapshot.memberId,
+    startDate: snapshot.memberStartDate,
+  );
+}
+
 /// Query of E1 opened from "Da classificare": the counter and the next one
 /// to classify (`docs/spec/dettaglio.md`, E1.5).
 const fromInbox = 'inbox';
@@ -61,18 +110,65 @@ String detailPath(String transactionId, {bool inbox = false}) =>
 /// "8", "99+".
 String countLabel(int count) => count > 99 ? '99+' : '$count';
 
+/// The values of `split` that open "Tutti" from the Summary (D2.2):
+/// `/finance/transactions?view=all&split=shared`.
+const Map<String, SplitFilter> summarySplits = {
+  'shared': SplitFilter.shared,
+  'personal': SplitFilter.personal,
+};
+
 /// Transactions with their detail (`docs/spec/movimenti.md`, Tablet): on an
 /// expanded window the list on the left and [child], the navigator of E1
-/// and E6, in the pane on the right; otherwise [child] alone, where the list
-/// is the first page and the details go above it.
-class TransactionsLayout extends StatelessWidget {
-  const new({required this.child, super.key});
+/// and E6, in the pane on the right, or during the multiple selection the
+/// form of "Classifica N movimenti"; otherwise [child] alone, where the
+/// list is the first page and the details go above it.
+///
+/// An address with `view=all` and `split` (from the Summary, D2.2) puts
+/// its filters on "Tutti", then leaves the address of the list.
+class TransactionsLayout extends ConsumerStatefulWidget {
+  const new({required this.child, this.uri, super.key});
 
   final Widget child;
+  final Uri? uri;
+
+  @override
+  ConsumerState<TransactionsLayout> createState() => _TransactionsLayoutState();
+}
+
+class _TransactionsLayoutState extends ConsumerState<TransactionsLayout> {
+  @override
+  void initState() {
+    super.initState();
+    _open();
+  }
+
+  @override
+  void didUpdateWidget(TransactionsLayout old) {
+    super.didUpdateWidget(old);
+    if (old.uri != widget.uri) _open();
+  }
+
+  /// The filters of the Summary, once for each address that brings them.
+  void _open() {
+    final query = widget.uri?.queryParameters ?? const {};
+    final split = summarySplits[query['split']];
+    if (query['view'] != 'all' || split == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref
+          .read(transactionsViewControllerProvider.notifier)
+          .openFromSummary(split);
+      GoRouter.of(context).go(transactionsPath);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final child = widget.child;
     if (WindowClass.of(context) != WindowClass.expanded) return child;
+    final selecting = ref.watch(
+      transactionsViewControllerProvider.select((state) => state.selecting),
+    );
     final location = shownPath(context);
     final scheme = Theme.of(context).colorScheme;
     return Row(
@@ -101,7 +197,9 @@ class TransactionsLayout extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               // The snackbars of the detail stay in the pane, next to
               // "Classifica", also when it passes to the next one.
-              child: ScaffoldMessenger(child: child),
+              child: selecting
+                  ? const BulkClassifyPane()
+                  : ScaffoldMessenger(child: child),
             ),
           ),
         ),
@@ -152,8 +250,116 @@ class TransactionsEmptyPane extends ConsumerWidget {
   }
 }
 
-/// Transactions (D1), read only: the two views, the period and the
-/// accounts, the rows by day (`docs/spec/movimenti.md`, D1).
+/// The top of Transactions (`docs/spec/movimenti.md`, D1.2, D1.8, D1.9):
+/// "‹ Finanze" with "Seleziona" (in "Da classificare") and Cerca; the bar
+/// of the selection while rows are chosen; the field of the search. In the
+/// bar of the section ([inShell]) or at the top of the list of the double
+/// pane.
+class TransactionsBar extends ConsumerWidget implements PreferredSizeWidget {
+  const new({this.inShell = false, super.key});
+
+  final bool inShell;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(AppSizes.topBarHeight);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final views = ref.watch(transactionsViewControllerProvider);
+    final controller = ref.read(transactionsViewControllerProvider.notifier);
+    final scheme = Theme.of(context).colorScheme;
+    Widget top(Widget child, Color color) => inShell
+        ? Material(
+            color: color,
+            child: SafeArea(bottom: false, child: child),
+          )
+        : child;
+
+    if (views.chosen case final chosen?) {
+      return top(
+        SelectionBar(
+          count: chosen.length,
+          onClose: views.classifying ? null : controller.endSelection,
+          onAll: views.classifying
+              ? null
+              : () {
+                  final shown =
+                      shownItems(ref.read(financeControllerProvider), views) ??
+                      const [];
+                  controller.choose([
+                    for (final item in shown)
+                      if (item.selectable) item.key,
+                  ], on: true);
+                },
+        ),
+        scheme.surfaceContainerHigh,
+      );
+    }
+    if (views.searching) {
+      return top(const TransactionsSearchField(), scheme.surface);
+    }
+    final status = financeStatusText(
+      ref.watch(financeControllerProvider.select((state) => state.freshness)),
+    );
+    final inbox = views.view == TransactionsView.inbox;
+    final row = SizedBox(
+      height: AppSizes.topBarHeight,
+      child: Row(
+        children: [
+          const SizedBox(width: AppSpacing.xxs),
+          const FinanceBackButton(),
+          const Spacer(),
+          if (status != null)
+            Flexible(
+              flex: 1000,
+              child: FinanceStatusChip(
+                status,
+                padding: inbox ? AppSpacing.xxs : AppSpacing.xs,
+              ),
+            ),
+          if (inbox)
+            TextButton(
+              onPressed: controller.startSelection,
+              child: const Text('Seleziona'),
+            ),
+          IconButton(
+            tooltip: 'Cerca movimenti',
+            onPressed: () => controller.search(''),
+            icon: const Icon(Symbols.search_rounded),
+          ),
+          const SizedBox(width: AppSpacing.xxs),
+        ],
+      ),
+    );
+    return top(row, scheme.surface);
+  }
+}
+
+/// The bottom of the multiple selection on a compact or medium window:
+/// "Classifica N movimenti", which opens its sheet.
+class TransactionsSelectionBottom extends ConsumerWidget {
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final finance = ref.watch(financeControllerProvider);
+    final views = ref.watch(transactionsViewControllerProvider);
+    final chosen = chosenItems(finance, views.chosen ?? const {});
+    final shown = shownItems(finance, views) ?? const [];
+    final selection = BulkSelection(items: chosen);
+    return SelectionActionBar(
+      label: chosen.isEmpty ? 'Classifica' : classifyLabel(chosen.length),
+      note: selectionNote(shown, chosen),
+      onPressed: chosen.isEmpty || !selection.sameSign || views.classifying
+          ? null
+          : () => unawaited(showBulkClassifySheet(context, chosen)),
+    );
+  }
+}
+
+/// Transactions (D1): the two views, the period, the accounts and the
+/// filters, the search, the total row, the rows by day and the multiple
+/// selection (`docs/spec/movimenti.md`, D1).
 class TransactionsList extends ConsumerStatefulWidget {
   const new({this.doublePane = false, this.detailOpen = false, super.key});
 
@@ -223,16 +429,33 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
     final all = snapshot == null
         ? null
         : itemsOf(snapshot, _view, marks: lineMarks(finance.ops));
-    final items = all == null ? null : filterItems(all, filters);
+    final items = shownItems(finance, views);
     final theme = Theme.of(context);
+    final searching = views.searching;
+    final selecting = views.selecting;
+
+    // The rows chosen that left "Da classificare" leave the selection.
+    if (views.chosen case final chosen? when all != null) {
+      final present = {for (final item in all) item.key};
+      if (!chosen.every(present.contains)) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _views.keepChosen(present),
+        );
+      }
+    }
+
+    final total = snapshot == null || items == null
+        ? null
+        : shownTotal(snapshot, views, items);
 
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-          child: Text('Movimenti', style: theme.textTheme.headlineLarge),
-        ),
+        if (!searching && !selecting)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: Text('Movimenti', style: theme.textTheme.headlineLarge),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
@@ -243,7 +466,7 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
           child: _ViewChoice(
             view: _view,
             unclassified: finance.unclassified ?? 0,
-            onChanged: _show,
+            onChanged: views.classifying ? null : _show,
           ),
         ),
         Padding(
@@ -257,19 +480,73 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
             spacing: AppSpacing.xs,
             runSpacing: AppSpacing.xs,
             children: [
-              ActionChip(
-                label: ChipArrowLabel(periodLabel(filters.period, today)),
-                onPressed: () => unawaited(_choosePeriod(filters, today)),
-              ),
+              // The search covers every day: the period does not apply.
+              if (!searching)
+                ActionChip(
+                  label: ChipArrowLabel(periodLabel(filters.period, today)),
+                  onPressed: () => unawaited(_choosePeriod(filters, today)),
+                ),
               ActionChip(
                 label: ChipArrowLabel(accountsLabel(filters, snapshot)),
                 onPressed: snapshot == null
                     ? null
                     : () => unawaited(_chooseAccounts(snapshot)),
               ),
+              if (_view == TransactionsView.all && snapshot != null) ...[
+                FilterChip(
+                  label: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: AppSpacing.xxs,
+                    children: [
+                      Text(
+                        filters.lines.count == 0
+                            ? 'Filtri'
+                            : 'Filtri · ${filters.lines.count}',
+                      ),
+                      const Icon(
+                        Symbols.tune_rounded,
+                        size: AppSizes.iconHouse,
+                      ),
+                    ],
+                  ),
+                  showCheckmark: false,
+                  selected: !filters.lines.isEmpty,
+                  onSelected: (_) =>
+                      unawaited(_chooseFilters(finance, views, snapshot)),
+                ),
+                for (final chip in filterChips(filters.lines, snapshot))
+                  InputChip(
+                    label: Text(chip.label),
+                    selected: true,
+                    showCheckmark: false,
+                    deleteButtonTooltipMessage: 'Togli ${chip.label}',
+                    onPressed: () =>
+                        unawaited(_chooseFilters(finance, views, snapshot)),
+                    onDeleted: () => _views.setFilters(
+                      filters.copyWith(lines: chip.without()),
+                    ),
+                  ),
+              ],
             ],
           ),
         ),
+        if (total != null && snapshot != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              0,
+            ),
+            child: TotalRow(
+              label:
+                  '${manyMembers(snapshot) ? 'Tua quota' : 'Totale'}: '
+                  '${Money(total.cents).format()}',
+              count: total.count == 1
+                  ? '1 movimento'
+                  : '${total.count} movimenti',
+            ),
+          ),
       ],
     );
 
@@ -293,7 +570,7 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
           const SliverToBoxAdapter(child: _LoadingRows()),
       ];
     } else {
-      body = _body(snapshot, all, items, filters, today);
+      body = _body(snapshot, all, items, views, today);
     }
 
     final list = RefreshIndicator(
@@ -321,21 +598,10 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
     );
     if (!widget.doublePane) return ContentColumn(child: list);
     // On the left of the double pane the list has the top bar of the tab.
-    final status = financeStatusText(finance.freshness);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: AppSizes.topBarHeight,
-          child: Row(
-            children: [
-              const SizedBox(width: AppSpacing.xxs),
-              const FinanceBackButton(),
-              const Spacer(),
-              ?status == null ? null : FinanceStatusChip(status),
-            ],
-          ),
-        ),
+        const TransactionsBar(),
         Expanded(child: list),
       ],
     );
@@ -345,9 +611,10 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
     FinanceSnapshot snapshot,
     List<TransactionItem> all,
     List<TransactionItem> items,
-    TransactionFilters filters,
+    TransactionsViewState views,
     DateTime today,
   ) {
+    final filters = views.current;
     final start = dateOnly(DateTime.parse(snapshot.memberStartDate));
     final beforeStart = today.isBefore(start);
     final hasBank = snapshot.accounts.values.any(
@@ -360,6 +627,7 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
             ? filters.period.isAll
             : filters ==
                   TransactionFilters.initial(TransactionsView.all, today));
+    final query = views.query?.trim() ?? '';
 
     Widget? message;
     if (beforeStart) {
@@ -379,6 +647,11 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
           onPressed: () => context.go(screenByCode('H1').location!),
           child: const Text('Collega la tua banca'),
         ),
+      );
+    } else if (items.isEmpty && query.isNotEmpty) {
+      message = _Message(
+        icon: Symbols.search_off_rounded,
+        title: 'Nessun movimento trovato per «$query»',
       );
     } else if (items.isEmpty) {
       message = _view == TransactionsView.inbox && all.isEmpty && defaults
@@ -400,9 +673,18 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
     }
 
     final entries = groupByDay(items, today);
-    final selected = ref.watch(
-      transactionsViewControllerProvider.select((state) => state.selectedKey),
-    );
+    // The rows of each day, for a press on its header.
+    final days = <int, List<TransactionItem>>{};
+    int? day;
+    for (final (index, entry) in entries.indexed) {
+      if (entry is DayHeader) day = index;
+      if (entry is ItemEntry && day != null) {
+        (days[day] ??= []).add(entry.item);
+      }
+    }
+    final selected = views.selectedKey;
+    final chosen = views.chosen;
+    final inbox = _view == TransactionsView.inbox;
     return [
       if (message != null && items.isEmpty)
         SliverFillRemaining(hasScrollBody: false, child: message)
@@ -412,30 +694,80 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
         itemCount: entries.length,
         itemBuilder: (context, index) => switch (entries[index]) {
           MonthHeader(:final label) => _Header(label, month: true),
-          DayHeader(:final label) => _Header(label),
-          ItemEntry(:final item) => TransactionRow(
-            key: ValueKey(item.key),
-            icon: item.icon,
-            classified: item.classified,
-            title: item.title,
-            subtitle: item.subtitle,
-            secondLine: item.secondLine,
-            amount: item.amount,
-            tone: switch (item.tone) {
-              AmountTone.income => TransactionRowTone.income,
-              AmountTone.expense => TransactionRowTone.expense,
-              AmountTone.muted => TransactionRowTone.muted,
-            },
-            share: item.share,
-            tags: item.tags,
-            semanticLabel: item.semanticLabel,
-            selected:
-                widget.doublePane && widget.detailOpen && selected == item.key,
-            onTap: () => _open(item),
+          DayHeader(:final label) => _Header(
+            label,
+            onPress: inbox ? () => _chooseDay(days[index] ?? const []) : null,
           ),
+          ItemEntry(:final item) => _row(item, selected, chosen, inbox),
         },
       ),
     ];
+  }
+
+  Widget _row(
+    TransactionItem item,
+    String? selected,
+    Set<String>? chosen,
+    bool inbox,
+  ) {
+    final RowCheck? check;
+    var secondLine = item.secondLine;
+    if (chosen == null) {
+      check = null;
+    } else if (!item.selectable) {
+      check = RowCheck.disabled;
+      if (item.planId == null) secondLine = 'Si classifica dal dettaglio';
+    } else {
+      check = chosen.contains(item.key) ? RowCheck.on : RowCheck.off;
+    }
+    return TransactionRow(
+      key: ValueKey(item.key),
+      icon: item.icon,
+      classified: item.classified,
+      title: item.title,
+      subtitle: item.subtitle,
+      secondLine: secondLine,
+      amount: item.amount,
+      tone: switch (item.tone) {
+        AmountTone.income => TransactionRowTone.income,
+        AmountTone.expense => TransactionRowTone.expense,
+        AmountTone.muted => TransactionRowTone.muted,
+      },
+      share: item.share,
+      tags: item.tags,
+      semanticLabel: item.semanticLabel,
+      selected:
+          chosen == null &&
+          widget.doublePane &&
+          widget.detailOpen &&
+          selected == item.key,
+      check: check,
+      onTap: switch (check) {
+        null => () => _open(item),
+        RowCheck.disabled => null,
+        final RowCheck state => () => _views.choose([
+          item.key,
+        ], on: state == RowCheck.off),
+      },
+      onLongPress: inbox && chosen == null
+          ? () => _views.startSelection({if (item.selectable) item.key})
+          : null,
+    );
+  }
+
+  /// A press on the header of a day: its rows are chosen, or left when they
+  /// all were.
+  void _chooseDay(List<TransactionItem> items) {
+    final keys = [
+      for (final item in items)
+        if (item.selectable) item.key,
+    ];
+    final chosen = ref.read(transactionsViewControllerProvider).chosen;
+    if (chosen == null) {
+      _views.startSelection(keys.toSet());
+      return;
+    }
+    _views.choose(keys, on: !keys.every(chosen.contains));
   }
 
   /// Opens E1, or E6 for a plan: above the list, or in the pane.
@@ -454,6 +786,32 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
     router.go(
       detailPath(item.transactionId!, inbox: _view == TransactionsView.inbox),
     );
+  }
+
+  /// D2: the filters of "Tutti", with "Mostra N movimenti" counted on the
+  /// rows of the period and the accounts.
+  Future<void> _chooseFilters(
+    FinanceState finance,
+    TransactionsViewState views,
+    FinanceSnapshot snapshot,
+  ) async {
+    final filters = views.current;
+    final rows = filterItems(
+      allItems(snapshot, marks: lineMarks(finance.ops)),
+      filters.copyWith(lines: const LineFilters()),
+    );
+    final chosen = await showFiltersSheet(
+      context,
+      snapshot: snapshot,
+      initial: filters.lines,
+      count: (lines) => [
+        for (final item in rows)
+          if (lineFiltersMatch(lines, item, snapshot)) item,
+      ].length,
+    );
+    if (chosen == null || !mounted) return;
+    final now = ref.read(transactionsViewControllerProvider).current;
+    _views.setFilters(now.copyWith(lines: chosen));
   }
 
   Future<void> _choosePeriod(TransactionFilters filters, DateTime today) =>
@@ -506,7 +864,9 @@ class _ViewChoice extends StatelessWidget {
 
   final TransactionsView view;
   final int unclassified;
-  final ValueChanged<TransactionsView> onChanged;
+
+  /// Null while "Classifica N movimenti" is sending.
+  final ValueChanged<TransactionsView>? onChanged;
 
   @override
   Widget build(BuildContext context) => SegmentedButton<TransactionsView>(
@@ -534,21 +894,29 @@ class _ViewChoice extends StatelessWidget {
       const ButtonSegment(value: TransactionsView.all, label: Text('Tutti')),
     ],
     selected: {view},
-    onSelectionChanged: (selection) => onChanged(selection.single),
+    onSelectionChanged: onChanged == null
+        ? null
+        : (selection) => onChanged!(selection.single),
   );
 }
 
-/// A header of the list: a day, or a month.
-class _Header extends StatelessWidget {
-  const new(this.label, {this.month = false});
+/// A header of the list: a day, or a month. A long press on a day, or a
+/// tap during the selection, chooses its rows ([onPress]).
+class _Header extends ConsumerWidget {
+  const new(this.label, {this.month = false, this.onPress});
 
   final String label;
   final bool month;
+  final VoidCallback? onPress;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    return Padding(
+    final selecting = ref.watch(
+      transactionsViewControllerProvider.select((state) => state.selecting),
+    );
+    final press = onPress;
+    final header = Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
         AppSpacing.sm,
@@ -565,6 +933,15 @@ class _Header extends StatelessWidget {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
         ),
+      ),
+    );
+    if (press == null) return header;
+    return Semantics(
+      onTapHint: selecting ? 'seleziona il giorno' : null,
+      child: InkWell(
+        onTap: selecting ? press : null,
+        onLongPress: press,
+        child: header,
       ),
     );
   }
