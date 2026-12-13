@@ -40,6 +40,19 @@ enum TransactionRowTone {
   muted,
 }
 
+/// The box of a [TransactionRow] in the multiple selection
+/// (`docs/spec/movimenti.md`, D1.8), in place of the icon.
+enum RowCheck {
+  /// Not chosen: an empty circle.
+  off,
+
+  /// Chosen: the tick on `primary`, the row on `secondaryContainer`.
+  on,
+
+  /// Not to be chosen, as a plan: the row is dimmed.
+  disabled,
+}
+
 /// Row of a transaction in a list (`docs/spec/movimenti.md`, D1.5; section
 /// 8 of `docs/spec/stile.md`): a circle with the icon, the counterparty, a
 /// line of details, an optional second line and small labels, the amount
@@ -60,7 +73,9 @@ class TransactionRow extends StatelessWidget {
     this.share,
     this.tags = const [],
     this.selected = false,
+    this.check,
     this.onTap,
+    this.onLongPress,
     super.key,
   });
 
@@ -97,7 +112,17 @@ class TransactionRow extends StatelessWidget {
   /// The row chosen in the double pane: `secondaryContainer`.
   final bool selected;
 
+  /// The box of the multiple selection, in place of the icon; null outside
+  /// the selection.
+  final RowCheck? check;
+
   final VoidCallback? onTap;
+
+  /// Starts the multiple selection.
+  final VoidCallback? onLongPress;
+
+  /// Opacity of a row that cannot be chosen.
+  static const disabledOpacity = 0.6;
 
   /// The arrow of a transfer in [subtitle], drawn as an icon.
   static const arrow = '→';
@@ -196,57 +221,86 @@ class TransactionRow extends StatelessWidget {
       ],
     );
 
-    return Semantics(
-      label: semanticLabel,
-      button: onTap != null,
-      selected: selected,
-      excludeSemantics: true,
-      child: Material(
-        color: selected ? scheme.secondaryContainer : Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: AppSizes.listRowMinHeight,
+    final check = this.check;
+    final chosen = selected || check == RowCheck.on;
+    final circle = switch (check) {
+      null => DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: const CircleBorder(),
+          color: classified
+              ? scheme.secondaryContainer
+              : scheme.surfaceContainerHighest,
+        ),
+        child: Icon(
+          icon,
+          size: iconSize,
+          color: classified ? scheme.onSecondaryContainer : variant,
+        ),
+      ),
+      RowCheck.on => DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: const CircleBorder(),
+          color: scheme.primary,
+        ),
+        child: Icon(
+          Symbols.check_rounded,
+          size: iconSize,
+          color: scheme.onPrimary,
+        ),
+      ),
+      RowCheck.off => Icon(
+        Symbols.radio_button_unchecked_rounded,
+        size: iconSize,
+        color: variant,
+      ),
+      RowCheck.disabled => Icon(
+        Symbols.block_rounded,
+        size: iconSize,
+        color: scheme.outline,
+      ),
+    };
+
+    final row = Material(
+      color: chosen ? scheme.secondaryContainer : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: AppSizes.listRowMinHeight,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.xs,
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.xs,
-              ),
-              child: Row(
-                spacing: _gap,
-                children: [
-                  SizedBox.square(
-                    dimension: AppSizes.listAvatar,
-                    child: DecoratedBox(
-                      decoration: ShapeDecoration(
-                        shape: const CircleBorder(),
-                        color: classified
-                            ? scheme.secondaryContainer
-                            : scheme.surfaceContainerHighest,
-                      ),
-                      child: Icon(
-                        icon,
-                        size: iconSize,
-                        color: classified
-                            ? scheme.onSecondaryContainer
-                            : variant,
-                      ),
-                    ),
+            child: Row(
+              spacing: _gap,
+              children: [
+                SizedBox.square(dimension: AppSizes.listAvatar, child: circle),
+                Expanded(child: texts),
+                if (!stacked)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [amountText, ?shareText],
                   ),
-                  Expanded(child: texts),
-                  if (!stacked)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [amountText, ?shareText],
-                    ),
-                ],
-              ),
+              ],
             ),
           ),
         ),
       ),
+    );
+
+    return Semantics(
+      label: semanticLabel,
+      button: onTap != null,
+      selected: chosen,
+      checked: check == null ? null : check == RowCheck.on,
+      enabled: check == RowCheck.disabled ? false : null,
+      excludeSemantics: true,
+      child: check == RowCheck.disabled
+          ? Opacity(opacity: disabledOpacity, child: row)
+          : row,
     );
   }
 }

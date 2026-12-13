@@ -46,10 +46,150 @@ class TransactionPeriod {
   int get hashCode => month.hashCode;
 }
 
-/// Period and accounts of a view: the chips of D1.
+/// The sharing of a line for the filter "Ripartizione" of D2
+/// (`docs/spec/movimenti.md`, D2.1).
+enum SplitFilter {
+  /// "Personali": a share of the own member and nobody else involved.
+  personal,
+
+  /// "Condivise": a share of the own member and another member involved.
+  shared,
+
+  /// "Per altri membri": paid by the own member, without a share of theirs.
+  forOthers,
+}
+
+/// Names of [SplitFilter] in D2 and on the chips of D1.
+const Map<SplitFilter, String> splitFilterNames = {
+  SplitFilter.personal: 'Personali',
+  SplitFilter.shared: 'Condivise',
+  SplitFilter.forOthers: 'Per altri membri',
+};
+
+/// The filters of D2, on the lines of "Tutti" (`docs/spec/movimenti.md`,
+/// D2): each set empty means every value.
+@immutable
+class LineFilters {
+  const new({
+    this.split = const {},
+    this.paidBy = const {},
+    this.sharedWith = const {},
+    this.kinds = const {},
+    this.categoryIds = const {},
+    this.tagIds = const {},
+    this.only730 = false,
+    this.onlyReimbursable = false,
+    this.withExcluded = true,
+  });
+
+  /// "Condivise (tua quota)" or "Personali" of the Summary (D2.2): expenses
+  /// in the budget with that sharing.
+  new fromSummary(SplitFilter split)
+    : this(split: {split}, kinds: const {'expense'}, withExcluded: false);
+
+  final Set<SplitFilter> split;
+
+  /// Member ids.
+  final Set<String> paidBy;
+
+  /// Member ids: lines where that member has a share.
+  final Set<String> sharedWith;
+
+  /// `expense`, `income`, `saving`, `transfer`, `settlement`, `advance`,
+  /// `refund`.
+  final Set<String> kinds;
+
+  /// Categories as they were ticked in E2: a macro stands for itself and
+  /// its subcategories.
+  final Set<String> categoryIds;
+  final Set<String> tagIds;
+
+  /// "Solo detraibili 730".
+  final bool only730;
+
+  /// "Solo rimborsabili": the lines of kind Anticipo, the ones a person
+  /// outside the household pays back.
+  final bool onlyReimbursable;
+
+  /// "Mostra anche fuori dal bilancio": on by default.
+  final bool withExcluded;
+
+  /// Whether nothing is filtered.
+  bool get isEmpty => this == const LineFilters();
+
+  /// The number on the chip "Filtri · 2": one for each value chosen, as the
+  /// chips with the "✕" show them.
+  int get count =>
+      split.length +
+      paidBy.length +
+      sharedWith.length +
+      kinds.length +
+      categoryIds.length +
+      tagIds.length +
+      (only730 ? 1 : 0) +
+      (onlyReimbursable ? 1 : 0);
+
+  /// Whether the total row shows: the kind is only Spesa (D1.7).
+  bool get expensesOnly => setEquals(kinds, const {'expense'});
+
+  LineFilters copyWith({
+    Set<SplitFilter>? split,
+    Set<String>? paidBy,
+    Set<String>? sharedWith,
+    Set<String>? kinds,
+    Set<String>? categoryIds,
+    Set<String>? tagIds,
+    bool? only730,
+    bool? onlyReimbursable,
+    bool? withExcluded,
+  }) => LineFilters(
+    split: split ?? this.split,
+    paidBy: paidBy ?? this.paidBy,
+    sharedWith: sharedWith ?? this.sharedWith,
+    kinds: kinds ?? this.kinds,
+    categoryIds: categoryIds ?? this.categoryIds,
+    tagIds: tagIds ?? this.tagIds,
+    only730: only730 ?? this.only730,
+    onlyReimbursable: onlyReimbursable ?? this.onlyReimbursable,
+    withExcluded: withExcluded ?? this.withExcluded,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is LineFilters &&
+      setEquals(other.split, split) &&
+      setEquals(other.paidBy, paidBy) &&
+      setEquals(other.sharedWith, sharedWith) &&
+      setEquals(other.kinds, kinds) &&
+      setEquals(other.categoryIds, categoryIds) &&
+      setEquals(other.tagIds, tagIds) &&
+      other.only730 == only730 &&
+      other.onlyReimbursable == onlyReimbursable &&
+      other.withExcluded == withExcluded;
+
+  @override
+  int get hashCode => Object.hash(
+    Object.hashAllUnordered(split),
+    Object.hashAllUnordered(paidBy),
+    Object.hashAllUnordered(sharedWith),
+    Object.hashAllUnordered(kinds),
+    Object.hashAllUnordered(categoryIds),
+    Object.hashAllUnordered(tagIds),
+    only730,
+    onlyReimbursable,
+    withExcluded,
+  );
+}
+
+/// Period and accounts of a view, the chips of D1, and in "Tutti" the
+/// filters of D2.
 @immutable
 class TransactionFilters {
-  const new({required this.period, this.accountIds = const {}});
+  const new({
+    required this.period,
+    this.accountIds = const {},
+    this.lines = const LineFilters(),
+  });
 
   /// The default of [view] on [today]: every day for "Da classificare", the
   /// current month for "Tutti" (D1.4).
@@ -64,22 +204,29 @@ class TransactionFilters {
   /// The own accounts chosen; empty for every account.
   final Set<String> accountIds;
 
+  /// The filters of D2: only in "Tutti" (D2.2).
+  final LineFilters lines;
+
   TransactionFilters copyWith({
     TransactionPeriod? period,
     Set<String>? accountIds,
+    LineFilters? lines,
   }) => TransactionFilters(
     period: period ?? this.period,
     accountIds: accountIds ?? this.accountIds,
+    lines: lines ?? this.lines,
   );
 
   @override
   bool operator ==(Object other) =>
       other is TransactionFilters &&
       other.period == period &&
-      setEquals(other.accountIds, accountIds);
+      setEquals(other.accountIds, accountIds) &&
+      other.lines == lines;
 
   @override
-  int get hashCode => Object.hash(period, Object.hashAllUnordered(accountIds));
+  int get hashCode =>
+      Object.hash(period, Object.hashAllUnordered(accountIds), lines);
 }
 
 /// How the amount of a row is coloured (`docs/spec/movimenti.md`, section
@@ -115,6 +262,8 @@ class TransactionItem {
     this.secondLine,
     this.share,
     this.tags = const [],
+    this.lines = const [],
+    this.amountCents = 0,
   });
 
   /// Unique in the list, and the row chosen in the double pane.
@@ -157,6 +306,22 @@ class TransactionItem {
 
   /// The one label of the row for the screen reader.
   final String semanticLabel;
+
+  /// The lines behind the row: every line of a transaction to classify,
+  /// the one line of a row of "Tutti", none for a plan.
+  final List<CachedLine> lines;
+
+  /// The amount of the row, with its sign: the transaction, or the line.
+  final int amountCents;
+
+  /// The lines without a kind, of a transaction to classify.
+  Iterable<CachedLine> get linesToClassify =>
+      lines.where((line) => line.kind == null);
+
+  /// Whether the row can be chosen in the multiple selection (D1.8): a
+  /// transaction with only one line without a kind. A plan is classified
+  /// from E6, a transaction with more lines to classify from E1.
+  bool get selectable => planId == null && linesToClassify.length == 1;
 }
 
 /// An entry of the list: a month, a day or a row.
@@ -302,17 +467,171 @@ List<TransactionItem> allItems(
   ]..sort(_newestFirst);
 }
 
-/// [items] within [filters]: the period, and the own accounts chosen.
+/// [items] within [filters]: the period, the own accounts chosen and, on
+/// the lines of "Tutti", the filters of D2 with [snapshot]. [ignorePeriod]
+/// for the search, which covers every day from the start date (D1.9).
 List<TransactionItem> filterItems(
   List<TransactionItem> items,
-  TransactionFilters filters,
-) => [
+  TransactionFilters filters, {
+  FinanceSnapshot? snapshot,
+  bool ignorePeriod = false,
+}) => [
   for (final item in items)
-    if (filters.period.contains(item.date) &&
+    if ((ignorePeriod || filters.period.contains(item.date)) &&
         (filters.accountIds.isEmpty ||
-            filters.accountIds.contains(item.accountId)))
+            filters.accountIds.contains(item.accountId)) &&
+        (snapshot == null || lineFiltersMatch(filters.lines, item, snapshot)))
       item,
 ];
+
+/// The sharing of [line] for the own member of [snapshot]; null when the
+/// own member neither paid it nor has a share of it.
+SplitFilter? splitOf(CachedLine line, FinanceSnapshot snapshot) {
+  final me = snapshot.memberId;
+  final holders = {
+    for (final share in snapshot.shares[line.id] ?? const <CachedShare>[])
+      share.memberId,
+  };
+  if (holders.contains(me)) {
+    final others = {...holders, line.paidByMemberId}..remove(me);
+    return others.isEmpty ? SplitFilter.personal : SplitFilter.shared;
+  }
+  return line.paidByMemberId == me ? SplitFilter.forOthers : null;
+}
+
+/// Whether [item] passes [filters] (D2.1). A plan, which is not a line,
+/// passes only when nothing about the lines is chosen.
+bool lineFiltersMatch(
+  LineFilters filters,
+  TransactionItem item,
+  FinanceSnapshot snapshot,
+) {
+  if (filters.isEmpty) return true;
+  if (item.lines.length != 1 || item.planId != null) {
+    return filters.copyWith(withExcluded: true).isEmpty;
+  }
+  final line = item.lines.single;
+  if (!filters.withExcluded && line.excludedFromBudget) return false;
+  if (filters.only730 && !line.deductible730) return false;
+  if (filters.onlyReimbursable && line.kind != 'advance') return false;
+  if (filters.split.isNotEmpty &&
+      !filters.split.contains(splitOf(line, snapshot))) {
+    return false;
+  }
+  if (filters.paidBy.isNotEmpty &&
+      !filters.paidBy.contains(line.paidByMemberId)) {
+    return false;
+  }
+  final shares = snapshot.shares[line.id] ?? const <CachedShare>[];
+  if (filters.sharedWith.isNotEmpty &&
+      !shares.any((share) => filters.sharedWith.contains(share.memberId))) {
+    return false;
+  }
+  if (filters.kinds.isNotEmpty && !filters.kinds.contains(line.kind)) {
+    return false;
+  }
+  if (filters.categoryIds.isNotEmpty) {
+    final category = snapshot.categories[line.categoryId];
+    if (category == null ||
+        !(filters.categoryIds.contains(category.id) ||
+            filters.categoryIds.contains(category.parentId))) {
+      return false;
+    }
+  }
+  if (filters.tagIds.isNotEmpty &&
+      !(snapshot.lineTags[line.id] ?? const <String>[]).any(
+        filters.tagIds.contains,
+      )) {
+    return false;
+  }
+  return true;
+}
+
+/// [text] for the search (D1.9): lower case, without accents.
+String searchable(String text) {
+  final lower = text.toLowerCase();
+  final buffer = StringBuffer();
+  for (final rune in lower.runes) {
+    final char = String.fromCharCode(rune);
+    buffer.write(_plain[char] ?? char);
+  }
+  return buffer.toString();
+}
+
+const _plain = {
+  'à': 'a', 'á': 'a', 'â': 'a', 'ä': 'a', 'ã': 'a', 'å': 'a', //
+  'è': 'e', 'é': 'e', 'ê': 'e', 'ë': 'e', //
+  'ì': 'i', 'í': 'i', 'î': 'i', 'ï': 'i', //
+  'ò': 'o', 'ó': 'o', 'ô': 'o', 'ö': 'o', 'õ': 'o', //
+  'ù': 'u', 'ú': 'u', 'û': 'u', 'ü': 'u', //
+  'ç': 'c', 'ñ': 'n', 'ß': 'ss', '’': "'",
+};
+
+/// An amount in the search (D1.9): "82" finds every amount from 82,00 to
+/// 82,99 of either sign, "82,4" and "82,40" the amount itself.
+({int cents, bool whole})? searchedAmount(String query) {
+  final text = query.trim();
+  final whole = RegExp(r'^\d{1,9}$').firstMatch(text);
+  if (whole != null) return (cents: int.parse(text) * 100, whole: true);
+  final exact = RegExp(r'^(\d{1,9}),(\d{1,2})$').firstMatch(text);
+  if (exact == null) return null;
+  final cents = exact.group(2)!.padRight(2, '0');
+  return (
+    cents: int.parse(exact.group(1)!) * 100 + int.parse(cents),
+    whole: false,
+  );
+}
+
+/// Whether [item] is found by [query] (D1.9): the counterparty, the title
+/// and the bank description of the own transactions, the merchant of a
+/// plan, the name of the category and of its macro, the names of the tags,
+/// the amount. Who is only involved never searches the description of
+/// another member's bank.
+bool matchesSearch(
+  TransactionItem item,
+  FinanceSnapshot snapshot,
+  String query,
+) {
+  final wanted = searchable(query.trim());
+  if (wanted.isEmpty) return true;
+  final amount = searchedAmount(query);
+  if (amount != null) {
+    final cents = item.amountCents.abs();
+    final found = amount.whole
+        ? cents ~/ 100 * 100 == amount.cents
+        : cents == amount.cents;
+    if (found && item.planId == null) return true;
+  }
+  final me = snapshot.memberId;
+  final texts = <String?>[item.title];
+  void category(String? id) {
+    final found = snapshot.categories[id];
+    if (found == null) return;
+    texts
+      ..add(found.name)
+      ..add(snapshot.categories[found.parentId]?.name);
+  }
+
+  if (item.planId case final planId?) {
+    final plan = snapshot.plans[planId];
+    texts.add(plan?.merchant);
+    category(plan?.categoryId);
+  }
+  for (final line in item.lines) {
+    texts.add(line.counterparty);
+    category(line.categoryId);
+    for (final tag in snapshot.lineTags[line.id] ?? const <String>[]) {
+      texts.add(snapshot.tags[tag]?.name);
+    }
+    final transaction = snapshot.transactions[line.transactionId];
+    if (transaction != null && transaction.paidByMemberId == me) {
+      texts
+        ..add(transaction.counterparty)
+        ..add(transaction.description);
+    }
+  }
+  return texts.any((text) => text != null && searchable(text).contains(wanted));
+}
 
 /// [items] by day, from the newest (D1.4): a header for each day and, when
 /// they cover more months, one for each month.
@@ -444,6 +763,8 @@ class _Rows {
       amount: money.format(sign: MoneySign.always),
       tone: money.isNegative ? AmountTone.expense : AmountTone.income,
       tags: tags,
+      lines: lines,
+      amountCents: transaction.amountCents,
       semanticLabel: [
         title,
         _spokenDirection(money),
@@ -602,6 +923,8 @@ class _Rows {
       tone: money.isNegative ? AmountTone.expense : AmountTone.income,
       share: share == null ? null : 'tua quota ${share.format()}',
       tags: tags,
+      lines: [line],
+      amountCents: line.amountCents,
       semanticLabel: [
         title,
         _spokenDirection(money),

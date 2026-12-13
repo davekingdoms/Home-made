@@ -60,7 +60,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | Codice | Schermata | Percorso | Si apre da |
 |---|---|---|---|
 | C1 | Riepilogo | `/finance/summary` | card Finanze e casa dell'hub; barra |
-| D1 | Movimenti | `/finance/transactions` | biscotto dell'hub; barra |
+| D1 | Movimenti | `/finance/transactions`; con `?view=all&split=shared` o `?view=all&split=personal` apre Tutti con i filtri del Riepilogo ([`movimenti.md`](movimenti.md), D2.2; dal Riepilogo nell'iterazione 6), poi l'indirizzo torna `/finance/transactions` | biscotto dell'hub; barra; Riepilogo |
 | G1 | Analisi | `/finance/analytics` | barra |
 | H1 | I tuoi conti | `/finance/accounts` | pillola dell'hub con un membro; barra; saldo del Riepilogo; avvisi delle banche (B1, B2) |
 
@@ -87,17 +87,18 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 |---|---|---|
 | B2 | Avvisi | B1 ("+N" degli avvisi) |
 | D2 | Filtri | D1 |
-| E2 | Scelta categoria | E1; F2 |
-| E3 | Ripartizione | E1; F2 |
+| E2 | Scelta categoria | E1; F2; D2 (a scelta multipla) e "Classifica N movimenti" |
+| E3 | Ripartizione | E1; F2; "Classifica N movimenti" (sul totale della selezione) |
 | E4 | Rimborsabile da terzi | E1 |
 | E5 | Tipo di movimento | E1 |
-| — | Tag | E1 |
+| — | Tag | E1; D2 e "Classifica N movimenti" |
+| — | Classifica N movimenti | D1 (selezione multipla); nella classe estesa nel pannello destro |
 | F1 | Menu "+" | tasto "+" di C1 e D1 |
 | H3 | Riconciliazione contanti | H2 |
 
-Totale: 32 schermate e 8 fogli, più il foglio dei tag senza un codice proprio. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
+Totale: 32 schermate e 8 fogli, più il foglio dei tag e il foglio "Classifica N movimenti" senza un codice proprio. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
 
-E2, E3, E5 e il foglio dei tag non hanno una rotta: sono fogli dal basso (`showModalBottomSheet`) aperti da E1, e nella classe estesa stanno al centro, larghi al massimo 640 dp (sezione 5).
+E2, E3, E5, il foglio dei tag e "Classifica N movimenti" non hanno una rotta: sono fogli dal basso (`showModalBottomSheet`) aperti da E1 (o da D1 e D2), e nella classe estesa stanno al centro, larghi al massimo 640 dp (sezione 5).
 
 ## 4. Indice delle schermate e catalogo dei componenti (sviluppo)
 

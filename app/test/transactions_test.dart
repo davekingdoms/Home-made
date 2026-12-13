@@ -116,9 +116,9 @@ void main() {
       );
       // The number of the server, in the segment and on the bar.
       expect(find.text('3'), findsNWidgets(2));
-      // Nothing to search or select in this version.
-      expect(find.text('Seleziona'), findsNothing);
-      expect(find.byTooltip('Cerca movimenti'), findsNothing);
+      // "Seleziona" only in "Da classificare"; Cerca in both views.
+      expect(find.text('Seleziona'), findsOneWidget);
+      expect(find.byTooltip('Cerca movimenti'), findsOneWidget);
     });
 
     testWidgets('the badge writes 99+ from 100, and hides at 0', (

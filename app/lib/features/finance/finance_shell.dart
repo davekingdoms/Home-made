@@ -12,6 +12,7 @@ import 'package:homemade/features/finance/manual_entry/manual_entry_routes.dart'
 import 'package:homemade/features/finance/summary/summary_routes.dart';
 import 'package:homemade/features/finance/transactions/transactions_routes.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
+import 'package:homemade/features/finance/transactions/transactions_view.dart';
 import 'package:homemade/theme/window_class.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -85,20 +86,21 @@ class FinanceShell extends ConsumerWidget {
     final index = navigationShell.currentIndex;
     final windowClass = WindowClass.of(context);
     final finance = ref.watch(financeControllerProvider);
+    final views = ref.watch(transactionsViewControllerProvider);
     final unclassified = finance.unclassified ?? 0;
     final detail =
         windowClass != WindowClass.expanded &&
         index == _transactionsTab &&
         isTransactionsDetail(shownPath(context));
     final sideBar = windowClass.hasSideBar && !detail;
+    // The search and the selection of Transactions (D1.8, D1.9).
+    final onList = index == _transactionsTab && !detail;
+    final selecting = onList && views.selecting;
     // In the double pane the list has "‹ Finanze" at its top, and the side
     // bar starts at the top of the window.
     final ownBar =
         windowClass == WindowClass.expanded && index == _transactionsTab;
-    final status = index != _transactionsTab
-        ? null
-        : financeStatusText(finance.freshness);
-    final addButton = !detail && index < _tabsWithAddButton
+    final addButton = !detail && !selecting && index < _tabsWithAddButton
         ? FloatingActionButton(
             tooltip: 'Aggiungi',
             onPressed: () => unawaited(showManualEntryMenu(context)),
@@ -112,16 +114,26 @@ class FinanceShell extends ConsumerWidget {
       initialLocation: selected == index,
     );
 
+    final transactions = ref.read(transactionsViewControllerProvider.notifier);
     return PopScope(
-      // Back goes from the other tabs to the first one, and from there to
-      // the hub.
+      // Back ends the selection or the search of Transactions, then goes
+      // from the other tabs to the first one, and from there to the hub.
       canPop: index == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) navigationShell.goBranch(0);
+        if (didPop) return;
+        if (onList && views.selecting) {
+          if (!views.classifying) transactions.endSelection();
+        } else if (onList && views.searching) {
+          transactions.closeSearch();
+        } else {
+          navigationShell.goBranch(0);
+        }
       },
       child: Scaffold(
         appBar: detail || ownBar
             ? null
+            : index == _transactionsTab
+            ? const TransactionsBar(inShell: true)
             : AppBar(
                 automaticallyImplyLeading: false,
                 titleSpacing: 4,
@@ -129,7 +141,6 @@ class FinanceShell extends ConsumerWidget {
                   alignment: AlignmentDirectional.centerStart,
                   child: FinanceBackButton(),
                 ),
-                actions: [?status == null ? null : FinanceStatusChip(status)],
               ),
         // The tabs stay in the same place of the tree, with or without the
         // side bar next to them: when the window changes class their
@@ -173,7 +184,9 @@ class FinanceShell extends ConsumerWidget {
           ),
         ),
         floatingActionButton: sideBar ? null : addButton,
-        bottomNavigationBar: sideBar || detail
+        bottomNavigationBar: selecting && !ownBar
+            ? const TransactionsSelectionBottom()
+            : sideBar || detail
             ? null
             : NavigationBar(
                 selectedIndex: index,

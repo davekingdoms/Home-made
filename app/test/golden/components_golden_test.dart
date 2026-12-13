@@ -10,7 +10,7 @@ import '../helpers/spec.dart';
 
 /// Room for the six combinations side by side, each as wide as a phone, and
 /// for the tallest component with the text at 200%.
-const _surface = Size(phoneWidth * 6, 2400);
+const _surface = Size(phoneWidth * 6, 3000);
 
 /// One picture per component of section 8 of `docs/spec/stile.md`, with the
 /// six combinations side by side, plus one with the text at 200% for the

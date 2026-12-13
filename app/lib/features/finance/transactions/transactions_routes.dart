@@ -15,7 +15,8 @@ import 'package:material_ui/material_ui.dart';
 StatefulShellBranch transactionsBranch() => StatefulShellBranch(
   routes: [
     ShellRoute(
-      builder: (context, state, child) => TransactionsLayout(child: child),
+      builder: (context, state, child) =>
+          TransactionsLayout(uri: state.uri, child: child),
       routes: [
         GoRoute(
           path: 'finance/transactions',

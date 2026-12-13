@@ -325,4 +325,140 @@ void main() {
       matchesGoldenFile('goldens/transactions_expanded_empty_dark.png'),
     );
   });
+
+  Future<void> tap(WidgetTester tester, String text) async {
+    await tester.tap(find.text(text).last);
+    await tester.pumpAndSettle();
+  }
+
+  Finder screen() => find.byType(MaterialApp);
+
+  /// Tutti as the Summary opens it: Spesa and Condivise.
+  Future<void> fromSummary(WidgetTester tester) async {
+    _window(tester, _phone);
+    await pumpApp(
+      tester,
+      location: '$transactionsPath?view=all&split=shared',
+      now: _now,
+      finance: _all(),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('D2, two members, opened from Condivise', (tester) async {
+    await fromSummary(tester);
+    await tap(tester, 'Filtri · 2');
+    await expectLater(
+      screen(),
+      matchesGoldenFile('goldens/transactions_filters_phone_dark.png'),
+    );
+  });
+
+  testWidgets('D2, one member', (tester) async {
+    await pump(tester, _all(alone: true), all: true);
+    await tap(tester, 'Filtri');
+    await expectLater(
+      screen(),
+      matchesGoldenFile(
+        'goldens/transactions_filters_one_member_phone_dark.png',
+      ),
+    );
+  });
+
+  testWidgets('Tutti from Condivise: the chips and the total row', (
+    tester,
+  ) async {
+    await fromSummary(tester);
+    await expectLater(
+      find.byType(FinanceShell),
+      matchesGoldenFile(
+        'goldens/transactions_all_filtered_total_phone_dark.png',
+      ),
+    );
+  });
+
+  testWidgets('E2 with more than one choice', (tester) async {
+    await pump(tester, _all(), all: true);
+    await tap(tester, 'Filtri');
+    await tap(tester, 'Categoria');
+    await tap(tester, 'Cibo');
+    await tester.tap(find.byTooltip('Apri Casa'));
+    await tester.pumpAndSettle();
+    await expectLater(
+      screen(),
+      matchesGoldenFile('goldens/categories_multi_phone_dark.png'),
+    );
+  });
+
+  Future<void> search(WidgetTester tester, String text) async {
+    await tester.tap(find.byTooltip('Cerca movimenti'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), text);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the search, with results of every day', (tester) async {
+    await pump(tester, _all(), all: true);
+    await search(tester, 'mercato');
+    await expectLater(
+      find.byType(FinanceShell),
+      matchesGoldenFile('goldens/transactions_search_phone_dark.png'),
+    );
+  });
+
+  testWidgets('the search, nothing found', (tester) async {
+    await pump(tester, _all(), all: true);
+    await search(tester, 'zzz');
+    await expectLater(
+      find.byType(FinanceShell),
+      matchesGoldenFile('goldens/transactions_search_empty_phone_dark.png'),
+    );
+  });
+
+  /// Three expenses chosen in Da classificare.
+  Future<void> choose(WidgetTester tester) async {
+    await tap(tester, 'Seleziona');
+    await tap(tester, 'Mercato Centrale');
+    await tap(tester, 'Negozio Online');
+    await tap(tester, 'Distributore Nord');
+  }
+
+  testWidgets('the selection: three chosen, the plan off', (tester) async {
+    await pump(tester, _inbox());
+    await choose(tester);
+    await expectLater(
+      find.byType(FinanceShell),
+      matchesGoldenFile('goldens/transactions_selection_phone_dark.png'),
+    );
+  });
+
+  /// Cibo › Alimentari and "Con tutti" in "Classifica 3 movimenti".
+  Future<void> fill(WidgetTester tester) async {
+    await tap(tester, 'Scegli una categoria');
+    await tap(tester, 'Cibo');
+    await tap(tester, 'Alimentari');
+    await tap(tester, 'Con tutti');
+  }
+
+  testWidgets('Classifica 3 movimenti: Spesa, Con tutti', (tester) async {
+    await pump(tester, _inbox());
+    await choose(tester);
+    await tap(tester, 'Classifica 3 movimenti');
+    await fill(tester);
+    await expectLater(
+      screen(),
+      matchesGoldenFile('goldens/classify_bulk_sheet_phone_dark.png'),
+    );
+  });
+
+  testWidgets('the double pane during the selection', (tester) async {
+    await pump(tester, _inbox(), window: _expanded);
+    await choose(tester);
+    await fill(tester);
+    await expectLater(
+      find.byType(FinanceShell),
+      matchesGoldenFile('goldens/transactions_expanded_selection_dark.png'),
+    );
+  });
 }

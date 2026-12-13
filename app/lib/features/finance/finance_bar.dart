@@ -28,13 +28,18 @@ String? financeStatusText(FinanceFreshness freshness) => switch (freshness) {
 
 /// The chip of [financeStatusText], at the end of the top bar.
 class FinanceStatusChip extends StatelessWidget {
-  const new(this.text, {super.key});
+  const new(this.text, {this.padding = AppSpacing.md, super.key});
 
   final String text;
 
+  /// Space on its right.
+  final double padding;
+
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(right: AppSpacing.md),
-    child: Chip(label: Text(text)),
+    padding: EdgeInsets.only(right: padding),
+    child: Chip(
+      label: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
+    ),
   );
 }

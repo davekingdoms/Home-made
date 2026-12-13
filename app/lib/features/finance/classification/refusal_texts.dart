@@ -15,6 +15,7 @@ const refusalTexts = {
   'saving_not_personal': 'un risparmio è solo di chi ha pagato',
   'no_members': 'nessun membro nella ripartizione',
   'line_linked': 'il movimento è collegato a un giroconto o a un conguaglio',
+  'conflict': 'modificato altrove',
 };
 
 /// The key of a member who cannot have a share at the date of the line.

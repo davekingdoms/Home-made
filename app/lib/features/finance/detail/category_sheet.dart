@@ -585,3 +585,565 @@ class _NewCategoryDialogState extends ConsumerState<_NewCategoryDialog> {
     );
   }
 }
+
+/// A personal category on a line that becomes shared
+/// (`docs/spec/dettaglio.md`, E2): "Scegli una categoria condivisa" opens
+/// E2 with the shared ones of [kind], "Rendi condivisa «…»" (only with the
+/// network) makes [category] shared. The id to use, or null when given up;
+/// [onMessage] tells why making it shared did not work.
+Future<String?> resolvePersonalCategory(
+  BuildContext context,
+  WidgetRef ref, {
+  required CachedCategory category,
+  required String kind,
+  required FinanceSnapshot snapshot,
+  required String subtitle,
+  required ValueChanged<String> onMessage,
+}) async {
+  const needsNetwork = 'Serve la connessione';
+  final name = category.name;
+  final reachable = ref.read(financeControllerProvider).reachable;
+  final choice = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Categoria personale'),
+      content: Text(
+        'Questa riga ha una categoria personale ($name). Una spesa '
+        'condivisa usa una categoria condivisa.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Scegli una categoria condivisa'),
+        ),
+        TextButton(
+          onPressed: reachable ? () => Navigator.of(context).pop(true) : null,
+          child: Text(reachable ? 'Rendi condivisa «$name»' : needsNetwork),
+        ),
+      ],
+    ),
+  );
+  if (choice == null || !context.mounted) return null;
+  if (choice) {
+    final result = await ref
+        .read(financeControllerProvider.notifier)
+        .shareCategory(category.id);
+    if (result == OnlineResult.done) return category.id;
+    onMessage(switch (result) {
+      OnlineResult.offline => needsNetwork,
+      OnlineResult.duplicate =>
+        'Esiste già una categoria condivisa con questo nome',
+      _ => 'Non è stato possibile renderla condivisa. Riprova.',
+    });
+    return null;
+  }
+  return await showCategorySheet(
+    context,
+    snapshot: snapshot,
+    kind: kind,
+    shared: true,
+    subtitle: subtitle,
+  );
+}
+
+/// Opens E2 with more than one choice, for the filters of D2
+/// (`docs/spec/dettaglio.md`, E2 "Scelta multipla"): expenses and incomes
+/// together, the archived ones too. A macro ticked stands for itself and
+/// its subcategories. "Applica (N)" gives the ids, null when given up.
+Future<Set<String>?> showCategoryFilterSheet(
+  BuildContext context, {
+  required FinanceSnapshot snapshot,
+  required Set<String> selected,
+}) => showDetailSheet<Set<String>>(
+  context,
+  (context) => CategoryFilterSheet(snapshot: snapshot, selected: selected),
+  fullHeight: true,
+);
+
+/// The ids [chosen] after a tap on [id] among [categories]: a macro takes
+/// or leaves its subcategories, a subcategory of a macro ticked leaves the
+/// macro for its sisters, and the last sister ticked becomes the macro.
+Set<String> toggleCategory(
+  Set<String> chosen,
+  String id,
+  Map<String, CachedCategory> categories,
+) {
+  final category = categories[id];
+  if (category == null) return chosen;
+  List<String> childrenOf(String macro) => [
+    for (final child in categories.values)
+      if (child.parentId == macro && !child.archived) child.id,
+  ];
+  final next = {...chosen};
+  final parent = category.parentId;
+  if (parent == null || category.archived) {
+    if (!next.remove(id)) {
+      next
+        ..add(id)
+        ..removeAll(childrenOf(id));
+    }
+    return next;
+  }
+  if (next.contains(parent)) {
+    next
+      ..remove(parent)
+      ..addAll(childrenOf(parent))
+      ..remove(id);
+    return next;
+  }
+  if (!next.remove(id)) {
+    next.add(id);
+    final sisters = childrenOf(parent);
+    if (sisters.every(next.contains)) {
+      next
+        ..removeAll(sisters)
+        ..add(parent);
+    }
+  }
+  return next;
+}
+
+/// E2 with more than one choice: boxes, a macro half ticked when some of
+/// its subcategories are, "Spese", "Entrate", "Archiviate", "Azzera" and
+/// "Applica (N)".
+class CategoryFilterSheet extends StatefulWidget {
+  const new({required this.snapshot, required this.selected, super.key});
+
+  final FinanceSnapshot snapshot;
+  final Set<String> selected;
+
+  @override
+  State<CategoryFilterSheet> createState() => _CategoryFilterSheetState();
+}
+
+class _CategoryFilterSheetState extends State<CategoryFilterSheet> {
+  final _search = TextEditingController();
+  late Set<String> _chosen = {...widget.selected};
+
+  /// The macros open: at first the ones half ticked.
+  late final Set<String> _open = {
+    for (final id in widget.selected) ?widget.snapshot.categories[id]?.parentId,
+  };
+
+  Map<String, CachedCategory> get _categories => widget.snapshot.categories;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _toggle(String id) =>
+      setState(() => _chosen = toggleCategory(_chosen, id, _categories));
+
+  List<CachedCategory> _children(String macro) => [
+    for (final child in _categories.values)
+      if (child.parentId == macro && !child.archived) child,
+  ]..sort(_byPosition);
+
+  /// True, false, or null when half ticked.
+  bool? _macroValue(CachedCategory macro) {
+    if (_chosen.contains(macro.id)) return true;
+    return _children(macro.id).any((child) => _chosen.contains(child.id))
+        ? null
+        : false;
+  }
+
+  bool _childValue(CachedCategory child) =>
+      _chosen.contains(child.id) || _chosen.contains(child.parentId);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final query = _search.text.trim().toLowerCase();
+    List<CachedCategory> macros(String kind) => [
+      for (final category in _categories.values)
+        if (category.parentId == null &&
+            category.kind == kind &&
+            !category.archived)
+          category,
+    ]..sort(_byPosition);
+    final archived = [
+      for (final category in _categories.values)
+        if (category.archived) category,
+    ]..sort(_byPosition);
+    String path(CachedCategory category) =>
+        categoryLabel(widget.snapshot, category.id) ?? category.name;
+
+    List<Widget> section(List<CachedCategory> macros) => [
+      for (final macro in macros) ...[
+        if (query.isEmpty ||
+            macro.name.toLowerCase().contains(query) ||
+            _children(macro.id)
+                .any((child) => child.name.toLowerCase().contains(query))) ...[
+          _BoxRow(
+            label: macro.name,
+            value: _macroValue(macro),
+            onTap: () => _toggle(macro.id),
+            open: _children(macro.id).isEmpty
+                ? null
+                : query.isNotEmpty || _open.contains(macro.id),
+            onOpen: () => setState(() {
+              if (!_open.remove(macro.id)) _open.add(macro.id);
+            }),
+          ),
+          if (query.isNotEmpty || _open.contains(macro.id))
+            for (final child in _children(macro.id))
+              if (query.isEmpty ||
+                  '${macro.name} ${child.name}'.toLowerCase().contains(query))
+                _BoxRow(
+                  label: child.name,
+                  value: _childValue(child),
+                  indent: true,
+                  onTap: () => _toggle(child.id),
+                ),
+        ],
+      ],
+    ];
+
+    Widget heading(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.xs,
+        AppSpacing.xs,
+        AppSpacing.xs,
+        AppSpacing.xs,
+      ),
+      child: Semantics(
+        header: true,
+        child: Text(
+          text,
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+
+    final expenses = section(macros('expense'));
+    final incomes = section(macros('income'));
+    final old = [
+      for (final category in archived)
+        if (query.isEmpty || path(category).toLowerCase().contains(query))
+          _BoxRow(
+            label: path(category),
+            value: _chosen.contains(category.id),
+            muted: true,
+            onTap: () => _toggle(category.id),
+          ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            children: [
+              const SheetTitle(
+                'Categoria',
+                subtitle: 'Filtri di Movimenti · scelta multipla',
+              ),
+              const SizedBox(height: AppSpacing.md),
+              SearchBar(
+                controller: _search,
+                hintText: 'Cerca categoria',
+                leading: const Icon(Symbols.search_rounded),
+                elevation: const WidgetStatePropertyAll(0),
+                backgroundColor: WidgetStatePropertyAll(
+                  scheme.surfaceContainerHighest,
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              if (expenses.isNotEmpty) ...[
+                heading('Spese'),
+                EntryGroup(children: expenses),
+              ],
+              if (incomes.isNotEmpty) ...[
+                heading('Entrate'),
+                EntryGroup(children: incomes),
+              ],
+              if (old.isNotEmpty) ...[
+                heading('Archiviate'),
+                EntryGroup(children: old),
+              ],
+              const SizedBox(height: AppSpacing.md),
+            ],
+          ),
+        ),
+        _ApplyBar(
+          count: _chosen.length,
+          onClear: _chosen.isEmpty ? null : () => setState(_chosen.clear),
+          onApply: () => Navigator.of(context).pop({..._chosen}),
+        ),
+      ],
+    );
+  }
+}
+
+/// A row with a box: a macro (with the arrow that opens it), a
+/// subcategory, an archived category, a tag.
+class _BoxRow extends StatelessWidget {
+  const new({
+    required this.label,
+    required this.value,
+    required this.onTap,
+    this.indent = false,
+    this.muted = false,
+    this.open,
+    this.onOpen,
+  });
+
+  final String label;
+
+  /// Null: half ticked.
+  final bool? value;
+  final VoidCallback onTap;
+  final bool indent;
+
+  /// An archived one: the name in `onSurfaceVariant`.
+  final bool muted;
+
+  /// Whether the subcategories show; null without any.
+  final bool? open;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final open = this.open;
+    return Material(
+      color: scheme.surfaceContainerHigh,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSizes.minTouchTarget),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              indent ? 52 : AppSpacing.xs,
+              0,
+              AppSpacing.xxs,
+              0,
+            ),
+            child: Row(
+              children: [
+                Checkbox(
+                  tristate: value == null,
+                  value: value,
+                  onChanged: (_) => onTap(),
+                  semanticLabel: label,
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: ExcludeSemantics(
+                    child: Text(
+                      label,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: muted ? scheme.onSurfaceVariant : null,
+                      ),
+                    ),
+                  ),
+                ),
+                if (open != null)
+                  IconButton(
+                    tooltip: open ? 'Chiudi $label' : 'Apri $label',
+                    onPressed: onOpen,
+                    icon: Icon(
+                      open
+                          ? Symbols.expand_less_rounded
+                          : Symbols.expand_more_rounded,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Azzera" and "Applica (N)", at the bottom of a sheet with more than one
+/// choice.
+class _ApplyBar extends StatelessWidget {
+  const new({
+    required this.count,
+    required this.onClear,
+    required this.onApply,
+  });
+
+  final int count;
+  final VoidCallback? onClear;
+  final VoidCallback onApply;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      AppSpacing.md,
+      AppSpacing.sm,
+      AppSpacing.md,
+      AppSpacing.xl,
+    ),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        TextButton(onPressed: onClear, child: const Text('Azzera')),
+        FilledButton(
+          onPressed: onApply,
+          child: Text(count == 0 ? 'Applica' : 'Applica ($count)'),
+        ),
+      ],
+    ),
+  );
+}
+
+/// The tags in the filters of D2, with their boxes: the archived ones
+/// under "Archiviati".
+class TagFilterList extends StatelessWidget {
+  const new({
+    required this.snapshot,
+    required this.chosen,
+    required this.query,
+    required this.onToggle,
+    super.key,
+  });
+
+  final FinanceSnapshot snapshot;
+  final Set<String> chosen;
+  final String query;
+  final ValueChanged<String> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final wanted = query.trim().toLowerCase();
+    List<CachedTag> tags({required bool archived}) => [
+      for (final tag in snapshot.tags.values)
+        if (tag.archived == archived && tag.name.toLowerCase().contains(wanted))
+          tag,
+    ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final active = tags(archived: false);
+    final archived = tags(archived: true);
+    Widget rows(List<CachedTag> list, {required bool muted}) => EntryGroup(
+      children: [
+        for (final tag in list)
+          _BoxRow(
+            label: tag.name,
+            value: chosen.contains(tag.id),
+            muted: muted,
+            onTap: () => onToggle(tag.id),
+          ),
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (active.isNotEmpty) rows(active, muted: false),
+        if (archived.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xs,
+              AppSpacing.md,
+              AppSpacing.xs,
+              AppSpacing.xs,
+            ),
+            child: Semantics(
+              header: true,
+              child: Text(
+                'Archiviati',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+          rows(archived, muted: true),
+        ],
+      ],
+    );
+  }
+}
+
+/// Opens the sheet of the tags with more than one choice, for the filters
+/// of D2: the archived ones too, "Azzera" and "Applica (N)".
+Future<Set<String>?> showTagFilterSheet(
+  BuildContext context, {
+  required FinanceSnapshot snapshot,
+  required Set<String> selected,
+}) => showDetailSheet<Set<String>>(
+  context,
+  (context) => _TagFilterSheet(snapshot: snapshot, selected: selected),
+  fullHeight: true,
+);
+
+class _TagFilterSheet extends StatefulWidget {
+  const new({required this.snapshot, required this.selected});
+
+  final FinanceSnapshot snapshot;
+  final Set<String> selected;
+
+  @override
+  State<_TagFilterSheet> createState() => _TagFilterSheetState();
+}
+
+class _TagFilterSheetState extends State<_TagFilterSheet> {
+  final _search = TextEditingController();
+  late final Set<String> _chosen = {...widget.selected};
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            children: [
+              const SheetTitle(
+                'Tag',
+                subtitle: 'Filtri di Movimenti · scelta multipla',
+              ),
+              const SizedBox(height: AppSpacing.md),
+              SearchBar(
+                controller: _search,
+                hintText: 'Cerca tag',
+                leading: const Icon(Symbols.search_rounded),
+                elevation: const WidgetStatePropertyAll(0),
+                backgroundColor: WidgetStatePropertyAll(
+                  scheme.surfaceContainerHighest,
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TagFilterList(
+                snapshot: widget.snapshot,
+                chosen: _chosen,
+                query: _search.text,
+                onToggle: (id) => setState(() {
+                  if (!_chosen.remove(id)) _chosen.add(id);
+                }),
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
+          ),
+        ),
+        _ApplyBar(
+          count: _chosen.length,
+          onClear: _chosen.isEmpty ? null : () => setState(_chosen.clear),
+          onApply: () => Navigator.of(context).pop({..._chosen}),
+        ),
+      ],
+    );
+  }
+}
