@@ -60,7 +60,7 @@ PaypalFunding? paypalFundingOf(FinanceSnapshot snapshot, String transactionId) {
   );
 }
 
-/// "Piano in 3 rate · Moda Online".
+/// "Piano in 3 rate · Abbigliamento Esempio".
 String planLinkText(CachedPlan plan) =>
     'Piano in ${plan.installmentsCount} rate · ${plan.merchant}';
 

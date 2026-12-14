@@ -51,7 +51,7 @@ FakeFinanceRemote _finances({int unclassified = 3}) {
         't3',
         cents: -12900,
         date: '2031-11-14',
-        counterparty: 'Casa Arredi',
+        counterparty: 'Arredi Esempio',
         accountId: cardId,
       ),
       kind: 'expense',
@@ -65,7 +65,7 @@ FakeFinanceRemote _finances({int unclassified = 3}) {
     ..plans = [
       planOf(
         'p1',
-        merchant: 'Moda Online',
+        merchant: 'Abbigliamento Esempio',
         totalCents: 9999,
         count: 3,
         purchaseDate: '2031-02-18',
@@ -103,7 +103,7 @@ void main() {
       expect(_titles(tester), [
         'Alimentari Uno',
         'Bonifico di prova',
-        'Moda Online',
+        'Abbigliamento Esempio',
       ]);
       expect(find.text('Oggi'), findsOneWidget);
       expect(find.text('Ieri'), findsOneWidget);
@@ -182,7 +182,7 @@ void main() {
       expect(_titles(tester), [
         'Alimentari Uno',
         'Bonifico di prova',
-        'Casa Arredi',
+        'Arredi Esempio',
       ]);
       // More months: their headers.
       expect(find.text('Dicembre 2031'), findsOneWidget);
@@ -337,7 +337,7 @@ void main() {
         now: _now,
         finance: _finances(),
       );
-      await tester.tap(find.text('Moda Online'));
+      await tester.tap(find.text('Abbigliamento Esempio'));
       await tester.pumpAndSettle();
 
       // Pushed on top of the list: the address stays the one of D1.
@@ -490,7 +490,7 @@ void main() {
       );
 
       // A plan replaces the detail in the pane.
-      await tester.tap(find.text('Moda Online'));
+      await tester.tap(find.text('Abbigliamento Esempio'));
       await tester.pumpAndSettle();
       expect(find.byType(PlanDetailScreen), findsOneWidget);
       expect(find.byType(TransactionDetailScreen), findsNothing);

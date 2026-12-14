@@ -233,7 +233,7 @@ void main() {
       transaction: 'tb',
       cents: -4800,
       category: 'grocery',
-      counterparty: 'Spesa Facile',
+      counterparty: 'Spesa Esempio',
       paidBy: brunoId,
       shares: {brunoId: -2400, annaId: -2400},
     );
@@ -478,7 +478,7 @@ void main() {
       transaction: 'tb',
       cents: -4800,
       category: 'grocery',
-      counterparty: 'Spesa Facile',
+      counterparty: 'Spesa Esempio',
       paidBy: brunoId,
       shares: {brunoId: -2400, annaId: -2400},
     );

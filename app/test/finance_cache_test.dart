@@ -71,7 +71,7 @@ void main() {
       ..plans = [
         planOf(
           'plan-1',
-          merchant: 'Moda Online',
+          merchant: 'Abbigliamento Esempio',
           totalCents: 9999,
           count: 3,
           purchaseDate: '2031-03-10',
@@ -221,7 +221,7 @@ void main() {
       remote.plans = [
         planOf(
           'p1',
-          merchant: 'Moda Online',
+          merchant: 'Abbigliamento Esempio',
           totalCents: 9999,
           count: 3,
           purchaseDate: '2031-10-18',

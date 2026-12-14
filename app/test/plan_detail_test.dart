@@ -20,7 +20,7 @@ FakeFinanceRemote _finances({String? categoryId, bool shared = false}) {
     ..plans = [
       planOf(
         'p1',
-        merchant: 'Moda Online',
+        merchant: 'Abbigliamento Esempio',
         totalCents: 9999,
         count: 3,
         purchaseDate: '2031-02-13',
@@ -33,7 +33,7 @@ FakeFinanceRemote _finances({String? categoryId, bool shared = false}) {
         'r2',
         cents: -3333,
         date: '2031-12-02',
-        counterparty: 'Moda Online',
+        counterparty: 'Abbigliamento Esempio',
         accountId: paypalId,
         planId: 'p1',
       ),
@@ -78,7 +78,7 @@ void main() {
 
     expect(find.byType(PlanDetailScreen), findsOneWidget);
     expect(find.text('1 di 1'), findsOneWidget);
-    expect(find.text('Moda Online'), findsOneWidget);
+    expect(find.text('Abbigliamento Esempio'), findsOneWidget);
     expect(find.text('Piano in 3 rate · PayPal'), findsOneWidget);
     expect(find.text('Acquisto del 13 feb, prima dell’inizio'), findsOneWidget);
     expect(find.text('2/3 pagate'), findsOneWidget);
@@ -188,7 +188,10 @@ void main() {
     await tester.pumpAndSettle();
     await _tap(tester, 'Rata 2/3');
     expect(find.byType(TransactionDetailScreen), findsOneWidget);
-    expect(find.text('Piano in 3 rate · Moda Online'), findsOneWidget);
+    expect(
+      find.text('Piano in 3 rate · Abbigliamento Esempio'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('an instalment that could not take the classification of the '
@@ -200,7 +203,7 @@ void main() {
       cents: -3333,
       date: '2031-12-02',
       planId: 'p1',
-      counterparty: 'Moda Online',
+      counterparty: 'Abbigliamento Esempio',
     );
     await pumpApp(
       tester,

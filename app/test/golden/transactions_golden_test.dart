@@ -102,7 +102,7 @@ FakeFinanceRemote _inbox() {
     'r2',
     -3333,
     '2031-11-12',
-    'Moda Online',
+    'Abbigliamento Esempio',
     accountId: paypalId,
     planId: 'p1',
   );
@@ -111,7 +111,7 @@ FakeFinanceRemote _inbox() {
     ..plans = [
       planOf(
         'p1',
-        merchant: 'Moda Online',
+        merchant: 'Abbigliamento Esempio',
         totalCents: 9999,
         count: 3,
         purchaseDate: '2031-10-18',

@@ -254,14 +254,14 @@ void main() {
     );
   });
 
-  /// Moda Online, 3 instalments, bought before the start date: one
+  /// Abbigliamento Esempio, 3 instalments, bought before the start date: one
   /// instalment before it, one arrived to classify.
   FakeFinanceRemote fashion() {
     final finance = _remote(start: '2026-10-20')
       ..plans = [
         planOf(
           'pm',
-          merchant: 'Moda Online',
+          merchant: 'Abbigliamento Esempio',
           totalCents: 9999,
           count: 3,
           purchaseDate: '2026-10-13',
@@ -273,7 +273,7 @@ void main() {
           'r2',
           cents: -3333,
           date: '2026-11-12',
-          counterparty: 'Moda Online',
+          counterparty: 'Abbigliamento Esempio',
           accountId: paypalId,
           planId: 'pm',
         ),
@@ -298,7 +298,7 @@ void main() {
       ..plans = [
         planOf(
           'pc',
-          merchant: 'Casa Arredi',
+          merchant: 'Arredi Esempio',
           totalCents: 29997,
           count: 3,
           purchaseDate: '2027-01-10',
@@ -315,7 +315,7 @@ void main() {
           id,
           cents: -9999,
           date: date,
-          counterparty: 'Casa Arredi',
+          counterparty: 'Arredi Esempio',
           accountId: paypalId,
           planId: 'pc',
         ),
@@ -337,7 +337,7 @@ void main() {
 
   testWidgets('E6 in the double pane', (tester) async {
     await pump(tester, fashion(), transactionsPath, window: _expanded);
-    await tapText(tester, 'Moda Online');
+    await tapText(tester, 'Abbigliamento Esempio');
     await expectLater(
       find.byType(FinanceShell),
       matchesGoldenFile('goldens/transactions_expanded_plan_dark.png'),

@@ -95,7 +95,7 @@ void main() {
         date: '2031-12-05',
         kind: 'expense',
         categoryId: groceryId,
-        counterparty: 'Spesa Facile',
+        counterparty: 'Spesa Esempio',
         paidBy: brunoId,
       );
       finance.shares.addAll([
@@ -110,7 +110,7 @@ void main() {
         classification: FakeClassificationRemote(finance),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Spesa Facile'), findsWidgets);
+      expect(find.text('Spesa Esempio'), findsWidgets);
       expect(find.byTooltip('Altre azioni'), findsNothing);
     });
 

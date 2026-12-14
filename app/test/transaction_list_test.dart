@@ -140,7 +140,7 @@ void main() {
     test('a plan without a category stands for its instalments', () {
       final plan = planOf(
         'p1',
-        merchant: 'Moda Online',
+        merchant: 'Abbigliamento Esempio',
         totalCents: 9999,
         count: 3,
         purchaseDate: '2031-10-18',
@@ -157,7 +157,7 @@ void main() {
       final item = items.single;
       expect(item.planId, 'p1');
       expect(item.icon, Symbols.calendar_month_rounded);
-      expect(item.title, 'Moda Online');
+      expect(item.title, 'Abbigliamento Esempio');
       expect(item.subtitle, 'Piano in 3 rate · 2/3 pagate · PayPal');
       expect(item.amount, '3 × 33,33 €');
       expect(item.tone, AmountTone.muted);
@@ -180,7 +180,7 @@ void main() {
             plans: [
               planOf(
                 'p1',
-                merchant: 'Moda Online',
+                merchant: 'Abbigliamento Esempio',
                 totalCents: 9999,
                 count: 3,
                 purchaseDate: '2031-10-18',
@@ -199,7 +199,7 @@ void main() {
           plans: [
             planOf(
               'p1',
-              merchant: 'Moda Online',
+              merchant: 'Abbigliamento Esempio',
               totalCents: 9999,
               count: 3,
               purchaseDate: '2031-02-12',
@@ -461,7 +461,7 @@ void main() {
         plans: [
           planOf(
             'p1',
-            merchant: 'Casa Arredi',
+            merchant: 'Arredi Esempio',
             totalCents: 30000,
             count: 3,
             purchaseDate: '2031-11-02',

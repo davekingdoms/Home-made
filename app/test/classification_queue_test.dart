@@ -48,7 +48,7 @@ void main() {
           't2',
           cents: -2399,
           date: '2031-12-04',
-          counterparty: 'Spesa Facile',
+          counterparty: 'Spesa Esempio',
           minute: 1,
         ),
       );

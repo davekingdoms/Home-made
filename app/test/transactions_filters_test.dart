@@ -152,7 +152,7 @@ FakeFinanceRemote _finances() {
     ..plans = [
       planOf(
         'p1',
-        merchant: 'Moda Online',
+        merchant: 'Abbigliamento Esempio',
         totalCents: 9999,
         count: 3,
         purchaseDate: '2031-11-18',
@@ -273,10 +273,10 @@ void main() {
         by(const LineFilters(withExcluded: false)),
         isNot(contains('Fuori bilancio')),
       );
-      expect(by(const LineFilters()), contains('Moda Online'));
+      expect(by(const LineFilters()), contains('Abbigliamento Esempio'));
       expect(
         by(const LineFilters(kinds: {'expense'})),
-        isNot(contains('Moda Online')),
+        isNot(contains('Abbigliamento Esempio')),
       );
     });
 
@@ -338,7 +338,10 @@ void main() {
       expect(found('82,4'), ['Alimentari Uno', 'Alimentari Uno']);
       expect(found('82,41'), isEmpty);
       expect(found('10'), ['Reso Alimentari Uno']);
-      expect(found('moda'), ['Moda Online', 'Moda Online']);
+      expect(found('abbigliamento'), [
+        'Abbigliamento Esempio',
+        'Abbigliamento Esempio',
+      ]);
     });
   });
 
@@ -554,7 +557,7 @@ void main() {
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.text('Classifica 1 movimento'), findsOneWidget);
       final plan = tester.widget<TransactionRow>(
-        find.widgetWithText(TransactionRow, 'Moda Online'),
+        find.widgetWithText(TransactionRow, 'Abbigliamento Esempio'),
       );
       expect(plan.check, RowCheck.disabled);
 
@@ -621,7 +624,7 @@ void main() {
       expect(find.text('2 movimenti classificati'), findsOneWidget);
       expect(find.text('Annulla'), findsNothing);
       expect(find.byType(SelectionBar), findsNothing);
-      expect(_rows(tester), ['Bonifico di prova', 'Moda Online']);
+      expect(_rows(tester), ['Bonifico di prova', 'Abbigliamento Esempio']);
       expect(find.text('2'), findsWidgets);
     });
 
@@ -704,7 +707,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('2 movimenti da inviare'), findsOneWidget);
       expect(find.byType(SelectionBar), findsNothing);
-      expect(_rows(tester), ['Bonifico di prova', 'Moda Online']);
+      expect(_rows(tester), ['Bonifico di prova', 'Abbigliamento Esempio']);
       await _tap(tester, 'Tutti');
       expect(find.text('Da inviare'), findsNWidgets(2));
     });
