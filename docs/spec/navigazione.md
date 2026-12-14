@@ -53,6 +53,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | I6 | Categorie | `/settings/finance/categories` | I5 |
 | I7 | Tag | `/settings/finance/tags` | I5 |
 | I8 | Rubrica persone esterne | `/settings/finance/people` | I5 |
+| I13 | PayPal | `/settings/finance/paypal` | I5 (bottone tonale "PayPal" in fondo); per ogni conto PayPal "Addebiti su" (parte minima della PR 5.5; PayPal.Me ed email PayPal nell'iterazione 6) |
 | I9 | Sicurezza, notifiche, info | `/settings/security` | I1 |
 
 ### Livello 1 — schede di Finanze
@@ -72,7 +73,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | C3 | Dettaglio persona | `/finance/summary/balances/people/:personId` | C2 |
 | C4 | Salvadanai | `/finance/summary/savings` | C1 (card dei salvadanai) |
 | E1 | Dettaglio transazione | `/finance/transactions/:transactionId`; con `?from=inbox` quando si apre da Da classificare (contatore e prossimo da classificare, [`dettaglio.md`](dettaglio.md), E1.5) | D1 |
-| E6 | Dettaglio del piano a rate | `/finance/plans/:planId` | D1; E1 delle rate |
+| E6 | Dettaglio del piano a rate | `/finance/plans/:planId` (con `?from=inbox` da Da classificare) | D1; E1 delle rate (voce Collegamenti) |
 | F2 | Nuovo movimento | `/finance/new/:kind` (`cash-expense`, `income`, `transfer`) | F1 |
 | G2 | Report | `/finance/analytics/reports` | G1 |
 | H2 | Dettaglio conto | `/finance/accounts/:accountId` | H1 |
@@ -96,9 +97,9 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | F1 | Menu "+" | tasto "+" di C1 e D1 |
 | H3 | Riconciliazione contanti | H2 |
 
-Totale: 32 schermate e 8 fogli, più il foglio dei tag e il foglio "Classifica N movimenti" senza un codice proprio. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
+Totale: 33 schermate e 8 fogli, più il foglio dei tag, il foglio "Classifica N movimenti", i fogli "Dividi in righe", della riga ("Riga 2") e "Addebiti su" di I13 senza un codice proprio. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
 
-E2, E3, E5, il foglio dei tag e "Classifica N movimenti" non hanno una rotta: sono fogli dal basso (`showModalBottomSheet`) aperti da E1 (o da D1 e D2), e nella classe estesa stanno al centro, larghi al massimo 640 dp (sezione 5).
+E2, E3, E5, il foglio dei tag, "Classifica N movimenti", "Dividi in righe" e il foglio della riga (dal menu ⋮ e dall'importo delle card di E1, [`dettaglio.md`](dettaglio.md), E1.8) e "Addebiti su" di I13 non hanno una rotta; il menu ⋮ di E1 è un menu, il calendario del cambio di data e le conferme con tasto rosso sono dialoghi: sono fogli dal basso (`showModalBottomSheet`) aperti da E1 (o da D1 e D2), e nella classe estesa stanno al centro, larghi al massimo 640 dp (sezione 5).
 
 ## 4. Indice delle schermate e catalogo dei componenti (sviluppo)
 
