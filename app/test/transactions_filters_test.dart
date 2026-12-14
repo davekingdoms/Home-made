@@ -80,7 +80,7 @@ FakeFinanceRemote _finances() {
     }
   }
 
-  add('t1', -8240, '2031-12-06', 'Mercato Centrale');
+  add('t1', -8240, '2031-12-06', 'Alimentari Uno');
   add('t2', -2399, '2031-12-05', 'Negozio Online');
   add('t3', 4500, '2031-12-05', 'Bonifico di prova');
   add(
@@ -133,7 +133,7 @@ FakeFinanceRemote _finances() {
     'a6',
     1000,
     '2031-12-01',
-    'Reso Mercato',
+    'Reso Alimentari Uno',
     kind: 'expense',
     categoryId: groceryId,
     shares: {annaId: 500, brunoId: 500},
@@ -152,7 +152,7 @@ FakeFinanceRemote _finances() {
     ..plans = [
       planOf(
         'p1',
-        merchant: 'Moda Online',
+        merchant: 'Abbigliamento Esempio',
         totalCents: 9999,
         count: 3,
         purchaseDate: '2031-11-18',
@@ -220,7 +220,7 @@ void main() {
       expect(
         by(const LineFilters(split: {SplitFilter.personal})),
         unorderedEquals([
-          'Mercato Centrale',
+          'Alimentari Uno',
           'Bonifico di prova',
           'Negozio Online',
           'Edicola Sud',
@@ -231,7 +231,7 @@ void main() {
       expect(by(const LineFilters(split: {SplitFilter.shared})), [
         'Caffè del Corso',
         'Acqua e Luce',
-        'Reso Mercato',
+        'Reso Alimentari Uno',
       ]);
       expect(by(const LineFilters(split: {SplitFilter.forOthers})), [
         'Libreria del Ponte',
@@ -242,7 +242,7 @@ void main() {
       expect(by(LineFilters.fromSummary(SplitFilter.shared)), [
         'Caffè del Corso',
         'Acqua e Luce',
-        'Reso Mercato',
+        'Reso Alimentari Uno',
       ]);
     });
 
@@ -252,7 +252,7 @@ void main() {
         'Caffè del Corso',
         'Libreria del Ponte',
         'Acqua e Luce',
-        'Reso Mercato',
+        'Reso Alimentari Uno',
       ]);
       expect(by(const LineFilters(kinds: {'income'})), ['Stipendio di prova']);
       expect(
@@ -273,10 +273,10 @@ void main() {
         by(const LineFilters(withExcluded: false)),
         isNot(contains('Fuori bilancio')),
       );
-      expect(by(const LineFilters()), contains('Moda Online'));
+      expect(by(const LineFilters()), contains('Abbigliamento Esempio'));
       expect(
         by(const LineFilters(kinds: {'expense'})),
-        isNot(contains('Moda Online')),
+        isNot(contains('Abbigliamento Esempio')),
       );
     });
 
@@ -334,11 +334,14 @@ void main() {
       );
       expect(found('vacanze'), ['Edicola Sud']);
       // In both views.
-      expect(found('82'), ['Mercato Centrale', 'Mercato Centrale']);
-      expect(found('82,4'), ['Mercato Centrale', 'Mercato Centrale']);
+      expect(found('82'), ['Alimentari Uno', 'Alimentari Uno']);
+      expect(found('82,4'), ['Alimentari Uno', 'Alimentari Uno']);
       expect(found('82,41'), isEmpty);
-      expect(found('10'), ['Reso Mercato']);
-      expect(found('moda'), ['Moda Online', 'Moda Online']);
+      expect(found('10'), ['Reso Alimentari Uno']);
+      expect(found('abbigliamento'), [
+        'Abbigliamento Esempio',
+        'Abbigliamento Esempio',
+      ]);
     });
   });
 
@@ -441,7 +444,7 @@ void main() {
       expect(_shown(tester), [
         'Caffè del Corso',
         'Acqua e Luce',
-        'Reso Mercato',
+        'Reso Alimentari Uno',
       ]);
       expect(
         find.text('Tua quota: ${const Money(7300).format()}'),
@@ -520,13 +523,13 @@ void main() {
             .hasFocus,
         isTrue,
       );
-      await tester.enterText(find.byType(TextField), 'mercato');
+      await tester.enterText(find.byType(TextField), 'alimentari uno');
       await tester.pump(const Duration(milliseconds: 100));
       // Not yet: 250 ms after the last key.
       expect(_shown(tester), hasLength(10));
       await tester.pump(TransactionsSearchField.delay);
       await tester.pumpAndSettle();
-      expect(_shown(tester), ['Mercato Centrale', 'Reso Mercato']);
+      expect(_shown(tester), ['Alimentari Uno', 'Reso Alimentari Uno']);
 
       await tester.enterText(find.byType(TextField), 'zzz');
       await tester.pump(TransactionsSearchField.delay);
@@ -548,13 +551,13 @@ void main() {
         now: _now,
         finance: _finances(),
       );
-      await tester.longPress(find.text('Mercato Centrale'));
+      await tester.longPress(find.text('Alimentari Uno'));
       await tester.pumpAndSettle();
       expect(find.text(SelectionBar.title(1)), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.text('Classifica 1 movimento'), findsOneWidget);
       final plan = tester.widget<TransactionRow>(
-        find.widgetWithText(TransactionRow, 'Moda Online'),
+        find.widgetWithText(TransactionRow, 'Abbigliamento Esempio'),
       );
       expect(plan.check, RowCheck.disabled);
 
@@ -594,7 +597,7 @@ void main() {
         classification: server,
       );
       await _tap(tester, 'Seleziona');
-      await _tap(tester, 'Mercato Centrale');
+      await _tap(tester, 'Alimentari Uno');
       await _tap(tester, 'Negozio Online');
       await _tap(tester, 'Classifica 2 movimenti');
       expect(
@@ -621,7 +624,7 @@ void main() {
       expect(find.text('2 movimenti classificati'), findsOneWidget);
       expect(find.text('Annulla'), findsNothing);
       expect(find.byType(SelectionBar), findsNothing);
-      expect(_rows(tester), ['Bonifico di prova', 'Moda Online']);
+      expect(_rows(tester), ['Bonifico di prova', 'Abbigliamento Esempio']);
       expect(find.text('2'), findsWidgets);
     });
 
@@ -641,7 +644,7 @@ void main() {
         classification: server,
       );
       await _tap(tester, 'Seleziona');
-      await _tap(tester, 'Mercato Centrale');
+      await _tap(tester, 'Alimentari Uno');
       await _tap(tester, 'Negozio Online');
       await _tap(tester, 'Classifica 2 movimenti');
       await tester.tap(find.text('Risparmio').last);
@@ -664,7 +667,7 @@ void main() {
       expect(find.text(SelectionBar.title(1)), findsOneWidget);
       // The second line sent met the conflict.
       final refused = server.calls.single.last['line_id'] == 'line-t1'
-          ? 'Mercato Centrale'
+          ? 'Alimentari Uno'
           : 'Negozio Online';
       final row = tester.widget<TransactionRow>(
         find.widgetWithText(TransactionRow, refused),
@@ -693,7 +696,7 @@ void main() {
         classification: server,
       );
       await _tap(tester, 'Seleziona');
-      await _tap(tester, 'Mercato Centrale');
+      await _tap(tester, 'Alimentari Uno');
       await _tap(tester, 'Negozio Online');
       await _tap(tester, 'Classifica 2 movimenti');
       await tester.tap(find.text('Risparmio').last);
@@ -704,7 +707,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('2 movimenti da inviare'), findsOneWidget);
       expect(find.byType(SelectionBar), findsNothing);
-      expect(_rows(tester), ['Bonifico di prova', 'Moda Online']);
+      expect(_rows(tester), ['Bonifico di prova', 'Abbigliamento Esempio']);
       await _tap(tester, 'Tutti');
       expect(find.text('Da inviare'), findsNWidgets(2));
     });
@@ -731,7 +734,7 @@ void main() {
         find.text('Scegli i movimenti da classificare insieme.'),
         findsOneWidget,
       );
-      await _tap(tester, 'Mercato Centrale');
+      await _tap(tester, 'Alimentari Uno');
       expect(find.byType(BulkClassifyForm), findsOneWidget);
       expect(find.text('Classifica 1 movimento'), findsWidgets);
       // No bar at the bottom on the expanded window.

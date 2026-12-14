@@ -19,6 +19,9 @@ export interface LinkedAccount {
   paypal_email: string | null;
 }
 
+/** Default name of every PayPal account. */
+export const PAYPAL_NAME = "PayPal";
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_EMAIL_LENGTH = 254;
 
@@ -64,8 +67,9 @@ export function emailOf(identifier: string | null): string | null {
 /**
  * Default name of the account: bank name + " …" + last 4 digits of the
  * IBAN; for a card the product (or "Carta") + " …" + last 4 digits; for
- * PayPal the email of the account. The name sent by the bank is never used
- * (often it is the holder).
+ * PayPal "PayPal" (the app adds the email only when the owner has more
+ * than one PayPal account). The name sent by the bank is never used (often
+ * it is the holder).
  */
 export function defaultDisplayName(
   kind: LinkedAccountKind,
@@ -73,8 +77,8 @@ export function defaultDisplayName(
   product: unknown,
   identifier: string | null,
 ): string {
+  if (kind === "paypal") return PAYPAL_NAME;
   const bank = aspspName.trim();
-  if (kind === "paypal") return emailOf(identifier) ?? identifier ?? bank;
   const last4 = lastDigits(identifier);
   const base = kind === "card"
     ? (typeof product === "string" && product.trim() !== ""

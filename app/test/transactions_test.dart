@@ -7,6 +7,7 @@ import 'package:homemade/design/transaction_row.dart';
 import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/detail/transaction_detail_screen.dart';
+import 'package:homemade/features/finance/plans/plan_detail_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,7 +33,7 @@ FakeFinanceRemote _finances({int unclassified = 3}) {
         't1',
         cents: -8240,
         date: '2031-12-06',
-        counterparty: 'Mercato Centrale',
+        counterparty: 'Alimentari Uno',
         minute: 2,
       ),
     )
@@ -50,7 +51,7 @@ FakeFinanceRemote _finances({int unclassified = 3}) {
         't3',
         cents: -12900,
         date: '2031-11-14',
-        counterparty: 'Casa Arredi',
+        counterparty: 'Arredi Esempio',
         accountId: cardId,
       ),
       kind: 'expense',
@@ -64,7 +65,7 @@ FakeFinanceRemote _finances({int unclassified = 3}) {
     ..plans = [
       planOf(
         'p1',
-        merchant: 'Moda Online',
+        merchant: 'Abbigliamento Esempio',
         totalCents: 9999,
         count: 3,
         purchaseDate: '2031-02-18',
@@ -100,9 +101,9 @@ void main() {
 
       expect(find.text('Movimenti'), findsWidgets);
       expect(_titles(tester), [
-        'Mercato Centrale',
+        'Alimentari Uno',
         'Bonifico di prova',
-        'Moda Online',
+        'Abbigliamento Esempio',
       ]);
       expect(find.text('Oggi'), findsOneWidget);
       expect(find.text('Ieri'), findsOneWidget);
@@ -172,16 +173,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Dicembre'), findsOneWidget);
-      expect(_titles(tester), ['Mercato Centrale', 'Bonifico di prova']);
+      expect(_titles(tester), ['Alimentari Uno', 'Bonifico di prova']);
 
       await tester.tap(find.text('Dicembre'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tutto il periodo').last);
       await tester.pumpAndSettle();
       expect(_titles(tester), [
-        'Mercato Centrale',
+        'Alimentari Uno',
         'Bonifico di prova',
-        'Casa Arredi',
+        'Arredi Esempio',
       ]);
       // More months: their headers.
       expect(find.text('Dicembre 2031'), findsOneWidget);
@@ -313,7 +314,7 @@ void main() {
         now: _now,
         finance: _finances(),
       );
-      await tester.tap(find.text('Mercato Centrale'));
+      await tester.tap(find.text('Alimentari Uno'));
       await tester.pumpAndSettle();
 
       expect(router.location, '$transactionsPath/t1');
@@ -336,11 +337,12 @@ void main() {
         now: _now,
         finance: _finances(),
       );
-      await tester.tap(find.text('Moda Online'));
+      await tester.tap(find.text('Abbigliamento Esempio'));
       await tester.pumpAndSettle();
 
       // Pushed on top of the list: the address stays the one of D1.
-      expect(find.text('E6 · Dettaglio del piano a rate'), findsOneWidget);
+      expect(find.byType(PlanDetailScreen), findsOneWidget);
+      expect(find.text('Classificazione del piano'), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
 
       await systemBack(tester);
@@ -363,7 +365,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(router.location, transactionsPath);
       expect(find.text('Tutto il periodo'), findsOneWidget);
-      expect(_titles(tester).first, 'Mercato Centrale');
+      expect(_titles(tester).first, 'Alimentari Uno');
     });
 
     testWidgets('the cookie of the hub shows the number of the badge', (
@@ -488,10 +490,10 @@ void main() {
       );
 
       // A plan replaces the detail in the pane.
-      await tester.tap(find.text('Moda Online'));
+      await tester.tap(find.text('Abbigliamento Esempio'));
       await tester.pumpAndSettle();
-      expect(find.text('E6 · Dettaglio del piano a rate'), findsOneWidget);
-      expect(find.text('E1 · Dettaglio transazione'), findsNothing);
+      expect(find.byType(PlanDetailScreen), findsOneWidget);
+      expect(find.byType(TransactionDetailScreen), findsNothing);
 
       // Back closes the detail first.
       await systemBack(tester);
@@ -538,7 +540,7 @@ void main() {
       );
       await tester.tap(find.text('Tutti').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Mercato Centrale'));
+      await tester.tap(find.text('Alimentari Uno'));
       await tester.pumpAndSettle();
 
       setWindow(tester, const Size(400, 800));

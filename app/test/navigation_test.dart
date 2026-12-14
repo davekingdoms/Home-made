@@ -5,6 +5,7 @@ import 'package:homemade/features/auth/unlock_screen.dart';
 import 'package:homemade/features/auth/welcome_screen.dart';
 import 'package:homemade/features/dev/screen_index_screen.dart';
 import 'package:homemade/features/finance/detail/transaction_detail_screen.dart';
+import 'package:homemade/features/finance/plans/plan_detail_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:homemade/features/household/create_household_screen.dart';
 import 'package:homemade/features/household/household_choice_screen.dart';
@@ -13,6 +14,7 @@ import 'package:homemade/features/household/join_household_screen.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
 import 'package:homemade/features/location/location_screen.dart';
 import 'package:homemade/features/settings/appearance_screen.dart';
+import 'package:homemade/features/settings/paypal_settings_screen.dart';
 import 'package:homemade/features/settings/settings_routes.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -39,8 +41,8 @@ void main() {
   final sheets = inventory.where((entry) => entry.isSheet).toList();
 
   group('catalog', () {
-    test('has the 32 screens and 8 sheets of the specification', () {
-      expect(screens, hasLength(32));
+    test('has the 33 screens and 8 sheets of the specification', () {
+      expect(screens, hasLength(33));
       expect(sheets, hasLength(8));
     });
 
@@ -152,6 +154,16 @@ void main() {
               expect(find.byType(TransactionDetailScreen), findsOneWidget);
               expect(find.text('Movimento non disponibile'), findsOneWidget);
               expect(find.byType(NavigationBar), findsNothing);
+              return;
+            case 'E6':
+              // The example id is not in the cache.
+              expect(find.byType(PlanDetailScreen), findsOneWidget);
+              expect(find.text('Movimento non disponibile'), findsOneWidget);
+              expect(find.byType(NavigationBar), findsNothing);
+              return;
+            case 'I13':
+              expect(find.byType(PaypalSettingsScreen), findsOneWidget);
+              expect(find.text('PayPal'), findsOneWidget);
               return;
           }
           expect(find.text(entry.label), findsOneWidget);
@@ -334,7 +346,7 @@ void main() {
             exampleId,
             cents: -8240,
             date: startDate,
-            counterparty: 'Mercato Centrale',
+            counterparty: 'Alimentari Uno',
           ),
         );
       final router = await pumpApp(

@@ -55,21 +55,21 @@ FakeFinanceRemote _remote({
   categories: _categories(),
 )..householdStartDate = _start;
 
-/// Mercato Centrale, −82,40 € on Banca Uno, to classify.
+/// Alimentari Uno, −82,40 € on Banca Uno, to classify.
 void _market(FakeFinanceRemote remote, {String id = 'tm', int minute = 50}) =>
     remote.addMovement(
       transactionOf(
         id,
         cents: -8240,
         date: _date,
-        counterparty: 'Mercato Centrale',
-        description: 'PAGAMENTO POS MERCATO CENTRALE',
+        counterparty: 'Alimentari Uno',
+        description: 'PAGAMENTO POS ALIMENTARI UNO',
         bookingDate: '2026-11-09',
         minute: minute,
       ),
     );
 
-/// Thirteen movements to classify, newest first; Mercato Centrale the
+/// Thirteen movements to classify, newest first; Alimentari Uno the
 /// [market]th.
 FakeFinanceRemote _inbox({int market = 4}) {
   final remote = _remote(unclassified: 13);
@@ -104,7 +104,7 @@ void _line(
   required String category,
   required Map<String, int> shares,
   String paidBy = annaId,
-  String counterparty = 'Mercato Centrale',
+  String counterparty = 'Alimentari Uno',
   int position = 1,
   String date = _date,
   int minute = 0,
@@ -197,8 +197,8 @@ void main() {
       'tm',
       cents: -8240,
       date: _date,
-      counterparty: 'Mercato Centrale',
-      description: 'PAGAMENTO POS MERCATO CENTRALE',
+      counterparty: 'Alimentari Uno',
+      description: 'PAGAMENTO POS ALIMENTARI UNO',
       bookingDate: '2026-11-09',
     );
     _line(
@@ -233,7 +233,7 @@ void main() {
       transaction: 'tb',
       cents: -4800,
       category: 'grocery',
-      counterparty: 'Spesa Facile',
+      counterparty: 'Spesa Esempio',
       paidBy: brunoId,
       shares: {brunoId: -2400, annaId: -2400},
     );
@@ -251,7 +251,7 @@ void main() {
           'tm',
           cents: -8240,
           date: _date,
-          counterparty: 'Mercato Centrale',
+          counterparty: 'Alimentari Uno',
         ),
         kind: 'expense',
         categoryId: 'grocery',
@@ -294,7 +294,7 @@ void main() {
       'tm',
       cents: -8240,
       date: _date,
-      counterparty: 'Mercato Centrale',
+      counterparty: 'Alimentari Uno',
     );
     _line(
       finance,
@@ -341,7 +341,7 @@ void main() {
       'tm',
       cents: -6240,
       date: _date,
-      counterparty: 'Mercato Centrale',
+      counterparty: 'Alimentari Uno',
     );
     _line(
       finance,
@@ -437,7 +437,7 @@ void main() {
           'tm',
           cents: -8240,
           date: _date,
-          counterparty: 'Mercato Centrale',
+          counterparty: 'Alimentari Uno',
         ),
         kind: 'expense',
         categoryId: 'grocery',
@@ -478,7 +478,7 @@ void main() {
       transaction: 'tb',
       cents: -4800,
       category: 'grocery',
-      counterparty: 'Spesa Facile',
+      counterparty: 'Spesa Esempio',
       paidBy: brunoId,
       shares: {brunoId: -2400, annaId: -2400},
     );
@@ -493,7 +493,7 @@ void main() {
   testWidgets('the double pane with the detail', (tester) async {
     final finance = _inbox(market: 1);
     await pump(tester, finance, transactionsPath, window: _expanded);
-    await tapText(tester, 'Mercato Centrale');
+    await tapText(tester, 'Alimentari Uno');
     await chooseGrocery(tester);
     await expectLater(
       find.byType(FinanceShell),

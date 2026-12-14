@@ -34,6 +34,7 @@ FinanceSnapshot _snapshot({
     categories: {for (final row in someCategories()) row.id: row},
     tags: const {},
     plans: {for (final row in plans) row.id: row},
+    planShares: const {},
     members: {for (final row in members ?? twoMembers()) row.id: row},
     transfers: {for (final row in transfers) row.id: row},
     settlements: {for (final row in settlements) row.id: row},
@@ -102,7 +103,7 @@ void main() {
           _movement(
             't1',
             cents: -8240,
-            counterparty: 'Mercato Centrale',
+            counterparty: 'Alimentari Uno',
             minute: 1,
           ),
           _movement(
@@ -116,7 +117,7 @@ void main() {
       );
       expect(items.map((item) => item.title), [
         'Bonifico di prova',
-        'Mercato Centrale',
+        'Alimentari Uno',
       ]);
       final income = items.first;
       expect(income.icon, Symbols.south_west_rounded);
@@ -130,7 +131,7 @@ void main() {
       expect(expense.tone, AmountTone.expense);
       expect(
         expense.semanticLabel,
-        'Mercato Centrale, 82,40 euro in uscita, da classificare, Banca Uno, '
+        'Alimentari Uno, 82,40 euro in uscita, da classificare, Banca Uno, '
         '5 dicembre',
       );
       expect(expense.transactionId, 't1');
@@ -139,7 +140,7 @@ void main() {
     test('a plan without a category stands for its instalments', () {
       final plan = planOf(
         'p1',
-        merchant: 'Moda Online',
+        merchant: 'Abbigliamento Esempio',
         totalCents: 9999,
         count: 3,
         purchaseDate: '2031-10-18',
@@ -156,7 +157,7 @@ void main() {
       final item = items.single;
       expect(item.planId, 'p1');
       expect(item.icon, Symbols.calendar_month_rounded);
-      expect(item.title, 'Moda Online');
+      expect(item.title, 'Abbigliamento Esempio');
       expect(item.subtitle, 'Piano in 3 rate · 2/3 pagate · PayPal');
       expect(item.amount, '3 × 33,33 €');
       expect(item.tone, AmountTone.muted);
@@ -179,7 +180,7 @@ void main() {
             plans: [
               planOf(
                 'p1',
-                merchant: 'Moda Online',
+                merchant: 'Abbigliamento Esempio',
                 totalCents: 9999,
                 count: 3,
                 purchaseDate: '2031-10-18',
@@ -198,7 +199,7 @@ void main() {
           plans: [
             planOf(
               'p1',
-              merchant: 'Moda Online',
+              merchant: 'Abbigliamento Esempio',
               totalCents: 9999,
               count: 3,
               purchaseDate: '2031-02-12',
@@ -235,7 +236,7 @@ void main() {
             date: '2031-12-05',
             kind: 'expense',
             categoryId: groceryId,
-            counterparty: 'Mercato Centrale',
+            counterparty: 'Alimentari Uno',
           ),
         ],
         shares: [shareOf('l1', annaId, -4120), shareOf('l1', brunoId, -4120)],
@@ -248,7 +249,7 @@ void main() {
       expect(item.share, 'tua quota 41,20 €');
       expect(
         item.semanticLabel,
-        'Mercato Centrale, 82,40 euro in uscita, Alimentari, Banca Uno, '
+        'Alimentari Uno, 82,40 euro in uscita, Alimentari, Banca Uno, '
         'condivisa con Bruno, tua quota 41,20 euro, 5 dicembre',
       );
     });
@@ -460,7 +461,7 @@ void main() {
         plans: [
           planOf(
             'p1',
-            merchant: 'Casa Arredi',
+            merchant: 'Arredi Esempio',
             totalCents: 30000,
             count: 3,
             purchaseDate: '2031-11-02',

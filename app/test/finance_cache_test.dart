@@ -54,13 +54,60 @@ void main() {
     expect(await cache.unclassified(), isNull);
   });
 
+  test('keeps the versions, the weights of the plans, the funding account '
+      'and the email of the PayPal accounts', () async {
+    remote
+      ..accounts = [
+        ...ownAccounts().where((account) => account.kind != 'paypal'),
+        const CachedAccount(
+          id: paypalId,
+          kind: 'paypal',
+          displayName: 'PayPal',
+          archived: false,
+          fundingAccountId: bankId,
+          identifier: 'anna@example.com',
+        ),
+      ]
+      ..plans = [
+        planOf(
+          'plan-1',
+          merchant: 'Abbigliamento Esempio',
+          totalCents: 9999,
+          count: 3,
+          purchaseDate: '2031-03-10',
+          version: 4,
+        ),
+      ]
+      ..planShares = [
+        const CachedPlanShare(planId: 'plan-1', memberId: annaId, weight: '1'),
+        const CachedPlanShare(planId: 'plan-1', memberId: brunoId, weight: '2'),
+      ]
+      ..transfers['tr-1'] = transferOf(
+        'tr-1',
+        from: bankId,
+        to: paypalId,
+        version: 3,
+      )
+      ..addMovement(
+        transactionOf('t1', cents: -1000, date: '2031-12-01', version: 2),
+      );
+    final snapshot = await update();
+    expect(snapshot.transactions['t1']!.version, 2);
+    expect(snapshot.transfers['tr-1']!.version, 3);
+    expect(snapshot.plans['plan-1']!.version, 4);
+    expect(snapshot.planShares['plan-1'], {annaId: '1', brunoId: '2'});
+    expect(snapshot.accounts[paypalId]!.fundingAccountId, bankId);
+    expect(snapshot.accounts[paypalId]!.identifier, 'anna@example.com');
+    expect(snapshot.accounts[bankId]!.identifier, isNull);
+  });
+
   test('reads everything the first time, then only the changes', () async {
     remote.addMovement(
       transactionOf(
         't1',
         cents: -8240,
         date: '2031-12-05',
-        counterparty: 'Mercato Centrale',
+        counterparty: 'Alimentari Uno',
         minute: 10,
       ),
     );
@@ -174,7 +221,7 @@ void main() {
       remote.plans = [
         planOf(
           'p1',
-          merchant: 'Moda Online',
+          merchant: 'Abbigliamento Esempio',
           totalCents: 9999,
           count: 3,
           purchaseDate: '2031-10-18',

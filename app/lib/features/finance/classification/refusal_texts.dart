@@ -16,7 +16,17 @@ const refusalTexts = {
   'no_members': 'nessun membro nella ripartizione',
   'line_linked': 'il movimento è collegato a un giroconto o a un conguaglio',
   'conflict': 'modificato altrove',
+  // The direct actions of E1 and E6 (PR 5.5).
+  'invalid_parts': 'la prima riga non può restare a zero o cambiare segno',
+  'invalid_amount': 'la prima riga non può restare a zero o cambiare segno',
+  'first_line': 'la prima riga tiene il resto',
+  'movement_before_start_date': "la data è prima dell'inizio",
+  'plan_deleted': "il piano non c'è più",
+  'funding_account_not_valid': 'questo conto non può addebitare PayPal',
 };
+
+/// `not_found` of a transfer being undone (E1.11).
+const transferGone = "il giroconto non c'è più";
 
 /// The key of a member who cannot have a share at the date of the line.
 const memberNotEligible = 'member_not_eligible';

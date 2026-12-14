@@ -70,7 +70,10 @@ function parseAccount(row: unknown): CandidateAccount {
   if (
     !isRecord(row) || !isText(row.id) || !isText(row.kind) ||
     !ACCOUNT_KINDS.includes(row.kind) || !isText(row.connection_id) ||
-    !isText(row.aspsp_name) || !isTextOrNull(row.cash_account_type)
+    !isText(row.aspsp_name) || !isTextOrNull(row.cash_account_type) ||
+    !(row.funding_account_id === undefined ||
+      isTextOrNull(row.funding_account_id)) ||
+    (row.kind !== "paypal" && isText(row.funding_account_id))
   ) {
     throw new HttpError(500, "internal");
   }
@@ -80,6 +83,8 @@ function parseAccount(row: unknown): CandidateAccount {
     connection_id: row.connection_id,
     aspsp_name: row.aspsp_name,
     cash_account_type: row.cash_account_type,
+    // Missing before the migration of the funding account: none.
+    funding_account_id: row.funding_account_id ?? null,
   };
 }
 

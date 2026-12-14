@@ -52,6 +52,140 @@ class SupabaseClassificationRemote implements ClassificationRemote {
   }
 
   @override
+  Future<OpResult> splitLine({
+    required String lineId,
+    required List<LinePart> parts,
+  }) => _keyed(() async {
+    await _client
+        .rpc<Object?>(
+          'split_line',
+          params: {
+            'line_id': lineId,
+            'parts': [
+              for (final part in parts)
+                {'id': part.id, 'amount_cents': part.cents},
+            ],
+          },
+        )
+        .retry(enabled: false);
+    return const OpResult(status: 'ok');
+  });
+
+  @override
+  Future<OpResult> setLineAmount({
+    required String lineId,
+    required int version,
+    required int amountCents,
+  }) => _result('set_line_amount', {
+    'line_id': lineId,
+    'version': version,
+    'amount_cents': amountCents,
+  });
+
+  @override
+  Future<OpResult> deleteLine({required String lineId, required int version}) =>
+      _result('delete_line', {'line_id': lineId, 'version': version});
+
+  @override
+  Future<OpResult> setMovementDate({
+    required String transactionId,
+    required int version,
+    required String date,
+  }) => _keyed(() async {
+    final rows = await _client
+        .from('transactions')
+        .update({'movement_date': date})
+        .eq('id', transactionId)
+        .eq('version', version)
+        .select('version')
+        .retry(enabled: false);
+    return switch (rows) {
+      [{'version': final int version}] => OpResult(
+        status: 'ok',
+        version: version,
+      ),
+      _ => const OpResult(status: 'conflict'),
+    };
+  });
+
+  @override
+  Future<OpResult> cancelTransfer({
+    required String transferId,
+    required int version,
+  }) => _result('cancel_transfer', {
+    'transfer_id': transferId,
+    'version': version,
+  });
+
+  @override
+  Future<PlanResult> classifyPlan({
+    required String planId,
+    required int version,
+    required String categoryId,
+    required Map<String, Object?> shares,
+  }) async {
+    final row = await _client
+        .rpc<Object?>(
+          'classify_plan',
+          params: {
+            'plan_id': planId,
+            'version': version,
+            'category_id': categoryId,
+            'shares': shares,
+          },
+        )
+        .retry(enabled: false);
+    return PlanResult.fromJson(row! as Map<String, Object?>);
+  }
+
+  @override
+  Future<OpResult> setFundingAccount({
+    required String accountId,
+    String? fundingAccountId,
+  }) => _keyed(() async {
+    await _client
+        .from('accounts')
+        .update({'funding_account_id': fundingAccountId})
+        .eq('id', accountId)
+        .retry(enabled: false);
+    return const OpResult(status: 'ok');
+  });
+
+  /// A function with the common outcome `{status, error, version}`.
+  Future<OpResult> _result(String function, Map<String, Object?> params) async {
+    final row = await _client
+        .rpc<Object?>(function, params: params)
+        .retry(enabled: false);
+    return OpResult.fromJson(row! as Map<String, Object?>);
+  }
+
+  /// Runs [call]; an error of the server with a key becomes an outcome
+  /// with that key, a line the caller cannot change `not_found`.
+  static Future<OpResult> _keyed(Future<OpResult> Function() call) async {
+    try {
+      return await call();
+    } on PostgrestException catch (error) {
+      if (error.code == _insufficientPrivilege) {
+        return const OpResult(status: 'error', error: 'not_found');
+      }
+      if (error.code == _raised && _key.hasMatch(error.message)) {
+        return OpResult(status: 'error', error: error.message);
+      }
+      rethrow;
+    }
+  }
+
+  /// Postgres code of `raise exception` without a code.
+  static const _raised = 'P0001';
+
+  /// Postgres code of a permission refused.
+  static const _insufficientPrivilege = '42501';
+
+  /// The keys of the errors of the functions (`docs/spec/schema.md`,
+  /// section 1).
+  static final _key = RegExp(r'^[a-z][a-z0-9_]*$');
+
+  @override
   Future<void> insertCategory({
     required String id,
     required String householdId,

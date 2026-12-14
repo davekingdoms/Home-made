@@ -321,7 +321,7 @@ select pg_temp.movement(127, 'c3', '2031-04-29', 4000);
 select pg_temp.movement(132, 'c2', '2031-04-24', -1800);
 select pg_temp.movement(133, 'c4', '2031-04-24', -1800);
 select pg_temp.movement(134, 'c2', '2031-04-24', -700);
-select pg_temp.movement(135, 'c4', '2031-04-24', -800);
+select pg_temp.movement(135, 'c4', '2031-04-24', -600);
 select pg_temp.movement(136, 'c2', '2031-04-26', -2599);
 select pg_temp.movement(130, 'c4', '2031-04-25', -1500, 'bruno.prova@example.com');
 select pg_temp.movement(131, 'c6', '2031-04-25', 1500, 'anna.prova@example.com');
@@ -860,7 +860,7 @@ select is(
 select is(
   public.set_manual_transfer(pg_temp.line(134), 1, pg_temp.acc('c4'), null, pg_temp.id(135)) ->> 'error',
   'transfer_side_not_valid',
-  'a funded payment of another amount'
+  'a funded payment of a smaller amount (a greater one is allowed)'
 );
 select is(
   public.set_manual_transfer(pg_temp.line(136), 1, pg_temp.acc('c4'), null, pg_temp.id(124)) ->> 'error',

@@ -55,7 +55,7 @@ class ScreenEntry {
     this.opensOnTop = false,
   });
 
-  /// Inventory code (A1–I9), or the code of a development screen.
+  /// Inventory code (A1–I13), or the code of a development screen.
   final String code;
 
   /// Italian title shown in the interface.
@@ -188,7 +188,13 @@ const screenCatalog = <ScreenEntry>[
     'Impostazioni Finanze',
     ScreenLevel.global,
     path: '/settings/finance',
-    opens: ['I6', 'I7', 'I8'],
+    opens: ['I6', 'I7', 'I8', 'I13'],
+  ),
+  ScreenEntry(
+    'I13',
+    'PayPal',
+    ScreenLevel.global,
+    path: '/settings/finance/paypal',
   ),
   ScreenEntry(
     'I6',

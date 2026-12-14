@@ -8,6 +8,7 @@ import 'package:homemade/design/cookie.dart';
 import 'package:homemade/design/danger_dialog.dart';
 import 'package:homemade/design/share_list.dart';
 import 'package:homemade/design/transaction_row.dart';
+import 'package:homemade/features/finance/accounts/account_name.dart';
 import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
@@ -15,6 +16,8 @@ import 'package:homemade/features/finance/classification/classification_queue.da
 import 'package:homemade/features/finance/classification/line_state.dart';
 import 'package:homemade/features/finance/classification/refusal_texts.dart';
 import 'package:homemade/features/finance/detail/category_sheet.dart';
+import 'package:homemade/features/finance/detail/detail_actions.dart';
+import 'package:homemade/features/finance/detail/detail_links.dart';
 import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/detail/kind_sheet.dart';
@@ -24,6 +27,7 @@ import 'package:homemade/features/finance/finance_bar.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_view.dart';
+import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/theme/app_button_styles.dart';
 import 'package:homemade/theme/app_colors.dart';
 import 'package:homemade/theme/app_text_theme.dart';
@@ -96,6 +100,51 @@ class _TransactionDetailScreenState
 
   FinanceController get _controller =>
       ref.read(financeControllerProvider.notifier);
+
+  /// Without the network the direct actions are off (E1.12).
+  bool get _offline {
+    final finance = ref.read(financeControllerProvider);
+    return !finance.reachable || finance.freshness == FinanceFreshness.offline;
+  }
+
+  /// The menu ⋮ of [detail]; null without items (who is only involved).
+  Widget? _menu(
+    TransactionDetail? detail,
+    FinanceSnapshot? snapshot, {
+    required bool offline,
+  }) {
+    if (detail == null || snapshot == null) return null;
+    final items = detailMenuItems(detail, snapshot, offline: offline);
+    if (items.isEmpty) return null;
+    return DetailMenu(
+      items: items,
+      onSelected: (action) => unawaited(_run(action, detail, snapshot)),
+    );
+  }
+
+  Future<void> _run(
+    DetailAction action,
+    TransactionDetail detail,
+    FinanceSnapshot snapshot,
+  ) async {
+    switch (action) {
+      case DetailAction.split:
+        await splitFirstLine(context, ref, detail, snapshot, _snack);
+      case DetailAction.date:
+        await changeDate(
+          context,
+          ref,
+          detail,
+          snapshot,
+          ref.read(wallClockProvider)(),
+          _snack,
+        );
+      case DetailAction.cancelTransfer:
+        final transfer = detailTransfer(detail, snapshot);
+        if (transfer == null) return;
+        await cancelTransfer(context, ref, detail, transfer, _snack);
+    }
+  }
 
   @override
   void initState() {
@@ -350,7 +399,7 @@ class _TransactionDetailScreenState
       router.go(transactionsPath);
     } else if (next.planId case final plan?) {
       views.select(next.key);
-      unawaited(router.pushReplacement<void>('/finance/plans/$plan'));
+      unawaited(router.pushReplacement<void>(planPath(plan, inbox: true)));
     } else {
       views.select(next.key);
       router.go(detailPath(next.transactionId!, inbox: true));
@@ -586,7 +635,11 @@ class _TransactionDetailScreenState
               height: 56,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
-                children: [if (offline) const FinanceStatusChip('Offline')],
+                children: [
+                  if (offline) const FinanceStatusChip('Offline'),
+                  ?_menu(detail, snapshot, offline: offline),
+                  const SizedBox(width: AppSpacing.sm),
+                ],
               ),
             ),
             Expanded(child: content),
@@ -633,9 +686,11 @@ class _TransactionDetailScreenState
                             ),
                     ),
                   ),
-                  if (offline)
-                    const FinanceStatusChip('Offline')
-                  else
+                  if (offline) const FinanceStatusChip('Offline'),
+                  if (_menu(detail, snapshot, offline: offline)
+                      case final menu?)
+                    menu
+                  else if (!offline)
                     const SizedBox(width: AppSizes.minTouchTarget + 4),
                 ],
               ),
@@ -776,6 +831,13 @@ class _TransactionDetailScreenState
             child: many
                 ? _LineCard(
                     title: detail.owner ? 'Riga ${index + 1}' : null,
+                    onTapAmount: detail.owner && index > 0
+                        ? () => _offline
+                              ? _snack(needsConnection)
+                              : unawaited(
+                                  editLine(context, ref, detail, index, _snack),
+                                )
+                        : null,
                     amount: Money(
                       line.line.amountCents,
                       currency: transaction?.currency ?? Money.euro,
@@ -820,6 +882,13 @@ class _TransactionDetailScreenState
     ];
     final transfer = snapshot.transfers[line.line.transferId];
     final plan = snapshot.plans[line.line.installmentPlanId];
+    final instalment = line.line.installmentPlanId != null;
+    final funding = line.id == detail.lines.first.id && detail.owner
+        ? paypalFundingOf(snapshot, detail.transactionId)
+        : null;
+    final note = plan == null
+        ? InstalmentNote.none
+        : instalmentNote(snapshot, plan, line.line, line.shares);
 
     final entries = <Widget>[
       DetailEntry(
@@ -898,15 +967,21 @@ class _TransactionDetailScreenState
           title: 'Collegamento',
           value: 'Conguaglio',
         ),
-      if (plan != null)
-        DetailEntry(
-          icon: Symbols.calendar_month_rounded,
-          title: 'Piano a rate',
-          value: plan.merchant,
-          onTap: () => unawaited(
-            GoRouter.of(context).push<void>('/finance/plans/${plan.id}'),
-          ),
+      if (funding != null)
+        _LinkEntry(
+          text: funding.text,
+          onTap: funding.chargeId == null
+              ? null
+              : () => GoRouter.of(context).go(detailPath(funding.chargeId!)),
         ),
+      if (plan != null && detail.owner)
+        _LinkEntry(
+          text: planLinkText(plan),
+          onTap: () =>
+              unawaited(GoRouter.of(context).push<void>(planPath(plan.id))),
+        )
+      else if (instalment)
+        const _LinkEntry(text: 'Parte di un piano a rate'),
       if (kind == 'expense')
         DetailSwitch(
           icon: Symbols.receipt_rounded,
@@ -933,10 +1008,50 @@ class _TransactionDetailScreenState
               : null,
         ),
     ];
+    final variantSmall = theme.textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (note == InstalmentNote.notTaken)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpacing.xs,
+              children: [
+                Icon(
+                  Symbols.info_rounded,
+                  size: AppSizes.iconSmall,
+                  color: scheme.onSurfaceVariant,
+                ),
+                Expanded(
+                  child: Text(
+                    'Questa rata non ha potuto prendere la classificazione '
+                    'del piano. Classificala qui.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         EntryGroup(children: entries),
+        if (note == InstalmentNote.different)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xs,
+              AppSpacing.xs,
+              AppSpacing.xs,
+              0,
+            ),
+            child: Text(
+              'Classificata diversamente dal piano',
+              style: variantSmall,
+            ),
+          ),
         if (!editable)
           Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -958,8 +1073,8 @@ class _TransactionDetailScreenState
 
   /// "Giroconto · Banca Uno → PayPal".
   String _transferText(FinanceSnapshot snapshot, CachedTransfer transfer) {
-    final from = snapshot.accounts[transfer.fromAccountId]?.displayName;
-    final to = snapshot.accounts[transfer.toAccountId]?.displayName;
+    final from = accountName(snapshot.accounts, transfer.fromAccountId);
+    final to = accountName(snapshot.accounts, transfer.toAccountId);
     return from != null && to != null
         ? 'Giroconto · $from ${TransactionRow.arrow} $to'
         : 'Giroconto';
@@ -1013,7 +1128,7 @@ class _Header extends StatelessWidget {
     final date = DateTime.parse(detail.lines.first.line.movementDate);
     final variant = scheme.onSurfaceVariant;
     final dateStyle = theme.textTheme.bodySmall?.copyWith(color: variant);
-    final account = snapshot.accounts[transaction?.accountId]?.displayName;
+    final account = accountName(snapshot.accounts, transaction?.accountId);
     final toClassify = detail.toClassify;
 
     final first = detail.lines.first;
@@ -1271,11 +1386,19 @@ class _Description extends StatelessWidget {
 /// A card of a line when the transaction has more than one: "Riga 1" with
 /// its amount, and the entries.
 class _LineCard extends StatelessWidget {
-  const new({required this.amount, required this.child, this.title});
+  const new({
+    required this.amount,
+    required this.child,
+    this.title,
+    this.onTapAmount,
+  });
 
   final String? title;
   final String amount;
   final Widget child;
+
+  /// From the second line, for the owner: the sheet of the line (E1.8).
+  final VoidCallback? onTapAmount;
 
   @override
   Widget build(BuildContext context) {
@@ -1308,7 +1431,36 @@ class _LineCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Text(amount, style: theme.textTheme.titleMedium?.listAmount),
+                  if (onTapAmount case final onTap?)
+                    Semantics(
+                      button: true,
+                      label: 'Importo di ${title ?? 'questa riga'}',
+                      excludeSemantics: true,
+                      child: InkWell(
+                        key: ValueKey('line-amount-$title'),
+                        onTap: onTap,
+                        borderRadius: BorderRadius.circular(AppSpacing.sm),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.xs,
+                            vertical: AppSpacing.xxs,
+                          ),
+                          child: Text(
+                            amount,
+                            style: theme.textTheme.titleMedium?.listAmount
+                                .copyWith(
+                                  decoration: TextDecoration.underline,
+                                  decorationStyle: TextDecorationStyle.dotted,
+                                ),
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    Text(
+                      amount,
+                      style: theme.textTheme.titleMedium?.listAmount,
+                    ),
                 ],
               ),
             ),

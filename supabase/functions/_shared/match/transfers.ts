@@ -17,10 +17,17 @@
  *   amount at most 5 days away, before or after, as the incoming side. With
  *   more cards in the connection the charge stays to classify;
  * - bank or card → PayPal: an outflow of a bank or card account whose
- *   counterparty is PayPal, when the member has one PayPal account: to
- *   PayPal, without incoming side, funding the PayPal outflow of the same
- *   amount from 7 days before to the day of the charge, not already funded.
- *   Without a PayPal account, or with more, the outflow stays to classify;
+ *   counterparty is PayPal, to a PayPal account of the member, without
+ *   incoming side. The PayPal account is the only one whose funding account
+ *   (`funding_account_id`) is the account of the outflow; when no PayPal
+ *   account has that funding account, the only PayPal account without one;
+ *   otherwise (no PayPal account, or more on a par) the outflow stays to
+ *   classify. The transfer funds the PayPal outflow of the same amount from
+ *   7 days before to the day of the charge, not already funded; only when
+ *   there is none and the funding account of the PayPal account is the
+ *   account of the outflow, the only free PayPal outflow of a greater
+ *   amount in the same days (a payment split between the PayPal balance
+ *   and the bank);
  * - between two accounts of the member: same amount and currency, opposite
  *   signs, different accounts, at most 3 days away; with a PayPal account,
  *   the counterparty of the other side holds PayPal (two PayPal accounts:
@@ -29,7 +36,8 @@
  * Candidates on a par: between two accounts, an outflow with more possible
  * inflows (or an inflow with more possible outflows) is not matched; for
  * the card and PayPal the transfer is made without the side that is not
- * unique (the inflow of the card, the funded payment).
+ * unique (the inflow of the card, the funded payment, of the same or of a
+ * greater amount).
  */
 
 import type { LinkedAccountKind } from "../normalize/account.ts";
@@ -52,6 +60,8 @@ export interface CandidateAccount {
   /** Name of the bank, for the format of section 8. */
   aspsp_name: string;
   cash_account_type: string | null;
+  /** PayPal only: the bank or card account that funds it; else null. */
+  funding_account_id: string | null;
 }
 
 /** A bank movement of one of those accounts, with its state. */
@@ -157,18 +167,42 @@ export function matchTransfers(
   );
   toPaypal.forEach(use);
   const paypals = candidates.accounts.filter((a) => a.kind === "paypal");
-  if (paypals.length === 1) {
-    const paypal = paypals[0]!;
+  for (const paypal of paypals) {
+    const charges = toPaypal.filter((charge) =>
+      paypalOf(paypals, charge.account_id) === paypal
+    );
+    if (charges.length === 0) continue;
     const payments = movements.filter((movement) =>
       unused(movement) && movement.account_id === paypal.id &&
       movement.amount_cents < 0 && !movement.in_transfer && !movement.cancelled
     );
-    const fundedOf = uniquePairs(toPaypal, payments, (charge, payment) => {
+    const inDays = (charge: CandidateMovement, payment: CandidateMovement) => {
       const days = daysBetween(payment, charge);
-      return sameAmount(charge, payment) && days >= 0 && days <= FUNDING_DAYS;
-    });
-    for (const charge of toPaypal) {
-      const funded = fundedOf.get(charge);
+      return days >= 0 && days <= FUNDING_DAYS;
+    };
+    // The same amount first; a greater one only for the charges without
+    // any payment of the same amount, from the funding account.
+    const fundedOf = uniquePairs(
+      charges,
+      payments,
+      (charge, payment) =>
+        sameAmount(charge, payment) && inDays(charge, payment),
+    );
+    for (const funded of fundedOf.values()) use(funded);
+    const split = charges.filter((charge) =>
+      paypal.funding_account_id === charge.account_id &&
+      !payments.some((payment) =>
+        sameAmount(charge, payment) && inDays(charge, payment)
+      )
+    );
+    const splitOf = uniquePairs(
+      split,
+      payments.filter(unused),
+      (charge, payment) =>
+        greaterAmount(charge, payment) && inDays(charge, payment),
+    );
+    for (const charge of charges) {
+      const funded = fundedOf.get(charge) ?? splitOf.get(charge);
       use(funded);
       proposals.push(proposal(charge, paypal.id, null, funded ?? null));
     }
@@ -203,6 +237,21 @@ export function windowStart(today: string): string {
 /** The first day read: the window and the payments a charge may fund. */
 export function candidatesSince(today: string): string {
   return addDays(windowStart(today), -FUNDING_DAYS);
+}
+
+/**
+ * The PayPal account a charge of `accountId` goes to: the only one funded
+ * by that account; when none is, the only one without a funding account;
+ * otherwise none.
+ */
+function paypalOf(
+  paypals: readonly CandidateAccount[],
+  accountId: string,
+): CandidateAccount | undefined {
+  const funded = paypals.filter((p) => p.funding_account_id === accountId);
+  if (funded.length > 0) return funded.length === 1 ? funded[0] : undefined;
+  const unset = paypals.filter((p) => p.funding_account_id === null);
+  return unset.length === 1 ? unset[0] : undefined;
 }
 
 /** The counterparty is PayPal (direct debit or card payment to PayPal). */
@@ -287,6 +336,13 @@ function opposite(a: CandidateMovement, b: CandidateMovement): boolean {
 /** Same currency and signed amount. */
 function sameAmount(a: CandidateMovement, b: CandidateMovement): boolean {
   return a.currency === b.currency && a.amount_cents === b.amount_cents;
+}
+
+/** Same currency and sign, `b` greater than `a` in absolute value. */
+function greaterAmount(a: CandidateMovement, b: CandidateMovement): boolean {
+  return a.currency === b.currency &&
+    Math.sign(a.amount_cents) === Math.sign(b.amount_cents) &&
+    Math.abs(b.amount_cents) > Math.abs(a.amount_cents);
 }
 
 const DAY_MS = 86_400_000;

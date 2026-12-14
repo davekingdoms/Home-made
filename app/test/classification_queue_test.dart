@@ -39,7 +39,7 @@ void main() {
           't1',
           cents: -8240,
           date: '2031-12-05',
-          counterparty: 'Mercato Centrale',
+          counterparty: 'Alimentari Uno',
           minute: 2,
         ),
       )
@@ -48,7 +48,7 @@ void main() {
           't2',
           cents: -2399,
           date: '2031-12-04',
-          counterparty: 'Spesa Facile',
+          counterparty: 'Spesa Esempio',
           minute: 1,
         ),
       );
@@ -393,6 +393,29 @@ void main() {
       addTearDown(next.close);
       expect(await next.read(), isNull);
       expect((await next.readOps()).single.id, 'op-kept');
+    });
+
+    test('a cache of version 2 becomes version 3 and keeps the '
+        'operations waiting', () async {
+      expect(financeCacheVersion, 3);
+      final old = FinanceCache(
+        FinanceDatabase.withVersion(NativeDatabase(file), 2),
+      );
+      await old.update(finance, now);
+      final first = (await old.read())!.lines.first;
+      await ClassificationQueue(
+        cache: old,
+        now: () => now,
+        newId: () => 'op-v2',
+      ).enqueue(line: first, state: grocery);
+      await old.close();
+
+      final current = FinanceCache(FinanceDatabase(NativeDatabase(file)));
+      addTearDown(current.close);
+      expect(await current.read(), isNull);
+      expect((await current.readOps()).single.id, 'op-v2');
+      await current.update(finance, now);
+      expect((await current.read())!.lines, hasLength(2));
     });
 
     test('"Esci" erases the operations too', () async {

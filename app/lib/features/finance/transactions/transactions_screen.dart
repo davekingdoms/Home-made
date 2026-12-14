@@ -8,8 +8,10 @@ import 'package:homemade/design/chip_arrow_label.dart';
 import 'package:homemade/design/content_column.dart';
 import 'package:homemade/design/selection_bar.dart';
 import 'package:homemade/design/transaction_row.dart';
+import 'package:homemade/features/finance/accounts/account_name.dart';
 import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
+import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/finance_bar.dart';
 import 'package:homemade/features/finance/summary/expense_total.dart';
@@ -73,11 +75,14 @@ List<TransactionItem>? shownItems(
     snapshot: snapshot,
     ignorePeriod: query.isNotEmpty,
   );
-  if (query.isEmpty) return filtered;
-  return [
-    for (final item in filtered)
-      if (matchesSearch(item, snapshot, query)) item,
-  ];
+  final found = query.isEmpty
+      ? filtered
+      : [
+          for (final item in filtered)
+            if (matchesSearch(item, snapshot, query)) item,
+        ];
+  // A PayPal payment is one row: its charge only in the description.
+  return withoutFundingCharges(found, snapshot);
 }
 
 /// The total row of [items] (D1.7), in "Tutti" when the kind is only
@@ -106,6 +111,11 @@ const fromInbox = 'inbox';
 /// classificare".
 String detailPath(String transactionId, {bool inbox = false}) =>
     '$transactionsPath/$transactionId${inbox ? '?from=$fromInbox' : ''}';
+
+/// The path of E6 of [planId]; [inbox] when it opens from "Da
+/// classificare".
+String planPath(String planId, {bool inbox = false}) =>
+    '/finance/plans/$planId${inbox ? '?from=$fromInbox' : ''}';
 
 /// "8", "99+".
 String countLabel(int count) => count > 99 ? '99+' : '$count';
@@ -775,7 +785,7 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
     final router = GoRouter.of(context);
     _views.select(item.key);
     if (item.planId case final planId?) {
-      final location = '/finance/plans/$planId';
+      final location = planPath(planId, inbox: _view == TransactionsView.inbox);
       if (widget.detailOpen) {
         unawaited(router.pushReplacement<void>(location));
       } else {
@@ -804,10 +814,10 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
       context,
       snapshot: snapshot,
       initial: filters.lines,
-      count: (lines) => [
+      count: (lines) => withoutFundingCharges([
         for (final item in rows)
           if (lineFiltersMatch(lines, item, snapshot)) item,
-      ].length,
+      ], snapshot).length,
     );
     if (chosen == null || !mounted) return;
     final now = ref.read(transactionsViewControllerProvider).current;
@@ -849,7 +859,10 @@ String accountsLabel(TransactionFilters filters, FinanceSnapshot? snapshot) {
   final ids = filters.accountIds;
   if (ids.isEmpty) return 'Tutti i conti';
   if (ids.length == 1) {
-    return snapshot?.accounts[ids.single]?.displayName ?? '1 conto';
+    return (snapshot == null
+            ? null
+            : accountName(snapshot.accounts, ids.single)) ??
+        '1 conto';
   }
   return '${ids.length} conti';
 }
@@ -1212,8 +1225,10 @@ class _AccountsSheet extends ConsumerWidget {
       transactionsViewControllerProvider.select((state) => state.current),
     );
     final views = ref.read(transactionsViewControllerProvider.notifier);
+    String name(CachedAccount account) =>
+        accountLabel(snapshot.accounts.values, account);
     final accounts = snapshot.accounts.values.toList()
-      ..sort((a, b) => a.displayName.compareTo(b.displayName));
+      ..sort((a, b) => name(a).compareTo(name(b)));
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.only(bottom: AppSpacing.xl),
@@ -1239,7 +1254,7 @@ class _AccountsSheet extends ConsumerWidget {
               ),
               for (final account in accounts)
                 CheckboxListTile(
-                  title: Text(account.displayName),
+                  title: Text(name(account)),
                   value: filters.accountIds.contains(account.id),
                   onChanged: (checked) => views.setFilters(
                     filters.copyWith(
