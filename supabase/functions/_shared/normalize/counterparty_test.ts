@@ -5,6 +5,7 @@ import {
   counterpartyEmail,
   type CounterpartySource,
   isCardMonthlyCharge,
+  withoutReference,
 } from "./counterparty.ts";
 import type { CreditDebitIndicator } from "../eb/types.ts";
 
@@ -257,4 +258,46 @@ Deno.test("monthly charge of the card: current account of Credito Emiliano only"
     false,
   );
   assertEquals(isCardMonthlyCharge(null, "credem-cacc"), false);
+});
+
+Deno.test("reference tail: left out for every bank, also in the dedicated field", () => {
+  // From the description, with a format.
+  assertEquals(
+    counterparty(
+      source("BON. ISTANTANEO A DEBITO ANNA ESEMPIO RIF. PROVA"),
+      "credem-cacc",
+    ),
+    "ANNA ESEMPIO",
+  );
+  // From the dedicated field, with and without a format.
+  const transfer = source(null, "DBIT", {
+    creditor: { name: "Bruno Prova Rif: 0000" },
+  });
+  assertEquals(counterparty(transfer, null), "Bruno Prova");
+  assertEquals(counterparty(transfer, "hype"), "Bruno Prova");
+  const inflow = source(null, "CRDT", {
+    debtor: { name: "Carla Esempio rif.XYZ" },
+  });
+  assertEquals(counterparty(inflow, "paypal"), "Carla Esempio");
+});
+
+Deno.test("reference tail: the words that open it and those that do not", () => {
+  const cases: [string | null, string | null][] = [
+    ["ANNA ESEMPIO RIF", "ANNA ESEMPIO"],
+    ["ANNA ESEMPIO RIF.", "ANNA ESEMPIO"],
+    ["ANNA ESEMPIO RIF:123 ALTRO", "ANNA ESEMPIO"],
+    ["Bruno Prova rif. 0000 rif. 1111", "Bruno Prova"],
+    // A name that starts with "Rif" stays.
+    ["RIFORNIMENTI ESEMPIO", "RIFORNIMENTI ESEMPIO"],
+    ["Rif Esempio Srl", "Rif Esempio Srl"],
+    ["ANNA RIFORNIMENTI", "ANNA RIFORNIMENTI"],
+    // Only a reference: no counterparty.
+    ["Rif. 000", null],
+    ["RIF:000", null],
+    ["ALIMENTARI UNO", "ALIMENTARI UNO"],
+    [null, null],
+  ];
+  for (const [value, expected] of cases) {
+    assertEquals(withoutReference(value), expected, value ?? "null");
+  }
 });
