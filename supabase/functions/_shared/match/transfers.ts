@@ -21,8 +21,9 @@
  *   incoming side. The PayPal account is the only one whose funding account
  *   (`funding_account_id`) is the account of the outflow; when no PayPal
  *   account has that funding account, the only PayPal account without one;
- *   otherwise (no PayPal account, or more on a par) the outflow stays to
- *   classify. The transfer funds the PayPal outflow of the same amount from
+ *   when the member has one PayPal account only, that one, whatever its
+ *   funding account; otherwise (no PayPal account, or more on a par) the
+ *   outflow stays to classify. The transfer funds the PayPal outflow of the same amount from
  *   7 days before to the day of the charge, not already funded; only when
  *   there is none and the funding account of the PayPal account is the
  *   account of the outflow, the only free PayPal outflow of a greater
@@ -242,7 +243,9 @@ export function candidatesSince(today: string): string {
 /**
  * The PayPal account a charge of `accountId` goes to: the only one funded
  * by that account; when none is, the only one without a funding account;
- * otherwise none.
+ * when the member has one PayPal account only, that one; otherwise none.
+ * A charge from another account than the funding one never funds a payment
+ * of a greater amount (the split stays with the funding account).
  */
 function paypalOf(
   paypals: readonly CandidateAccount[],
@@ -251,7 +254,8 @@ function paypalOf(
   const funded = paypals.filter((p) => p.funding_account_id === accountId);
   if (funded.length > 0) return funded.length === 1 ? funded[0] : undefined;
   const unset = paypals.filter((p) => p.funding_account_id === null);
-  return unset.length === 1 ? unset[0] : undefined;
+  if (unset.length === 1) return unset[0];
+  return paypals.length === 1 ? paypals[0] : undefined;
 }
 
 /** The counterparty is PayPal (direct debit or card payment to PayPal). */
