@@ -1,0 +1,171 @@
+# Brings the database migrations and the Edge Functions of a branch to the dev
+# project, without a PC: started by hand (Run workflow) on the branch to try.
+# A dry run by default: it links dev and lists the migrations to push, then
+# stops; with dry_run unticked it pushes the migrations and deploys every
+# function. Never prod: prod is reached only by release.yml.
+#
+# The repository is public: the secrets live in the "dev" environment
+# (SUPABASE_ACCESS_TOKEN limited to the dev project, SUPABASE_PROJECT_REF,
+# SUPABASE_DB_PASSWORD); the project ref and URL are masked. The CLI output
+# goes to files, printed (last lines, without the "Target:" line) only when a
+# command fails. The log shows migration file names, function names and
+# outcomes, nothing else. No artifacts.
+name: Deploy to dev
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: List the migrations to push only, no changes
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# One deploy to dev at a time, never cancelled halfway through.
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy
+    runs-on: ubuntu-latest
+    environment: dev
+    timeout-minutes: 20
+    env:
+      DRY_RUN: ${{ inputs.dry_run }}
+      SUPABASE_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Mask the project identifiers
+        env:
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          set -euo pipefail
+          if [ -n "$SUPABASE_PROJECT_REF" ]; then
+            echo "::add-mask::$SUPABASE_PROJECT_REF"
+            echo "::add-mask::https://$SUPABASE_PROJECT_REF.supabase.co"
+          fi
+
+      # All the missing secrets in one run; the messages name the keys only.
+      - name: Check the configuration
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for key in SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF SUPABASE_DB_PASSWORD; do
+            if [ -z "${!key}" ]; then
+              echo "Missing secret in the dev environment: $key"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+          echo "Configuration complete."
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The same pinned version as release.yml.
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.1.0
+
+      - name: Link the dev project
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/deploy-link.log"
+          if supabase link --project-ref "$SUPABASE_PROJECT_REF" --yes > "$log" 2>&1; then
+            echo "Project linked."
+          else
+            echo "Link failed:"
+            grep -v '^Target:' "$log" | tail -n 20 || true
+            exit 1
+          fi
+
+      # Fails when dev has a migration that the branch does not have.
+      # --skip-vault: Vault on dev is filled by hand and by the migrations.
+      - name: Check the migrations (dry run)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/deploy-dry-run.json"
+          log="$RUNNER_TEMP/deploy-dry-run.log"
+          if ! supabase db push --dry-run --remote --skip-vault --output-format json > "$out" 2> "$log"; then
+            echo "Dry run failed:"
+            jq -r '.error // empty | "\(.code): \(.message)"' "$out" 2> /dev/null || true
+            grep -v '^Target:' "$log" | tail -n 20 || true
+            exit 1
+          fi
+          pending=$(jq -r '(.migrations // [])[]' "$out")
+          if [ -z "$pending" ]; then
+            echo "Migrations to push: none, dev is up to date."
+          else
+            echo "Migrations to push:"
+            echo "$pending" | sed 's/^/  /'
+          fi
+
+      - name: Stop the dry run
+        if: env.DRY_RUN == 'true'
+        run: |
+          echo "Dry run: no changes"
+
+      # Never --include-seed: the seed is for the local database only.
+      - name: Push the migrations
+        if: env.DRY_RUN != 'true'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/deploy-push.json"
+          log="$RUNNER_TEMP/deploy-push.log"
+          if ! supabase db push --remote --skip-vault --yes --output-format json > "$out" 2> "$log"; then
+            echo "Push failed:"
+            jq -r '.error // empty | "\(.code): \(.message)"' "$out" 2> /dev/null || true
+            grep -v '^Target:' "$log" | tail -n 20 || true
+            exit 1
+          fi
+          pushed=$(jq -r '(.migrations // [])[]' "$out")
+          if [ -z "$pushed" ]; then
+            echo "Migrations pushed: none, dev was up to date."
+          else
+            echo "Migrations pushed:"
+            echo "$pushed" | sed 's/^/  /'
+          fi
+
+      # Every folder of supabase/functions but the shared code (_shared);
+      # verify_jwt of each function comes from config.toml.
+      - name: Deploy the Edge Functions
+        if: env.DRY_RUN != 'true'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/deploy-functions.log"
+          mapfile -t functions < <(find supabase/functions -mindepth 1 -maxdepth 1 -type d ! -name '_*' -printf '%f\n' | LC_ALL=C sort)
+          if [ "${#functions[@]}" -eq 0 ]; then
+            echo "Functions deployed: none, no function folders."
+            exit 0
+          fi
+          if supabase functions deploy "${functions[@]}" --project-ref "$SUPABASE_PROJECT_REF" --yes > "$log" 2>&1; then
+            printf -v names '%s, ' "${functions[@]}"
+            echo "Functions deployed: ${names%, }"
+          else
+            echo "Deploy failed:"
+            grep -v '^Target:' "$log" | tail -n 20 || true
+            exit 1
+          fi

@@ -82,7 +82,7 @@ Ogni commit segue [Conventional Commits](https://www.conventionalcommits.org/) e
 | `app/lib/features/dev/` | Indice delle schermate e catalogo dei componenti (`/dev/components`), temporanei |
 | `app/test/` | Test dell'app; in `test/golden/` i golden test dei componenti (tag `golden`), con le immagini in `test/golden/goldens/` |
 | `supabase/` | Configurazione locale di Supabase; migrazioni, test pgTAP ed Edge Functions in arrivo |
-| `.github/` | Workflow (`ci.yml` per le pull request, `goldens.yml` per le immagini dei golden test, `distribute.yml` per le build di prova), azione comune `actions/flutter-setup`, template della pull request, Dependabot |
+| `.github/` | Workflow (`ci.yml` per le pull request, `goldens.yml` per le immagini dei golden test, `distribute.yml` per le build di prova, `deploy-dev.yml` per migrazioni ed Edge Functions su `dev`), azione comune `actions/flutter-setup`, template della pull request, Dependabot |
 
 Rotte, livelli e tasto indietro: `docs/spec/navigazione.md`. Ogni schermata nuova si aggiunge prima al catalogo (`app/lib/core/router/screen_catalog.dart`).
 
@@ -124,6 +124,8 @@ La build release richiede `private/key.properties` e il keystore; le build debug
 **Golden test:** le immagini di riferimento si generano **solo su Linux**, nella CI, perché Windows disegna i caratteri in modo diverso. Per aggiornarle: etichetta `update-goldens` sulla pull request, oppure workflow "Update goldens" avviato a mano sul branch (mai su `main`). Il workflow rigenera le immagini, le committa sul branch a nome di `github-actions[bot]` e fa ripartire la CI; poi `git pull` sul branch. Sul PC i golden non si lanciano.
 
 **Build di prova:** il workflow "Distribute test build" (`distribute.yml`), avviato a mano su un branch, compila l'APK di release del flavor `dev`, firmato con la chiave di caricamento, e lo manda ai tester con Firebase App Distribution: è l'unico modo di provare un branch sul telefono. Prima della build controlla la configurazione, le chiavi della firma e il gruppo `testers`. Usa i secrets dell'environment `dev`; l'APK non diventa mai un artifact.
+
+**Deploy su `dev`:** il workflow "Deploy to dev" (`deploy-dev.yml`), avviato a mano sul branch da provare, porta su `dev` le migrazioni e le Edge Functions del branch; predefinita la prova (`dry_run`: elenca le migrazioni da portare, senza modifiche). Usa i secrets `SUPABASE_*` dell'environment `dev`, con un token limitato a `dev`. Sostituisce `supabase link` e `db push` dal PC.
 
 **Rilascio:** il workflow "Release" (`release.yml`, environment `prod`) controlla la configurazione, le chiavi della firma e il gruppo `casa`, costruisce l'APK firmato del flavor `prod` (build 1000 + numero dell'esecuzione, versione da `pubspec.yaml`), porta su `prod` migrazioni ed Edge Functions e solo dopo manda l'APK con Firebase App Distribution al gruppo `casa`. Si avvia a mano da `main`, prima con la prova (`dry_run`, predefinita: costruisce l'APK senza distribuirlo e controlla solo le migrazioni) e poi senza; un tag `v*` rilascia senza prova. L'APK non diventa mai un artifact.
 
