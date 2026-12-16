@@ -13,6 +13,10 @@ import 'package:homemade/design/hub_header.dart';
 import 'package:homemade/features/auth/auth_repository.dart';
 import 'package:homemade/features/auth/device_lock.dart';
 import 'package:homemade/features/device/device_repository.dart';
+import 'package:homemade/features/finance/accounts/bank_link_flow.dart';
+import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
+import 'package:homemade/features/finance/accounts/bank_link_return.dart';
+import 'package:homemade/features/finance/accounts/key_file.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_remote.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
@@ -27,6 +31,7 @@ import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'bank_fakes.dart';
 import 'fake_auth_repository.dart';
 import 'fakes.dart';
 import 'finance_fakes.dart';
@@ -78,7 +83,9 @@ void usePhoneWindow() {
 /// invented [testCities]. [finance] defaults to finances without movements,
 /// with the number to classify of [hub] (the same function on Supabase);
 /// [classification] to writes that change [finance] as Supabase would;
-/// [financeDatabases] to caches in memory.
+/// [financeDatabases] to caches in memory. [banks] defaults to invented
+/// banks with no own connection nor application, [keyPicker] to a picker
+/// that gives an invented key.
 Future<GoRouter> pumpApp(
   WidgetTester tester, {
   String location = '/',
@@ -104,6 +111,8 @@ Future<GoRouter> pumpApp(
   FakeFinanceRemote? finance,
   FakeClassificationRemote? classification,
   FinanceDatabaseOpener? financeDatabases,
+  BankLinkRepository? banks,
+  KeyFilePicker? keyPicker,
 }) async {
   if (window != null) setWindow(tester, window);
   final hubRepository = hub ?? FakeHubRepository();
@@ -128,6 +137,10 @@ Future<GoRouter> pumpApp(
         households ?? FakeHouseholdRepository(),
       ),
       hubRepositoryProvider.overrideWithValue(hubRepository),
+      bankLinkRepositoryProvider.overrideWithValue(
+        banks ?? FakeBankLinkRepository(),
+      ),
+      keyFilePickerProvider.overrideWithValue(keyPicker ?? fakeKeyPicker()),
       financeRemoteProvider.overrideWithValue(financeRemote),
       classificationRemoteProvider.overrideWithValue(
         classification ?? FakeClassificationRemote(financeRemote),
@@ -163,12 +176,17 @@ Future<GoRouter> pumpApp(
       inviteLinksProvider.overrideWithValue(
         InviteLinks(pagesBaseUrl: config.pagesBaseUrl, flavor: flavor),
       ),
+      bankLinkReturnsProvider.overrideWithValue(
+        BankLinkReturns(pagesBaseUrl: config.pagesBaseUrl, flavor: flavor),
+      ),
       appRouterProvider.overrideWith((ref) {
         final gate = ref.watch(startupGateProvider);
         final router = buildAppRouter(
           startup: gate,
           inviteLinks: ref.watch(inviteLinksProvider),
           onInviteLink: gate.receiveInvite,
+          bankLinkReturns: ref.watch(bankLinkReturnsProvider),
+          onBankLinkReturn: ref.watch(bankLinkFlowProvider).finish,
           initialLocation: location,
           flavor: flavor,
         );

@@ -10,6 +10,8 @@ import 'package:homemade/features/auth/unlock_screen.dart';
 import 'package:homemade/features/auth/welcome_screen.dart';
 import 'package:homemade/features/dev/component_catalog_screen.dart';
 import 'package:homemade/features/dev/screen_index_screen.dart';
+import 'package:homemade/features/finance/accounts/accounts_screen.dart';
+import 'package:homemade/features/finance/accounts/credentials_screen.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
 import 'package:homemade/features/startup/startup_screen.dart';
 import 'package:homemade/theme/dimens.dart';
@@ -155,11 +157,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Conti'));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('open-H2-/finance/accounts/$exampleId')),
-      );
+      await tester.tap(find.text(credentialsTitle));
       await tester.pumpAndSettle();
-      expect(find.text('H2 · Dettaglio conto'), findsOneWidget);
+      expect(find.byType(CredentialsScreen), findsOneWidget);
     }
 
     testWidgets('A1 covers the stack, which comes back after the unlock', (
@@ -176,10 +176,10 @@ void main() {
       lock.answer(UnlockResult.unlocked);
       await tester.pumpAndSettle();
       expect(unlockScreen, findsNothing);
-      expect(find.text('H2 · Dettaglio conto'), findsOneWidget);
+      expect(find.byType(CredentialsScreen), findsOneWidget);
 
       await systemBack(tester);
-      expect(find.text('H1 · I tuoi conti'), findsOneWidget);
+      expect(find.text(accountsTitle), findsOneWidget);
     });
 
     testWidgets('after 30 seconds nothing covers the app', (tester) async {
@@ -208,7 +208,7 @@ void main() {
       expect(unlockScreen, findsOneWidget);
       lock.answer(UnlockResult.unlocked);
       await tester.pumpAndSettle();
-      expect(find.text('H2 · Dettaglio conto'), findsOneWidget);
+      expect(find.byType(CredentialsScreen), findsOneWidget);
     });
 
     testWidgets('the system tells Android to handle the back gesture', (
@@ -254,11 +254,11 @@ void main() {
       final lock = FakeDeviceLock(secure: true);
       final clock = FakeClock();
       await openAccountDetail(tester, lock, clock);
-      expect(find.semantics.byLabel('H2 · Dettaglio conto'), findsOneWidget);
+      expect(find.semantics.byLabel(credentialsTitle), findsOneWidget);
 
       await away(tester, clock, const Duration(minutes: 2));
 
-      expect(find.semantics.byLabel('H2 · Dettaglio conto'), findsNothing);
+      expect(find.semantics.byLabel(credentialsTitle), findsNothing);
       expect(find.semantics.byLabel('Sblocca per continuare'), findsOneWidget);
       semantics.dispose();
     });
