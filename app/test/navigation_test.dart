@@ -4,6 +4,9 @@ import 'package:homemade/features/auth/sign_in_screen.dart';
 import 'package:homemade/features/auth/unlock_screen.dart';
 import 'package:homemade/features/auth/welcome_screen.dart';
 import 'package:homemade/features/dev/screen_index_screen.dart';
+import 'package:homemade/features/finance/accounts/accounts_screen.dart';
+import 'package:homemade/features/finance/accounts/bank_link_screen.dart';
+import 'package:homemade/features/finance/accounts/credentials_screen.dart';
 import 'package:homemade/features/finance/detail/transaction_detail_screen.dart';
 import 'package:homemade/features/finance/plans/plan_detail_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
@@ -41,8 +44,8 @@ void main() {
   final sheets = inventory.where((entry) => entry.isSheet).toList();
 
   group('catalog', () {
-    test('has the 33 screens and 8 sheets of the specification', () {
-      expect(screens, hasLength(33));
+    test('has the 34 screens and 8 sheets of the specification', () {
+      expect(screens, hasLength(34));
       expect(sheets, hasLength(8));
     });
 
@@ -159,6 +162,21 @@ void main() {
               // The example id is not in the cache.
               expect(find.byType(PlanDetailScreen), findsOneWidget);
               expect(find.text('Movimento non disponibile'), findsOneWidget);
+              expect(find.byType(NavigationBar), findsNothing);
+              return;
+            case 'H1':
+              expect(find.byType(AccountsScreen), findsOneWidget);
+              expect(find.text(firstBankTitle), findsOneWidget);
+              expect(find.byType(NavigationBar), findsOneWidget);
+              return;
+            case 'H4':
+              expect(find.byType(BankLinkScreen), findsOneWidget);
+              expect(find.text(allBanksLabel(2)), findsOneWidget);
+              expect(find.byType(NavigationBar), findsNothing);
+              return;
+            case 'H6':
+              expect(find.byType(CredentialsScreen), findsOneWidget);
+              expect(find.text(appIdLabel), findsOneWidget);
               expect(find.byType(NavigationBar), findsNothing);
               return;
             case 'I13':

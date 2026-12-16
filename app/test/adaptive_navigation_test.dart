@@ -7,6 +7,9 @@ import 'package:homemade/design/content_column.dart';
 import 'package:homemade/design/section_rail.dart';
 import 'package:homemade/features/auth/sign_in_screen.dart';
 import 'package:homemade/features/auth/welcome_screen.dart';
+import 'package:homemade/features/finance/accounts/accounts_screen.dart';
+import 'package:homemade/features/finance/accounts/bank_link_return.dart';
+import 'package:homemade/features/finance/accounts/credentials_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
 import 'package:homemade/theme/dimens.dart';
@@ -259,11 +262,9 @@ void main() {
         location: '/finance/accounts',
         window: _wide,
       );
-      await tester.tap(
-        find.byKey(const ValueKey('open-H2-/finance/accounts/$exampleId')),
-      );
+      await tester.tap(find.text(credentialsTitle));
       await tester.pumpAndSettle();
-      expect(find.text('H2 · Dettaglio conto'), findsOneWidget);
+      expect(find.byType(CredentialsScreen), findsOneWidget);
       expect(_rail, findsNothing);
 
       await systemBack(tester);
@@ -295,7 +296,7 @@ void main() {
       }
     }
 
-    testWidgets('H2 over Conti stays open, and back returns to Conti', (
+    testWidgets('H6 over Conti stays open, and back returns to Conti', (
       tester,
     ) async {
       final router = await pumpApp(
@@ -305,25 +306,23 @@ void main() {
       );
       await tester.tap(find.text('Conti'));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('open-H2-/finance/accounts/$exampleId')),
-      );
+      await tester.tap(find.text(credentialsTitle));
       await tester.pumpAndSettle();
-      expect(find.text('H2 · Dettaglio conto'), findsOneWidget);
+      expect(find.byType(CredentialsScreen), findsOneWidget);
       final states = shellStates(tester);
 
       await _resize(tester, const Size(900, 800));
-      expect(find.text('H2 · Dettaglio conto'), findsOneWidget);
-      expect(router.location, '/finance/accounts/$exampleId');
+      expect(find.byType(CredentialsScreen), findsOneWidget);
+      expect(router.location, credentialsPath);
       expect(find.byType(NavigationRail, skipOffstage: false), findsOneWidget);
 
       await _resize(tester, const Size(400, 800));
-      expect(find.text('H2 · Dettaglio conto'), findsOneWidget);
+      expect(find.byType(CredentialsScreen), findsOneWidget);
       expectSameStates(states, shellStates(tester));
 
       await systemBack(tester);
       expect(router.location, '/finance/accounts');
-      expect(find.text('H1 · I tuoi conti'), findsOneWidget);
+      expect(find.text(accountsTitle), findsOneWidget);
       expect(tester.widget<NavigationBar>(_bottomBar).selectedIndex, 3);
     });
 
@@ -497,7 +496,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(conti);
       await tester.pumpAndSettle();
-      expect(find.text('H1 · I tuoi conti'), findsOneWidget);
+      expect(find.text(accountsTitle), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

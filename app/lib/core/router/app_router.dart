@@ -7,6 +7,8 @@ import 'package:homemade/core/router/startup_redirect.dart';
 import 'package:homemade/features/auth/auth_routes.dart';
 import 'package:homemade/features/dev/component_catalog_screen.dart';
 import 'package:homemade/features/dev/screen_index_screen.dart';
+import 'package:homemade/features/finance/accounts/bank_link_flow.dart';
+import 'package:homemade/features/finance/accounts/bank_link_return.dart';
 import 'package:homemade/features/finance/finance_shell.dart';
 import 'package:homemade/features/finance/manual_entry/manual_entry_routes.dart';
 import 'package:homemade/features/household/household_routes.dart';
@@ -38,11 +40,17 @@ part 'app_router.g.dart';
 /// otherwise), then the router goes on as if the entry screen had been
 /// asked. The link is never shown, nor a destination.
 ///
+/// The return link of a bank link ([bankLinkReturns]) goes the same way:
+/// its outcome to [onBankLinkReturn], then to Collega banca (H4), which
+/// shows it.
+///
 /// [flavor] is the one of the build: `dev` has the screen index in I1.
 GoRouter buildAppRouter({
   required ValueListenable<StartupState> startup,
   InviteLinks? inviteLinks,
   void Function(InviteLinkData link)? onInviteLink,
+  BankLinkReturns? bankLinkReturns,
+  void Function(BankLinkOutcome outcome)? onBankLinkReturn,
   String initialLocation = '/',
   String? flavor = AppFlavor.current,
 }) {
@@ -61,6 +69,13 @@ GoRouter buildAppRouter({
           onInviteLink?.call(link);
         }
         return startupRedirect(startup.value, Uri(path: '/')) ?? '/';
+      }
+      if (bankLinkReturns != null && bankLinkReturns.matches(location)) {
+        final outcome = bankLinkReturns.read(location);
+        developer.log('bank_link_return ${outcome.kind.name}', name: 'banks');
+        onBankLinkReturn?.call(outcome);
+        final target = Uri(path: bankLinkPath);
+        return startupRedirect(startup.value, target) ?? bankLinkPath;
       }
       return startupRedirect(startup.value, location);
     },
@@ -91,6 +106,8 @@ GoRouter appRouter(Ref ref) {
     startup: gate,
     inviteLinks: ref.watch(inviteLinksProvider),
     onInviteLink: gate.receiveInvite,
+    bankLinkReturns: ref.watch(bankLinkReturnsProvider),
+    onBankLinkReturn: ref.watch(bankLinkFlowProvider).finish,
   );
   ref.onDispose(router.dispose);
   return router;
