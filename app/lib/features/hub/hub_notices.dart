@@ -11,7 +11,7 @@ import 'package:homemade/features/hub/bank_problems.dart';
 /// [retryBanks] the notice of a failed sync has the pill "Riprova", which
 /// syncs the banks of the group; with [renewBank] the notices of the
 /// consent have "Rinnova", which opens H4 for one bank, H1 for more
-/// (`docs/spec/conti.md`, "Avvisi di hub e Riepilogo").
+/// (`docs/spec/conti.md`, "Consenso in scadenza e rinnovo").
 List<HubNoticeData> hubNotices({
   required List<BankProblem> bankProblems,
   required bool? deviceSecure,
