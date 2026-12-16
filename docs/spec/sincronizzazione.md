@@ -2,7 +2,7 @@
 
 Specifica della sincronizzazione con le banche tramite Enable Banking: collegamento, credenziali, importazione dal grezzo, deduplicazione, normalizzazione, giroconti automatici, conguagli PayPal, piani a rate, programmazione. Tabelle e vincoli di partenza in [`schema.md`](schema.md); qui le tabelle nuove e le regole delle funzioni lato server. Esempi inventati (Anna, Bruno, Carla, "Casa di prova", date del 2031, email `@example.com`).
 
-Tutto avviene **lato server**: Edge Functions (Deno, TypeScript) con una chiave segreta (ruolo `service_role` del database) e funzioni SQL `security definer` eseguibili solo dal ruolo `service_role`. L'app non legge mai il grezzo né le credenziali e non chiama mai Enable Banking.
+Tutto avviene **lato server**: Edge Functions (Deno, TypeScript) con una chiave segreta (ruolo `service_role` del database) e funzioni SQL `security definer` eseguibili solo dal ruolo `service_role`. L'app non legge mai il grezzo né la chiave privata e non chiama mai Enable Banking: invia le proprie credenziali a `eb-credentials`, chiede l'elenco delle banche a `eb-banks` e di una credenziale legge solo ID e data (`my_eb_credentials()`).
 
 ## 1. Componenti
 
@@ -11,13 +11,15 @@ Tutto avviene **lato server**: Edge Functions (Deno, TypeScript) con una chiave 
 | Client Enable Banking | `supabase/functions/_shared/eb/` | JWT, chiamate all'API, paginazione, errori in codici |
 | Normalizzazione | `supabase/functions/_shared/normalize/` | funzioni pure: date, importi, controparte, tipo e nome del conto, hash |
 | Abbinamenti | `supabase/functions/_shared/match/` | giroconti, conguagli PayPal, piani a rate |
-| `eb-credentials` | Edge Function | salva o sostituisce ID dell'applicazione e chiave privata della persona (Vault) |
+| `eb-credentials` | Edge Function | salva, sostituisce o elimina ID dell'applicazione e chiave privata della persona (Vault) |
+| `eb-banks` | Edge Function | elenco delle banche che la persona può collegare, con la durata massima del consenso |
 | `eb-link-start` | Edge Function | avvia il collegamento di una banca e restituisce l'URL di autorizzazione |
 | `eb-callback` | Edge Function, **senza JWT** | ritorno da Enable Banking: crea la sessione, la connessione e i conti, chiede la prima sincronizzazione, rimanda alla pagina di ritorno |
 | `eb-sync` | Edge Function, **senza JWT** (segreto proprio) | sincronizza una connessione e lancia gli abbinamenti |
 | Funzioni SQL di servizio | migrazioni | Vault, richieste di collegamento, importazione atomica, richiesta di sincronizzazione |
 | Job programmati | `pg_cron` + `pg_net` | sincronizzazioni automatiche, consensi scaduti, pulizia |
-| Pagina di ritorno | `infra/pages/bank-link/` (Cloudflare Pages, percorso `/bank-link/`) | mostra l'esito del collegamento dai parametri `esito` e `codice` |
+| Pagina di ritorno | `infra/pages/bank-link/` (Cloudflare Pages, percorso `/bank-link/` per `prod` e `/dev/bank-link/` per `dev`) | mostra l'esito del collegamento dai parametri `esito` e `codice` e apre l'app del proprio ambiente con il tasto "Torna a Home-made" |
+| Guida | `infra/pages/guida/enable-banking/` (percorso `/guida/enable-banking/`) | come creare la propria applicazione Enable Banking e impostarla nell'app |
 | Script di servizio | `supabase/scripts/eb-admin.ts` | uso da riga di comando per lo sviluppo, con una chiave segreta dell'ambiente letta da un file in `private/` |
 
 Configurazione delle Edge Functions (secrets di Supabase, mai nel repository):
@@ -25,13 +27,13 @@ Configurazione delle Edge Functions (secrets di Supabase, mai nel repository):
 | Nome | Contenuto |
 |---|---|
 | `EB_REDIRECT_URL` | URL di `eb-callback` dell'ambiente, registrato nell'applicazione Enable Banking |
-| `APP_RETURN_URL` | URL della pagina di ritorno su Pages, percorso `/bank-link/` con lo slash finale |
+| `APP_RETURN_URL` | URL della pagina di ritorno su Pages con lo slash finale: `/bank-link/` su `prod`, `/dev/bank-link/` su `dev` |
 | `EB_GLOBAL_APP_ID`, `EB_GLOBAL_PRIVATE_KEY` | facoltativi: applicazione globale di ripiego, usata solo se la persona non ha credenziali proprie |
 
-`SUPABASE_URL`, `SUPABASE_SECRET_KEYS` e `SUPABASE_PUBLISHABLE_KEYS` (oggetti JSON con una chiave per nome) arrivano dall'ambiente delle Edge Functions. In `supabase/config.toml`: `verify_jwt = false` per **tutte** le funzioni (`eb-credentials`, `eb-link-start`, `eb-callback`, `eb-sync`), che fanno i propri controlli: il controllo della piattaforma riconosce solo le chiavi vecchie.
+`SUPABASE_URL`, `SUPABASE_SECRET_KEYS` e `SUPABASE_PUBLISHABLE_KEYS` (oggetti JSON con una chiave per nome) arrivano dall'ambiente delle Edge Functions. In `supabase/config.toml`: `verify_jwt = false` per **tutte** le funzioni (`eb-banks`, `eb-credentials`, `eb-link-start`, `eb-callback`, `eb-sync`), che fanno i propri controlli: il controllo della piattaforma riconosce solo le chiavi vecchie.
 
 ### Autenticazione delle Edge Functions
-- **Utente** (app, più avanti): JWT di Supabase nell'header `Authorization: Bearer …`, verificato nel codice: la funzione chiama `current_member_id()` su PostgREST con quel JWT (e la chiave publishable come `apikey`), che rifiuta un JWT non valido. Il membro è il risultato; `null` → `403` con codice `member_not_eligible`.
+- **Utente** (app): JWT di Supabase nell'header `Authorization: Bearer …`, verificato nel codice: la funzione chiama `current_member_id()` su PostgREST con quel JWT (e la chiave publishable come `apikey`), che rifiuta un JWT non valido. Il membro è il risultato; `null` → `403` con codice `member_not_eligible`.
 - **Servizio** (script di servizio, job): una **chiave segreta** di Supabase (`sb_secret_…`) nell'header **`apikey`**, confrontata nel codice in tempo costante con tutti i valori di `SUPABASE_SECRET_KEYS`; mai nell'header `Authorization`. Il membro o la connessione arrivano nel corpo della richiesta.
 - `eb-sync` accetta anche l'header `x-sync-secret`, confrontato in SQL con il segreto in Vault (`sync_secret_matches`): è la strada dei job e della prima sincronizzazione.
 - Ogni altra chiamata: `401` con codice `unauthorized`.
@@ -39,14 +41,18 @@ Configurazione delle Edge Functions (secrets di Supabase, mai nel repository):
 ## 2. Credenziali
 
 - Ogni persona ha la **propria applicazione Enable Banking**: ID dell'applicazione e chiave privata (PEM).
-- `eb-credentials` (utente o servizio) riceve `app_id` e la chiave privata, **prova la chiave** firmando un JWT e chiamando `GET /aspsps`, poi chiama `eb_set_credentials`. Chiave non valida: `invalid_credentials`, niente salvato.
+- `eb-credentials` (utente o servizio), `POST`, riceve `app_id` e la chiave privata, **prova la chiave** firmando un JWT e chiamando `GET /aspsps`, poi chiama `eb_save_credentials`. Chiave non valida: `invalid_credentials`, niente salvato.
 - La chiave sta **solo in Supabase Vault**, con nome `eb_private_key:<user_id>`; `eb_credentials` tiene `app_id` e `private_key_secret_id`. Una seconda chiamata sostituisce il segreto (stesso nome) e aggiorna la riga.
+- **Cambio di applicazione** (un `app_id` diverso da quello salvato): prima di salvare, le sessioni delle connessioni della persona sull'applicazione vecchia non ancora ferme (`eb_credential_sessions`) si **revocano** su Enable Banking con la chiave vecchia (`DELETE /sessions/{id}`, una per volta; un errore lascia solo il codice nel log e non ferma il salvataggio). Poi `eb_save_credentials` salva e, nella stessa transazione, mette quelle connessioni a `status = 'revoked'`, `last_error = 'consent_revoked'`: si rinnovano dall'app. La stessa applicazione con una chiave nuova non tocca le connessioni. Le connessioni sull'applicazione globale restano come sono.
+- **Eliminazione** (`DELETE`, utente o servizio): revoca le sessioni come sopra, con la chiave attuale, poi `eb_delete_credentials` cancella la riga (il trigger cancella il segreto da Vault) e mette le connessioni della persona sulla propria applicazione a `status = 'revoked'`, `last_error = 'credentials_deleted'`. I movimenti già importati restano. Senza credenziali risponde `deleted: false`.
+- **Dall'app** si legge solo `my_eb_credentials()`: `app_id` e `updated_at` della propria riga, mai la chiave.
 - Senza una riga in `eb_credentials` si usa l'applicazione globale, se configurata (`uses_global_app = true` sulla connessione); altrimenti `no_credentials`.
 - La chiave non compare mai in una risposta, in un log o in un errore.
 - **JWT:** RS256, `kid` = ID dell'applicazione, `iss` = `enablebanking.com`, `aud` = `api.enablebanking.com`, durata 1 ora (il massimo ammesso è 24), generato a ogni invocazione e mai salvato.
 
 ## 3. Collegamento di una banca
 
+0. `eb-banks` (utente o servizio) con `aspsp_country` (predefinito `IT`): `GET /aspsps` con le credenziali della persona (proprie, altrimenti l'applicazione globale), solo le banche con `psu_types` che contiene `personal` e una durata del consenso oltre i 10 minuti di margine, in ordine di nome. Per ognuna `name`, `country`, `logo` (URL https, altrimenti null), `maximum_consent_validity` (secondi) e `beta`.
 1. `eb-link-start` (utente o servizio) con `aspsp_name`, `aspsp_country` (e `psu_type`, predefinito `personal`).
 2. Legge la banca da `GET /aspsps` e calcola `valid_until` = adesso + `maximum_consent_validity` − 10 minuti: **si chiede sempre la durata massima** della banca.
 3. Crea una riga in `bank_link_requests` (sezione 9), il cui `id` è lo `state`, con scadenza a 30 minuti.
@@ -57,7 +63,8 @@ Configurazione delle Edge Functions (secrets di Supabase, mai nel repository):
    - controlla lo `state` con `claim_link_request` (sezione 9): sconosciuto, scaduto o già usato → esito `errore`, codice `link_expired`;
    - `error` presente → esito `annullato` (codice `link_cancelled`) o `errore` (`link_rejected`), la richiesta resta usata;
    - `POST /sessions` con il `code` → sessione, conti, `access.valid_until`; poi `GET /accounts/{uid}/balances` per ogni conto (un saldo che non si legge non ferma il collegamento: quel conto resta senza saldi);
-   - con `complete_bank_link` (sezione 9), **in una sola transazione**: crea o aggiorna `bank_connections` (`status = 'active'`, `session_id`, `valid_until`, `uses_global_app` della richiesta, `last_error` null), i conti (sezione 6.4) e i saldi (sezione 6.5); per PayPal aggiunge l'email del conto a `paypal_emails` con `source = 'linked_account'` (se l'email è già di un'altra persona: niente riga, codice `paypal_email_taken` in `sync_runs`); scrive `result = 'ok'` sulla richiesta. **Una connessione si riusa** se è dello stesso membro, della stessa banca e dello stesso paese (`aspsp_name`, `aspsp_country`): una nuova autorizzazione aggiorna quella invece di crearne un'altra;
+   - **nessun conto** nella sessione (nessuno abilitato o autorizzato): la sessione si revoca (`DELETE /sessions/{id}`, un errore lascia solo il codice nel log), `finish_link_request` con `link_no_accounts`, esito `errore`, niente scritto: una connessione già esistente resta com'era;
+   - con `complete_bank_link` (sezione 9), **in una sola transazione**: crea o aggiorna `bank_connections` (`status = 'active'`, `session_id`, `valid_until`, `uses_global_app` della richiesta, `last_error` null), i conti (sezione 6.4) e i saldi (sezione 6.5); per PayPal aggiunge l'email del conto a `paypal_emails` con `source = 'linked_account'` (se l'email è già di un'altra persona: niente riga, codice `paypal_email_taken` in `sync_runs`); **archivia** (`archived_at = now()`) i conti della connessione che la sessione non restituisce più, così le sincronizzazioni non li chiedono (un conto già archiviato resta com'è, con la sua data); scrive `result = 'ok'` sulla richiesta. **Una connessione si riusa** se è dello stesso membro, della stessa banca e dello stesso paese (`aspsp_name`, `aspsp_country`): una nuova autorizzazione aggiorna quella invece di crearne un'altra;
    - chiede la **prima sincronizzazione** con `request_bank_sync(connection_id, 'link')`, che parte subito, entro l'ora concessa dalle banche per lo storico lungo. Se la richiesta fallisce, il collegamento resta riuscito (esito `ok`) e nel log resta solo il codice: la prima sincronizzazione arriva con quelle programmate o con lo script di servizio;
    - risponde `302` verso `APP_RETURN_URL?esito=ok` (oppure `esito=annullato|errore&codice=<codice>`). **Nell'URL di ritorno solo l'esito e il codice**: mai id, nomi o importi.
 8. Un conto già noto (stesso proprietario, stesso tipo, stesso `identifier`) si aggiorna invece di crearne uno nuovo, così una nuova autorizzazione della stessa banca non duplica i conti.
@@ -65,7 +72,7 @@ Configurazione delle Edge Functions (secrets di Supabase, mai nel repository):
 Errori di Enable Banking, rete o database durante il ritorno: esito `errore`, codice `link_failed`; nessuna scrittura parziale: una connessione già esistente resta com'era; la richiesta prende il codice in `result` (`finish_link_request`, sezione 9).
 
 ### Risposte delle funzioni
-- `eb-credentials` ed `eb-link-start` (`POST`): JSON con `Cache-Control: no-store`, `{"ok": true, …}` oppure `{"error": "<codice>"}`. `eb-credentials` risponde `{"ok": true}`; `eb-link-start` `{"ok": true, "url": "…"}`. Codici: `401 unauthorized`, `403 member_not_eligible`, `400 invalid_request` (corpo sbagliato, `psu_type` non ammesso dalla banca), `400 invalid_credentials` (chiave rifiutata, niente salvato), `404 bank_not_found`, `409 no_credentials`, `502` con il codice di Enable Banking (sezione 4), `500 internal` (anche per una variabile d'ambiente mancante, senza il suo nome). Altri metodi: `405`.
+- `eb-credentials` (`POST`, `DELETE`), `eb-banks` ed `eb-link-start` (`POST`): JSON con `Cache-Control: no-store`, `{"ok": true, …}` oppure `{"error": "<codice>"}`. `eb-credentials` risponde `{"ok": true, "connections_stopped": N}` al salvataggio e `{"ok": true, "deleted": true|false}` all'eliminazione; `eb-banks` `{"ok": true, "banks": […]}`; `eb-link-start` `{"ok": true, "url": "…"}`. Codici: `401 unauthorized`, `403 member_not_eligible`, `400 invalid_request` (corpo sbagliato, `psu_type` non ammesso dalla banca), `400 invalid_credentials` (chiave rifiutata, niente salvato), `404 bank_not_found`, `409 no_credentials`, `502` con il codice di Enable Banking (sezione 4), `500 internal` (anche per una variabile d'ambiente mancante, senza il suo nome). Altri metodi: `405`.
 - `eb-callback` (`GET`, pubblica; altri metodi `405`) risponde **sempre** `302` verso `APP_RETURN_URL` con `Cache-Control: no-store` e `Referrer-Policy: no-referrer`:
 
 | Caso | `esito` | `codice` |
@@ -73,6 +80,7 @@ Errori di Enable Banking, rete o database durante il ritorno: esito `errore`, co
 | `state` assente, non uuid, sconosciuto, scaduto o già usato | `errore` | `link_expired` |
 | `error=access_denied` (la persona ha annullato) | `annullato` | `link_cancelled` |
 | ogni altro `error` | `errore` | `link_rejected` |
+| sessione senza conti | `errore` | `link_no_accounts` |
 | nessun `code`; errore di Enable Banking, rete o database | `errore` | `link_failed` |
 | collegamento completato | `ok` | — |
 
@@ -304,17 +312,22 @@ Nessun accesso dall'app. Pulizia delle righe più vecchie di 7 giorni con un job
 
 RLS: **select** il membro proprietario della connessione (servirà agli avvisi nell'app); scrittura solo lato server. Solo codici e conteggi: nessun importo, descrizione o nome.
 
-### Funzioni (tutte `security definer` tranne `check_bank_link`, che non legge tabelle; `set search_path = ''`, `execute` solo a `service_role`)
+### Funzioni (tutte `security definer` tranne `check_bank_link`, che non legge tabelle; `set search_path = ''`, `execute` solo a `service_role`, tranne `my_eb_credentials`)
 | Funzione | Cosa fa |
 |---|---|
 | `eb_set_credentials(user_id, app_id, private_key)` | crea o sostituisce il segreto `eb_private_key:<user_id>` in Vault e la riga di `eb_credentials` |
 | `eb_get_credentials(user_id)` | `app_id` e chiave privata, da `vault.decrypted_secrets` |
+| `eb_save_credentials(user_id, app_id, private_key)` | `eb_set_credentials` e, se l'`app_id` cambia, le connessioni della persona sulla propria applicazione non ancora ferme a `revoked` con `consent_revoked`, in una transazione; restituisce quante |
+| `eb_credential_sessions(user_id)` | sessioni delle connessioni della persona sulla propria applicazione non ancora ferme, da revocare |
+| `eb_delete_credentials(user_id)` | cancella la riga di `eb_credentials` (e il segreto, con il trigger) e mette le connessioni della persona sulla propria applicazione a `revoked` con `credentials_deleted`, in una transazione; restituisce se c'erano credenziali |
+| `stop_own_app_connections(user_id, code)` | usata dalle due funzioni sopra: `code` solo `consent_revoked` o `credentials_deleted` (altrimenti `invalid_code`). Non esposta: nemmeno `service_role` la esegue |
+| `my_eb_credentials()` | **eseguibile da `authenticated`**: `app_id` e `updated_at` delle credenziali di `auth.uid()`, mai la chiave; nessuna riga senza credenziali |
 | `create_link_request(member_id, aspsp_name, aspsp_country, psu_type, uses_global_app)` | nuova riga di `bank_link_requests`; restituisce l'`id` |
 | `claim_link_request(id)` | segna la richiesta come usata se non scaduta né usata, in un'unica istruzione; restituisce la riga o niente |
 | `eb_service_member(member_id)` | `member_id`, `user_id`, `household_id` e `start_date` di un membro attivo (`left_at` null) con un account (`user_id` non null); altrimenti `member_not_eligible` |
 | `check_bank_link(link jsonb)` | controlla forma e tipi del collegamento per `complete_bank_link`; se sono sbagliati, `invalid_link` senza i valori nel messaggio |
-| `complete_bank_link(request_id, link jsonb)` | completa il collegamento (sezione 3) in **una transazione**, con un lock sul membro: richiesta già reclamata e senza `result` (altrimenti `link_not_claimable`); connessione, conti, saldi ed email PayPal; `result = 'ok'`. Restituisce `connection_id` e il numero dei conti. Forma o tipi sbagliati: `invalid_link`, senza i valori nel messaggio |
-| `finish_link_request(request_id, result)` | scrive l'esito `link_cancelled`, `link_rejected` o `link_failed` su una richiesta reclamata senza `result` (altrimenti `link_not_claimable`); nient'altro |
+| `complete_bank_link(request_id, link jsonb)` | completa il collegamento (sezione 3) in **una transazione**, con un lock sul membro: richiesta già reclamata e senza `result` (altrimenti `link_not_claimable`); connessione, conti, saldi ed email PayPal; i conti della connessione non più restituiti archiviati; `result = 'ok'`. Restituisce `connection_id` e il numero dei conti. Forma o tipi sbagliati: `invalid_link`, senza i valori nel messaggio |
+| `finish_link_request(request_id, result)` | scrive l'esito `link_cancelled`, `link_rejected`, `link_failed` o `link_no_accounts` su una richiesta reclamata senza `result` (altrimenti `link_not_claimable`); nient'altro |
 | `begin_sync_run(connection_id, trigger)` / `finish_sync_run(...)` | apertura e chiusura di `sync_runs`, con il controllo di un'esecuzione già in corso. `finish_sync_run` riceve in cima al `result`, con `strategy`, i tre `matched_*` e i conti, anche `purchase_already_classified` (7.3), che sulla riga della connessione si somma ai conteggi dei conti |
 | `ingest_bank_rows(account_id, rows jsonb)` | importazione atomica (sezione 5), con un lock sul conto; restituisce i conteggi della riga del conto di `sync_runs`. Forma o tipi sbagliati: `invalid_rows`, senza i valori nel messaggio |
 | `transfer_candidates(member_id, since)` | conti del membro con una connessione e non archiviati (`id`, `kind`, `connection_id`, `aspsp_name`, `cash_account_type`, `funding_account_id` solo per PayPal, altrimenti null) e i loro movimenti importati con `movement_date` da `since` (`transaction_id`, `account_id`, importo con segno, valuta, data, controparte, descrizione e lo stato: `free` libero, `in_transfer` in un giroconto, `cancelled` in un giroconto, un conguaglio o un piano annullato), in un oggetto JSON. Membro non attivo: `member_not_eligible`; senza data: `invalid_since` |
@@ -422,6 +435,5 @@ Le prove con la banca finta di Enable Banking (Sandbox, Mock ASPSP) si fanno a m
 ## 14. Fuori da questa specifica
 
 - Schermate di collegamento, rinnovo del consenso, aggiornamento manuale con l'utente presente e avvisi nell'app (Conti e Impostazioni).
-- App Link verso l'app dalla pagina di ritorno (con gli inviti).
 - Valute estere oltre alle colonne; transazioni provvisorie dalle notifiche delle app bancarie.
 - Regole di categoria per controparte.
