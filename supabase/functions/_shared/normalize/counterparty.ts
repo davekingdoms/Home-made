@@ -2,8 +2,10 @@
  * Counterparty of a bank row (sincronizzazione.md, 6.2, 6.3 and 8): the
  * dedicated field when present (creditor on an outflow, debtor on an inflow),
  * otherwise extracted from the description with the format of the bank;
- * null when no format recognizes the description. The counterparty feeds
- * suggestions and rules: it never decides anything alone.
+ * null when no format recognizes the description. For every bank and in
+ * the dedicated field too, a reference tail ("Rif." and what follows) is
+ * left out. The counterparty feeds suggestions and rules: it never decides
+ * anything alone.
  */
 
 import type { CreditDebitIndicator } from "../eb/types.ts";
@@ -66,9 +68,30 @@ export function counterparty(
   format: BankFormat | null,
 ): string | null {
   const dedicated = partyName(otherParty(source));
-  if (dedicated !== null) return dedicated;
+  if (dedicated !== null) return withoutReference(dedicated);
   if (format === null || source.description === null) return null;
-  return FORMATS[format](source.description, source.code);
+  return withoutReference(FORMATS[format](source.description, source.code));
+}
+
+/** A word that opens a reference: `rif`, `rif.`, `rif:`, also `RIF:123`. */
+const REFERENCE = /^rif(?:$|[.:])/i;
+/** A first word that can only be a reference: `rif.` or `rif:`. */
+const LEADING_REFERENCE = /^rif[.:]/i;
+
+/**
+ * Any bank (section 6.3): the counterparty ends before a word that opens a
+ * reference, from the second word on; empty → null. A first word is a
+ * reference only with its point or colon (`Rif. 000` → null), so a name
+ * stays (`RIFORNIMENTI ESEMPIO`, `Rif Esempio Srl`).
+ */
+export function withoutReference(counterparty: string | null): string | null {
+  if (counterparty === null) return null;
+  const words = counterparty.split(" ");
+  if (LEADING_REFERENCE.test(words[0] ?? "")) return null;
+  const end = words.findIndex((word, index) =>
+    index > 0 && REFERENCE.test(word)
+  );
+  return cleanText(end === -1 ? counterparty : words.slice(0, end).join(" "));
 }
 
 /**

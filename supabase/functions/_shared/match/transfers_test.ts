@@ -551,12 +551,12 @@ Deno.test("to PayPal: the PayPal account funded by the account of the charge, el
   // One PayPal account funded by the account: the transfer goes there.
   assertEquals(match([CACC, funded], [debit]), [transfer(CACC, funded, "a")]);
   // From an account that funds no PayPal account: the only one without a
-  // funding account, as before; none without one.
+  // funding account, as before; with one PayPal account only, that one.
   assertEquals(
     match([CACC, HYPE, funded], [
       movement("h", HYPE, "2031-03-12", -800, TO_PAYPAL),
     ]),
-    [],
+    [transfer(HYPE, funded, "h")],
   );
   const unset = { ...PAYPAL, id: "conto-paypal-2", connection_id: "c-2" };
   assertEquals(
@@ -652,6 +652,45 @@ Deno.test("to PayPal: a payment of a greater amount only with the funding accoun
       movement("p3", PAYPAL, "2031-03-09", -3000),
     ]),
     [transfer(CACC, funded, "a")],
+  );
+});
+
+Deno.test("to PayPal: one PayPal account only takes the charges of any account, with a payment of the same amount only", () => {
+  const funded = { ...PAYPAL, funding_account_id: CACC.id };
+  const charge = movement("c", CARD, "2031-03-12", -3000, {
+    counterparty: "PAYPAL *NEGOZIO",
+  });
+  // From the card, with the PayPal account funded by the current account:
+  // a transfer, funding the payment of the same amount.
+  assertEquals(
+    match([CACC, CARD, funded], [
+      charge,
+      movement("p", PAYPAL, "2031-03-10", -3000),
+    ]),
+    [transfer(CARD, funded, "c", null, "p")],
+  );
+  // A greater payment only: the transfer without the funded payment.
+  assertEquals(
+    match([CACC, CARD, funded], [
+      charge,
+      movement("p", PAYPAL, "2031-03-10", -7500),
+    ]),
+    [transfer(CARD, funded, "c")],
+  );
+  // Two PayPal accounts with two funding accounts, a charge from a third
+  // account: to classify.
+  const second = {
+    ...PAYPAL,
+    id: "conto-paypal-2",
+    connection_id: "c-2",
+    funding_account_id: HYPE.id,
+  };
+  assertEquals(
+    match([CACC, CARD, HYPE, funded, second], [
+      charge,
+      movement("p", PAYPAL, "2031-03-10", -3000),
+    ]),
+    [],
   );
 });
 
