@@ -34,7 +34,7 @@ App Flutter per le finanze di una casa con uno o più membri: movimenti importat
 
 ## Branch e pull request
 
-- **Un branch per funzionalità**, creato da `main` aggiornato e di vita breve. Nomi in inglese, minuscoli, con il tipo del commit come prefisso (sezione Commit): `feat/`, `fix/`, `docs/`, `chore/`, `test/`, `refactor/`, `ci/` (es. `feat/cash-reconciliation`). Mai dati personali nei nomi.
+- **Un branch per funzionalità**, creato da `main` aggiornato e di vita breve. Nomi in inglese, minuscoli, con il tipo del commit come prefisso (sezione Commit): `feat/`, `fix/`, `docs/`, `chore/`, `test/`, `refactor/`, `ci/` (es. `feat/cash-reconciliation`). Unica eccezione: i branch delle sessioni di Claude nel cloud, il cui nome `claude/…` lo assegna l'ambiente; il tipo sta allora nel titolo della pull request. Mai dati personali nei nomi.
 - **Su `main` non si fa push diretto:** ogni modifica arriva da una pull request (lo impone il ruleset del repository).
 - **Una pull request per funzionalità**, piccola. Titolo e descrizione **in inglese**, e il titolo nel formato Conventional Commits (es. `feat(sync): add bank transaction deduplication`): diventano titolo e testo del merge commit su `main`. Nella descrizione: specifica di riferimento, cosa è stato fatto, come si prova.
 - **Nel branch** si può riscrivere la cronologia (rebase, force push) finché la pull request è aperta; su `main` mai.
