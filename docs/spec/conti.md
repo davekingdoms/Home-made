@@ -27,7 +27,7 @@ Il totale dei propri conti e lo stato di ogni banca; agire sui problemi (rinnovo
 
 ### H1.2 Contenuti, dall'alto
 1. Testa: "I tuoi conti", il totale (displaySmall) e "Aggiornato alle 13:10" (ultima `last_success_at` delle proprie connessioni; "ieri alle 20:10", "il 3 dic" se più vecchia). Con 2 o più membri la riga con l'icona `lock` "Gli altri membri vedono i loro conti.".
-2. **Una card per banca**, in ordine di nome: biscotto 40 con l'iniziale, nome della banca (titleMedium), **riga di stato** (H1.3) e, se serve, la pillola "Rinnova" o "Riprova"; le note (H1.4); una riga per conto non archiviato con nome, sottotitolo ("Conto corrente · …1234", "Carta di credito · …5678", "PayPal"), saldo mostrato ed etichette "Escluso dal totale" (`visibility_off`) e "Non aggiornato" (`sync_problem`, `avviso`). Tocco → H2.
+2. **Una card per banca**, in ordine di nome: biscotto 40 con il logo della banca (da `eb-banks`, letto una volta per sessione) o, senza logo, l'iniziale, nome della banca (titleMedium), **riga di stato** (H1.3) e, se serve, la pillola "Rinnova" o "Riprova"; le note (H1.4); una riga per conto non archiviato con nome, sottotitolo ("Conto corrente · …1234", "Carta di credito · …5678", "PayPal"), saldo mostrato ed etichette "Escluso dal totale" (`visibility_off`) e "Non aggiornato" (`sync_problem`, `avviso`). Tocco → H2.
 3. Card "Conti manuali": Contanti per primo, poi i conti manuali per nome. Tocco → H2.
 4. Bottone principale **"Collega banca"** → H4; bottone tonale **"Conto manuale"** → H5; riga **"La tua applicazione Enable Banking"** con "Impostata" o "Da impostare" → H6; riga "Conti archiviati · 2" se ce ne sono.
 5. **Trascina per aggiornare:** sincronizzazione manuale di tutte le proprie banche attive (sezione "Sincronizzazione manuale").
@@ -71,7 +71,7 @@ Solo in H1 (sulla banca) e in H2 (sul conto), mai in hub o Riepilogo; icona `inf
 Ognuno vede solo i propri conti; con un membro niente riga "Gli altri membri vedono i loro conti". Tablet: 640 dp centrato. Con testo grande nome e saldo vanno su due righe e la pillola sotto la riga di stato.
 
 ### H1.7 Parte della PR 7.2
-Testa senza totale ("I tuoi conti"); card delle banche con riga di stato, "Rinnova" e i nomi dei conti (senza saldi, senza tocco verso H2); card "Collega la tua prima banca"; "Collega banca" (disattivato prima della data di inizio); riga di H6. Trascinare rilegge i dati dal server. Il resto di H1, H2, H3 e H5 arriva con la 7.3.
+Testa senza totale ("I tuoi conti"); card delle banche con logo, riga di stato, "Rinnova" e i nomi dei conti (senza saldi, senza tocco verso H2); card "Collega la tua prima banca"; "Collega banca" (disattivato prima della data di inizio); riga di H6. Trascinare rilegge i dati dal server. Il resto di H1, H2, H3 e H5 arriva con la 7.3.
 
 ## H2 — Dettaglio conto (`/finance/accounts/:accountId`)
 
@@ -90,7 +90,7 @@ Testa senza totale ("I tuoi conti"); card delle banche con riga di stato, "Rinno
 Rinnovo: `?connection=<id>` apre il passo 2 con la banca di quella connessione.
 
 ### H4.1 Passo 1 — Scegli la banca
-Titolo "Collega banca", campo "Cerca la tua banca", elenco delle banche **italiane** da `eb-banks` (logo se c'è, altrimenti l'iniziale), con le proprie banche già collegate in cima e la nota "Già collegata: rinnova o aggiungi conti". Nessun elenco fisso nell'app.
+Titolo "Collega banca", campo "Cerca la tua banca", elenco delle banche **italiane** da `eb-banks` (logo nel biscotto se c'è, altrimenti l'iniziale). Senza ricerca si vedono solo le proprie banche già collegate, in cima con la nota "Già collegata: rinnova o aggiungi conti", e le **banche principali**, poi il bottone "Tutte le banche · N" che mostra l'elenco intero; la ricerca cerca sempre su tutte. Le principali sono un elenco fisso nell'app di parole del nome (Intesa Sanpaolo, UniCredit, Banco BPM, BPER, Crédit Agricole, Monte dei Paschi, BNL, Poste, Fineco, Mediolanum, ING, N26, Revolut), confrontate con le parole intere del nome dato da Enable Banking senza accenti né maiuscole: una banca che Enable Banking non elenca tra le italiane non compare.
 
 ### H4.2 Passo 2 — Prima di aprire (foglio)
 "Collega Banca Alfa" e le righe:
