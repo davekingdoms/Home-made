@@ -11,6 +11,7 @@ import { HttpError } from "./http.ts";
 import { InvalidBalanceError } from "./normalize/balance.ts";
 
 export type FunctionName =
+  | "eb-banks"
   | "eb-credentials"
   | "eb-link-start"
   | "eb-callback"
