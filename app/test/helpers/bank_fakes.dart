@@ -62,14 +62,149 @@ class FakeBankLinkRepository implements BankLinkRepository {
     if (error != null) throw error;
   }
 
+  /// Every own account; null for the accounts of [connections] and an
+  /// empty cash account.
+  List<OwnAccount>? accounts;
+
+  /// `my_accounts_total()`; null for the sum of the accounts.
+  int? total;
+  bool otherMembers = false;
+  Map<String, List<String>> connectionNotes = {};
+
+  /// The accounts with their changes.
+  List<OwnAccount> get allAccounts => accounts ??= [
+    for (final connection in connections)
+      for (final account in connection.accounts)
+        OwnAccount(
+          id: account.id,
+          kind: account.kind,
+          name: account.name,
+          version: 1,
+          connectionId: connection.id,
+        ),
+    const OwnAccount(
+      id: 'cash',
+      kind: 'cash',
+      name: 'Contanti',
+      version: 1,
+      balance: AccountBalance(currency: 'EUR', type: '', cents: 0),
+    ),
+  ];
+
   @override
   Future<AccountsOverview> readOverview() async {
     _maybeThrow('readOverview');
+    final all = allAccounts;
     return AccountsOverview(
       connections: List.of(connections),
       credentials: credentials,
       memberStartDate: memberStartDate,
+      accounts: List.of(all),
+      total:
+          total ??
+          all
+              .where((a) => !a.archived && !a.excludedFromTotal)
+              .fold(0, (sum, a) => sum + (a.balance?.cents ?? 0)),
+      otherMembers: otherMembers,
+      connectionNotes: connectionNotes,
     );
+  }
+
+  /// The connections asked to sync, in order.
+  final syncs = <String>[];
+
+  /// The run of each connection, by its id; `ok` for the others.
+  final runs = <String, SyncRunState>{};
+
+  /// Connections whose sync is already running.
+  final skipped = <String>{};
+
+  @override
+  Future<List<({String id, String bankName})>> readActiveConnections() async {
+    _maybeThrow('readActiveConnections');
+    return [
+      for (final connection in connections)
+        if (connection.status == 'active')
+          (id: connection.id, bankName: connection.bankName),
+    ];
+  }
+
+  @override
+  Future<SyncStart> startSync(String connectionId) async {
+    _maybeThrow('startSync');
+    syncs.add(connectionId);
+    return (
+      runId: 'run-$connectionId',
+      skipped: skipped.contains(connectionId),
+    );
+  }
+
+  @override
+  Future<SyncRunState> readSyncRun(String runId) async {
+    _maybeThrow('readSyncRun');
+    return runs[runId.substring('run-'.length)] ??
+        const SyncRunState(status: 'ok');
+  }
+
+  /// The changes asked, in order.
+  final changes = <(String, AccountChange)>[];
+
+  @override
+  Future<void> updateAccount(String id, AccountChange change) async {
+    _maybeThrow('updateAccount');
+    changes.add((id, change));
+    final all = allAccounts;
+    final index = all.indexWhere((account) => account.id == id);
+    if (index < 0) return;
+    final old = all[index];
+    all[index] = OwnAccount(
+      id: old.id,
+      kind: old.kind,
+      name: change.name ?? old.name,
+      version: old.version + 1,
+      connectionId: old.connectionId,
+      identifier: old.identifier,
+      cashAccountType: old.cashAccountType,
+      currency: old.currency,
+      preferredBalanceType: change.defaultBalanceType
+          ? null
+          : change.preferredBalanceType ?? old.preferredBalanceType,
+      excludedFromTotal: change.excludedFromTotal ?? old.excludedFromTotal,
+      openingBalanceCents:
+          change.openingBalanceCents ?? old.openingBalanceCents,
+      archived: change.archived ?? old.archived,
+      archivedByServer: old.archivedByServer,
+      balance: old.balance,
+      balances: old.balances,
+      lastRunOk: old.lastRunOk,
+      notes: old.notes,
+    );
+  }
+
+  @override
+  Future<String> createManualAccount({
+    required String name,
+    required ManualAccountType type,
+    int? openingBalanceCents,
+  }) async {
+    _maybeThrow('createManualAccount');
+    final id = 'manual-${allAccounts.length}';
+    allAccounts.add(
+      OwnAccount(
+        id: id,
+        kind: 'manual',
+        name: name,
+        version: 1,
+        cashAccountType: type.code,
+        openingBalanceCents: openingBalanceCents,
+        balance: AccountBalance(
+          currency: 'EUR',
+          type: '',
+          cents: openingBalanceCents ?? 0,
+        ),
+      ),
+    );
+    return id;
   }
 
   @override

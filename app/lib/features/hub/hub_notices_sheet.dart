@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:homemade/core/router/screen_catalog.dart';
 import 'package:homemade/core/system/system_settings.dart';
 import 'package:homemade/design/hub_notice.dart';
+import 'package:homemade/features/finance/accounts/sync_snack.dart';
 import 'package:homemade/features/hub/hub_controller.dart';
 import 'package:homemade/features/hub/hub_notices.dart';
 import 'package:homemade/theme/dimens.dart';
@@ -53,6 +54,27 @@ class _HubNoticesSheetState extends ConsumerState<HubNoticesSheet> {
     router.go(screenByCode('H1').location!);
   }
 
+  void _renew(String connectionId) {
+    final router = GoRouter.of(context);
+    _close();
+    router.go(renewPath(connectionId));
+  }
+
+  void _retry(List<String> connectionIds) {
+    final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final hub = ref.read(hubControllerProvider.notifier);
+    _close();
+    unawaited(
+      retryBanks(
+        messenger,
+        connectionIds,
+        router: router,
+        ref: ref,
+      ).then((_) => hub.refresh()),
+    );
+  }
+
   void _openSecuritySettings() {
     final settings = ref.read(systemSettingsProvider);
     _close();
@@ -67,6 +89,8 @@ class _HubNoticesSheetState extends ConsumerState<HubNoticesSheet> {
       deviceSecure: state.deviceSecure,
       openAccounts: _openAccounts,
       openSecuritySettings: _openSecuritySettings,
+      retryBanks: _retry,
+      renewBank: _renew,
     );
     if (notices.isNotEmpty) {
       _notices = notices;

@@ -1,0 +1,802 @@
+import 'dart:async';
+import 'dart:developer' as developer;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:homemade/core/money/money.dart';
+import 'package:homemade/design/content_column.dart';
+import 'package:homemade/design/notice_card.dart';
+import 'package:homemade/design/transaction_row.dart';
+import 'package:homemade/features/finance/accounts/account_name.dart'
+    show accountName, paypalName;
+import 'package:homemade/features/finance/accounts/account_notes.dart';
+import 'package:homemade/features/finance/accounts/account_parts.dart';
+import 'package:homemade/features/finance/accounts/accounts_screen.dart';
+import 'package:homemade/features/finance/accounts/amount_sheet.dart';
+import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
+import 'package:homemade/features/finance/accounts/bank_status.dart';
+import 'package:homemade/features/finance/accounts/manual_sync.dart';
+import 'package:homemade/features/finance/accounts/sync_snack.dart';
+import 'package:homemade/features/finance/cache/finance_controller.dart';
+import 'package:homemade/features/finance/detail/detail_parts.dart';
+import 'package:homemade/features/finance/transactions/transaction_list.dart';
+import 'package:homemade/features/finance/transactions/transactions_screen.dart'
+    show detailPath;
+import 'package:homemade/features/finance/transactions/transactions_view.dart';
+import 'package:homemade/features/household/household_dates.dart';
+import 'package:homemade/features/settings/paypal_settings_screen.dart'
+    show chooseFundingAccount, notSet;
+import 'package:homemade/theme/app_text_theme.dart';
+import 'package:homemade/theme/dimens.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Texts of H2 (`docs/spec/conti.md`).
+const shownBalanceTitle = 'Saldo mostrato';
+const defaultLabel = 'predefinito';
+const defaultChoice = 'Predefinito';
+const countInTotalTitle = 'Conta nel totale';
+const excludedNote = 'Il conto resta nei movimenti e nel bilancio.';
+const updateLabel = 'Aggiorna';
+const onlyEurosNote = 'Nel totale contano solo gli euro.';
+const computedNote = 'Saldo calcolato dai movimenti';
+const notGiven = 'Non indicato';
+const editLabel = 'Modifica';
+const renameLabel = 'Rinomina';
+const archiveLabel = 'Archivia';
+const restoreLabel = 'Ripristina';
+const archivedTitle = 'Archiviato';
+const archiveQuestion = 'Archiviare il conto?';
+const archiveText =
+    'Non si importano più i suoi movimenti e non conta nel totale. Quelli '
+    'già arrivati restano.';
+const archivedSnack = 'Conto archiviato';
+const restoredSnack = 'Conto ripristinato';
+const undoLabel = 'Annulla';
+const notAuthorizedText =
+    'Non più autorizzato dalla banca: collegalo di nuovo per riprenderlo.';
+const linkAgainLabel = 'Collega di nuovo';
+const seeAllLabel = 'Vedi tutti';
+const fundingTitle = 'Addebiti su';
+const needsConnectionText = 'Serve la connessione';
+const notSavedText = 'Non salvato: riprova';
+const savedText = 'Salvato';
+const accountMissingText = 'Conto non disponibile';
+const movementsTitle = 'Movimenti';
+const cancelLabel = 'Annulla';
+const nameFieldLabel = 'Nome';
+
+/// "Saldo iniziale al 1° gen".
+String openingTitleOn(DateTime start) => 'Saldo iniziale al ${dayMonth(start)}';
+
+/// "al 1° gen, la tua data di inizio".
+String openingSubtitle(DateTime start) =>
+    'al ${dayMonth(start)}, la tua data di inizio';
+
+/// "al 6 dic, 13:10".
+String balanceDateText(DateTime time) => 'al ${dayMonth(time)}, ${clock(time)}';
+
+/// Dettaglio conto (H2): a bank, card or PayPal account with its balances,
+/// the balance shown, "Conta nel totale", the update and the consent; cash
+/// and manual accounts with their balance and the opening balance; the
+/// last five movements; rename, archive and restore. The changes need the
+/// network (it73-5).
+class AccountDetailScreen extends ConsumerStatefulWidget {
+  const new({required this.accountId, super.key});
+
+  final String accountId;
+
+  @override
+  ConsumerState<AccountDetailScreen> createState() =>
+      _AccountDetailScreenState();
+}
+
+class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
+  AccountsOverview? _overview;
+  bool _failed = false;
+  bool _saving = false;
+
+  BankLinkRepository get _banks => ref.read(bankLinkRepositoryProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_read());
+  }
+
+  Future<void> _read() async {
+    try {
+      final overview = await _banks.readOverview();
+      if (mounted) {
+        setState(() {
+          _overview = overview;
+          _failed = false;
+        });
+      }
+    } on Object catch (error) {
+      developer.log(
+        'read account failed: ${bankLinkErrorCode(error)}',
+        name: 'banks',
+      );
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  void _snack(String text, {String? actionLabel, VoidCallback? onAction}) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text),
+          behavior: SnackBarBehavior.floating,
+          action: actionLabel != null && onAction != null
+              ? SnackBarAction(label: actionLabel, onPressed: onAction)
+              : null,
+        ),
+      );
+  }
+
+  /// Saves [change]; false when it failed (the snackbar says why).
+  Future<bool> _save(AccountChange change, {String? done = savedText}) async {
+    setState(() => _saving = true);
+    try {
+      await _banks.updateAccount(widget.accountId, change);
+      await _read();
+      unawaited(_refreshCache());
+      if (done != null && mounted) _snack(done);
+      return true;
+    } on Object catch (error) {
+      developer.log(
+        'save account failed: ${bankLinkErrorCode(error)}',
+        name: 'banks',
+      );
+      if (mounted) {
+        _snack(
+          BankLinkError.of(error) == BankLinkError.connection
+              ? needsConnectionText
+              : notSavedText,
+        );
+      }
+      return false;
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _refreshCache() async {
+    try {
+      await ref.read(financeControllerProvider.notifier).refresh();
+    } on Object {
+      // The cache says on its own that it was not updated.
+    }
+  }
+
+  Future<void> _rename(OwnAccount account, String defaultName) async {
+    final chosen = await showDialog<String>(
+      context: context,
+      builder: (context) => _RenameDialog(initial: account.name),
+    );
+    if (chosen == null || !mounted) return;
+    final name = chosen.trim().isEmpty ? defaultName : chosen.trim();
+    if (name == account.name || name.isEmpty) return;
+    await _save(AccountChange(name: name));
+  }
+
+  Future<void> _archive() async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text(archiveQuestion),
+        content: const Text(archiveText),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text(cancelLabel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text(archiveLabel),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    final done = await _save(const AccountChange(archived: true), done: null);
+    if (done && mounted) {
+      _snack(
+        archivedSnack,
+        actionLabel: undoLabel,
+        onAction: () =>
+            unawaited(_save(const AccountChange(archived: false), done: null)),
+      );
+    }
+  }
+
+  Future<void> _chooseShownBalance(OwnAccount account) async {
+    final euros = [
+      for (final balance in account.balances)
+        if (balance.currency == 'EUR') balance,
+    ];
+    final fallback = defaultBalanceType(euros.map((b) => b.type));
+    final chosen = await showDetailSheet<({String? type})>(
+      context,
+      (context) => _ShownBalanceSheet(
+        balances: euros,
+        defaultType: fallback,
+        selected: account.preferredBalanceType,
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    if (chosen.type == account.preferredBalanceType) return;
+    await _save(
+      chosen.type == null
+          ? const AccountChange(defaultBalanceType: true)
+          : AccountChange(preferredBalanceType: chosen.type),
+    );
+  }
+
+  Future<void> _chooseOpening(OwnAccount account, DateTime start) async {
+    final chosen = await showDetailSheet<AmountChoice>(
+      context,
+      (context) => AmountSheet(
+        title: openingTitle,
+        subtitle: openingSubtitle(start),
+        initialCents: account.openingBalanceCents,
+        debtSwitch:
+            account.kind == 'manual' && account.cashAccountType == 'CARD',
+        note: openingNote,
+        skipLabel: account.kind == 'cash' && account.openingBalanceCents == null
+            ? dontKnowLabel
+            : null,
+      ),
+    );
+    if (chosen == null || chosen.skipped || !mounted) return;
+    if (chosen.cents == account.openingBalanceCents) return;
+    await _save(AccountChange(openingBalanceCents: chosen.cents));
+  }
+
+  Future<void> _sync(OwnConnection connection) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final outcome = await ref.read(manualSyncProvider.notifier).sync([
+      (id: connection.id, bankName: connection.bankName),
+    ]);
+    if (!mounted) return;
+    await _read();
+    showSyncOutcome(messenger, outcome, router: router, ref: ref);
+  }
+
+  void _seeAll() {
+    ref
+        .read(transactionsViewControllerProvider.notifier)
+        .openForAccount(widget.accountId);
+    context.go(screenPathOfTransactions);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final running = ref.watch(
+      manualSyncProvider.select((state) => state.running),
+    );
+    final overview = _overview;
+    final account = overview?.account(widget.accountId);
+    final theme = Theme.of(context);
+    if (overview == null || account == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: ContentColumn(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacing.md,
+            children: [
+              if (overview == null && !_failed)
+                const Center(child: CircularProgressIndicator())
+              else ...[
+                Text(
+                  overview == null
+                      ? readAccountsFailedMessage
+                      : accountMissingText,
+                  textAlign: TextAlign.center,
+                ),
+                if (overview == null)
+                  Center(
+                    child: FilledButton(
+                      onPressed: () => unawaited(_read()),
+                      child: const Text(syncRetryLabel),
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
+    final now = ref.read(wallClockProvider)();
+    final connection = overview.connection(account.connectionId);
+    final status = connection == null
+        ? null
+        : bankStatusOf(
+            connection,
+            now,
+            hasCredentials: overview.credentials != null,
+          );
+    final name = ownAccountName(overview.accounts, account);
+    final variant = theme.colorScheme.onSurfaceVariant;
+    final muted = theme.textTheme.bodyMedium?.copyWith(color: variant);
+    final started = !dateOnly(now).isBefore(overview.memberStartDate);
+    final fromBank = account.fromBank;
+    final paypal = account.kind == 'paypal';
+    final syncing = connection != null && running.contains(connection.id);
+
+    final subtitle = [
+      if (connection != null) connection.bankName,
+      if (account.kind == 'manual')
+        '${accountKindText(account)} · conto manuale'
+      else if (account.kind != 'cash')
+        accountKindText(account),
+      if (account.identifier case final identifier? when fromBank)
+        maskedIdentifier(identifier),
+    ].join(' · ');
+
+    final balance = account.balance;
+    final head = <Widget>[
+      if (account.archivedByServer)
+        NoticeCard(
+          kind: NoticeKind.warning,
+          title: notAuthorizedText,
+          actionLabel: connection == null ? null : linkAgainLabel,
+          onAction: connection == null
+              ? null
+              : () => context.go(renewPath(connection.id)),
+        )
+      else if (account.archived)
+        const NoticeCard(kind: NoticeKind.info, title: archivedTitle),
+      if (subtitle.isNotEmpty) Text(subtitle, style: muted),
+      Text(
+        balance == null ? noBalance : Money(balance.cents).format(),
+        style: theme.textTheme.displaySmall?.amount,
+      ),
+      if (!fromBank)
+        Text(computedNote, style: muted)
+      else if (balance != null)
+        Text(
+          [
+            balanceTypeName(balance.type),
+            if (balance.fetchedAt case final at?) balanceDateText(at),
+          ].join(' · '),
+          style: muted,
+        ),
+    ];
+
+    final otherBalances = <Widget>[
+      if (paypal) ...[
+        for (final other in currencyBalances(account))
+          if (other.currency != 'EUR')
+            _BalanceLine(
+              label: other.currency,
+              amount: Money(other.cents, currency: other.currency).format(),
+            ),
+        Text(onlyEurosNote, style: muted),
+      ] else if (fromBank)
+        for (final other in account.balances)
+          if (other.currency == 'EUR' && other.type != balance?.type)
+            _BalanceLine(
+              label: balanceTypeName(other.type),
+              amount: Money(other.cents).format(),
+            ),
+    ];
+
+    final editable = !account.archived && !_saving;
+    final euros = account.balances.where((b) => b.currency == 'EUR');
+    final defaultType = defaultBalanceType(euros.map((b) => b.type));
+    final validUntil = connection?.validUntil?.toLocal();
+    final consentAction =
+        status != null && status.kind.renews && started && connection != null;
+    final snapshot = ref.watch(financeControllerProvider).snapshot;
+    final entries = <Widget>[
+      if (fromBank && !paypal && euros.isNotEmpty)
+        DetailEntry(
+          icon: Symbols.account_balance_wallet_rounded,
+          title: shownBalanceTitle,
+          value: switch (account.preferredBalanceType) {
+            final type? when euros.any((b) => b.type == type) =>
+              balanceTypeName(type),
+            _ => '${balanceTypeName(defaultType ?? '')} · $defaultLabel',
+          },
+          onTap: editable
+              ? () => unawaited(_chooseShownBalance(account))
+              : null,
+        ),
+      if (!fromBank)
+        DetailEntry(
+          icon: Symbols.flag_rounded,
+          title: openingTitleOn(overview.memberStartDate),
+          value: account.openingBalanceCents == null
+              ? notGiven
+              : Money(account.openingBalanceCents!).format(),
+          onTap: editable
+              ? () =>
+                    unawaited(_chooseOpening(account, overview.memberStartDate))
+              : null,
+        ),
+      DetailSwitch(
+        icon: Symbols.functions_rounded,
+        title: countInTotalTitle,
+        value: !account.excludedFromTotal,
+        onChanged: editable
+            ? (on) => unawaited(_save(AccountChange(excludedFromTotal: !on)))
+            : null,
+      ),
+      if (connection != null && !account.archived) ...[
+        _ActionEntry(
+          icon: Symbols.sync_rounded,
+          title: syncing
+              ? updatingText
+              : connection.lastSuccessAt == null
+              ? waitingFirstSyncText
+              : 'Aggiornato '
+                    '${updatedText(connection.lastSuccessAt!.toLocal(), now)}',
+          busy: syncing,
+          actionLabel: updateLabel,
+          onAction: syncing || connection.status != 'active'
+              ? null
+              : () => unawaited(_sync(connection)),
+        ),
+        if (validUntil != null)
+          _ActionEntry(
+            icon: Symbols.verified_user_rounded,
+            title: 'Consenso fino al ${dayMonthYear(validUntil)}',
+            actionLabel: consentAction ? renewLabel : null,
+            onAction: consentAction
+                ? () => context.go(renewPath(connection.id))
+                : null,
+          ),
+      ],
+      if (paypal && !account.archived)
+        DetailEntry(
+          icon: Symbols.account_balance_rounded,
+          title: fundingTitle,
+          value:
+              accountName(
+                snapshot?.accounts ?? const {},
+                snapshot?.accounts[account.id]?.fundingAccountId,
+              ) ??
+              notSet,
+          onTap: snapshot?.accounts[account.id] == null || _saving
+              ? null
+              : () => unawaited(chooseFundingAccount(context, ref, account.id)),
+        ),
+    ];
+
+    final items = snapshot == null
+        ? const <TransactionItem>[]
+        : filterItems(
+            allItems(
+              snapshot,
+              marks: lineMarks(ref.watch(financeControllerProvider).ops),
+            ),
+            TransactionFilters(
+              period: const TransactionPeriod.all(),
+              accountIds: {account.id},
+            ),
+          ).take(5).toList();
+
+    final menu = <PopupMenuEntry<VoidCallback>>[
+      if (account.kind != 'cash' && !account.archivedByServer) ...[
+        PopupMenuItem(
+          value: () =>
+              unawaited(_rename(account, _defaultName(account, connection))),
+          child: const Text(renameLabel),
+        ),
+        if (account.archived)
+          PopupMenuItem(
+            value: () => unawaited(
+              _save(const AccountChange(archived: false), done: restoredSnack),
+            ),
+            child: const Text(restoreLabel),
+          )
+        else
+          PopupMenuItem(
+            value: () => unawaited(_archive()),
+            child: const Text(archiveLabel),
+          ),
+      ] else if (account.archivedByServer)
+        PopupMenuItem(
+          value: () =>
+              unawaited(_rename(account, _defaultName(account, connection))),
+          child: const Text(renameLabel),
+        ),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(name),
+        actions: [
+          if (menu.isNotEmpty)
+            PopupMenuButton<VoidCallback>(
+              enabled: !_saving,
+              itemBuilder: (_) => menu,
+              onSelected: (action) => action(),
+            ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _read,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(AppSpacing.screenMargin),
+          children: [
+            ContentColumn(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpacing.md,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: AppSpacing.xxs,
+                    children: head,
+                  ),
+                  if (otherBalances.isNotEmpty)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: AppSpacing.xxs,
+                      children: otherBalances,
+                    ),
+                  EntryGroup(children: entries),
+                  if (account.excludedFromTotal)
+                    Text(excludedNote, style: muted),
+                  for (final note in account.notes) SyncNote(note),
+                  if (items.isNotEmpty) ...[
+                    Text(movementsTitle, style: theme.textTheme.titleMedium),
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          for (final item in items)
+                            TransactionRow(
+                              key: ValueKey(item.key),
+                              icon: item.icon,
+                              classified: item.classified,
+                              title: item.title,
+                              subtitle: item.subtitle,
+                              secondLine: item.secondLine,
+                              amount: item.amount,
+                              tone: switch (item.tone) {
+                                AmountTone.income => TransactionRowTone.income,
+                                AmountTone.expense =>
+                                  TransactionRowTone.expense,
+                                AmountTone.muted => TransactionRowTone.muted,
+                              },
+                              share: item.share,
+                              tags: item.tags,
+                              semanticLabel: item.semanticLabel,
+                              onTap: item.transactionId == null
+                                  ? null
+                                  : () => context.go(
+                                      detailPath(item.transactionId!),
+                                    ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _seeAll,
+                        child: const Text(seeAllLabel),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The name an empty "Rinomina" goes back to: "PayPal", "Banca …1234",
+  /// the name it has for a manual account.
+  static String _defaultName(OwnAccount account, OwnConnection? connection) {
+    if (account.kind == 'paypal') return paypalName;
+    final digits = lastDigits(account);
+    if (connection != null && digits != null) {
+      return '${connection.bankName} $digits';
+    }
+    return account.name;
+  }
+}
+
+/// The path of Movimenti.
+const screenPathOfTransactions = '/finance/transactions';
+
+/// A balance of another type or currency: "Contabile 1.234,56 €".
+class _BalanceLine extends StatelessWidget {
+  const new({required this.label, required this.amount});
+
+  final String label;
+  final String amount;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
+        Text(amount, style: theme.textTheme.bodyMedium?.amount),
+      ],
+    );
+  }
+}
+
+/// An entry with a text button on the right: "Aggiornato alle 13:10 ·
+/// Aggiorna", "Consenso fino al 14 mag 2031 · Rinnova".
+class _ActionEntry extends StatelessWidget {
+  const new({
+    required this.icon,
+    required this.title,
+    this.actionLabel,
+    this.onAction,
+    this.busy = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Material(
+      color: scheme.surfaceContainerHigh,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: DetailEntry.minHeight),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            6,
+            AppSpacing.sm,
+            6,
+          ),
+          child: Row(
+            spacing: AppSpacing.sm,
+            children: [
+              if (busy)
+                const SizedBox.square(
+                  dimension: 22,
+                  child: Padding(
+                    padding: EdgeInsets.all(3),
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              else
+                Icon(icon, size: 22, color: scheme.onSurfaceVariant),
+              Expanded(child: Text(title, style: theme.textTheme.bodyLarge)),
+              if (actionLabel case final label?)
+                TextButton(onPressed: onAction, child: Text(label)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The sheet "Saldo mostrato": "Predefinito" with the type it gives, then
+/// one row for each type in EUR.
+class _ShownBalanceSheet extends StatelessWidget {
+  const new({
+    required this.balances,
+    required this.defaultType,
+    required this.selected,
+  });
+
+  final List<AccountBalance> balances;
+  final String? defaultType;
+  final String? selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = balances
+        .where((balance) => balance.type == defaultType)
+        .firstOrNull;
+    final known = balances.any((balance) => balance.type == selected);
+    Widget option(String? type, String title, String? subtitle) {
+      final on = type == null ? !known : type == selected;
+      return Semantics(
+        selected: on,
+        inMutuallyExclusiveGroup: true,
+        child: ListTile(
+          leading: Icon(
+            on
+                ? Symbols.radio_button_checked_rounded
+                : Symbols.radio_button_unchecked_rounded,
+          ),
+          title: Text(title),
+          subtitle: subtitle == null ? null : Text(subtitle),
+          onTap: () =>
+              Navigator.of(context).pop<({String? type})>((type: type)),
+        ),
+      );
+    }
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: SheetTitle(shownBalanceTitle),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            option(
+              null,
+              defaultChoice,
+              fallback == null
+                  ? null
+                  : '${balanceTypeName(fallback.type)} · '
+                        '${Money(fallback.cents).format()}',
+            ),
+            for (final balance in balances)
+              option(
+                balance.type,
+                '${balanceTypeName(balance.type)} · '
+                '${Money(balance.cents).format()}',
+                null,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Rinomina": the field with the name; empty goes back to the default.
+class _RenameDialog extends StatefulWidget {
+  const new({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_RenameDialog> createState() => _RenameDialogState();
+}
+
+class _RenameDialogState extends State<_RenameDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text(renameLabel),
+    content: TextField(
+      controller: _controller,
+      autofocus: true,
+      maxLength: 60,
+      decoration: const InputDecoration(labelText: nameFieldLabel),
+      onSubmitted: (value) => Navigator.of(context).pop(value),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text(cancelLabel),
+      ),
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(_controller.text),
+        child: const Text(saveLabel),
+      ),
+    ],
+  );
+}

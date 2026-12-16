@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:homemade/core/router/screen_catalog.dart';
 import 'package:homemade/core/system/system_settings.dart';
 import 'package:homemade/design/hub_header.dart';
+import 'package:homemade/features/finance/accounts/sync_snack.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:homemade/features/finance/transactions/transactions_view.dart';
@@ -148,6 +149,15 @@ class _HubScreenState extends ConsumerState<HubScreen> {
             openSecuritySettings: () => unawaited(
               ref.read(systemSettingsProvider).openSecuritySettings(),
             ),
+            retryBanks: (ids) => unawaited(
+              retryBanks(
+                ScaffoldMessenger.of(context),
+                ids,
+                router: GoRouter.of(context),
+                ref: ref,
+              ).then((_) => ref.read(hubControllerProvider.notifier).refresh()),
+            ),
+            renewBank: (id) => context.go(renewPath(id)),
           ),
           onShowNotices: () => unawaited(showHubNoticesSheet(context)),
           houseLabels: ref.watch(hubLabelsProvider),

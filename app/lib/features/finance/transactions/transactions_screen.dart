@@ -9,6 +9,8 @@ import 'package:homemade/design/content_column.dart';
 import 'package:homemade/design/selection_bar.dart';
 import 'package:homemade/design/transaction_row.dart';
 import 'package:homemade/features/finance/accounts/account_name.dart';
+import 'package:homemade/features/finance/accounts/manual_sync.dart';
+import 'package:homemade/features/finance/accounts/sync_snack.dart';
 import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
@@ -398,7 +400,7 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
     _scroll = ScrollController(initialScrollOffset: _views.offsetOf(_view));
     // The cache is updated whenever Transactions opens.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_refresh());
+      if (mounted) unawaited(_reload());
     });
   }
 
@@ -409,8 +411,18 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
     super.dispose();
   }
 
-  Future<void> _refresh() =>
+  Future<void> _reload() =>
       ref.read(financeControllerProvider.notifier).refresh();
+
+  /// Pull to refresh: the own banks synced by hand (H-9), then the cache.
+  Future<void> _refresh() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final outcome = await ref.read(manualSyncProvider.notifier).syncAll();
+    if (outcome != null && mounted) {
+      showSyncOutcome(messenger, outcome, router: router, ref: ref);
+    }
+  }
 
   void _saveOffset() {
     if (_scroll.hasClients) _views.saveOffset(_view, _scroll.offset);
@@ -571,7 +583,7 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
               title: 'Movimenti non disponibili',
               action: FilledButton.tonal(
                 style: context.buttonStyles.tonal,
-                onPressed: () => unawaited(_refresh()),
+                onPressed: () => unawaited(_reload()),
                 child: const Text('Riprova'),
               ),
             ),

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:homemade/design/hub_notice.dart';
 import 'package:homemade/features/hub/bank_problems.dart';
 
@@ -6,12 +7,18 @@ import 'package:homemade/features/hub/bank_problems.dart';
 ///
 /// [deviceSecure] is null before the first check of the screen lock, and
 /// there is no notice of it then. [openAccounts] opens the accounts (H1);
-/// [openSecuritySettings] the security settings of the system.
+/// [openSecuritySettings] the security settings of the system. With
+/// [retryBanks] the notice of a failed sync has the pill "Riprova", which
+/// syncs the banks of the group; with [renewBank] the notices of the
+/// consent have "Rinnova", which opens H4 for one bank, H1 for more
+/// (`docs/spec/conti.md`, "Avvisi di hub e Riepilogo").
 List<HubNoticeData> hubNotices({
   required List<BankProblem> bankProblems,
   required bool? deviceSecure,
   required void Function() openAccounts,
   required void Function() openSecuritySettings,
+  void Function(List<String> connectionIds)? retryBanks,
+  void Function(String connectionId)? renewBank,
 }) {
   HubNoticeData? bank(
     HubNoticeKind kind,
@@ -23,11 +30,27 @@ List<HubNoticeData> hubNotices({
         if (one.kind == problem) one,
     ];
     if (group.isEmpty) return null;
+    final ids = [for (final one in group) ?one.connectionId];
+    final complete = ids.length == group.length;
+    final pill = switch (problem) {
+      BankProblemKind.syncFailed when retryBanks != null && complete => (
+        'Riprova',
+        () => retryBanks(ids),
+      ),
+      BankProblemKind.consentExpired ||
+      BankProblemKind.consentExpiring when renewBank != null && complete => (
+        'Rinnova',
+        ids.toSet().length == 1 ? () => renewBank(ids.first) : openAccounts,
+      ),
+      _ => (null as (String, VoidCallback)?),
+    };
     return HubNoticeData(
       kind: kind,
       title: title,
       subtitle: bankNoticeSubtitle(group),
       onTap: openAccounts,
+      actionLabel: pill?.$1,
+      onAction: pill?.$2,
     );
   }
 

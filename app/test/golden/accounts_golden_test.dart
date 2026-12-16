@@ -3,11 +3,13 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homemade/features/auth/unlock_shield.dart';
+import 'package:homemade/features/finance/accounts/account_detail_screen.dart';
 import 'package:homemade/features/finance/accounts/accounts_screen.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/finance/accounts/bank_link_return.dart';
 import 'package:homemade/features/finance/accounts/bank_link_screen.dart';
 import 'package:homemade/features/finance/accounts/credentials_screen.dart';
+import 'package:homemade/features/finance/accounts/manual_account_screen.dart';
 import 'package:homemade/features/finance/finance_shell.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -66,21 +68,72 @@ List<OwnConnection> _connections() => [
   ),
 ];
 
+AccountBalance _eur(String type, int cents) => AccountBalance(
+  currency: 'EUR',
+  type: type,
+  cents: cents,
+  fetchedAt: DateTime(2031, 3, 10, 9, 5),
+);
+
+/// The accounts of [_connections], with invented balances, cash and a
+/// manual card.
+List<OwnAccount> _accounts() => [
+  OwnAccount(
+    id: 'a1',
+    kind: 'bank',
+    name: 'Banca Alfa …0001',
+    version: 1,
+    connectionId: 'c1',
+    identifier: 'IT00X0000000000000000000001',
+    balance: _eur('ITAV', 123456),
+    balances: [_eur('ITAV', 123456), _eur('CLBD', 120000)],
+  ),
+  OwnAccount(
+    id: 'a2',
+    kind: 'card',
+    name: 'Carta Oro …0002',
+    version: 1,
+    connectionId: 'c1',
+    balance: _eur('XPCD', -32050),
+    balances: [_eur('XPCD', -32050)],
+  ),
+  const OwnAccount(
+    id: 'a3',
+    kind: 'bank',
+    name: 'Banca Beta …0003',
+    version: 1,
+    connectionId: 'c2',
+  ),
+  const OwnAccount(
+    id: 'cash',
+    kind: 'cash',
+    name: 'Contanti',
+    version: 1,
+    balance: AccountBalance(currency: 'EUR', type: '', cents: 0),
+  ),
+  const OwnAccount(
+    id: 'm1',
+    kind: 'manual',
+    name: 'Carta di prova',
+    version: 1,
+    cashAccountType: 'CARD',
+    openingBalanceCents: -4500,
+    balance: AccountBalance(currency: 'EUR', type: '', cents: -4500),
+  ),
+];
+
+FakeBankLinkRepository _banks() => FakeBankLinkRepository(
+  credentials: _credentials,
+  connections: _connections(),
+)..accounts = _accounts();
+
 void main() {
   setUpAll(loadAppFonts);
 
   group('H1', () {
     testWidgets('with two banks, phone window', (tester) async {
       _window(tester, _phone);
-      await pumpApp(
-        tester,
-        location: accountsPath,
-        now: _now,
-        banks: FakeBankLinkRepository(
-          credentials: _credentials,
-          connections: _connections(),
-        ),
-      );
+      await pumpApp(tester, location: accountsPath, now: _now, banks: _banks());
       await expectLater(
         find.byType(FinanceShell),
         matchesGoldenFile('goldens/accounts_banks_phone_dark.png'),
@@ -98,6 +151,43 @@ void main() {
       await expectLater(
         find.byType(FinanceShell),
         matchesGoldenFile('goldens/accounts_first_phone_dark.png'),
+      );
+    });
+  });
+
+  group('H2', () {
+    for (final MapEntry(key: name, value: window) in {
+      'phone': _phone,
+      'expanded': _expanded,
+    }.entries) {
+      testWidgets('a bank account, $name window', (tester) async {
+        _window(tester, window);
+        await pumpApp(
+          tester,
+          location: accountPath('a1'),
+          now: _now,
+          banks: _banks(),
+        );
+        await expectLater(
+          find.byType(AccountDetailScreen),
+          matchesGoldenFile('goldens/account_bank_${name}_dark.png'),
+        );
+      });
+    }
+  });
+
+  group('H5', () {
+    testWidgets('a new manual account, phone window', (tester) async {
+      _window(tester, _phone);
+      await pumpApp(
+        tester,
+        location: manualAccountPath,
+        now: _now,
+        banks: _banks(),
+      );
+      await expectLater(
+        find.byType(ManualAccountScreen),
+        matchesGoldenFile('goldens/account_manual_phone_dark.png'),
       );
     });
   });

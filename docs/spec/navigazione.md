@@ -62,7 +62,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | Codice | Schermata | Percorso | Si apre da |
 |---|---|---|---|
 | C1 | Riepilogo | `/finance/summary` | card Finanze e casa dell'hub; barra |
-| D1 | Movimenti | `/finance/transactions`; con `?view=all&split=shared` o `?view=all&split=personal` apre Tutti con i filtri del Riepilogo ([`movimenti.md`](movimenti.md), D2.2; dal Riepilogo nell'iterazione 6), poi l'indirizzo torna `/finance/transactions` | biscotto dell'hub; barra; Riepilogo |
+| D1 | Movimenti | `/finance/transactions`; con `?view=all&split=shared` o `?view=all&split=personal` apre Tutti con i filtri del Riepilogo ([`movimenti.md`](movimenti.md), D2.2; dal Riepilogo nell'iterazione 6), poi l'indirizzo torna `/finance/transactions` | biscotto dell'hub; barra; Riepilogo; H2 ("Vedi tutti", Tutti con il filtro del conto) |
 | G1 | Analisi | `/finance/analytics` | barra |
 | H1 | I tuoi conti | `/finance/accounts` | pillola dell'hub con un membro; barra; saldo del Riepilogo; avvisi delle banche (B1, B2) |
 
@@ -77,8 +77,8 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | E6 | Dettaglio del piano a rate | `/finance/plans/:planId` (con `?from=inbox` da Da classificare) | D1; E1 delle rate (voce Collegamenti) |
 | F2 | Nuovo movimento | `/finance/new/:kind` (`cash-expense`, `income`, `transfer`) | F1 |
 | G2 | Report | `/finance/analytics/reports` | G1 |
-| H2 | Dettaglio conto | `/finance/accounts/:accountId` | H1 |
-| H4 | Collega banca | `/finance/accounts/link`; con `?connection=<id>` il rinnovo dal passo 2 ([`conti.md`](conti.md), H4) | H1 ("Collega banca", "Rinnova"); link di ritorno dalla banca |
+| H2 | Dettaglio conto | `/finance/accounts/:accountId` | H1; H5 dopo il salvataggio (al posto di H5) |
+| H4 | Collega banca | `/finance/accounts/link`; con `?connection=<id>` il rinnovo dal passo 2 ([`conti.md`](conti.md), H4) | H1 ("Collega banca", "Rinnova"); H2 ("Rinnova"); avvisi dell'hub e B2 (pillola "Rinnova" con una banca sola); link di ritorno dalla banca |
 | H5 | Conto manuale | `/finance/accounts/new` | H1 |
 | H6 | La tua applicazione Enable Banking | `/finance/accounts/credentials` | H1; H4 senza applicazione o con l'applicazione rifiutata |
 
@@ -99,9 +99,9 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | F1 | Menu "+" | tasto "+" di C1 e D1 |
 | H3 | Riconciliazione contanti | H2 |
 
-Totale: 34 schermate e 8 fogli, più il foglio dei tag, il foglio "Classifica N movimenti", i fogli "Dividi in righe", della riga ("Riga 2") e "Addebiti su" di I13 senza un codice proprio. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
+Totale: 34 schermate e 8 fogli, più il foglio dei tag, il foglio "Classifica N movimenti", i fogli "Dividi in righe", della riga ("Riga 2") e "Addebiti su" di I13 e H2 senza un codice proprio. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
 
-E2, E3, E5, il foglio dei tag, "Classifica N movimenti", "Dividi in righe" e il foglio della riga (dal menu ⋮ e dall'importo delle card di E1, [`dettaglio.md`](dettaglio.md), E1.8) e "Addebiti su" di I13 non hanno una rotta; il menu ⋮ di E1 è un menu, il calendario del cambio di data e le conferme con tasto rosso sono dialoghi: sono fogli dal basso (`showModalBottomSheet`) aperti da E1 (o da D1 e D2), e nella classe estesa stanno al centro, larghi al massimo 640 dp (sezione 5).
+E2, E3, E5, il foglio dei tag, "Classifica N movimenti", "Dividi in righe" e il foglio della riga (dal menu ⋮ e dall'importo delle card di E1, [`dettaglio.md`](dettaglio.md), E1.8) e "Addebiti su" di I13 e H2 non hanno una rotta; il menu ⋮ di E1 è un menu, il calendario del cambio di data e le conferme con tasto rosso sono dialoghi: sono fogli dal basso (`showModalBottomSheet`) aperti da E1 (o da D1 e D2), e nella classe estesa stanno al centro, larghi al massimo 640 dp (sezione 5).
 
 ## 4. Indice delle schermate e catalogo dei componenti (sviluppo)
 

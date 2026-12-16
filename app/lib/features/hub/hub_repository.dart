@@ -54,6 +54,7 @@ class HubData {
             kind: BankProblemKind.values.byName(kind),
             bankName: bankName,
             daysLeft: daysLeft,
+            connectionId: problem['connection_id'] as String?,
           ),
     ],
   );
@@ -142,6 +143,7 @@ class HubData {
           'kind': problem.kind.name,
           'bank_name': problem.bankName,
           'days_left': problem.daysLeft,
+          'connection_id': problem.connectionId,
         },
     ],
   };
