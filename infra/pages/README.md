@@ -1,6 +1,6 @@
 # Pages
 
-Pagine statiche pubblicate con Cloudflare Pages: la pagina di ritorno dal collegamento bancario, l'informativa privacy provvisoria, la pagina degli inviti e `assetlinks.json` per gli App Link di Android. Specifiche: [`docs/spec/sincronizzazione.md`](../../docs/spec/sincronizzazione.md), sezioni 1 e 3; [`docs/spec/accesso.md`](../../docs/spec/accesso.md), A3 e A10; [`docs/spec/navigazione.md`](../../docs/spec/navigazione.md), sezione 2.
+Pagine statiche pubblicate con Cloudflare Pages: la pagina di ritorno dal collegamento bancario, la guida all'applicazione Enable Banking, l'informativa privacy provvisoria, la pagina degli inviti e `assetlinks.json` per gli App Link di Android. Specifiche: [`docs/spec/sincronizzazione.md`](../../docs/spec/sincronizzazione.md), sezioni 1 e 3; [`docs/spec/accesso.md`](../../docs/spec/accesso.md), A3 e A10; [`docs/spec/navigazione.md`](../../docs/spec/navigazione.md), sezione 2.
 
 Pages pubblica **questa cartella così com'è**: nessuna build, nessuna dipendenza, nessuna risorsa esterna (niente CDN, font remoti o analytics).
 
@@ -8,18 +8,20 @@ Pages pubblica **questa cartella così com'è**: nessuna build, nessuna dipenden
 
 | File | Cosa fa |
 |---|---|
-| `bank-link/index.html` | Pagina di ritorno (percorso `/bank-link/`): mostra l'esito del collegamento. Senza JavaScript, `<noscript>` mostra il testo generico |
-| `bank-link/app.js` | Legge `esito` e `codice` dall'indirizzo, sceglie titolo e testo dalla tabella `TEXTS` in cima al file e toglie la query dall'indirizzo (`history.replaceState`) |
+| `bank-link/index.html` | Pagina di ritorno (percorso `/bank-link/`, anche `/dev/bank-link/`): mostra l'esito del collegamento e il tasto "Torna a Home-made". Senza JavaScript, `<noscript>` mostra il testo generico. Stile e script con percorsi assoluti |
+| `bank-link/app.js` | Legge `esito` e `codice` dall'indirizzo, sceglie titolo e testo dalla tabella `TEXTS` in cima al file, prepara il link del tasto per l'app dell'ambiente (`APPS`) e toglie la query dall'indirizzo (`history.replaceState`) |
 | `bank-link/style.css` | Stile: ruoli colore della palette Teal di [`docs/spec/stile.md`](../../docs/spec/stile.md), tema chiaro e scuro, carattere di sistema |
 | `privacy/index.html` | Informativa privacy provvisoria (percorso `/privacy/`, versione `p1`), per le prove tra i membri della casa; l'app la apre da A3 (`PAGES_BASE_URL` + `/privacy/`). Pagina statica, senza script |
 | `privacy/style.css` | Stile dell'informativa: gli stessi ruoli colore e lo stesso carattere della pagina di ritorno |
 | `invite/index.html` | Pagina degli inviti (percorso `/invite/`), per chi apre il link d'invito senza l'app: istruzioni e codice. Senza JavaScript, `<noscript>` dice di aprire il link dal telefono. Stile e script con percorsi assoluti, perché la stessa pagina risponde anche a `/dev/invite/` |
 | `invite/app.js` | Legge `t` e `c` dal frammento dell'indirizzo (`#t=…&c=…`) con la stessa lettura rigida dell'app e mostra il codice in due gruppi da 4; con il frammento mancante o non valido, il testo del link non completo |
 | `invite/style.css` | Stile della pagina degli inviti: gli stessi ruoli colore e lo stesso carattere dell'informativa |
-| `_redirects` | `/dev/invite/` (link dell'app `dev`) riscritto su `/invite/` con stato 200: l'indirizzo e il frammento restano |
+| `guida/enable-banking/index.html` | Guida (percorso `/guida/enable-banking/`): come creare la propria applicazione Enable Banking e impostarla nell'app. Pagina statica, senza script; l'indirizzo di ritorno da registrare lo mostra l'app, non la guida |
+| `guida/enable-banking/style.css` | Stile della guida: quello dell'informativa, con gli elenchi numerati |
+| `_redirects` | `/dev/invite/` (link dell'app `dev`) riscritto su `/invite/`, `/dev/bank-link/` (ritorno di `dev`) e i percorsi dell'app `…/bank-link/app/` riscritti su `/bank-link/`, con stato 200: l'indirizzo, la query e il frammento restano |
 | `index.html` | Radice minima con il solo nome dell'app |
 | `robots.txt` | Nessuna pagina da indicizzare |
-| `_headers` | Intestazioni di sicurezza (CSP, niente referrer, niente frame), `no-store` per `/bank-link/`, tipo JSON per `assetlinks.json` |
+| `_headers` | Intestazioni di sicurezza (CSP, niente referrer, niente frame), `no-store` per `/bank-link/` e `/dev/bank-link/`, tipo JSON per `assetlinks.json` |
 | `.well-known/assetlinks.json` | Associazione con le due app Android, i flavor `prod` (`io.github.davekingdoms.homemade`) e `dev` (`io.github.davekingdoms.homemade.dev`): stessa impronta SHA-256 della firma di rilascio |
 
 ### Pagina degli inviti
@@ -33,10 +35,11 @@ Il link d'invito (`https://<progetto>.pages.dev/invite/#t=<token>&c=<codice>`, `
 
 ### Pagina di ritorno
 
-`eb-callback` rimanda a `APP_RETURN_URL` (`https://<progetto>.pages.dev/bank-link/`) con `?esito=ok` oppure `?esito=annullato|errore&codice=<codice>`.
+`eb-callback` rimanda a `APP_RETURN_URL` (`https://<progetto>.pages.dev/bank-link/` su `prod`, `…/dev/bank-link/` su `dev`) con `?esito=ok` oppure `?esito=annullato|errore&codice=<codice>`.
 
 - I valori dell'indirizzo servono **solo come chiavi** della tabella `TEXTS`: non finiscono mai nella pagina. Esito o codice sconosciuto, mancante, ripetuto o malformato → testo generico, senza il valore.
-- Il codice ("Codice: …") compare solo per i quattro codici noti, preso dalla tabella.
+- Il codice ("Codice: …") compare solo negli errori, per i codici noti, preso dalla tabella. Testi: schermata H4.5 della specifica dei conti.
+- **Tasto "Torna a Home-made"**, in tutti i casi: un intent di Android (`intent://<host><prefisso>app/?esito=…&codice=…#Intent;scheme=https;package=…;S.browser_fallback_url=…;end`) con il pacchetto del flavor scelto dal percorso (`/dev/bank-link/` → `io.github.davekingdoms.homemade.dev`, altrimenti `io.github.davekingdoms.homemade`). L'app lo riceve con l'intent-filter del percorso `…/bank-link/app/`; nel link solo esito e codice presi dalla tabella, mai valori dell'indirizzo. Senza l'app il browser torna alla pagina, senza query. Un intent con il pacchetto apre l'app anche da una pagina dello stesso dominio, dove un App Link semplice resterebbe nel browser (**da verificare** sul telefono con la PR dell'app).
 - Nessuna chiamata di rete, niente `localStorage` né cookie, nessun log.
 - I testi sono provvisori: si cambiano in `TEXTS`; il testo generico è anche nel blocco `<noscript>` di `bank-link/index.html`.
 - Le intestazioni di `_headers` vietano script e stili inline (`'unsafe-inline'` non c'è): stili solo in `style.css`, script solo in `app.js`.
@@ -53,10 +56,11 @@ Wrangler serve la cartella come Pages, intestazioni di `_headers` comprese (di s
 
 - `/bank-link/?esito=ok`
 - `/bank-link/?esito=annullato&codice=link_cancelled`
-- `/bank-link/?esito=errore&codice=link_expired` (e `link_rejected`, `link_failed`)
+- `/bank-link/?esito=errore&codice=link_expired` (e `link_rejected`, `link_no_accounts`, `link_failed`)
+- `/dev/bank-link/?esito=ok`: il link del tasto ha il pacchetto `.dev` e il percorso `/dev/bank-link/app/`
 - `/bank-link/?esito=errore&codice=<script>`, `/bank-link/?esito=boh`, `/bank-link/` senza parametri
 - tema chiaro e scuro, larghezza 320 px; nella console nessun errore CSP; dopo il caricamento l'indirizzo è solo `/bank-link/`
-- `/privacy/`: tema chiaro e scuro, larghezza 320 px, nessun errore CSP
+- `/privacy/` e `/guida/enable-banking/`: tema chiaro e scuro, larghezza 320 px, nessun errore CSP
 - `/invite/#t=AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCdE&c=K7QMX2PA` (valori inventati): il codice "K7QM X2PA", nessuna traccia del token; lo stesso con `c=k7qmx2pa`
 - `/dev/invite/#t=…&c=…` con gli stessi valori: la stessa pagina (riscrittura di `_redirects`), con l'indirizzo invariato
 - `/invite/` senza frammento, `/invite/#t=x&c=K7QMX2PA`, `/invite/#c=K7QMX2PA`: il testo del link non completo

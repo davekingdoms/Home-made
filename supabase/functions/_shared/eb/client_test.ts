@@ -167,6 +167,25 @@ for (const call of CALLS) {
   });
 }
 
+Deno.test("deleteSession: DELETE of the session, any answer or none", async () => {
+  for (
+    const answer of [json({ message: "OK" }), new Response("", { status: 200 })]
+  ) {
+    const { client, requests } = setup(() => answer);
+    assertEquals(await client.deleteSession(SESSION_ID), undefined);
+    assertEquals(requests.length, 1);
+    assertEquals(requests[0]!.method, "DELETE");
+    assertEquals(requests[0]!.url, `${BASE}/sessions/${SESSION_ID}`);
+    assertEquals(requests[0]!.body, null);
+    await bearer(requests[0]!);
+  }
+});
+
+Deno.test("deleteSession: an error of Enable Banking is an EbError", async () => {
+  const { client } = setup(() => json({ error: "NOT_FOUND" }, 404));
+  await assertRejects(() => client.deleteSession(SESSION_ID), EbError);
+});
+
 Deno.test("path segments are encoded", async () => {
   const { client, requests } = setup(() => json({ balances: [] }));
   await client.getBalances("a/b?c");

@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertFalse } from "@std/assert";
 import { createHandler } from "./handler.ts";
 import type {
   EbHandler,
@@ -8,6 +8,7 @@ import {
   ANNA,
   assertNothingSensitive,
   BRUNO,
+  credentialsRpc,
   fakeProject,
   JWT_ANNA,
   pemPieces,
@@ -30,14 +31,32 @@ function setup(options: {
   eb?: Record<string, EbHandler>;
   rpc?: Record<string, RpcHandler>;
   env?: Record<string, string | undefined>;
+  /** Credentials already saved, by user id. */
+  current?: Record<string, { appId: string; keys: { pkcs8Pem: string } }>;
+  /** Sessions of the own application, by user id. */
+  sessions?: Record<string, string[]>;
+  stopped?: number;
 } = {}) {
   const saved: Record<string, unknown>[] = [];
+  const deleted: Record<string, unknown>[] = [];
   const project = fakeProject({
-    eb: { "GET /aspsps": () => json(aspsps), ...options.eb },
+    eb: {
+      "GET /aspsps": () => json(aspsps),
+      ...options.eb,
+    },
     rpc: {
-      eb_set_credentials: (args) => {
+      eb_get_credentials: credentialsRpc(options.current ?? {}),
+      eb_credential_sessions: (args) =>
+        (options.sessions?.[String(args.user_id)] ?? []).map((session_id) => ({
+          session_id,
+        })),
+      eb_save_credentials: (args) => {
         saved.push(args);
-        return new Response(null, { status: 204 });
+        return options.stopped ?? 0;
+      },
+      eb_delete_credentials: (args) => {
+        deleted.push(args);
+        return options.current?.[String(args.user_id)] !== undefined;
       },
       ...options.rpc,
     },
@@ -46,14 +65,14 @@ function setup(options: {
     env: testEnv(options.env),
     fetch: project.fetch,
   }));
-  return { handler, project, saved, lines };
+  return { handler, project, saved, deleted, lines };
 }
 
 function post(body: unknown, headers: Record<string, string> = {
   apikey: SECRET_KEY,
-}) {
+}, method = "POST") {
   return new Request(URL_, {
-    method: "POST",
+    method,
     headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
@@ -84,7 +103,7 @@ Deno.test("service: a valid key is proved, then saved for the person", async () 
   assertEquals(response.status, 200);
   assertEquals(response.headers.get("Cache-Control"), "no-store");
   const body = await response.json();
-  assertEquals(body, { ok: true });
+  assertEquals(body, { ok: true, connections_stopped: 0 });
 
   const ebRequest = project.ebRequests[0]!;
   assertEquals(new URL(ebRequest.url).pathname, "/aspsps");
@@ -99,7 +118,11 @@ Deno.test("service: a valid key is proved, then saved for the person", async () 
   }]);
   assertEquals(
     project.rpcCalls.map((call) => [call.name, call.apikey]),
-    [["eb_service_member", SECRET_KEY], ["eb_set_credentials", SECRET_KEY]],
+    [
+      ["eb_service_member", SECRET_KEY],
+      ["eb_get_credentials", SECRET_KEY],
+      ["eb_save_credentials", SECRET_KEY],
+    ],
   );
   assertClean(lines, body);
   assert(lines.length > 0);
@@ -221,6 +244,179 @@ Deno.test("other methods: 405", async () => {
   const { handler } = setup();
   const response = await handler(new Request(URL_, { method: "GET" }));
   assertEquals(response.status, 405);
-  assertEquals(response.headers.get("Allow"), "POST");
+  assertEquals(response.headers.get("Allow"), "POST, DELETE");
   assertEquals(await response.json(), { error: "method_not_allowed" });
+});
+
+// Replacement and deletion (iteration 7, it7-4 and it7-5).
+
+const oldKeys = await generateTestKeys();
+const OLD_APP_ID = "00000000-0000-4000-8000-00000000d00d";
+const SESSIONS = ["sessione-di-prova-1", "sessione-di-prova-2"];
+const AS_ANNA = {
+  apikey: PUBLISHABLE_KEY,
+  Authorization: `Bearer ${JWT_ANNA}`,
+};
+
+/** The DELETE /sessions requests: session and `kid` of their JWT. */
+async function revocations(requests: Request[]) {
+  const found: [string, string][] = [];
+  for (const request of requests) {
+    if (request.method !== "DELETE") continue;
+    const token = request.headers.get("Authorization")!.slice("Bearer ".length);
+    const { header } = await verifyJwt(token, oldKeys.publicKey);
+    found.push([
+      decodeURIComponent(new URL(request.url).pathname.split("/").pop()!),
+      String(header.kid),
+    ]);
+  }
+  return found;
+}
+
+Deno.test("another application: old sessions revoked with the old key, then saved", async () => {
+  const { handler, project, saved, lines } = setup({
+    eb: {
+      "DELETE /sessions/sessione-di-prova-1": () => json({ message: "OK" }),
+      "DELETE /sessions/sessione-di-prova-2": () => json({ message: "OK" }),
+    },
+    current: { [ANNA.userId]: { appId: OLD_APP_ID, keys: oldKeys } },
+    sessions: { [ANNA.userId]: SESSIONS },
+    stopped: 2,
+  });
+  const response = await handler(post(
+    { app_id: APP_ID, private_key: keys.pkcs8Pem },
+    AS_ANNA,
+  ));
+  assertEquals(response.status, 200);
+  const body = await response.json();
+  assertEquals(body, { ok: true, connections_stopped: 2 });
+  assertEquals(await revocations(project.ebRequests), [
+    ["sessione-di-prova-1", OLD_APP_ID],
+    ["sessione-di-prova-2", OLD_APP_ID],
+  ]);
+  assertEquals(saved.length, 1);
+  assertEquals(saved[0]?.app_id, APP_ID);
+  assertClean(lines, body);
+  assertNothingSensitive(lines, [
+    ...SESSIONS,
+    OLD_APP_ID,
+    ...pemPieces(oldKeys.pkcs8Pem),
+  ]);
+});
+
+Deno.test("the same application with a new key revokes nothing", async () => {
+  const { handler, project, saved } = setup({
+    current: { [ANNA.userId]: { appId: APP_ID, keys: oldKeys } },
+    sessions: { [ANNA.userId]: SESSIONS },
+  });
+  const response = await handler(post(
+    { app_id: APP_ID, private_key: keys.pkcs8Pem },
+    AS_ANNA,
+  ));
+  assertEquals(response.status, 200);
+  assertEquals(project.ebRequests.map((r) => r.method), ["GET"]);
+  assertFalse(
+    project.rpcCalls.some((c) => c.name === "eb_credential_sessions"),
+  );
+  assertEquals(saved.length, 1);
+});
+
+Deno.test("a revocation that fails leaves its code in the log and saves anyway", async () => {
+  const { handler, project, saved, lines } = setup({
+    eb: {
+      "DELETE /sessions/sessione-di-prova-1": () =>
+        json(errors.aspsp_error, 500),
+      "DELETE /sessions/sessione-di-prova-2": () => json({ message: "OK" }),
+    },
+    current: { [ANNA.userId]: { appId: OLD_APP_ID, keys: oldKeys } },
+    sessions: { [ANNA.userId]: SESSIONS },
+  });
+  const response = await handler(post(
+    { app_id: APP_ID, private_key: keys.pkcs8Pem },
+    AS_ANNA,
+  ));
+  assertEquals(response.status, 200);
+  assertEquals((await revocations(project.ebRequests)).length, 2);
+  assertEquals(saved.length, 1);
+  assert(
+    lines.some((line) =>
+      line.includes("revoke") && line.includes("bank_unavailable")
+    ),
+  );
+  assertNothingSensitive(lines, SESSIONS);
+});
+
+Deno.test("delete: sessions revoked with the current key, then deleted", async () => {
+  const { handler, project, deleted, saved, lines } = setup({
+    eb: {
+      "DELETE /sessions/sessione-di-prova-1": () => json({ message: "OK" }),
+      "DELETE /sessions/sessione-di-prova-2": () =>
+        new Response("", { status: 200 }),
+    },
+    current: { [ANNA.userId]: { appId: OLD_APP_ID, keys: oldKeys } },
+    sessions: { [ANNA.userId]: SESSIONS },
+  });
+  const response = await handler(post({}, AS_ANNA, "DELETE"));
+  assertEquals(response.status, 200);
+  assertEquals(response.headers.get("Cache-Control"), "no-store");
+  const body = await response.json();
+  assertEquals(body, { ok: true, deleted: true });
+  assertEquals(await revocations(project.ebRequests), [
+    ["sessione-di-prova-1", OLD_APP_ID],
+    ["sessione-di-prova-2", OLD_APP_ID],
+  ]);
+  assertEquals(deleted, [{ user_id: ANNA.userId }]);
+  assertEquals(saved, []);
+  assertNothingSensitive([...lines, JSON.stringify(body)], [
+    ...SESSIONS,
+    OLD_APP_ID,
+    ANNA.userId,
+    JWT_ANNA,
+    ...pemPieces(oldKeys.pkcs8Pem),
+  ]);
+});
+
+Deno.test("delete without credentials: nothing to revoke, deleted false", async () => {
+  const { handler, project, deleted } = setup();
+  const response = await handler(post({}, AS_ANNA, "DELETE"));
+  assertEquals(response.status, 200);
+  assertEquals(await response.json(), { ok: true, deleted: false });
+  assertEquals(project.ebRequests.length, 0);
+  assertEquals(deleted, [{ user_id: ANNA.userId }]);
+});
+
+Deno.test("delete: the service names the member, a user never does", async () => {
+  const service = setup({
+    current: { [BRUNO.userId]: { appId: OLD_APP_ID, keys: oldKeys } },
+  });
+  const ok = await service.handler(
+    post({ member_id: BRUNO.memberId }, { apikey: SECRET_KEY }, "DELETE"),
+  );
+  assertEquals(ok.status, 200);
+  assertEquals(service.deleted, [{ user_id: BRUNO.userId }]);
+
+  const user = setup();
+  const refused = await user.handler(
+    post({ member_id: BRUNO.memberId }, AS_ANNA, "DELETE"),
+  );
+  assertEquals(refused.status, 400);
+  assertEquals(await refused.json(), { error: "invalid_request" });
+  assertEquals(user.deleted, []);
+
+  const anonymous = setup();
+  const unauthorized = await anonymous.handler(
+    post({}, { apikey: PUBLISHABLE_KEY }, "DELETE"),
+  );
+  assertEquals(unauthorized.status, 401);
+  assertEquals(anonymous.deleted, []);
+});
+
+Deno.test("delete: a database failure is internal and keeps nothing secret", async () => {
+  const { handler, lines } = setup({
+    rpc: { eb_delete_credentials: () => new Response("{}", { status: 500 }) },
+  });
+  const response = await handler(post({}, AS_ANNA, "DELETE"));
+  assertEquals(response.status, 500);
+  assertEquals(await response.json(), { error: "internal" });
+  assertNothingSensitive(lines, [ANNA.userId, JWT_ANNA]);
 });

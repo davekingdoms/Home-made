@@ -15,7 +15,10 @@
  *    without `uid` is skipped, a balance that cannot be read leaves that
  *    account without balances.
  * 6. `complete_bank_link`: connection, accounts, balances, PayPal email,
- *    all in one transaction.
+ *    the accounts no longer returned archived, all in one transaction.
+ *    No account in the session (none enabled or authorized): the session
+ *    is revoked (best effort), `finish_link_request(…, 'link_no_accounts')`,
+ *    nothing written; an existing connection stays as it was.
  * 7. Any failure after the claim: `finish_link_request(…, 'link_failed')`.
  * 8. The first sync, at once: `request_bank_sync(connection_id, 'link')`.
  *    The link is complete either way: if the request fails, the outcome
@@ -56,7 +59,8 @@ type FailureCode =
   | "link_expired"
   | "link_cancelled"
   | "link_rejected"
-  | "link_failed";
+  | "link_failed"
+  | "link_no_accounts";
 
 interface LinkRequest {
   id: string;
@@ -162,6 +166,7 @@ async function callback(
   }
 
   let completed: unknown;
+  let noAccounts = false;
   try {
     const member = await step(
       "member",
@@ -208,19 +213,30 @@ async function callback(
     if (skipped > 0) {
       log({ fn: "eb-callback", step: "accounts_skipped", count: skipped });
     }
+    if (accounts.length === 0) {
+      try {
+        await step("revoke", () => client.deleteSession(session.session_id));
+      } catch {
+        // Only the code in the log: the unused session expires by itself.
+      }
+      noAccounts = true;
+    }
 
-    completed = await step("complete", () =>
-      db.rpc("complete_bank_link", {
-        request_id: state,
-        link: {
-          session_id: session.session_id,
-          valid_until: validUntil,
-          accounts,
-        },
-      }));
+    if (!noAccounts) {
+      completed = await step("complete", () =>
+        db.rpc("complete_bank_link", {
+          request_id: state,
+          link: {
+            session_id: session.session_id,
+            valid_until: validUntil,
+            accounts,
+          },
+        }));
+    }
   } catch {
     return await finish("link_failed");
   }
+  if (noAccounts) return await finish("link_no_accounts");
 
   try {
     await step("sync_request", () => requestFirstSync(db, completed));

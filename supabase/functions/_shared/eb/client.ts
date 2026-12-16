@@ -103,6 +103,18 @@ export class EnableBankingClient {
     });
   }
 
+  /**
+   * `DELETE /sessions/{session_id}`: revokes the authorization of a session
+   * on the side of Enable Banking. The answer has nothing to read.
+   */
+  async deleteSession(sessionId: string): Promise<void> {
+    await this.#request(
+      "DELETE",
+      `/sessions/${encodeURIComponent(sessionId)}`,
+      isAnything,
+    );
+  }
+
   /** `GET /sessions/{session_id}`: status and validity of the consent. */
   async getSession(sessionId: string): Promise<GetSessionResponse> {
     return await this.#request(
@@ -188,7 +200,7 @@ export class EnableBankingClient {
   }
 
   async #request<T>(
-    method: "GET" | "POST",
+    method: "GET" | "POST" | "DELETE",
     path: string,
     guard: Guard<T>,
     options: RequestOptions = {},
@@ -277,6 +289,11 @@ function segment(value: string): string {
 
 function checkDate(value: string): void {
   if (!ISO_DATE.test(value)) throw new RangeError("dates must be YYYY-MM-DD");
+}
+
+/** Any answer, also an empty one: for the calls that return nothing to read. */
+function isAnything(_body: unknown): _body is unknown {
+  return true;
 }
 
 function parseJson(text: string): unknown {

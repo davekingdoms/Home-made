@@ -632,3 +632,60 @@ Deno.test("other methods: 405, no redirect", async () => {
     assertEquals(project.rpcCalls.length, 0);
   }
 });
+
+Deno.test("a session without accounts: link_no_accounts, session revoked, nothing written", async () => {
+  const revoked: string[] = [];
+  const emptySession = {
+    ...(bankSession as Record<string, unknown>),
+    accounts: [],
+  };
+  const { handler, finished, completed, syncRequests, lines } = setup({
+    eb: {
+      "POST /sessions": () => json(emptySession),
+      [
+        `DELETE /sessions/${(bankSession as { session_id: string }).session_id}`
+      ]: (request) => {
+        revoked.push(new URL(request.url).pathname);
+        return json({ message: "OK" });
+      },
+    },
+  });
+  assertRedirect(
+    await handler(callback(`?code=${CODE}&state=${BANK_REQUEST}`)),
+    "errore",
+    "link_no_accounts",
+  );
+  assertEquals(revoked.length, 1);
+  assertEquals(completed, []);
+  assertEquals(syncRequests, []);
+  assertEquals(finished, [{
+    request_id: BANK_REQUEST,
+    result: "link_no_accounts",
+  }]);
+  assertCleanLogs(lines);
+});
+
+Deno.test("no accounts and a revocation that fails: still link_no_accounts", async () => {
+  const emptySession = {
+    ...(bankSession as Record<string, unknown>),
+    accounts: [],
+  };
+  const { handler, finished, completed } = setup({
+    eb: {
+      "POST /sessions": () => json(emptySession),
+      [
+        `DELETE /sessions/${(bankSession as { session_id: string }).session_id}`
+      ]: () => json(errors.aspsp_error, 500),
+    },
+  });
+  assertRedirect(
+    await handler(callback(`?code=${CODE}&state=${BANK_REQUEST}`)),
+    "errore",
+    "link_no_accounts",
+  );
+  assertEquals(completed, []);
+  assertEquals(finished, [{
+    request_id: BANK_REQUEST,
+    result: "link_no_accounts",
+  }]);
+});
