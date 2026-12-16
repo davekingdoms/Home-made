@@ -2,6 +2,7 @@ import 'package:homemade/features/finance/accounts/account_notes.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
 /// [BankLinkRepository] on the Edge Functions of Enable Banking, with the
 /// JWT of the signed-in user, and on `bank_connections`, `accounts`,
@@ -318,20 +319,21 @@ class SupabaseBankLinkRepository implements BankLinkRepository {
     if (memberId is! String || householdId is! String) {
       throw StateError('no member for the signed-in user');
     }
-    final row = await _client
-        .from('accounts')
-        .insert({
-          'household_id': householdId,
-          'owner_member_id': memberId,
-          'kind': 'manual',
-          'currency': 'EUR',
-          'display_name': name,
-          'cash_account_type': type.code,
-          'opening_balance_cents': ?openingBalanceCents,
-        })
-        .select('id')
-        .single();
-    return row['id'] as String;
+    // The id comes from the app: the select policy of the accounts does not
+    // see the new row in the same statement, so `insert ... returning` is
+    // refused by RLS.
+    final id = const Uuid().v4();
+    await _client.from('accounts').insert({
+      'id': id,
+      'household_id': householdId,
+      'owner_member_id': memberId,
+      'kind': 'manual',
+      'currency': 'EUR',
+      'display_name': name,
+      'cash_account_type': type.code,
+      'opening_balance_cents': ?openingBalanceCents,
+    });
+    return id;
   }
 
   @override
