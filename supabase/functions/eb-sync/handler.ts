@@ -1,9 +1,15 @@
 /**
  * `eb-sync` (sincronizzazione.md, sections 1, 4, 5 and 6): syncs one
- * connection. `POST {connection_id, trigger}` without JWT: the secret of
- * the jobs in `x-sync-secret` (checked in SQL by `sync_secret_matches`) or
- * a secret key of the project in `apikey`; anything else is
- * `401 unauthorized`. `trigger` is `link`, `schedule`, `manual` or `admin`.
+ * connection. `POST {connection_id, trigger}`: the secret of the jobs in
+ * `x-sync-secret` (checked in SQL by `sync_secret_matches`) or a secret key
+ * of the project in `apikey`, with any trigger (`link`, `schedule`,
+ * `manual` or `admin`); or the JWT of a user (`_shared/auth.ts`), only with
+ * `manual` and only on an active connection of their own member (another
+ * trigger `403 trigger_not_allowed`, a connection of someone else
+ * `404 connection_not_found`, one not active `409 connection_not_active`).
+ * Anything else is `401 unauthorized`. A sync of the user sends Enable
+ * Banking the headers of the user present (`Psu-Ip-Address` from
+ * `x-forwarded-for`, `Psu-User-Agent`), never logged.
  *
  * The run is opened by `begin_sync_run` and the answer is `202` at once,
  * `{ok, run_id, status}` (`running`, or `skipped` when a sync of the
@@ -46,14 +52,24 @@
  * description, a counterparty, an email, an IBAN or a session.
  */
 
-import { matchesAnyKey } from "../_shared/auth.ts";
+import {
+  authenticate,
+  type AuthOptions,
+  type Caller,
+  matchesAnyKey,
+} from "../_shared/auth.ts";
 import { memberCredentials } from "../_shared/credentials.ts";
 import { Db, DbError } from "../_shared/db.ts";
 import type { EnableBankingClient } from "../_shared/eb/client.ts";
 import { EbError, type SyncErrorCode } from "../_shared/eb/errors.ts";
 import { newEbClient } from "../_shared/eb/factory.ts";
 import type { GetSessionResponse, Transaction } from "../_shared/eb/types.ts";
-import { type GlobalApp, globalApp, supabaseEnv } from "../_shared/env.ts";
+import {
+  type GlobalApp,
+  globalApp,
+  publishableKey,
+  supabaseEnv,
+} from "../_shared/env.ts";
 import type { Handler, HandlerDeps } from "../_shared/handler.ts";
 import {
   errorResponse,
@@ -185,6 +201,8 @@ interface Work {
   global: GlobalApp | undefined;
   runId: string;
   connectionId: string;
+  /** Headers of the user present, for a sync asked from the app. */
+  psuHeaders: Readonly<Record<string, string>>;
 }
 
 type Step = <T>(name: string, run: () => Promise<T> | T) => Promise<T>;
@@ -212,14 +230,26 @@ export function createHandler(deps: HandlerDeps): Handler {
         apikey: env.supabase.secretKey,
         fetch: deps.fetch,
       });
-      await step(
+      const caller = await step(
         "auth",
-        () => authorize(request, db, env.supabase.secretKeys),
+        () =>
+          authorize(request, db, {
+            supabaseUrl: env.supabase.url,
+            secretKeys: env.supabase.secretKeys,
+            publishableKey: publishableKey(deps.env),
+            fetch: deps.fetch,
+          }),
       );
       const { connectionId, trigger } = await step(
         "body",
         async () => syncRequest(await readJsonObject(request)),
       );
+      if (caller.kind === "user") {
+        await step(
+          "owner",
+          () => checkOwnConnection(db, caller.memberId, connectionId, trigger),
+        );
+      }
       const run = await step(
         "begin",
         () => beginRun(db, connectionId, trigger),
@@ -247,6 +277,7 @@ export function createHandler(deps: HandlerDeps): Handler {
         global: env.global,
         runId: run.runId,
         connectionId,
+        psuHeaders: caller.kind === "user" ? psuHeaders(request) : {},
       }));
       return jsonResponse(202, {
         ok: true,
@@ -261,22 +292,80 @@ export function createHandler(deps: HandlerDeps): Handler {
   };
 }
 
-/** A secret key in `apikey`, else the secret of the jobs; else 401. */
+/**
+ * A secret key in `apikey` or the secret of the jobs: the service; else the
+ * JWT of a user in `Authorization`; else 401.
+ */
 async function authorize(
   request: Request,
   db: Db,
-  secretKeys: readonly string[],
-): Promise<void> {
+  options: AuthOptions,
+): Promise<Caller> {
   const apikey = request.headers.get("apikey");
-  if (apikey !== null && await matchesAnyKey(apikey, secretKeys)) return;
+  if (apikey !== null && await matchesAnyKey(apikey, options.secretKeys)) {
+    return { kind: "service" };
+  }
   const secret = request.headers.get("x-sync-secret");
   if (
     secret !== null && secret !== "" && secret.length <= MAX_SECRET_LENGTH &&
     await db.rpc("sync_secret_matches", { secret }) === true
   ) {
-    return;
+    return { kind: "service" };
+  }
+  if (request.headers.has("Authorization")) {
+    return await authenticate(request, options);
   }
   throw new HttpError(401, "unauthorized");
+}
+
+/**
+ * A user syncs only their own active connections, and only by hand. The
+ * connection of someone else answers like an unknown one.
+ */
+async function checkOwnConnection(
+  db: Db,
+  memberId: string,
+  connectionId: string,
+  trigger: Trigger,
+): Promise<void> {
+  if (trigger !== "manual") throw new HttpError(403, "trigger_not_allowed");
+  const rows = await db.select("bank_connections", {
+    select: "member_id,status",
+    id: `eq.${connectionId}`,
+  });
+  const row: unknown = rows[0];
+  if (!isRecord(row) || row.member_id !== memberId) {
+    throw new HttpError(404, "connection_not_found");
+  }
+  if (row.status !== "active") {
+    throw new HttpError(409, "connection_not_active");
+  }
+}
+
+const MAX_USER_AGENT_LENGTH = 256;
+const IP_ADDRESS = /^[0-9A-Fa-f:.]{2,45}$/;
+
+/**
+ * The headers of the user present: the first address of `x-forwarded-for`
+ * (the client, as the platform writes it) and the `user-agent` of the app.
+ * A value that does not look right is left out.
+ */
+export function psuHeaders(request: Request): Record<string, string> {
+  const headers: Record<string, string> = {};
+  const address = request.headers.get("x-forwarded-for")?.split(",")[0]
+    ?.trim();
+  if (address !== undefined && IP_ADDRESS.test(address)) {
+    headers["Psu-Ip-Address"] = address;
+  }
+  const agent = request.headers.get("user-agent")?.trim();
+  if (
+    agent !== undefined && agent !== "" &&
+    agent.length <= MAX_USER_AGENT_LENGTH &&
+    [...agent].every((char) => char >= " " && char !== "\u007f")
+  ) {
+    headers["Psu-User-Agent"] = agent;
+  }
+  return headers;
 }
 
 /** `{connection_id, trigger}` and nothing else. */
@@ -390,6 +479,7 @@ async function runSync(work: Work, step: Step): Promise<Outcome> {
       appId: credentials.appId,
       privateKey: credentials.privateKey,
       fetch: work.deps.fetch,
+      psuHeaders: work.psuHeaders,
     });
   });
 

@@ -41,6 +41,11 @@ export interface EnableBankingClientOptions {
   timeoutMs?: number;
   /** Clock in milliseconds since the epoch, for tests. */
   now?: () => number;
+  /**
+   * Headers of the user present (`Psu-Ip-Address`, `Psu-User-Agent`), sent
+   * with every request of a sync asked from the app; never logged.
+   */
+  psuHeaders?: Readonly<Record<string, string>>;
 }
 
 export interface TransactionsQuery {
@@ -67,6 +72,7 @@ export class EnableBankingClient {
   readonly #baseUrl: string;
   readonly #timeoutMs: number;
   readonly #now: () => number;
+  readonly #psuHeaders: Readonly<Record<string, string>>;
   #key: Promise<CryptoKey> | undefined;
   #jwt: { token: string; expiresAt: number } | undefined;
 
@@ -82,6 +88,7 @@ export class EnableBankingClient {
     this.#baseUrl = (options.baseUrl ?? EB_BASE_URL).replace(/\/+$/, "");
     this.#timeoutMs = options.timeoutMs ?? EB_TIMEOUT_MS;
     this.#now = options.now ?? Date.now;
+    this.#psuHeaders = options.psuHeaders ?? {};
   }
 
   /** `GET /aspsps`: the banks available, optionally of one country. */
@@ -210,6 +217,7 @@ export class EnableBankingClient {
       if (value !== undefined) url.searchParams.set(name, value);
     }
     const headers: Record<string, string> = {
+      ...this.#psuHeaders,
       Authorization: `Bearer ${await this.#token()}`,
       Accept: "application/json",
     };

@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertFalse } from "@std/assert";
-import { createHandler } from "./handler.ts";
+import { createHandler, psuHeaders } from "./handler.ts";
 import type { NewEbClient } from "../_shared/eb/factory.ts";
 import { newEbClient } from "../_shared/eb/factory.ts";
 import type { LogEntry } from "../_shared/log.ts";
@@ -13,6 +13,9 @@ import {
   credentialsRpc,
   fakeProject,
   GLOBAL_APP_ID,
+  JWT_ANNA,
+  JWT_BRUNO,
+  JWT_FORMER,
   OTHER_SECRET_KEY,
   pgError,
   PUBLISHABLE_KEY,
@@ -138,6 +141,7 @@ function setup(options: Setup = {}) {
       aspsp_name: "Credito Emiliano",
       session_id: SESSION_ID,
       uses_global_app: false,
+      status: "active",
     }
     : options.connection;
   const ingested: { account_id: string; rows: Record<string, unknown>[] }[] =
@@ -890,6 +894,121 @@ Deno.test("authentication: the secret of the jobs or a secret key, else 401", as
       );
     }
   }
+});
+
+Deno.test("a user: only manual, only an active connection of their own", async () => {
+  const manual = { connection_id: CONNECTION_ID, trigger: "manual" };
+  const user = (jwt: string) => ({
+    apikey: PUBLISHABLE_KEY,
+    Authorization: `Bearer ${jwt}`,
+  });
+  const cases: [
+    Record<string, string>,
+    unknown,
+    Record<string, unknown> | undefined,
+    number,
+    string | null,
+  ][] = [
+    [user(JWT_ANNA), manual, undefined, 202, null],
+    [
+      user(JWT_ANNA),
+      { ...manual, trigger: "admin" },
+      undefined,
+      403,
+      "trigger_not_allowed",
+    ],
+    [
+      user(JWT_ANNA),
+      { ...manual, trigger: "schedule" },
+      undefined,
+      403,
+      "trigger_not_allowed",
+    ],
+    [user(JWT_BRUNO), manual, undefined, 404, "connection_not_found"],
+    [user(JWT_FORMER), manual, undefined, 403, "member_not_eligible"],
+    [
+      user("intestazione.contenuto-falso.firma-falsa"),
+      manual,
+      undefined,
+      401,
+      "unauthorized",
+    ],
+    [
+      user(JWT_ANNA),
+      manual,
+      {
+        member_id: ANNA.memberId,
+        aspsp_name: "Banca di Prova",
+        session_id: SESSION_ID,
+        uses_global_app: false,
+        status: "expired",
+      },
+      409,
+      "connection_not_active",
+    ],
+  ];
+  for (const [headers, body, connection, status, code] of cases) {
+    const { call, project, finished } = setup({ connection });
+    const response = await call(headers, body);
+    assertEquals(response.status, status);
+    if (code === null) {
+      assertEquals((await response.json()).status, "running");
+      assertEquals(closed(finished).status, "ok");
+    } else {
+      assertEquals(await response.json(), { error: code });
+      assertFalse(project.rpcCalls.some((c) => c.name === "begin_sync_run"));
+      assertEquals(project.ebRequests, []);
+    }
+  }
+  // An unknown connection answers like the one of someone else.
+  const { call } = setup({ connection: null });
+  const response = await call(user(JWT_ANNA), manual);
+  assertEquals(response.status, 404);
+  assertEquals(await response.json(), { error: "connection_not_found" });
+});
+
+Deno.test("a sync of the user sends the headers of the user present, never logged", async () => {
+  const { call, project, logs } = setup();
+  const response = await call({
+    apikey: PUBLISHABLE_KEY,
+    Authorization: `Bearer ${JWT_ANNA}`,
+    "x-forwarded-for": "203.0.113.7, 10.0.0.1",
+    "user-agent": "Dart/3.14 (dart:io)",
+  }, { connection_id: CONNECTION_ID, trigger: "manual" });
+  assertEquals(response.status, 202);
+  await response.body?.cancel();
+  assert(project.ebRequests.length > 0);
+  for (const request of project.ebRequests) {
+    assertEquals(request.headers.get("Psu-Ip-Address"), "203.0.113.7");
+    assertEquals(request.headers.get("Psu-User-Agent"), "Dart/3.14 (dart:io)");
+  }
+  assertCleanLogs(logs, ["203.0.113.7", "Dart/3.14"]);
+
+  // The service never sends them, even with the same headers.
+  const job = setup();
+  const answer = await job.call({
+    "x-sync-secret": JOB_SECRET,
+    "x-forwarded-for": "203.0.113.7",
+    "user-agent": "Dart/3.14 (dart:io)",
+  });
+  await answer.body?.cancel();
+  assert(job.project.ebRequests.length > 0);
+  for (const request of job.project.ebRequests) {
+    assertEquals(request.headers.get("Psu-Ip-Address"), null);
+    assertEquals(request.headers.get("Psu-User-Agent"), null);
+  }
+});
+
+Deno.test("the headers of the user present: values that do not look right are left out", () => {
+  const headers = (values: Record<string, string>) =>
+    psuHeaders(new Request(URL_, { headers: values }));
+  assertEquals(headers({}), {});
+  assertEquals(
+    headers({ "x-forwarded-for": "2001:db8::1", "user-agent": "App" }),
+    { "Psu-Ip-Address": "2001:db8::1", "Psu-User-Agent": "App" },
+  );
+  assertEquals(headers({ "x-forwarded-for": "non un indirizzo" }), {});
+  assertEquals(headers({ "user-agent": "x".repeat(300) }), {});
 });
 
 Deno.test("body: only connection_id and a known trigger, else 400; other methods 405", async () => {
