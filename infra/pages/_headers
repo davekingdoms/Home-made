@@ -9,5 +9,8 @@
 /bank-link/*
   Cache-Control: no-store
 
+/dev/bank-link/*
+  Cache-Control: no-store
+
 /.well-known/assetlinks.json
   Content-Type: application/json

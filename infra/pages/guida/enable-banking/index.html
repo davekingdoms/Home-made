@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <title>La tua applicazione Enable Banking · Home-made</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main class="page">
+      <p class="brand">Home-made</p>
+
+      <article class="card" aria-labelledby="title">
+        <h1 id="title" class="title">La tua applicazione Enable Banking</h1>
+        <p class="version">Guida · provvisoria</p>
+
+        <p class="lead">
+          Home-made legge i movimenti e i saldi delle tue banche con Enable
+          Banking, un servizio autorizzato all'accesso ai conti. Ognuno usa la
+          propria applicazione Enable Banking: la
+          crei una volta sola dal computer, poi la imposti nell'app.
+        </p>
+
+        <h2>1. Crea l'account</h2>
+        <ol>
+          <li>Dal computer, apri il sito di Enable Banking e registrati.</li>
+          <li>Entra nel pannello di controllo (Control Panel).</li>
+        </ol>
+
+        <h2>2. Crea l'applicazione</h2>
+        <ol>
+          <li>Registra una nuova applicazione di tipo <strong>Production</strong>.</li>
+          <li>
+            Come indirizzo di ritorno (redirect URL) incolla quello che vedi in
+            Home-made, nella schermata <strong>La tua applicazione Enable
+            Banking</strong>, con il tasto <strong>Copia</strong>.
+          </li>
+          <li>
+            Crea la chiave privata dell'applicazione e salva il file
+            <strong>.pem</strong> che scarichi: serve solo per Home-made e non
+            va dato a nessun altro.
+          </li>
+          <li>Prendi nota dell'<strong>ID dell'applicazione</strong>.</li>
+        </ol>
+
+        <h2>3. Attiva l'applicazione con i tuoi conti</h2>
+        <ol>
+          <li>
+            Un'applicazione nuova parte in modalità ristretta: si attiva
+            collegando i tuoi conti dal pannello di controllo.
+          </li>
+          <li>
+            Abilita lì <strong>tutti i conti</strong> che vuoi vedere in
+            Home-made, anche le carte e PayPal. Un conto aperto in seguito va
+            abilitato prima di collegarlo dall'app.
+          </li>
+        </ol>
+
+        <h2>4. Impostala in Home-made</h2>
+        <ol>
+          <li>
+            Copia il file .pem sul telefono, per esempio nella cartella
+            Download o su Drive.
+          </li>
+          <li>
+            In Home-made apri Finanze, poi Conti e <strong>La tua applicazione
+            Enable Banking</strong>: inserisci l'ID dell'applicazione e scegli
+            il file .pem.
+          </li>
+          <li>
+            Home-made prova la chiave con Enable Banking e la conserva solo sul
+            server, in un archivio cifrato: sul telefono non resta. Dopo puoi
+            cancellare il file dal telefono.
+          </li>
+          <li>Ora puoi collegare le tue banche con <strong>Collega banca</strong>.</li>
+        </ol>
+
+        <h2>Se cambi o elimini l'applicazione</h2>
+        <p>
+          Con un'altra applicazione le banche collegate vanno ricollegate:
+          Home-made te lo dice prima di salvare. Eliminando l'applicazione le
+          banche smettono di aggiornarsi; i movimenti già arrivati restano.
+        </p>
+      </article>
+    </main>
+  </body>
+</html>
