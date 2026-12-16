@@ -26,6 +26,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 - **Tasto indietro di Android:** chiude il foglio → chiude il dettaglio → dalla seconda, terza o quarta scheda torna alla prima (Riepilogo) → dalla prima torna all'hub → dall'hub esce dall'app. Indietro predittivo attivo.
 - **Impostazioni:** si aprono dall'avatar dell'hub; l'indietro torna all'hub.
 - **Link diretti** (notifiche, inviti, ritorno dal collegamento bancario): App Link su Cloudflare Pages; il link di invito apre A10 con il codice compilato (anche dopo A2 e A3, se manca l'account). Gli altri link da definire. Ogni link apre la schermata con sotto la sua sezione, così l'indietro funziona.
+  - **Ritorno dal collegamento bancario:** il tasto "Torna a Home-made" della pagina di ritorno su Pages manda un intent di Android con il pacchetto del flavor su `{PAGES_BASE_URL}/bank-link/app/?esito=…&codice=…` (`prod`) o `{PAGES_BASE_URL}/dev/bank-link/app/?…` (`dev`): filtro senza verifica, perché l'intent porta già il pacchetto. Il router lo riconosce come il link d'invito, ne legge solo `esito` e `codice` (lettura rigida: altri parametri, ripetuti o valori sconosciuti = esito sconosciuto) e apre H4 sul risultato; il link non è mai una destinazione (`from`) né una rotta mostrata ([`conti.md`](conti.md), H4.3).
   - **Forma del link d'invito:** `{PAGES_BASE_URL}/invite/#t={token}&c={codice}` per l'app `prod`, `{PAGES_BASE_URL}/dev/invite/#t=…&c=…` per `dev`, così le due app, che possono stare sullo stesso telefono, non si contendono i link. Token e codice stanno nel frammento, che il browser non manda al server. Lettura rigida: esattamente `t` (43 caratteri base64url) e `c` (8 caratteri dell'alfabeto dei codici, anche minuscoli), una volta ciascuno; altrimenti il link non è valido. Senza l'app il link apre la pagina degli inviti su Pages, con le istruzioni e il codice.
 - **Schermi larghi:** regole nella sezione 5.
 - **Percorsi** in inglese (codice), titoli in italiano (interfaccia). I parametri (`:…Id`) sono identificativi, mai dati leggibili.
@@ -77,10 +78,11 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | F2 | Nuovo movimento | `/finance/new/:kind` (`cash-expense`, `income`, `transfer`) | F1 |
 | G2 | Report | `/finance/analytics/reports` | G1 |
 | H2 | Dettaglio conto | `/finance/accounts/:accountId` | H1 |
-| H4 | Collega banca | `/finance/accounts/link` | H1 |
+| H4 | Collega banca | `/finance/accounts/link`; con `?connection=<id>` il rinnovo dal passo 2 ([`conti.md`](conti.md), H4) | H1 ("Collega banca", "Rinnova"); link di ritorno dalla banca |
 | H5 | Conto manuale | `/finance/accounts/new` | H1 |
+| H6 | La tua applicazione Enable Banking | `/finance/accounts/credentials` | H1; H4 senza applicazione o con l'applicazione rifiutata |
 
-`/finance/accounts/link` e `/finance/accounts/new` si dichiarano prima di `/finance/accounts/:accountId`.
+`/finance/accounts/link`, `/finance/accounts/credentials` e `/finance/accounts/new` si dichiarano prima di `/finance/accounts/:accountId`.
 
 ### Livello 3 — fogli dal basso
 
@@ -97,7 +99,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | F1 | Menu "+" | tasto "+" di C1 e D1 |
 | H3 | Riconciliazione contanti | H2 |
 
-Totale: 33 schermate e 8 fogli, più il foglio dei tag, il foglio "Classifica N movimenti", i fogli "Dividi in righe", della riga ("Riga 2") e "Addebiti su" di I13 senza un codice proprio. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
+Totale: 34 schermate e 8 fogli, più il foglio dei tag, il foglio "Classifica N movimenti", i fogli "Dividi in righe", della riga ("Riga 2") e "Addebiti su" di I13 senza un codice proprio. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
 
 E2, E3, E5, il foglio dei tag, "Classifica N movimenti", "Dividi in righe" e il foglio della riga (dal menu ⋮ e dall'importo delle card di E1, [`dettaglio.md`](dettaglio.md), E1.8) e "Addebiti su" di I13 non hanno una rotta; il menu ⋮ di E1 è un menu, il calendario del cambio di data e le conferme con tasto rosso sono dialoghi: sono fogli dal basso (`showModalBottomSheet`) aperti da E1 (o da D1 e D2), e nella classe estesa stanno al centro, larghi al massimo 640 dp (sezione 5).
 
