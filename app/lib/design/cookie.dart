@@ -113,7 +113,7 @@ class CookieAvatar extends StatelessWidget {
   }
 }
 
-/// The logo of a bank on a cookie, over `surfaceContainerHighest`; while it
+/// The logo of a bank on a cookie, over `tertiary` as [CookieAvatar]; while it
 /// loads, without one or when it does not load, the initial of [name] as
 /// [CookieAvatar] draws it.
 class CookieLogo extends StatelessWidget {
@@ -151,7 +151,7 @@ class CookieLogo extends StatelessWidget {
               ? fallback
               : DecoratedBox(
                   decoration: ShapeDecoration(
-                    color: scheme.surfaceContainerHighest,
+                    color: scheme.tertiary,
                     shape: const CookieBorder(),
                   ),
                   child: Padding(
