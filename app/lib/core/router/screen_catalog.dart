@@ -243,7 +243,7 @@ const screenCatalog = <ScreenEntry>[
     'I tuoi conti',
     ScreenLevel.section,
     path: '/finance/accounts',
-    opens: ['H2', 'H4', 'H5'],
+    opens: ['H2', 'H4', 'H5', 'H6'],
   ),
 
   // Level 2: details
@@ -307,12 +307,19 @@ const screenCatalog = <ScreenEntry>[
     'Collega banca',
     ScreenLevel.detail,
     path: '/finance/accounts/link',
+    opens: ['H6'],
   ),
   ScreenEntry(
     'H5',
     'Conto manuale',
     ScreenLevel.detail,
     path: '/finance/accounts/new',
+  ),
+  ScreenEntry(
+    'H6',
+    'La tua applicazione Enable Banking',
+    ScreenLevel.detail,
+    path: '/finance/accounts/credentials',
   ),
 
   // Level 3: bottom sheets
