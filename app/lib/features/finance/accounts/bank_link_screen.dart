@@ -9,6 +9,7 @@ import 'package:homemade/design/cookie.dart';
 import 'package:homemade/features/finance/accounts/bank_link_flow.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/finance/accounts/bank_link_return.dart';
+import 'package:homemade/features/finance/accounts/bank_logos.dart';
 import 'package:homemade/features/finance/accounts/credentials_screen.dart'
     show enableBankingDownMessage, needsConnectionMessage, retryLabel;
 import 'package:homemade/features/finance/detail/detail_parts.dart'
@@ -26,6 +27,54 @@ const bankLinkTitle = 'Collega banca';
 const searchBankLabel = 'Cerca la tua banca';
 const alreadyLinkedNote = 'Già collegata: rinnova o aggiungi conti';
 const noBankFoundMessage = 'Nessuna banca con questo nome.';
+String allBanksLabel(int count) => 'Tutte le banche · $count';
+
+/// The banks shown first, before "Tutte le banche": the most used in Italy,
+/// matched by these words in the name Enable Banking gives. One that Enable
+/// Banking does not list just does not show.
+const mainBankKeys = [
+  'intesa sanpaolo',
+  'unicredit',
+  'banco bpm',
+  'bper',
+  'credit agricole',
+  'monte dei paschi',
+  'bnl',
+  'poste',
+  'fineco',
+  'mediolanum',
+  'ing',
+  'n26',
+  'revolut',
+];
+
+/// Whether [bank] is one of [mainBankKeys]: every key matches whole words of
+/// the name, without accents and case.
+bool isMainBank(LinkableBank bank) {
+  final name = ' ${_plain(bank.name)} ';
+  return mainBankKeys.any((key) => name.contains(' $key '));
+}
+
+String _plain(String text) {
+  const accents = {
+    'à': 'a',
+    'á': 'a',
+    'è': 'e',
+    'é': 'e',
+    'ì': 'i',
+    'ò': 'o',
+    'ó': 'o',
+    'ù': 'u',
+  };
+  final lower = text.toLowerCase();
+  final buffer = StringBuffer();
+  for (final char in lower.split('')) {
+    final plain = accents[char] ?? char;
+    buffer.write(RegExp('[a-z0-9]').hasMatch(plain) ? plain : ' ');
+  }
+  return buffer.toString().replaceAll(RegExp(' +'), ' ').trim();
+}
+
 const readBanksFailedMessage = "Non riesco a leggere l'elenco delle banche.";
 
 /// Texts of step 2.
@@ -138,6 +187,9 @@ class _BankLinkScreenState extends ConsumerState<BankLinkScreen>
   AccountsOverview? _overview;
 
   bool _starting = false;
+
+  /// "Tutte le banche": the whole list, not only the main ones.
+  bool _allBanks = false;
 
   late final BankLinkFlow _flow = ref.read(bankLinkFlowProvider);
 
@@ -252,8 +304,9 @@ class _BankLinkScreenState extends ConsumerState<BankLinkScreen>
       ]);
       if (!mounted) return;
       final [banks, overview] = results;
+      ref.read(bankLogosProvider).remember(banks! as List<LinkableBank>);
       setState(() {
-        _banks = banks! as List<LinkableBank>;
+        _banks = banks as List<LinkableBank>;
         _overview = overview! as AccountsOverview;
       });
       _openRenewal();
@@ -401,6 +454,8 @@ class _BankLinkScreenState extends ConsumerState<BankLinkScreen>
         error: _banksError,
         busy: _starting,
         search: _search,
+        showAll: _allBanks,
+        onShowAll: () => setState(() => _allBanks = true),
         linkedNames: {
           for (final connection in _overview?.connections ?? <OwnConnection>[])
             if (connection.status != 'pending') connection.bankName,
@@ -450,6 +505,8 @@ class _BankList extends StatelessWidget {
     required this.error,
     required this.busy,
     required this.search,
+    required this.showAll,
+    required this.onShowAll,
     required this.linkedNames,
     required this.onRetry,
     required this.onBank,
@@ -460,6 +517,10 @@ class _BankList extends StatelessWidget {
   final BankLinkError? error;
   final bool busy;
   final TextEditingController search;
+
+  /// Every bank, not only the own and the main ones.
+  final bool showAll;
+  final VoidCallback onShowAll;
   final Set<String> linkedNames;
   final VoidCallback onRetry;
   final ValueChanged<LinkableBank> onBank;
@@ -503,11 +564,17 @@ class _BankList extends StatelessWidget {
       for (final bank in banks)
         if (query.isEmpty || bank.name.toLowerCase().contains(query)) bank,
     ];
-    // The own banks first, each group by name.
+    // The own banks first, each group by name. Without a search and before
+    // "Tutte le banche", only the own and the main ones.
+    final short = query.isEmpty && !showAll;
     final ordered = [
       ...shown.where((bank) => linkedNames.contains(bank.name)),
-      ...shown.where((bank) => !linkedNames.contains(bank.name)),
+      ...shown.where(
+        (bank) =>
+            !linkedNames.contains(bank.name) && (!short || isMainBank(bank)),
+      ),
     ];
+    final hidden = short && ordered.length < banks.length;
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.screenMargin),
       children: [
@@ -542,12 +609,20 @@ class _BankList extends StatelessWidget {
                   enabled: !busy,
                   minTileHeight: AppSizes.listRowMinHeight,
                   contentPadding: EdgeInsets.zero,
-                  leading: _BankLogo(name: bank.name, logo: bank.logo),
+                  leading: CookieLogo(name: bank.name, logo: bank.logo),
                   title: Text(bank.name),
                   subtitle: linkedNames.contains(bank.name)
                       ? const Text(alreadyLinkedNote)
                       : null,
                   onTap: () => onBank(bank),
+                ),
+              if (hidden)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.xs),
+                  child: OutlinedButton(
+                    onPressed: busy ? null : onShowAll,
+                    child: Text(allBanksLabel(banks.length)),
+                  ),
                 ),
             ],
           ),
@@ -561,33 +636,6 @@ class _BankList extends StatelessWidget {
 const credentialsMissingText =
     'Per collegare una banca serve la tua applicazione Enable Banking.';
 const setCredentialsLabel = "Imposta l'applicazione";
-
-/// The logo of a bank, or its initial on a cookie when there is none or it
-/// does not load.
-class _BankLogo extends StatelessWidget {
-  const new({required this.name, this.logo});
-
-  final String name;
-  final Uri? logo;
-
-  @override
-  Widget build(BuildContext context) {
-    final fallback = CookieAvatar(name: name);
-    final logo = this.logo;
-    if (logo == null) return fallback;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadii.small),
-      child: Image.network(
-        logo.toString(),
-        width: AppSizes.listAvatar,
-        height: AppSizes.listAvatar,
-        fit: BoxFit.contain,
-        semanticLabel: name,
-        errorBuilder: (context, error, stackTrace) => fallback,
-      ),
-    );
-  }
-}
 
 class _BeforeOpeningSheet extends StatelessWidget {
   const new({required this.bank, required this.consentUntil});

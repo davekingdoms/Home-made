@@ -113,6 +113,60 @@ class CookieAvatar extends StatelessWidget {
   }
 }
 
+/// The logo of a bank on a cookie, over `surfaceContainerHighest`; while it
+/// loads, without one or when it does not load, the initial of [name] as
+/// [CookieAvatar] draws it.
+class CookieLogo extends StatelessWidget {
+  const new({
+    required this.name,
+    this.logo,
+    this.size = AppSizes.listAvatar,
+    super.key,
+  });
+
+  /// Name of the bank: the initial without a logo, the label for the screen
+  /// reader.
+  final String name;
+
+  /// An https address of the logo, or null.
+  final Uri? logo;
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = CookieAvatar(name: name, size: size);
+    final logo = this.logo;
+    if (logo == null) return fallback;
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      label: name,
+      excludeSemantics: true,
+      child: SizedBox.square(
+        dimension: size,
+        child: Image.network(
+          logo.toString(),
+          frameBuilder: (context, child, frame, wasSynchronouslyLoaded) =>
+              frame == null && !wasSynchronouslyLoaded
+              ? fallback
+              : DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    shape: const CookieBorder(),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.all(size / 6),
+                    child: child,
+                  ),
+                ),
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) => fallback,
+        ),
+      ),
+    );
+  }
+}
+
 /// Counter on a cookie, such as the number of transactions to classify.
 class CookieCounter extends StatelessWidget {
   const new({

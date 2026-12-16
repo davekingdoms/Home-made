@@ -9,6 +9,7 @@ import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/finance/accounts/bank_link_return.dart';
 import 'package:homemade/features/finance/accounts/bank_link_screen.dart'
     show accountKindLabel;
+import 'package:homemade/features/finance/accounts/bank_logos.dart';
 import 'package:homemade/features/finance/accounts/bank_status.dart';
 import 'package:homemade/features/finance/accounts/credentials_screen.dart'
     show credentialsTitle, retryLabel;
@@ -71,10 +72,17 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
   AccountsOverview? _overview;
   bool _failed = false;
 
+  late final BankLogos _logos = ref.read(bankLogosProvider);
+
   @override
   void initState() {
     super.initState();
+    _logos.addListener(_logosChanged);
     unawaited(_read());
+  }
+
+  void _logosChanged() {
+    if (mounted) setState(() {});
   }
 
   DateTime _now() => ref.read(wallClockProvider)();
@@ -85,7 +93,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
       final overview = await ref
           .read(bankLinkRepositoryProvider)
           .readOverview();
-      if (mounted) setState(() => _overview = overview);
+      if (!mounted) return;
+      setState(() => _overview = overview);
+      if (overview.connections.isNotEmpty) _logos.load();
     } on Object catch (error) {
       developer.log(
         'read accounts failed: ${bankLinkErrorCode(error)}',
@@ -110,6 +120,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
 
   @override
   void dispose() {
+    _logos.removeListener(_logosChanged);
     _router?.routerDelegate.removeListener(_routeChanged);
     super.dispose();
   }
@@ -129,6 +140,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     final theme = Theme.of(context);
     final overview = _overview;
     final now = _now();
+    final logos = _logos;
     final children = <Widget>[
       Text(accountsTitle, style: theme.textTheme.headlineLarge),
     ];
@@ -164,6 +176,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
           children.add(
             _BankCard(
               connection: connection,
+              logo: logos.of(connection.bankName),
               status: status,
               onRenew: status.kind.renews && started
                   ? () => _open(renewPath(connection.id))
@@ -267,12 +280,16 @@ class _BankCard extends StatelessWidget {
   const new({
     required this.connection,
     required this.status,
+    required this.logo,
     required this.onRenew,
     required this.onCredentials,
   });
 
   final OwnConnection connection;
   final BankStatus status;
+
+  /// The logo of the bank, or null for its initial.
+  final Uri? logo;
 
   /// "Rinnova"; null without the pill.
   final VoidCallback? onRenew;
@@ -321,7 +338,7 @@ class _BankCard extends StatelessWidget {
             Row(
               spacing: AppSpacing.md,
               children: [
-                CookieAvatar(name: connection.bankName),
+                CookieLogo(name: connection.bankName, logo: logo),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

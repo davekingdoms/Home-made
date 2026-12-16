@@ -189,6 +189,7 @@ void main() {
       testBank('Banca Beta'),
       testBank('Banca Gamma'),
       testBank('Cassa di Prova'),
+      testBank('UniCredit'),
     ];
 
     testWidgets('the list, phone window', (tester) async {
@@ -217,7 +218,7 @@ void main() {
         now: _now,
         banks: FakeBankLinkRepository(banks: banks),
       );
-      await tester.tap(find.text('Banca Gamma'));
+      await tester.tap(find.text('UniCredit'));
       await tester.pumpAndSettle();
       await expectLater(
         // The whole app: the dialog or the sheet is above the screen.
@@ -234,7 +235,7 @@ void main() {
         now: _now,
         banks: FakeBankLinkRepository(banks: banks),
       );
-      await tester.tap(find.text('Banca Gamma'));
+      await tester.tap(find.text('UniCredit'));
       await tester.pumpAndSettle();
       await tester.tap(find.text(openBankLabel));
       await tester.pump();

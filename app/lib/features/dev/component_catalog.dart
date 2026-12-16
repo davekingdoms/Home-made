@@ -1156,6 +1156,8 @@ Widget _cookie(BuildContext context) => Wrap(
   children: [
     for (final member in _members) CookieAvatar(name: member),
     CookieAvatar(name: _members.first, size: AppSizes.hubAvatar),
+    // A bank without a logo: its initial.
+    const CookieLogo(name: 'Banca Alfa'),
     const CookieCounter(
       count: _toClassify,
       semanticLabel: '$_toClassify transazioni da classificare',

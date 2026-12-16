@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:homemade/design/cookie.dart';
 import 'package:homemade/features/finance/accounts/accounts_screen.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/finance/accounts/bank_link_return.dart';
@@ -483,7 +484,41 @@ void main() {
       await tester.tap(find.text(saveCredentialsLabel));
       await tester.pumpAndSettle();
       expect(find.byType(BankLinkScreen), findsOneWidget);
+      expect(find.text(allBanksLabel(2)), findsOneWidget);
+    });
+
+    test('knows the main banks by the words of their name', () {
+      expect(isMainBank(testBank('Intesa Sanpaolo')), isTrue);
+      expect(isMainBank(testBank('Crédit Agricole Italia')), isTrue);
+      expect(isMainBank(testBank('ING')), isTrue);
+      expect(isMainBank(testBank('Banca Ingegnosa')), isFalse);
+      expect(isMainBank(testBank('Banca Alfa')), isFalse);
+    });
+
+    testWidgets('shows the own and the main banks, then all of them', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        location: bankLinkPath,
+        window: _tall,
+        banks: FakeBankLinkRepository(
+          banks: [
+            testBank('Banca Alfa'),
+            testBank('Banca Beta'),
+            testBank('UniCredit'),
+          ],
+          connections: [_connection(bank: 'Banca Beta')],
+        ),
+      );
+      expect(find.text('Banca Beta'), findsOneWidget);
+      expect(find.text('UniCredit'), findsOneWidget);
+      expect(find.text('Banca Alfa'), findsNothing);
+
+      await tester.tap(find.text(allBanksLabel(3)));
+      await tester.pumpAndSettle();
       expect(find.text('Banca Alfa'), findsOneWidget);
+      expect(find.text(allBanksLabel(3)), findsNothing);
     });
 
     testWidgets('says when the connection is missing', (tester) async {
@@ -530,6 +565,10 @@ void main() {
       expect(find.text('Banca Alfa …0001'), findsOneWidget);
       expect(find.text('Carta di credito'), findsOneWidget);
       expect(find.text(credentialsSetLabel), findsOneWidget);
+
+      // The logos come from the list of the banks, read once.
+      expect(banks.bankLists, 1);
+      expect(find.byType(CookieLogo), findsOneWidget);
 
       await tester.tap(find.text(renewLabel));
       await tester.pumpAndSettle();

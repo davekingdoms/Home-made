@@ -171,7 +171,7 @@ void main() {
               return;
             case 'H4':
               expect(find.byType(BankLinkScreen), findsOneWidget);
-              expect(find.text('Banca Alfa'), findsOneWidget);
+              expect(find.text(allBanksLabel(2)), findsOneWidget);
               expect(find.byType(NavigationBar), findsNothing);
               return;
             case 'H6':

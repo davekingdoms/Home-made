@@ -99,8 +99,12 @@ class FakeBankLinkRepository implements BankLinkRepository {
     return had;
   }
 
+  /// How many times [listBanks] was asked.
+  int bankLists = 0;
+
   @override
   Future<List<LinkableBank>> listBanks() async {
+    bankLists++;
     await banksGate?.future;
     _maybeThrow('listBanks');
     return List.of(banks);
