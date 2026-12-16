@@ -46,7 +46,7 @@ const enabledAccountsNote =
 const openBankLabel = 'Apri la banca';
 
 /// Texts of the errors of `eb-link-start`.
-const bankNotFoundMessage = 'Banca non trovata: aggiorna l’elenco.';
+const bankNotFoundMessage = "Banca non trovata: aggiorna l'elenco.";
 const memberNotEligibleMessage = 'Non puoi collegare banche da questo account.';
 
 /// Texts of step 3.
