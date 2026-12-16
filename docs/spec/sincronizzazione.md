@@ -15,7 +15,7 @@ Tutto avviene **lato server**: Edge Functions (Deno, TypeScript) con una chiave 
 | `eb-banks` | Edge Function | elenco delle banche che la persona può collegare, con la durata massima del consenso |
 | `eb-link-start` | Edge Function | avvia il collegamento di una banca e restituisce l'URL di autorizzazione |
 | `eb-callback` | Edge Function, **senza JWT** | ritorno da Enable Banking: crea la sessione, la connessione e i conti, chiede la prima sincronizzazione, rimanda alla pagina di ritorno |
-| `eb-sync` | Edge Function, **senza JWT** (segreto proprio) | sincronizza una connessione e lancia gli abbinamenti |
+| `eb-sync` | Edge Function, segreto proprio o chiave segreta; JWT dell'utente solo per l'aggiornamento manuale | sincronizza una connessione e lancia gli abbinamenti |
 | Funzioni SQL di servizio | migrazioni | Vault, richieste di collegamento, importazione atomica, richiesta di sincronizzazione |
 | Job programmati | `pg_cron` + `pg_net` | sincronizzazioni automatiche, consensi scaduti, pulizia |
 | Pagina di ritorno | `infra/pages/bank-link/` (Cloudflare Pages, percorso `/bank-link/` per `prod` e `/dev/bank-link/` per `dev`) | mostra l'esito del collegamento dai parametri `esito` e `codice` e apre l'app del proprio ambiente con il tasto "Torna a Home-made" |
@@ -36,6 +36,7 @@ Configurazione delle Edge Functions (secrets di Supabase, mai nel repository):
 - **Utente** (app): JWT di Supabase nell'header `Authorization: Bearer …`, verificato nel codice: la funzione chiama `current_member_id()` su PostgREST con quel JWT (e la chiave publishable come `apikey`), che rifiuta un JWT non valido. Il membro è il risultato; `null` → `403` con codice `member_not_eligible`.
 - **Servizio** (script di servizio, job): una **chiave segreta** di Supabase (`sb_secret_…`) nell'header **`apikey`**, confrontata nel codice in tempo costante con tutti i valori di `SUPABASE_SECRET_KEYS`; mai nell'header `Authorization`. Il membro o la connessione arrivano nel corpo della richiesta.
 - `eb-sync` accetta anche l'header `x-sync-secret`, confrontato in SQL con il segreto in Vault (`sync_secret_matches`): è la strada dei job e della prima sincronizzazione.
+- `eb-sync` con il **JWT dell'utente** (aggiornamento manuale dall'app, 7.3): solo `trigger = 'manual'` (altrimenti `403 trigger_not_allowed`) e solo su una connessione del proprio membro (altrimenti, come per una sconosciuta, `404 connection_not_found`) con `status = 'active'` (altrimenti `409 connection_not_active`). Il segreto e la chiave segreta valgono prima del JWT.
 - Ogni altra chiamata: `401` con codice `unauthorized`.
 
 ## 2. Credenziali
@@ -117,7 +118,7 @@ Una risposta `422` con errore `WRONG_TRANSACTIONS_PERIOD` vuol dire **periodo tr
 - Le sincronizzazioni senza l'utente presente sono limitate da molte banche a circa **4 al giorno** per conto, ognuna a modo suo (se saldi e movimenti contano separatamente, se il conteggio si azzera a mezzanotte o su 24 ore mobili: **da verificare**). Una risposta di limite superato (`429` o il codice equivalente di Enable Banking) ferma la connessione fino al giro successivo, con `last_error = 'rate_limited'`: i conti rimasti si saltano (`skipped`).
 - **Limite per connessione, per qualsiasi banca** (nessuna regola scritta per una banca): `bank_connections.daily_syncs` dice quanti giri programmati fa la connessione (3 di base; sezione 10). Quando un giro **programmato** finisce in `rate_limited` (riga della connessione `partial` o `error`), la connessione scende al numero di giri programmati `ok` iniziati nello stesso giorno italiano (`Europe/Rome`), quel giro escluso, **almeno 1** e mai più di prima: 2 = mattina e sera, 1 = solo sera. Il limite **non risale da solo**: torna a 3 quando cambia `session_id` (nuovo collegamento o rinnovo del consenso). Le sincronizzazioni a mano, del collegamento e dello script di servizio non lo abbassano e non si contano tra i giri `ok`.
 - La prima sincronizzazione avviene con l'utente appena tornato dalla banca.
-- Gli header facoltativi dell'utente presente (`Psu-Ip-Address`, `Psu-User-Agent`) arriveranno con l'aggiornamento manuale dall'app.
+- **Utente presente:** una sincronizzazione chiesta con il JWT dell'utente manda a Enable Banking, su ogni richiesta, gli header facoltativi `Psu-Ip-Address` (il primo indirizzo di `x-forwarded-for` della richiesta) e `Psu-User-Agent` (lo `user-agent` dell'app); un valore che non ha la forma giusta si lascia fuori. Mai nei log. I job, il collegamento e lo script di servizio non li mandano. Se le banche così non contano l'aggiornamento nel limite giornaliero: **da verificare** sui dati veri.
 
 ### Codici d'errore
 Su `bank_connections.last_error` e `sync_runs.error_code` vanno **solo codici**, mai il testo della banca: `period_rejected`, `consent_expired`, `consent_revoked`, `rate_limited`, `no_credentials`, `invalid_credentials`, `bank_unavailable`, `bank_error`, `link_expired`, `link_cancelled`, `link_rejected`, `link_failed`, `already_running`, `paypal_email_taken`, `internal`. La tabella dagli errori di Enable Banking (campo `error` della risposta, stato HTTP) a questi codici sta nel client, con i test.
@@ -388,6 +389,8 @@ Restituisce i conteggi in un oggetto JSON: `link_requests`, `connection_runs` (r
 
 **Deno** (`deno test` nel job `functions` della CI, senza secrets né rete): client con risposte finte, normalizzazione, hash, abbinamenti come funzioni pure. **pgTAP**: funzioni SQL, permessi (app e `anon` non vedono grezzo, credenziali né richieste), `ingest_bank_rows`.
 
+**Aggiornamento manuale** (Deno, `eb-sync`): con il JWT di Anna e `manual` la sincronizzazione parte; con un altro trigger `403 trigger_not_allowed`; la connessione di Bruno o una sconosciuta `404 connection_not_found`; una connessione non attiva `409 connection_not_active`; ex membro `403 member_not_eligible`; JWT falso `401`; nessun caso d'errore apre un'esecuzione o chiama Enable Banking. Header dell'utente presente su ogni richiesta a Enable Banking, mai nei log; i job non li mandano; indirizzo o `user-agent` senza la forma giusta lasciati fuori.
+
 **Job** (pgTAP, sezione 10): i tre job in `cron.job` con nome, orario e comando, e `cron.schedule` rilanciato non li duplica; `schedule_bank_syncs()` senza `project_url` in Vault (come in CI): nessun errore, nessuna richiesta, ogni connessione scelta provata comunque; con l'URL e il segreto inseriti nel test: una richiesta in `net.http_request_queue` per ogni connessione scelta, verso `…/functions/v1/eb-sync`, con `connection_id` e `trigger = 'schedule'` nel corpo e l'header del segreto (mai confrontato né stampato); connessioni escluse (`expired`, `revoked`, `pending`, membro uscito, esecuzione iniziata un'ora fa) e incluse (esecuzione iniziata 3 ore fa, riga `skipped` recente); la richiesta fallita di una connessione non ferma le successive; `expire_bank_consents()` solo sulle `active` con `valid_until` passata, idempotente; `cleanup_bank_sync()`: richieste e righe vecchie cancellate (con le righe dei conti), recenti tenute, l'ultima `ok` di ogni conto tenuta anche se vecchia, conteggi; app e `anon` non eseguono le tre funzioni (`42501`), `service_role` sì.
 
 **Giri al giorno** (pgTAP, sezioni 4 e 10): colonna e vincolo (1–3, predefinito 3); riduzione da 3 a 2 (mattina e mezzogiorno `ok`, sera `rate_limited`), da 2 a 1, a 1 senza giri `ok` nel giorno, mai sotto 1, mai in su; giorno italiano, non UTC (un giro `ok` alle 23:30 UTC conta per il giorno dopo); sincronizzazioni `manual`, `link` e `admin` in `rate_limited` non la abbassano e le `ok` a mano non si contano; un altro codice e la riga di un conto non la abbassano; `session_id` nuovo → 3, altre modifiche → invariata; scelta delle connessioni con 3, 2 e 1 giri a mattina, mezzogiorno (anche in ritardo) e sera, con le 2 ore prima; permessi delle funzioni nuove.
@@ -434,6 +437,6 @@ Le prove con la banca finta di Enable Banking (Sandbox, Mock ASPSP) si fanno a m
 
 ## 14. Fuori da questa specifica
 
-- Schermate di collegamento, rinnovo del consenso, aggiornamento manuale con l'utente presente e avvisi nell'app (Conti e Impostazioni).
+- Schermate di collegamento, rinnovo del consenso, aggiornamento manuale e avvisi nell'app: [`conti.md`](conti.md).
 - Valute estere oltre alle colonne; transazioni provvisorie dalle notifiche delle app bancarie.
 - Regole di categoria per controparte.
