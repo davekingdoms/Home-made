@@ -4,7 +4,7 @@ Schermate **H1 I tuoi conti**, **H2 Dettaglio conto**, **H4 Collega banca**, **H
 
 Esempi inventati: Anna, Bruno, Carla; "Banca Alfa", "Banca Beta"; importi e date di fantasia.
 
-**Nel codice:** con la PR 7.2 H6, H4 e una parte di H1 (sezione H1.7); il resto con la 7.3.
+**Nel codice:** con la PR 7.2 H6 e H4; con la 7.3 H1, H2, H5, la sincronizzazione manuale e le pillole degli avvisi dell'hub; H3 con la 7.4.
 
 ## 0. Regole comuni
 
@@ -18,7 +18,7 @@ Esempi inventati: Anna, Bruno, Carla; "Banca Alfa", "Banca Beta"; importi e date
 - **Identificativo** (IBAN, carta, email) solo al proprietario, mascherato: "IT…1234".
 - **Tablet:** tutte le schermate e i fogli nel layout del telefono, centrati, larghezza massima 640 dp.
 - **Testo di sistema** fino al 200%, con scorrimento.
-- **Offline:** ultimi dati salvati e chip "Offline"; Collega, Aggiorna, Riprova e Rinnova disattivati con "Serve la connessione".
+- **Offline:** ultimi dati salvati e chip "Offline"; Collega, Aggiorna, Riprova e Rinnova disattivati con "Serve la connessione". Nella 7.3 i dati di H1 restano solo in memoria (l'ultima lettura della sessione, non sul dispositivo) e le modifiche ai conti (H2, H5) si fanno solo online: offline "Serve la connessione" (la coda per i conti è in `miglioramenti.md`).
 
 ## H1 — I tuoi conti (`/finance/accounts`)
 
@@ -50,7 +50,7 @@ Letta da `bank_connections` del proprio membro; il motivo dal codice di `last_er
 | aggiornamento in corso | "Aggiornamento in corso…" con indicatore 16 | `onSurfaceVariant` | — |
 
 - `pending` e `revoked` senza codice: la banca non compare.
-- "Rinnova" apre H4 dal passo 2 per quella banca (`/finance/accounts/link?connection=<id>`). "Riprova" arriva con la sincronizzazione manuale (7.3).
+- "Rinnova" apre H4 dal passo 2 per quella banca (`/finance/accounts/link?connection=<id>`). "Riprova" aggiorna quella banca (sezione "Sincronizzazione manuale").
 
 ### H1.4 Note da `sync_runs`
 Solo in H1 (sulla banca) e in H2 (sul conto), mai in hub o Riepilogo; icona `info` 16 in `onSurfaceVariant`.
@@ -70,13 +70,10 @@ Solo in H1 (sulla banca) e in H2 (sul conto), mai in hub o Riepilogo; icona `inf
 ### H1.6 Membri, tablet
 Ognuno vede solo i propri conti; con un membro niente riga "Gli altri membri vedono i loro conti". Tablet: 640 dp centrato. Con testo grande nome e saldo vanno su due righe e la pillola sotto la riga di stato.
 
-### H1.7 Parte della PR 7.2
-Testa senza totale ("I tuoi conti"); card delle banche con logo, riga di stato, "Rinnova" e i nomi dei conti (senza saldi, senza tocco verso H2); card "Collega la tua prima banca"; "Collega banca" (disattivato prima della data di inizio); riga di H6. Trascinare rilegge i dati dal server. Il resto di H1, H2, H3 e H5 arriva con la 7.3.
-
 ## H2 — Dettaglio conto (`/finance/accounts/:accountId`)
 
 - **Conto della banca, della carta o di PayPal:** barra con nome e menu ⋮; sottotitolo "Banca Alfa · Conto corrente · IT…1234"; saldo mostrato con il tipo e la data ("al 6 dic, 13:10"); gli altri tipi in EUR; per PayPal un saldo per valuta (EUR per primo) con "Nel totale contano solo gli euro.". Voci: "Saldo mostrato" (foglio), interruttore "Conta nel totale" ("Il conto resta nei movimenti e nel bilancio." quando è spento), "Aggiornato alle 13:10" con "Aggiorna", "Consenso fino al 14 mag 2031" con "Rinnova" se in scadenza o scaduto, "Addebiti su" per PayPal. Note di H1.4; ultimi 5 movimenti e "Vedi tutti" (D1 Tutti con il chip del conto). Menu: "Rinomina" (vuoto = nome predefinito), "Archivia" ("Archiviare il conto?" · "Non si importano più i suoi movimenti e non conta nel totale. Quelli già arrivati restano."; snackbar "Conto archiviato · Annulla"), "Ripristina" per un archiviato. Niente "Scollega banca" nella fase 1. Un conto archiviato dal server a un rinnovo (`archived_by_server`) mostra "Non più autorizzato dalla banca: collegalo di nuovo per riprenderlo." con "Collega di nuovo" → H4 per quella banca, al posto di "Ripristina" (il database non lo lascia ripristinare: la sincronizzazione chiederebbe alla banca un conto fuori dal consenso); un rinnovo che lo restituisce lo riprende.
-- **Contanti:** non rinominabile né archiviabile; saldo con "Saldo calcolato dai movimenti"; "Saldo iniziale al 1° gen" ("Non indicato") con "Modifica"; "Conta nel totale"; bottone "Conta i contanti" → H3.
+- **Contanti:** non rinominabile né archiviabile; saldo con "Saldo calcolato dai movimenti"; "Saldo iniziale al 1° gen" ("Non indicato") con "Modifica"; "Conta nel totale"; bottone "Conta i contanti" → H3 (con la 7.4: nella 7.3 il bottone non c'è).
 - **Conto manuale:** come Contanti, con il tipo nel sottotitolo ("Carta di credito · conto manuale") e il menu con "Rinomina" e "Archivia"; niente "Conta i contanti".
 - **Foglio "Saldo mostrato":** radio "Predefinito" (con il tipo che risulterebbe) e una riga per tipo in EUR; salva `preferred_balance_type`. Non per PayPal, Contanti e manuali.
 - **Foglio "Saldo iniziale":** "al 1° gen, la tua data di inizio"; importo con il tastierino (per una carta manuale l'interruttore "Debito"); "Non è un'entrata e non conta nel bilancio: cambia solo il saldo del conto."; salva `opening_balance_cents`. Per Contanti senza saldo anche "Non lo so: conterò i contanti".
@@ -90,7 +87,7 @@ Testa senza totale ("I tuoi conti"); card delle banche con logo, riga di stato, 
 Rinnovo: `?connection=<id>` apre il passo 2 con la banca di quella connessione.
 
 ### H4.1 Passo 1 — Scegli la banca
-Titolo "Collega banca", campo "Cerca la tua banca", elenco delle banche **italiane** da `eb-banks` (logo nel biscotto se c'è, altrimenti l'iniziale). Senza ricerca si vedono solo le proprie banche già collegate, in cima con la nota "Già collegata: rinnova o aggiungi conti", e le **banche principali**, poi il bottone "Tutte le banche · N" che mostra l'elenco intero; la ricerca cerca sempre su tutte. Le principali sono un elenco fisso nell'app di parole del nome (Intesa Sanpaolo, UniCredit, Banco BPM, BPER, Crédit Agricole, Monte dei Paschi, BNL, Poste, Fineco, Mediolanum, ING, N26, Revolut), confrontate con le parole intere del nome dato da Enable Banking senza accenti né maiuscole: una banca che Enable Banking non elenca tra le italiane non compare.
+Titolo "Collega banca", campo "Cerca la tua banca", elenco delle banche **italiane** da `eb-banks` (logo nel biscotto se c'è, altrimenti l'iniziale). Senza ricerca si vedono solo le proprie banche già collegate, in cima con la nota "Già collegata: rinnova o aggiungi conti", e le **banche principali**, poi il bottone "Tutte le banche · N" che mostra l'elenco intero; la ricerca cerca sempre su tutte. Le principali sono un elenco fisso nell'app di parole del nome (Intesa Sanpaolo, UniCredit, Banco BPM, BPER, Crédit Agricole, Monte dei Paschi, BNL, Poste, Fineco, Mediolanum, ING, N26, Revolut), confrontate con le parole intere del nome dato da Enable Banking senza accenti né maiuscole: una banca che Enable Banking non elenca tra le italiane non compare. Le banche che `eb-banks` segna `beta` hanno l'etichetta "Beta" accanto al nome.
 
 ### H4.2 Passo 2 — Prima di aprire (foglio)
 "Collega Banca Alfa" e le righe:
@@ -153,10 +150,10 @@ Si apre da H1 (riga "La tua applicazione Enable Banking" e riga di stato "Creden
 - 1/2/N membri: uguale, ognuno la propria. Tablet: 640 dp centrato.
 
 ## Consenso in scadenza e rinnovo
-Soglia di 7 giorni, uguale per hub, Riepilogo e H1. "Rinnova" apre H4 dal passo 2 per quella banca; `complete_bank_link` riusa connessione e conti (stesso membro, banca e paese).
+Soglia di 7 giorni, uguale per hub, Riepilogo e H1. "Rinnova" apre H4 dal passo 2 per quella banca; negli avvisi dell'hub e in B2 la pillola "Rinnova" apre H4 con una banca sola e H1 con più banche, e l'avviso "Aggiornamento non riuscito" ha la pillola "Riprova" (sincronizzazione manuale di quelle banche); `complete_bank_link` riusa connessione e conti (stesso membro, banca e paese).
 
 ## Sincronizzazione manuale (7.3)
-Trascina per aggiornare in Riepilogo, Movimenti e H1 = tutte le proprie connessioni attive; "Aggiorna" in H2 e "Riprova" = quella banca. L'app chiama `eb-sync` con il JWT dell'utente, riceve `run_id` e rilegge `sync_runs` ogni 2 secondi fino a 2 minuti. Esiti: "Conti aggiornati" (· "3 movimenti nuovi"), "Aggiornamento già in corso", "Banca Alfa: 1 conto non aggiornato", "Consenso di Banca Alfa scaduto" (Rinnova), "Banca Alfa non accetta altri aggiornamenti per ora: riprova più tardi", "Aggiornamento di Banca Alfa non riuscito" (Riprova), "2 banche non aggiornate" (Vedi), "Serve la connessione", "L'aggiornamento continua: i dati arrivano tra poco".
+Trascina per aggiornare in Riepilogo, Movimenti e H1 = tutte le proprie connessioni attive; "Aggiorna" in H2 e "Riprova" = quella banca. L'app chiama `eb-sync` con il JWT dell'utente, riceve `run_id` e rilegge `sync_runs` ogni 2 secondi fino a 2 minuti. Nella 7.3 il Riepilogo non ha ancora il trascina per aggiornare (arriva con l'iterazione 6). Esiti: "Conti aggiornati" (· "3 movimenti nuovi"), "Aggiornamento già in corso", "Banca Alfa: 1 conto non aggiornato", "Consenso di Banca Alfa scaduto" (Rinnova), "Banca Alfa non accetta altri aggiornamenti per ora: riprova più tardi", "Aggiornamento di Banca Alfa non riuscito" (Riprova), "2 banche non aggiornate" (Vedi), "Serve la connessione", "L'aggiornamento continua: i dati arrivano tra poco".
 
 ## PayPal
 In H1 il saldo in EUR; se ci sono altre valute non a zero, "Anche 12,40 USD · 3,00 GBP". In H2 un saldo per valuta. Il totale somma solo gli euro.

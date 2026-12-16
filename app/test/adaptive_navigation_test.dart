@@ -7,6 +7,7 @@ import 'package:homemade/design/content_column.dart';
 import 'package:homemade/design/section_rail.dart';
 import 'package:homemade/features/auth/sign_in_screen.dart';
 import 'package:homemade/features/auth/welcome_screen.dart';
+import 'package:homemade/features/finance/accounts/account_detail_screen.dart';
 import 'package:homemade/features/finance/accounts/accounts_screen.dart';
 import 'package:homemade/features/finance/accounts/bank_link_return.dart';
 import 'package:homemade/features/finance/accounts/credentials_screen.dart';
@@ -392,7 +393,7 @@ void main() {
         location: '/finance/accounts/$exampleId',
         window: _wide,
       );
-      expect(find.text('H2 · Dettaglio conto'), findsOneWidget);
+      expect(find.text(accountMissingText), findsOneWidget);
       expectCentred(tester, Offset.zero & _wide);
     });
 

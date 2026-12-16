@@ -610,7 +610,13 @@ class _BankList extends StatelessWidget {
                   minTileHeight: AppSizes.listRowMinHeight,
                   contentPadding: EdgeInsets.zero,
                   leading: CookieLogo(name: bank.name, logo: bank.logo),
-                  title: Text(bank.name),
+                  title: bank.beta
+                      ? Wrap(
+                          spacing: AppSpacing.xs,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [Text(bank.name), const BetaLabel()],
+                        )
+                      : Text(bank.name),
                   subtitle: linkedNames.contains(bank.name)
                       ? const Text(alreadyLinkedNote)
                       : null,
@@ -628,6 +634,39 @@ class _BankList extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// "Beta": a bank that Enable Banking still marks as in trial (it73,
+/// proposal of the PR 7.2 accepted).
+const betaLabel = 'Beta';
+
+/// The small label "Beta" beside the name of a bank.
+class BetaLabel extends StatelessWidget {
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(AppSpacing.sm),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xs,
+          vertical: 2,
+        ),
+        child: Text(
+          betaLabel,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ),
     );
   }
 }

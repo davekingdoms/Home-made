@@ -24,11 +24,15 @@ class BankConnection {
   const new({
     required this.bankName,
     required this.status,
+    this.id,
     this.validUntil,
     this.lastSyncAt,
     this.lastSuccessAt,
     this.lastError,
   });
+
+  /// The id of the connection.
+  final String? id;
 
   /// The bank as Enable Banking names it.
   final String bankName;
@@ -47,10 +51,19 @@ class BankConnection {
 /// A connection with a problem, for the notices of the hub.
 @immutable
 class BankProblem {
-  const new({required this.kind, required this.bankName, this.daysLeft});
+  const new({
+    required this.kind,
+    required this.bankName,
+    this.daysLeft,
+    this.connectionId,
+  });
 
   final BankProblemKind kind;
   final String bankName;
+
+  /// The connection, for "Riprova" and "Rinnova"; null in a snapshot saved
+  /// before iteration 7.3.
+  final String? connectionId;
 
   /// Days to the end of the consent, in the local calendar; only with
   /// [BankProblemKind.consentExpiring].
@@ -61,10 +74,11 @@ class BankProblem {
       other is BankProblem &&
       other.kind == kind &&
       other.bankName == bankName &&
-      other.daysLeft == daysLeft;
+      other.daysLeft == daysLeft &&
+      other.connectionId == connectionId;
 
   @override
-  int get hashCode => Object.hash(kind, bankName, daysLeft);
+  int get hashCode => Object.hash(kind, bankName, daysLeft, connectionId);
 
   @override
   String toString() => 'BankProblem(${kind.name}, $daysLeft)';
@@ -77,6 +91,7 @@ BankProblem? bankProblemOf(BankConnection connection, DateTime now) {
     kind: kind,
     bankName: connection.bankName,
     daysLeft: daysLeft,
+    connectionId: connection.id,
   );
 
   final active = connection.status == 'active';

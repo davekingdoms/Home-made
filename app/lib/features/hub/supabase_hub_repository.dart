@@ -163,6 +163,7 @@ class SupabaseHubRepository implements HubRepository {
       'last_error': final String? lastError,
     } =>
       BankConnection(
+        id: row['id'] as String?,
         bankName: name,
         status: status,
         validUntil: _time(validUntil),

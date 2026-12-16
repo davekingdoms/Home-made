@@ -154,7 +154,7 @@ const screenCatalog = <ScreenEntry>[
     'Hub',
     ScreenLevel.global,
     path: '/',
-    opens: ['C1', 'D1', 'H1', 'C2', 'I1', 'B2'],
+    opens: ['C1', 'D1', 'H1', 'H4', 'C2', 'I1', 'B2'],
   ),
   ScreenEntry(
     'I1',
@@ -300,7 +300,7 @@ const screenCatalog = <ScreenEntry>[
     'Dettaglio conto',
     ScreenLevel.detail,
     path: '/finance/accounts/:accountId',
-    opens: ['H3'],
+    opens: ['H3', 'H4', 'D1'],
   ),
   ScreenEntry(
     'H4',
@@ -314,6 +314,7 @@ const screenCatalog = <ScreenEntry>[
     'Conto manuale',
     ScreenLevel.detail,
     path: '/finance/accounts/new',
+    opens: ['H2'],
   ),
   ScreenEntry(
     'H6',
@@ -323,7 +324,7 @@ const screenCatalog = <ScreenEntry>[
   ),
 
   // Level 3: bottom sheets
-  ScreenEntry('B2', 'Avvisi', ScreenLevel.sheet, opens: ['H1']),
+  ScreenEntry('B2', 'Avvisi', ScreenLevel.sheet, opens: ['H1', 'H4']),
   ScreenEntry('D2', 'Filtri', ScreenLevel.sheet),
   ScreenEntry('E2', 'Scelta categoria', ScreenLevel.sheet),
   ScreenEntry('E3', 'Ripartizione', ScreenLevel.sheet),

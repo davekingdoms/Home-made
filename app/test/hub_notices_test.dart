@@ -232,6 +232,55 @@ void main() {
       ]);
     });
 
+    test('has the pills Riprova and Rinnova with the connections', () {
+      final retried = <List<String>>[];
+      final renewed = <String>[];
+      var accounts = 0;
+      List<HubNoticeData> notices(List<BankProblem> problems) => hubNotices(
+        bankProblems: problems,
+        deviceSecure: true,
+        openAccounts: () => accounts++,
+        openSecuritySettings: () {},
+        retryBanks: retried.add,
+        renewBank: renewed.add,
+      );
+      const failed = BankProblem(
+        kind: BankProblemKind.syncFailed,
+        bankName: 'Banca Alfa',
+        connectionId: 'c1',
+      );
+      const expired = BankProblem(
+        kind: BankProblemKind.consentExpired,
+        bankName: 'Banca Beta',
+        connectionId: 'c2',
+      );
+      const expiredToo = BankProblem(
+        kind: BankProblemKind.consentExpired,
+        bankName: 'Banca Gamma',
+        connectionId: 'c3',
+      );
+
+      final one = notices([failed, expired]);
+      expect(one.map((notice) => notice.actionLabel), ['Riprova', 'Rinnova']);
+      one[0].onAction!();
+      one[1].onAction!();
+      expect(retried, [
+        ['c1'],
+      ]);
+      expect(renewed, ['c2']);
+
+      // More banks: Rinnova opens the accounts.
+      notices([expired, expiredToo]).single.onAction!();
+      expect(accounts, 1);
+      expect(renewed, ['c2']);
+
+      // Without the connection, no pill.
+      expect(
+        notices(_allProblems).map((n) => n.actionLabel),
+        everyElement(isNull),
+      );
+    });
+
     test('says nothing of a screen lock not checked yet', () {
       for (final (secure, count) in [(null, 0), (true, 0), (false, 1)]) {
         expect(

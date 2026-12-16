@@ -43,48 +43,10 @@ class _PaypalSettingsScreenState extends ConsumerState<PaypalSettingsScreen> {
     unawaited(ref.read(financeControllerProvider.notifier).refresh());
   }
 
-  Future<void> _choose(
-    CachedAccount paypal,
-    List<CachedAccount> funding,
-    Map<String, CachedAccount> accounts,
-  ) async {
-    final chosen = await showDetailSheet<_Choice>(
-      context,
-      (context) => _FundingSheet(
-        title: accountLabel(accounts.values, paypal),
-        options: [
-          for (final account in funding)
-            (id: account.id, name: accountLabel(accounts.values, account)),
-        ],
-        selected: paypal.fundingAccountId,
-      ),
-    );
-    if (chosen == null || !mounted || chosen.id == paypal.fundingAccountId) {
-      return;
-    }
+  Future<void> _choose(CachedAccount paypal) async {
     setState(() => _saving = true);
-    final outcome = await ref
-        .read(financeControllerProvider.notifier)
-        .direct<OpResult>(
-          lineIds: const {},
-          call: (_) => ref
-              .read(classificationRemoteProvider)
-              .setFundingAccount(
-                accountId: paypal.id,
-                fundingAccountId: chosen.id,
-              ),
-          outcome: (result) => result,
-        );
-    if (!mounted) return;
-    setState(() => _saving = false);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(directMessage(outcome, done: 'Salvato')),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    await chooseFundingAccount(context, ref, paypal.id);
+    if (mounted) setState(() => _saving = false);
   }
 
   @override
@@ -100,13 +62,6 @@ class _PaypalSettingsScreenState extends ConsumerState<PaypalSettingsScreen> {
       for (final account in accounts.values)
         if (account.kind == 'paypal' && !account.archived) account,
     ]..sort((a, b) => name(a).compareTo(name(b)));
-    final funding = [
-      for (final account in accounts.values)
-        if ((account.kind == 'bank' || account.kind == 'card') &&
-            !account.archived)
-          account,
-    ]..sort((a, b) => name(a).compareTo(name(b)));
-
     return SettingsPage(
       title: screenByCode('I13').label,
       children: [
@@ -130,7 +85,7 @@ class _PaypalSettingsScreenState extends ConsumerState<PaypalSettingsScreen> {
                   disabledNote: offline ? needsConnection : null,
                   onTap: offline || _saving
                       ? null
-                      : () => unawaited(_choose(paypal, funding, accounts)),
+                      : () => unawaited(_choose(paypal)),
                 ),
               ],
             ),
@@ -140,6 +95,60 @@ class _PaypalSettingsScreenState extends ConsumerState<PaypalSettingsScreen> {
       ],
     );
   }
+}
+
+/// "Addebiti su" of the PayPal account [paypalId] (I13, H2): the sheet
+/// with the own bank and card accounts not archived, then the choice saved
+/// at once, only with the network, and a snackbar.
+Future<void> chooseFundingAccount(
+  BuildContext context,
+  WidgetRef ref,
+  String paypalId,
+) async {
+  final accounts =
+      ref.read(financeControllerProvider).snapshot?.accounts ??
+      const <String, CachedAccount>{};
+  final paypal = accounts[paypalId];
+  if (paypal == null) return;
+  String name(CachedAccount account) => accountLabel(accounts.values, account);
+  final funding = [
+    for (final account in accounts.values)
+      if ((account.kind == 'bank' || account.kind == 'card') &&
+          !account.archived)
+        account,
+  ]..sort((a, b) => name(a).compareTo(name(b)));
+  final messenger = ScaffoldMessenger.of(context);
+  final chosen = await showDetailSheet<_Choice>(
+    context,
+    (context) => _FundingSheet(
+      title: name(paypal),
+      options: [
+        for (final account in funding) (id: account.id, name: name(account)),
+      ],
+      selected: paypal.fundingAccountId,
+    ),
+  );
+  if (chosen == null || chosen.id == paypal.fundingAccountId) return;
+  final outcome = await ref
+      .read(financeControllerProvider.notifier)
+      .direct<OpResult>(
+        lineIds: const {},
+        call: (_) => ref
+            .read(classificationRemoteProvider)
+            .setFundingAccount(
+              accountId: paypal.id,
+              fundingAccountId: chosen.id,
+            ),
+        outcome: (result) => result,
+      );
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(directMessage(outcome, done: 'Salvato')),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
 }
 
 /// A funding account chosen, or none ("Non impostato").

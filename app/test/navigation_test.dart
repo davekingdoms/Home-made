@@ -4,9 +4,11 @@ import 'package:homemade/features/auth/sign_in_screen.dart';
 import 'package:homemade/features/auth/unlock_screen.dart';
 import 'package:homemade/features/auth/welcome_screen.dart';
 import 'package:homemade/features/dev/screen_index_screen.dart';
+import 'package:homemade/features/finance/accounts/account_detail_screen.dart';
 import 'package:homemade/features/finance/accounts/accounts_screen.dart';
 import 'package:homemade/features/finance/accounts/bank_link_screen.dart';
 import 'package:homemade/features/finance/accounts/credentials_screen.dart';
+import 'package:homemade/features/finance/accounts/manual_account_screen.dart';
 import 'package:homemade/features/finance/detail/transaction_detail_screen.dart';
 import 'package:homemade/features/finance/plans/plan_detail_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
@@ -168,6 +170,17 @@ void main() {
               expect(find.byType(AccountsScreen), findsOneWidget);
               expect(find.text(firstBankTitle), findsOneWidget);
               expect(find.byType(NavigationBar), findsOneWidget);
+              return;
+            case 'H2':
+              // The example id is not an own account.
+              expect(find.byType(AccountDetailScreen), findsOneWidget);
+              expect(find.text(accountMissingText), findsOneWidget);
+              expect(find.byType(NavigationBar), findsNothing);
+              return;
+            case 'H5':
+              expect(find.byType(ManualAccountScreen), findsOneWidget);
+              expect(find.text(manualAccountTitle), findsOneWidget);
+              expect(find.byType(NavigationBar), findsNothing);
               return;
             case 'H4':
               expect(find.byType(BankLinkScreen), findsOneWidget);

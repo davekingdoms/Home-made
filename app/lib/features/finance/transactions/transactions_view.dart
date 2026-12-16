@@ -121,6 +121,24 @@ class TransactionsViewController extends _$TransactionsViewController {
     );
   }
 
+  /// "Vedi tutti" of H2: "Tutti" with every day and only the account
+  /// [accountId], in place of the filters of "Tutti".
+  void openForAccount(String accountId) {
+    _offsets.remove(TransactionsView.all);
+    state = state.copyWith(
+      view: TransactionsView.all,
+      chosen: () => null,
+      query: () => null,
+      filters: {
+        ...state.filters,
+        TransactionsView.all: TransactionFilters(
+          period: const TransactionPeriod.all(),
+          accountIds: {accountId},
+        ),
+      },
+    );
+  }
+
   /// Opens the search, or writes the text searched.
   void search(String query) =>
       state = state.copyWith(query: () => query, chosen: () => null);
