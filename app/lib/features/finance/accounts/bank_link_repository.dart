@@ -53,6 +53,9 @@ enum BankLinkError {
         return server;
       case SocketException() || TimeoutException() || HttpException():
         return connection;
+      // An answer the app cannot read: no missing network.
+      case StateError() || TypeError():
+        return server;
     }
     return switch (RemoteFailure.of(error)) {
       RemoteFailure.connection => connection,

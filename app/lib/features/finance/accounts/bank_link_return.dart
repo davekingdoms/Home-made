@@ -121,6 +121,8 @@ class BankLinkReturns {
       ),
       ('errore', final String code) when code != 'link_cancelled' =>
         BankLinkOutcome(BankLinkOutcomeKind.failed, code: code),
+      // The page drops a code it does not know.
+      ('errore', null) => const BankLinkOutcome(BankLinkOutcomeKind.failed),
       _ => BankLinkOutcome.unknown,
     };
   }

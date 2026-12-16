@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:developer' as developer;
+import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
@@ -68,10 +69,34 @@ Future<PickedKey?> pickKeyFile() async {
     return null;
   }
   if (file == null) return null;
-  if (await file.length() > maxPrivateKeyBytes) throw const KeyFileRejected();
-  final pem = privateKeyOf(await file.readAsBytes());
-  if (pem == null) throw const KeyFileRejected();
-  return PickedKey(fileName: file.name, pem: pem);
+  try {
+    if (await file.length() > maxPrivateKeyBytes) {
+      throw const KeyFileRejected();
+    }
+    final pem = privateKeyOf(await file.readAsBytes());
+    if (pem == null) throw const KeyFileRejected();
+    return PickedKey(fileName: file.name, pem: pem);
+  } finally {
+    await _deleteCopy(file.path);
+  }
+}
+
+/// On Android the picker copies the chosen file into a folder of its own
+/// in the cache of the app, and leaves it there: the copy goes at once, so
+/// that the key never stays on the disk of the phone.
+Future<void> _deleteCopy(String path) async {
+  if (!Platform.isAndroid || path.isEmpty) return;
+  final copy = File(path);
+  final folder = copy.parent;
+  if (!folder.path.contains('/cache/')) return;
+  try {
+    await folder.delete(recursive: true);
+  } on FileSystemException catch (error) {
+    developer.log(
+      'delete key copy failed: ${error.osError?.errorCode}',
+      name: 'banks',
+    );
+  }
 }
 
 /// How the app picks the key file; tests override it.

@@ -98,11 +98,17 @@ void main() {
       );
     });
 
+    test('reads an error whose code the page dropped', () {
+      expect(
+        _prod.read(Uri.parse('/bank-link/app/?esito=errore')),
+        const BankLinkOutcome(BankLinkOutcomeKind.failed),
+      );
+    });
+
     test('takes nothing it does not know', () {
       for (final query in [
         '',
         '?esito=ok&codice=link_failed',
-        '?esito=errore',
         '?esito=errore&codice=altro',
         '?esito=ok&esito=ok',
         '?esito=ok&id=1',
@@ -136,6 +142,7 @@ void main() {
         BankLinkError.server,
       );
       expect(BankLinkError.of(noAnswer), BankLinkError.connection);
+      expect(BankLinkError.of(StateError('no url')), BankLinkError.server);
       expect(
         BankLinkError.of(
           const FunctionException(status: 500, details: 'testo'),

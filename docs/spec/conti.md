@@ -117,6 +117,7 @@ Sotto, in `onSurfaceVariant`: "I conti vanno prima abilitati nella tua applicazi
 | `errore` / `link_rejected` | La banca non ha dato l'accesso | Nessun conto collegato. Riprova più tardi. |
 | `errore` / `link_no_accounts` | Nessun conto autorizzato | La banca non ha restituito conti. Controlla che siano abilitati nella tua applicazione Enable Banking, poi riprova. |
 | `errore` / `link_failed` | Collegamento non completato | Qualcosa non ha funzionato al ritorno dalla banca. Riprova tra qualche minuto. |
+| `errore` senza codice | Collegamento non completato | come `link_failed`, senza "Codice". |
 | sconosciuto o assente | Esito non disponibile | Controlla qui in Conti se la banca risulta collegata. |
 
 La pagina di ritorno usa gli stessi titoli e testi (con "Riprova da Home-made" e "Torna a Home-made per vedere lo stato dei conti").
@@ -144,7 +145,7 @@ Si apre da H1 (riga "La tua applicazione Enable Banking" e riga di stato "Creden
   - campo **"Application ID"** e bottone tonale **"Scegli il file della chiave"** (selettore di sistema, senza filtro di tipo); dopo la scelta il nome del file con "Cambia file";
   - nota "La chiave va al server e resta solo lì: il telefono non la conserva.";
   - **"Salva"** (attivo con ID e file) → `eb-credentials`, durante "Controllo la chiave…"; poi "Applicazione salvata." (con connessioni fermate: "… 2 banche vanno rinnovate da Conti.") e si torna indietro.
-- **Il file:** al massimo 16 KB, testo con l'intestazione `-----BEGIN … PRIVATE KEY-----`, altrimenti "Questo file non è una chiave privata (.pem).". Letto in memoria, mandato una volta e scartato in ogni caso; mai nei log, mai su disco.
+- **Il file:** al massimo 16 KB, testo con l'intestazione `-----BEGIN … PRIVATE KEY-----`, altrimenti "Questo file non è una chiave privata (.pem).". Letto in memoria, mandato una volta e scartato in ogni caso; mai nei log; la copia che il selettore di Android lascia nella cache dell'app si cancella subito dopo la lettura.
 - **Con l'applicazione:** "Impostata il 16 feb 2031", "Application ID: 1a2b3c4d…" (primi 8 caratteri), bottone tonale **"Sostituisci"** (riapre il modulo con l'ID attuale e "Annulla") e **"Elimina"** (contorno `error`). La chiave non torna mai al telefono (`my_eb_credentials()`).
 - **Cambio di applicazione:** solo se l'Application ID cambia, prima di salvare la conferma "Cambi applicazione?" · "Le banche collegate con l'applicazione attuale si fermano e vanno rinnovate da Conti." · "Cambia". Con lo stesso ID e una chiave nuova nessuna conferma.
 - **Elimina:** "Eliminare l'applicazione?" · "Le banche collegate si fermano e la chiave viene cancellata dal server. Per collegarle di nuovo servirà un'applicazione." · "Elimina"; snackbar "Applicazione eliminata.".

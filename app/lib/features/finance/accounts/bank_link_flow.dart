@@ -33,13 +33,20 @@ class BankLinkFlow extends ChangeNotifier {
   BankLinkOutcome? get outcome => _outcome;
   BankLinkOutcome? _outcome;
 
+  /// The consent of the own connection to [bank] when the browser opened,
+  /// if there was one: a renewal is done once it changes.
+  OwnConnection? get previous => _previous;
+  OwnConnection? _previous;
+
   /// Whether the browser is open on a bank and no outcome arrived.
   bool get waiting => _startedAt != null && _outcome == null;
 
-  /// Step 3: the browser opened on [bank] at [now].
-  void started(LinkableBank bank, DateTime now) {
+  /// Step 3: the browser opened on [bank] at [now]; [previous] is the own
+  /// connection to it, if any.
+  void started(LinkableBank bank, DateTime now, {OwnConnection? previous}) {
     _bank = bank;
     _startedAt = now;
+    _previous = previous;
     _outcome = null;
     notifyListeners();
   }
@@ -57,6 +64,7 @@ class BankLinkFlow extends ChangeNotifier {
     if (_bank == null && _startedAt == null && _outcome == null) return;
     _bank = null;
     _startedAt = null;
+    _previous = null;
     _outcome = null;
     notifyListeners();
   }

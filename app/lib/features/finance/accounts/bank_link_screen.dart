@@ -195,11 +195,18 @@ class _BankLinkScreenState extends ConsumerState<BankLinkScreen>
       _overview = overview;
       // The clocks of the device and of the server may differ a little.
       final since = startedAt.subtract(const Duration(minutes: 2));
+      final previous = _flow.previous;
       final linked = overview.connections.any(
         (connection) =>
             connection.bankName == bank.name &&
+            connection.country == bank.country &&
             connection.status == 'active' &&
-            connection.updatedAt.isAfter(since),
+            connection.updatedAt.isAfter(since) &&
+            // A connection already active counts once its consent changed:
+            // a sync alone moves its row too.
+            (previous?.id != connection.id ||
+                previous?.status != 'active' ||
+                previous?.validUntil != connection.validUntil),
       );
       if (linked) {
         _flow.finish(const BankLinkOutcome(BankLinkOutcomeKind.linked));
@@ -321,7 +328,14 @@ class _BankLinkScreenState extends ConsumerState<BankLinkScreen>
     try {
       final url = await ref.read(bankLinkRepositoryProvider).startLink(bank);
       if (!mounted) return;
-      _flow.started(bank, _now());
+      final previous = _overview?.connections
+          .where(
+            (connection) =>
+                connection.bankName == bank.name &&
+                connection.country == bank.country,
+          )
+          .firstOrNull;
+      _flow.started(bank, _now(), previous: previous);
       await ref.read(linkOpenerProvider)(url);
     } on Object catch (error) {
       final known = BankLinkError.of(error);
