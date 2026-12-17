@@ -12,6 +12,7 @@ import 'package:homemade/features/finance/accounts/accounts_screen.dart';
 import 'package:homemade/features/finance/accounts/bank_link_return.dart';
 import 'package:homemade/features/finance/accounts/credentials_screen.dart';
 import 'package:homemade/features/finance/manual_entry/new_movement_screen.dart';
+import 'package:homemade/features/finance/summary/summary_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
 import 'package:homemade/theme/dimens.dart';
@@ -108,7 +109,7 @@ void main() {
 
         expect(_rail, sideBar ? findsOneWidget : findsNothing);
         expect(_bottomBar, sideBar ? findsNothing : findsOneWidget);
-        expect(find.text('C1 · Riepilogo'), findsOneWidget);
+        expect(find.byType(SummaryScreen), findsOneWidget);
         // "‹ Finanze" stays in the top bar.
         expect(
           find.descendant(
@@ -247,7 +248,7 @@ void main() {
       expect(find.byType(TransactionsList), findsOneWidget);
 
       await systemBack(tester);
-      expect(find.text('C1 · Riepilogo'), findsOneWidget);
+      expect(find.byType(SummaryScreen), findsOneWidget);
       expect(router.location, '/finance/summary');
 
       await systemBack(tester);

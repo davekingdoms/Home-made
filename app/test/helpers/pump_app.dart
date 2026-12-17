@@ -21,6 +21,7 @@ import 'package:homemade/features/finance/accounts/key_file.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_remote.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
+import 'package:homemade/features/finance/summary/summary_repository.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/household/invite_link.dart';
@@ -75,7 +76,8 @@ void usePhoneWindow() {
 /// unlocks at once, so the hub has no notice of it; [clock] to a clock that
 /// stays still.
 /// [households] defaults to a household repository that always succeeds;
-/// [hub] defaults to the numbers of [hubData]. [now], when given, is the
+/// [hub] defaults to the numbers of [hubData], [summary] to the ones of
+/// [summaryData]. [now], when given, is the
 /// time of the device for the dates of the hub and of A8–A10; [wallClock]
 /// is a clock that moves.
 /// [sharedTexts] collects what the app hands to the share sheet; [flavor]
@@ -96,6 +98,7 @@ Future<GoRouter> pumpApp(
   DeviceRepository? devices,
   HouseholdRepository? households,
   HubRepository? hub,
+  SummaryRepository? summary,
   LocalStore? store,
   List<Uri>? openedLinks,
   Size? window,
@@ -139,6 +142,9 @@ Future<GoRouter> pumpApp(
         households ?? FakeHouseholdRepository(),
       ),
       hubRepositoryProvider.overrideWithValue(hubRepository),
+      summaryRepositoryProvider.overrideWithValue(
+        summary ?? FakeSummaryRepository(),
+      ),
       bankLinkRepositoryProvider.overrideWithValue(
         banks ?? FakeBankLinkRepository(),
       ),

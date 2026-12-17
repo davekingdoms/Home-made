@@ -13,6 +13,9 @@ import 'package:homemade/features/finance/detail/transaction_detail_screen.dart'
 import 'package:homemade/features/finance/manual_entry/movement_texts.dart';
 import 'package:homemade/features/finance/manual_entry/new_movement_screen.dart';
 import 'package:homemade/features/finance/plans/plan_detail_screen.dart';
+import 'package:homemade/features/finance/summary/balances_screen.dart';
+import 'package:homemade/features/finance/summary/person_screen.dart';
+import 'package:homemade/features/finance/summary/summary_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:homemade/features/household/create_household_screen.dart';
 import 'package:homemade/features/household/household_choice_screen.dart';
@@ -48,9 +51,9 @@ void main() {
   final sheets = inventory.where((entry) => entry.isSheet).toList();
 
   group('catalog', () {
-    test('has the 34 screens and 7 sheets of the specification', () {
+    test('has the 34 screens and 9 sheets of the specification', () {
       expect(screens, hasLength(34));
-      expect(sheets, hasLength(7));
+      expect(sheets, hasLength(9));
     });
 
     test('has the component catalog as its only development screen', () {
@@ -153,6 +156,19 @@ void main() {
             case 'A1':
               // A preview: A1 covers the app from outside the router.
               expect(find.byType(UnlockScreen), findsOneWidget);
+              return;
+            case 'C1':
+              expect(find.byType(SummaryScreen), findsOneWidget);
+              expect(find.byType(NavigationBar), findsOneWidget);
+              return;
+            case 'C2':
+              expect(find.byType(BalancesScreen), findsOneWidget);
+              expect(find.byType(NavigationBar), findsNothing);
+              return;
+            case 'C3':
+              // The example id is not a member.
+              expect(find.byType(PersonScreen), findsOneWidget);
+              expect(find.text(unknownPersonText), findsOneWidget);
               return;
             case 'D1':
               expect(find.byType(TransactionsList), findsOneWidget);
@@ -369,7 +385,7 @@ void main() {
       expect(find.byType(TransactionsList), findsOneWidget);
 
       await systemBack(tester);
-      expect(find.text('C1 · Riepilogo'), findsOneWidget);
+      expect(find.byType(SummaryScreen), findsOneWidget);
       expect(router.location, '/finance/summary');
 
       await systemBack(tester);
@@ -406,7 +422,7 @@ void main() {
       expect(find.byType(TransactionsList), findsOneWidget);
 
       await systemBack(tester);
-      expect(find.text('C1 · Riepilogo'), findsOneWidget);
+      expect(find.byType(SummaryScreen), findsOneWidget);
 
       await systemBack(tester);
       expect(router.location, '/');

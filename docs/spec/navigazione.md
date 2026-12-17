@@ -97,7 +97,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | — | Tag | E1; D2 e "Classifica N movimenti" |
 | — | Classifica N movimenti | D1 (selezione multipla); nella classe estesa nel pannello destro |
 | H3 | Conta i contanti | H2 (Contanti) |
-| C5 | Pagamento | C1 e C2 (riga di pagamento, "Ricevuto"), C2 e C3 (conguaglio dello storico, in modifica); rotta `/finance/summary/pay/:memberId` ([`riepilogo-saldi.md`](riepilogo-saldi.md), C5) |
+| C5 | Pagamento | C1 e C2 (riga di pagamento, "Ricevuto"), C2 e C3 (conguaglio dello storico, in modifica); rotta `/finance/summary/pay/:memberId`, con `?mode=received` per "Ricevuto" e `?settlement=<id>` per la modifica di un conguaglio ([`riepilogo-saldi.md`](riepilogo-saldi.md), C5) |
 | C6 | Saldo iniziale tra i membri | C1 ("Per iniziare"), C2 (correzione); rotta `/finance/summary/initial-balance` |
 
 Totale: 34 schermate e 9 fogli (C5 e C6 dall'iterazione 6) (F1 non è un foglio: è la scelta del tipo dentro F2), più il foglio dei tag, il foglio "Classifica N movimenti", i fogli "Dividi in righe", della riga ("Riga 2") e "Addebiti su" di I13 e H2 senza un codice proprio. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.

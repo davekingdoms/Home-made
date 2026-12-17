@@ -132,6 +132,7 @@ abstract final class _Keys {
   static const unclassified = 'unclassified';
   static const refreshedAt = 'refreshed_at';
   static const hub = 'hub';
+  static const summary = 'summary';
   static String watermark(String table) => 'watermark.$table';
 }
 
@@ -208,8 +209,8 @@ class FinanceCache {
 
     await _db.transaction(() async {
       if (full) {
-        // The snapshot of the hub and the operations waiting to be sent
-        // stay; the marks of the changes go.
+        // The snapshots of the hub and of the Summary and the operations
+        // waiting to be sent stay; the marks of the changes go.
         for (final table in _db.allTables) {
           if (table != _db.cacheEntries && table != _db.pendingOps) {
             await _db.delete(table).go();
@@ -478,6 +479,12 @@ class FinanceCache {
   Future<String?> readHub() async => (await _entries())[_Keys.hub];
 
   Future<void> saveHub(String json) => _put(_Keys.hub, json);
+
+  /// The snapshot of the Summary, as [saveSummary] wrote it; null without
+  /// one.
+  Future<String?> readSummary() async => (await _entries())[_Keys.summary];
+
+  Future<void> saveSummary(String json) => _put(_Keys.summary, json);
 
   /// Removes everything.
   Future<void> clear() => _db.clearAll();
