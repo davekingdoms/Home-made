@@ -60,8 +60,8 @@ Schermata **F2 Nuovo movimento** (con la scelta del tipo in alto, che fa da **F1
 - In fondo: **"Se ha pagato un altro membro, la spesa non va su un tuo conto: la vedrete tu e chi ha pagato."**
 - **Scelto un altro membro:** il campo Conto diventa **"Nessun conto"** e sotto i campi la nota **"La vedrà anche Bruno, che può correggerla. Se arriva dalla sua banca, la uniamo da sola."** La categoria deve essere condivisa se la spesa ha quote di altri membri (le personali di chi inserisce non valgono per chi paga).
 - **Dati:** `account_id` null, `paid_by_member_id` = chi ha pagato, `entered_by_member_id` = chi inserisce. La vedono loro due più i membri coinvolti nelle righe (solo le righe). Entrambi hanno i diritti del proprietario (data, importo, righe, eliminazione).
-- **"Sposta sui miei Contanti"** (E1, solo per chi ha pagato, finché non è unita): `move_manual_to_cash`, il conto diventa il suo Contanti; snackbar "Spostata sui tuoi Contanti · Annulla".
-- In Movimenti la riga mostra "Categoria · Pagata da Bruno"; in E1 "Pagata da Bruno" e, per chi ha pagato, "Inserita da Anna".
+- **"Sposta sui miei Contanti"** (E1, solo per chi ha pagato, finché non è unita): `move_manual_to_cash`, il conto diventa il suo Contanti; snackbar "Spostata sui tuoi Contanti · Annulla". "Annulla" riporta il movimento senza conto (update di `transactions.account_id` a null con il filtro sulla `version`, permesso dalle regole di accesso a chi ha pagato). Spostata sul Contanti di chi ha pagato, chi l'ha inserita non la vede più (solo le righe in cui ha una quota).
+- In Movimenti la riga mostra "Categoria · Pagata da Bruno"; in E1 sotto la data "Pagata da Bruno" (per chi l'ha inserita) e, per chi ha pagato, "Inserita da Anna".
 
 ## Giroconto e prelievo
 
@@ -76,7 +76,7 @@ Schermata **F2 Nuovo movimento** (con la scelta del tipo in alto, che fa da **F1
 
 ## Scorciatoie dell'icona
 
-App Shortcuts di Android statiche: **"Spesa in contanti"** (`/finance/new/expense`) ed **"Entrata"** (`/finance/new/income`), sempre passando dallo sblocco e dal router: senza sessione o senza casa si va al passo che manca. Widget sulla schermata principale: non nella fase 1.
+App Shortcuts di Android: **"Spesa in contanti"** (`/finance/new/expense`) ed **"Entrata"** (`/finance/new/income`), sempre passando dallo sblocco e dal router: senza sessione o senza casa si va al passo che manca, poi F2. Prima della data di inizio della casa F2 si chiude con lo snackbar del "+". Nel codice con il pacchetto `quick_actions`: le scorciatoie le imposta l'app a ogni avvio (scorciatoie dinamiche), quindi compaiono dopo il primo avvio dopo l'installazione; icone in `res/drawable` (`ic_shortcut_expense`, `ic_shortcut_income`), tenute nella build di release da `res/raw/keep.xml`. Widget sulla schermata principale: non nella fase 1.
 
 ## Movimenti non inviati (offline)
 
@@ -91,9 +91,9 @@ App Shortcuts di Android statiche: **"Spesa in contanti"** (`/finance/new/expens
 - **Quando:** dopo ogni sincronizzazione (`sincronizzazione.md` 7.4).
 - **Candidati:** spese manuali senza conto pagate dal proprietario della connessione, non eliminate, mai unite; movimenti importati liberi dei suoi conti, stesso importo e segno, date a ±3 giorni (**da verificare** con i dati veri); solo con un candidato unico da tutte e due le parti.
 - **Unione:** il movimento importato prende tipo, categoria, quote e tag delle righe del manuale; la data resta quella della banca; il manuale si elimina con `merged_into_id`. Non entra in Da classificare.
-- **In E1** dell'importato: etichetta **"Unita"** (icona `merge`) e, per chi ha pagato, "Inserita a mano da Anna · 5 dic". Menu ⋮ **"Non è la stessa spesa"** → conferma con tasto rosso "Separare le due spese?" · "La spesa inserita da Anna torna com'era e questo movimento torna da classificare." · "Separa" (`separate_manual_movement`). L'unione non si rifà.
+- **In E1** dell'importato: etichetta **"Unita"** (icona `merge`) e, per chi ha pagato, "Inserita a mano da Anna · 5 dic" (la data in cui il manuale è stato inserito, `created_at`) tra i collegamenti. L'app legge le unioni con la cache: i manuali con `merged_into_id` e `deleted_at` (li vedono chi li ha inseriti e chi ha pagato), rilette tutte a ogni aggiornamento. Menu ⋮ **"Non è la stessa spesa"** → conferma con tasto rosso "Separare le due spese?" · "La spesa inserita da Anna torna com'era e questo movimento torna da classificare." · "Separa" (`separate_manual_movement`); snackbar "Spese separate". L'unione non si rifà.
 - **Senza unione:** l'importato va in Da classificare; chi ha pagato elimina il doppione da E1. Nessuna "Unisci" a mano nella fase 1.
 
 ## Data dei movimenti manuali
 
-In E1, solo il proprietario (per una spesa senza conto: chi l'ha inserita o chi ha pagato), menu ⋮ "Cambia la data": calendario con i limiti di 0, senza conferma. Con lo stesso dialogo del cambio di data degli importati, ma **normale** (non distruttivo), solo quando una riga usa le quote predefinite e alla nuova data erano diverse ("Usa le quote predefinite del 3 gen"), o un membro coinvolto non era ancora nella casa (dialogo bloccato con il motivo).
+In E1, solo il proprietario (per una spesa senza conto: chi l'ha inserita o chi ha pagato), menu ⋮ "Cambia la data": calendario con i limiti di 0, senza conferma; snackbar "Data cambiata". Con lo stesso dialogo del cambio di data degli importati, ma **normale** (non distruttivo, tasto "Cambia data" in `primary`), solo quando una riga usa le quote predefinite e alla nuova data erano diverse ("Cambiare la data?" · "Alla nuova data le quote predefinite erano diverse." con la casella "Usa le quote predefinite del 3 gen (50/50)"), o un membro coinvolto non era ancora nella casa (dialogo bloccato con il motivo e "La data attuale è il 5 dic.").
