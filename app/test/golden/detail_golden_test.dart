@@ -378,42 +378,47 @@ void main() {
     );
   });
 
-  testWidgets('E3, three members by hand, 3,20 € missing', (tester) async {
-    final finance = _remote(
-      members: [
-        member(annaId, 'Anna', start: _start),
-        member(brunoId, 'Bruno', start: _start),
-        member(carlaId, 'Carla', start: _start),
-      ],
-    );
-    await openSplit(tester, finance);
-    await tester.tap(find.bySemanticsLabel('Includi Carla nella ripartizione'));
-    await tester.pumpAndSettle();
-    for (final (name, digits) in [
-      ('Tu', '20'),
-      ('Bruno', '20'),
-      ('Carla', '19,2'),
-    ]) {
-      await tester.tap(find.bySemanticsLabel(RegExp('^Quota di $name')));
+  testWidgets(
+    'E3, three members: the last by hand, the others share the rest',
+    (tester) async {
+      final finance = _remote(
+        members: [
+          member(annaId, 'Anna', start: _start),
+          member(brunoId, 'Bruno', start: _start),
+          member(carlaId, 'Carla', start: _start),
+        ],
+      );
+      await openSplit(tester, finance);
+      await tester.tap(
+        find.bySemanticsLabel('Includi Carla nella ripartizione'),
+      );
       await tester.pumpAndSettle();
-      for (final digit in digits.split('')) {
-        await tester.tap(
-          find
-              .descendant(
-                of: find.byType(AlertDialog),
-                matching: find.text(digit),
-              )
-              .last,
-        );
-        await tester.pump();
+      for (final (name, digits) in [
+        ('Tu', '20'),
+        ('Bruno', '20'),
+        ('Carla', '19,2'),
+      ]) {
+        await tester.tap(find.bySemanticsLabel(RegExp('^Quota di $name')));
+        await tester.pumpAndSettle();
+        for (final digit in digits.split('')) {
+          await tester.tap(
+            find
+                .descendant(
+                  of: find.byType(AlertDialog),
+                  matching: find.text(digit),
+                )
+                .last,
+          );
+          await tester.pump();
+        }
+        await tapText(tester, 'Fatto');
       }
-      await tapText(tester, 'Fatto');
-    }
-    await expectLater(
-      screen(),
-      matchesGoldenFile('goldens/split_missing_three_phone_dark.png'),
-    );
-  });
+      await expectLater(
+        screen(),
+        matchesGoldenFile('goldens/split_rest_three_phone_dark.png'),
+      );
+    },
+  );
 
   testWidgets('E3, Carla not yet in the household', (tester) async {
     final finance = _remote(
