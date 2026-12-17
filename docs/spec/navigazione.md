@@ -62,7 +62,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | Codice | Schermata | Percorso | Si apre da |
 |---|---|---|---|
 | C1 | Riepilogo | `/finance/summary` | card Finanze e casa dell'hub; barra |
-| D1 | Movimenti | `/finance/transactions`; con `?view=all&split=shared` o `?view=all&split=personal` apre Tutti con i filtri del Riepilogo ([`movimenti.md`](movimenti.md), D2.2; dal Riepilogo nell'iterazione 6), poi l'indirizzo torna `/finance/transactions` | biscotto dell'hub; barra; Riepilogo; H2 ("Vedi tutti", Tutti con il filtro del conto) |
+| D1 | Movimenti | `/finance/transactions`; con `?view=all&split=shared` o `?view=all&split=personal` apre Tutti con i filtri del Riepilogo ([`movimenti.md`](movimenti.md), D2.2; dal Riepilogo, [`riepilogo-saldi.md`](riepilogo-saldi.md), C1.6), poi l'indirizzo torna `/finance/transactions` | biscotto dell'hub; barra; Riepilogo; H2 ("Vedi tutti", Tutti con il filtro del conto) |
 | G1 | Analisi | `/finance/analytics` | barra |
 | H1 | I tuoi conti | `/finance/accounts` | pillola dell'hub con un membro; barra; saldo del Riepilogo; avvisi delle banche (B1, B2) |
 
@@ -97,10 +97,12 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | — | Tag | E1; D2 e "Classifica N movimenti" |
 | — | Classifica N movimenti | D1 (selezione multipla); nella classe estesa nel pannello destro |
 | H3 | Conta i contanti | H2 (Contanti) |
+| C5 | Pagamento | C1 e C2 (riga di pagamento, "Ricevuto"), C2 e C3 (conguaglio dello storico, in modifica); rotta `/finance/summary/pay/:memberId` ([`riepilogo-saldi.md`](riepilogo-saldi.md), C5) |
+| C6 | Saldo iniziale tra i membri | C1 ("Per iniziare"), C2 (correzione); rotta `/finance/summary/initial-balance` |
 
-Totale: 34 schermate e 7 fogli (F1 non è un foglio: è la scelta del tipo dentro F2), più il foglio dei tag, il foglio "Classifica N movimenti", i fogli "Dividi in righe", della riga ("Riga 2") e "Addebiti su" di I13 e H2 senza un codice proprio. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
+Totale: 34 schermate e 9 fogli (C5 e C6 dall'iterazione 6) (F1 non è un foglio: è la scelta del tipo dentro F2), più il foglio dei tag, il foglio "Classifica N movimenti", i fogli "Dividi in righe", della riga ("Riga 2") e "Addebiti su" di I13 e H2 senza un codice proprio. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
 
-E2, E3, E5, il foglio dei tag, "Classifica N movimenti", "Dividi in righe" e il foglio della riga (dal menu ⋮ e dall'importo delle card di E1, [`dettaglio.md`](dettaglio.md), E1.8) e "Addebiti su" di I13 e H2 non hanno una rotta; il menu ⋮ di E1 è un menu, il calendario del cambio di data e le conferme con tasto rosso sono dialoghi: sono fogli dal basso (`showModalBottomSheet`) aperti da E1 (o da D1 e D2), e nella classe estesa stanno al centro, larghi al massimo 640 dp (sezione 5).
+E2, E3, E5, il foglio dei tag, "Classifica N movimenti", "Dividi in righe" e il foglio della riga (dal menu ⋮ e dall'importo delle card di E1, [`dettaglio.md`](dettaglio.md), E1.8) e "Addebiti su" di I13 e H2 non hanno una rotta (C5 e C6 sì, per tornare al foglio dopo PayPal.Me e dai link); il menu ⋮ di E1 è un menu, il calendario del cambio di data e le conferme con tasto rosso sono dialoghi: sono fogli dal basso (`showModalBottomSheet`) aperti da E1 (o da D1 e D2), e nella classe estesa stanno al centro, larghi al massimo 640 dp (sezione 5).
 
 ## 4. Indice delle schermate e catalogo dei componenti (sviluppo)
 
