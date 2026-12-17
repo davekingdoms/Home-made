@@ -1036,6 +1036,14 @@ Widget _dangerDialog(BuildContext context) => const _Variants([
     action: 'Cambia',
     blockedReason: 'Carla non era ancora nella casa.',
   ),
+  DangerDialog(
+    title: 'Cambiare la data?',
+    text: 'Alla nuova data le quote predefinite erano diverse.',
+    action: 'Cambia data',
+    checkboxLabel: 'Usa le quote predefinite del 3 gen (50/50)',
+    initiallyChecked: true,
+    destructive: false,
+  ),
 ]);
 
 Widget _shareList(BuildContext context) => Card(

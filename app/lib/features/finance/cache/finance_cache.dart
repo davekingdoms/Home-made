@@ -27,6 +27,7 @@ class FinanceSnapshot {
     required this.unclassified,
     required this.refreshedAt,
     this.queued = const {},
+    this.merges = const {},
   });
 
   /// The own member.
@@ -73,6 +74,10 @@ class FinanceSnapshot {
   /// never in the totals.
   final Set<String> queued;
 
+  /// The manual movements merged into a movement of the bank, by the id of
+  /// the movement of the bank.
+  final Map<String, CachedMerge> merges;
+
   /// The same snapshot with other [lines], [shares], [lineTags],
   /// [transactions], [unclassified] and [queued]: the operations waiting to
   /// be sent, applied on top.
@@ -104,6 +109,7 @@ class FinanceSnapshot {
     unclassified: unclassified ?? this.unclassified,
     refreshedAt: refreshedAt,
     queued: queued ?? this.queued,
+    merges: merges,
   );
 }
 
@@ -222,6 +228,7 @@ class FinanceCache {
       await _replace(_db.cachedPlanShares, basics.planShares);
       await _replace(_db.cachedShareSets, basics.shareSets);
       await _replace(_db.cachedShareWeights, basics.shareWeights);
+      await _replace(_db.cachedMerges, basics.merges);
 
       await _merge(
         _db.cachedTransactions,
@@ -371,6 +378,10 @@ class FinanceCache {
       ],
       unclassified: int.parse(entries[_Keys.unclassified] ?? '0'),
       refreshedAt: DateTime.parse(refreshedAt),
+      merges: {
+        for (final row in await _db.select(_db.cachedMerges).get())
+          row.bankTransactionId: row,
+      },
     );
   }
 

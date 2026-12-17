@@ -124,6 +124,50 @@ class SupabaseClassificationRemote implements ClassificationRemote {
   });
 
   @override
+  Future<OpResult> moveManualToCash({
+    required String transactionId,
+    required int version,
+  }) => _keyed(
+    () => _result('move_manual_to_cash', {
+      'transaction_id': transactionId,
+      'version': version,
+    }),
+  );
+
+  @override
+  Future<OpResult> clearManualAccount({
+    required String transactionId,
+    required int version,
+  }) => _keyed(() async {
+    final rows = await _client
+        .from('transactions')
+        .update({'account_id': null})
+        .eq('id', transactionId)
+        .eq('source', 'manual')
+        .eq('version', version)
+        .select('version')
+        .retry(enabled: false);
+    return switch (rows) {
+      [{'version': final int version}] => OpResult(
+        status: 'ok',
+        version: version,
+      ),
+      _ => const OpResult(status: 'conflict'),
+    };
+  });
+
+  @override
+  Future<OpResult> separateManualMovement({
+    required String transactionId,
+    required int version,
+  }) => _keyed(
+    () => _result('separate_manual_movement', {
+      'transaction_id': transactionId,
+      'version': version,
+    }),
+  );
+
+  @override
   Future<OpResult> cancelTransfer({
     required String transferId,
     required int version,

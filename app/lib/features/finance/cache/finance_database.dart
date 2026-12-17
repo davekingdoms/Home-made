@@ -8,7 +8,8 @@ part 'finance_database.g.dart';
 /// ([PendingOps]) stay. Version 3: the `version` of transactions, transfers
 /// and plans, the weights of the plans, the funding account and the email
 /// of the PayPal accounts. Version 4: who entered a manual movement.
-const financeCacheVersion = 4;
+/// Version 5: the manual movements merged into a movement of the bank.
+const financeCacheVersion = 5;
 
 /// The first version that keeps [PendingOps] across a change of version.
 const _firstVersionWithPendingOps = 2;
@@ -259,6 +260,29 @@ class CachedSettlements extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// A manual movement merged into a movement of the bank
+/// (`transactions.merged_into_id` with `deleted_at`,
+/// `docs/spec/inserimento.md`, "Unione con i movimenti importati"): the
+/// label "Unita" and "Inserita a mano da Anna · 5 dic" in E1 of the movement
+/// of the bank.
+@DataClassName('CachedMerge')
+class CachedMerges extends Table {
+  /// The movement of the bank.
+  TextColumn get bankTransactionId => text()();
+
+  /// The manual movement, deleted.
+  TextColumn get manualTransactionId => text()();
+
+  /// Who entered the manual movement.
+  TextColumn get enteredByMemberId => text().nullable()();
+
+  /// When the manual movement was entered, ISO 8601.
+  TextColumn get enteredAt => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {bankTransactionId};
+}
+
 /// Versions of the default shares of the household (`default_share_sets`),
 /// for "Con tutti" also offline.
 @DataClassName('CachedShareSet')
@@ -365,6 +389,7 @@ class CacheEntries extends Table {
     CachedMembers,
     CachedTransfers,
     CachedSettlements,
+    CachedMerges,
     CachedShareSets,
     CachedShareWeights,
     CacheEntries,

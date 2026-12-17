@@ -21,6 +21,7 @@ class FinanceBasics {
     required this.shareSets,
     required this.shareWeights,
     required this.unclassified,
+    this.merges = const [],
   });
 
   /// The own active member.
@@ -53,6 +54,9 @@ class FinanceBasics {
 
   /// `unclassified_count()`.
   final int unclassified;
+
+  /// The visible manual movements merged into a movement of the bank.
+  final List<CachedMerge> merges;
 }
 
 /// The finances on Supabase, as the cache reads them: always under the

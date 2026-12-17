@@ -31,6 +31,27 @@ const deleteTransferText =
     'giroconto si annulla.';
 const deletedSnack = 'Movimento eliminato';
 const linkedAccountNote = 'Già collegato: si riconosce da solo';
+const moveToCashLabel = 'Sposta sui miei Contanti';
+const movedToCashSnack = 'Spostata sui tuoi Contanti';
+const separateLabel = 'Non è la stessa spesa';
+const separateTitle = 'Separare le due spese?';
+const separateAction = 'Separa';
+const separatedSnack = 'Spese separate';
+const mergedLabel = 'Unita';
+
+/// "La spesa inserita da Anna torna com'era e questo movimento torna da
+/// classificare." (F-7).
+String separateText(String name) =>
+    "La spesa inserita da $name torna com'era e questo movimento torna da "
+    'classificare.';
+
+/// "Inserita a mano da Anna · 5 dic": E1 of a movement of the bank merged
+/// with a manual one.
+String mergedFromText(String name, String day) =>
+    'Inserita a mano da $name · $day';
+
+/// "Inserita da Anna": E1 of an expense without account, for who paid it.
+String enteredByText(String name) => 'Inserita da $name';
 
 /// "La vedrà anche Bruno, che può correggerla. Se arriva dalla sua banca,
 /// la uniamo da sola." (F-6).

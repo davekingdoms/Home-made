@@ -11,6 +11,9 @@ import 'package:material_ui/material_ui.dart';
 /// The blocked variant ([blockedReason]) says why in `error` and keeps the
 /// action off. It pops `true` for the action, with [checkboxLabel] the
 /// value of the box in [onChecked].
+///
+/// Not [destructive], the same dialog has the action in `primary`: the
+/// change of date of a manual movement (`docs/spec/inserimento.md`).
 class DangerDialog extends StatefulWidget {
   const new({
     required this.title,
@@ -20,6 +23,7 @@ class DangerDialog extends StatefulWidget {
     this.initiallyChecked = false,
     this.onChecked,
     this.blockedReason,
+    this.destructive = true,
     super.key,
   });
 
@@ -38,6 +42,10 @@ class DangerDialog extends StatefulWidget {
 
   /// Why the action is not possible: the button stays off.
   final String? blockedReason;
+
+  /// The action in `error`; otherwise in `primary`, for a change that is
+  /// not destructive.
+  final bool destructive;
 
   @override
   State<DangerDialog> createState() => _DangerDialogState();
@@ -99,10 +107,12 @@ class _DangerDialogState extends State<DangerDialog> {
           child: const Text('Annulla'),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: scheme.error,
-            foregroundColor: scheme.onError,
-          ),
+          style: widget.destructive
+              ? FilledButton.styleFrom(
+                  backgroundColor: scheme.error,
+                  foregroundColor: scheme.onError,
+                )
+              : null,
           onPressed: blocked != null
               ? null
               : () {
