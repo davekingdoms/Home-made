@@ -679,6 +679,31 @@ class FinanceController extends _$FinanceController {
         stillValid: (saved) => saved.transactions.containsKey(transactionId),
       );
 
+  /// A direct action on the transaction [transactionId] with its version
+  /// as Supabase saved it: "Sposta sui miei Contanti", its "Annulla" and
+  /// "Non è la stessa spesa" (`docs/spec/inserimento.md`).
+  Future<Direct<OpResult>> transactionAction(
+    String transactionId,
+    Future<OpResult> Function(
+      ClassificationRemote remote,
+      String transactionId,
+      int version,
+    )
+    call,
+  ) => direct<OpResult>(
+    lineIds: {
+      for (final line in _raw?.lines ?? const <CachedLine>[])
+        if (line.transactionId == transactionId) line.id,
+    },
+    call: (saved) => call(
+      ref.read(classificationRemoteProvider),
+      transactionId,
+      saved.transactions[transactionId]?.version ?? 0,
+    ),
+    outcome: (answer) => answer,
+    stillValid: (saved) => saved.transactions.containsKey(transactionId),
+  );
+
   /// Calls of `classify_lines` one after the other in one sending.
   static const _callsInARow = 5;
 

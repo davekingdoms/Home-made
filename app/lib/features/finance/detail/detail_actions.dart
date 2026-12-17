@@ -13,9 +13,23 @@ import 'package:homemade/features/finance/classification/line_state.dart';
 import 'package:homemade/features/finance/classification/refusal_texts.dart';
 import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
+import 'package:homemade/features/finance/detail/refused_notices.dart'
+    show appMessengerProvider;
 import 'package:homemade/features/finance/detail/split_sheet.dart';
 import 'package:homemade/features/finance/manual_entry/movement_texts.dart'
-    show deleteLabel, deleteText, deleteTitle, deleteTransferText, deletedSnack;
+    show
+        deleteLabel,
+        deleteText,
+        deleteTitle,
+        deleteTransferText,
+        deletedSnack,
+        moveToCashLabel,
+        movedToCashSnack,
+        separateAction,
+        separateLabel,
+        separateText,
+        separateTitle,
+        separatedSnack;
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/theme/app_text_theme.dart';
 import 'package:homemade/theme/dimens.dart';
@@ -43,6 +57,14 @@ enum DetailAction {
 
   /// "Non è un giroconto" or "Annulla il giroconto" (E1.11).
   cancelTransfer,
+
+  /// "Non è la stessa spesa": a movement of the bank merged with a manual
+  /// one (`docs/spec/inserimento.md`).
+  separate,
+
+  /// "Sposta sui miei Contanti": an expense without account paid by the own
+  /// member (`docs/spec/inserimento.md`, "Pagato da").
+  moveToCash,
 
   /// "Elimina" of a manual movement (E1.10, `docs/spec/inserimento.md`).
   delete,
@@ -95,29 +117,36 @@ List<DetailMenuItem> detailMenuItems(
   } else {
     splitNote = offline ? needsConnection : null;
   }
+  final manual = transaction.source == 'manual';
   final transfer = detailTransfer(detail, snapshot);
+  final online = offline ? needsConnection : null;
   return [
     DetailMenuItem(DetailAction.split, 'Dividi in righe', note: splitNote),
-    if (transaction.source == 'bank')
-      DetailMenuItem(
-        DetailAction.date,
-        'Cambia la data',
-        note: offline ? needsConnection : null,
-      ),
+    // A manual movement is seen only by its owner: for one without account,
+    // who entered it and who paid it (`docs/spec/inserimento.md`).
+    // One side of a manual transfer does not move alone.
+    DetailMenuItem(
+      DetailAction.date,
+      'Cambia la data',
+      note: manual && transfer != null ? 'Annulla prima il giroconto' : online,
+    ),
     if (transfer != null)
       DetailMenuItem(
         DetailAction.cancelTransfer,
         transferCancelLabel(transfer),
-        note: offline ? needsConnection : null,
+        note: online,
       ),
-    if (transaction.source == 'manual' &&
+    if (transaction.source == 'bank' &&
+        snapshot.merges.containsKey(transaction.id))
+      DetailMenuItem(DetailAction.separate, separateLabel, note: online),
+    if (manual &&
+        transaction.accountId == null &&
+        transaction.paidByMemberId == snapshot.memberId)
+      DetailMenuItem(DetailAction.moveToCash, moveToCashLabel, note: online),
+    if (manual &&
         (transaction.paidByMemberId == snapshot.memberId ||
             transaction.enteredByMemberId == snapshot.memberId))
-      DetailMenuItem(
-        DetailAction.delete,
-        deleteLabel,
-        note: offline ? needsConnection : null,
-      ),
+      DetailMenuItem(DetailAction.delete, deleteLabel, note: online),
   ];
 }
 
@@ -769,25 +798,41 @@ Future<void> changeDate(
   if (next == transaction.movementDate) return;
   final change = dateChangeOf(detail, snapshot, next);
   var useDefaults = change.defaultsText != null;
+  // A manual movement changes date without a confirmation, unless the
+  // default shares or the members differ at the new date: then the same
+  // dialog, not destructive (`docs/spec/inserimento.md`, "Data dei
+  // movimenti manuali").
+  final manual = transaction.source == 'manual';
+  final quiet =
+      manual && change.blockedReason == null && change.defaultsText == null;
   final confirmed =
-      await showDialog<bool>(
-        context: context,
-        builder: (context) => DangerDialog(
-          title: 'Cambiare la data della spesa?',
-          text:
-              'La data attuale è il ${shortDayText(change.current)}. '
-              'La data cambia il mese in cui conta la spesa e le quote '
-              'predefinite usate da «Con tutti».',
-          action: 'Cambia data',
-          checkboxLabel: change.blockedReason == null
-              ? change.defaultsText
-              : null,
-          initiallyChecked: true,
-          onChecked: (value) => useDefaults = value,
-          blockedReason: change.blockedReason,
-        ),
-      ) ??
-      false;
+      quiet ||
+      (await showDialog<bool>(
+            context: context,
+            builder: (context) => DangerDialog(
+              title: manual
+                  ? 'Cambiare la data?'
+                  : 'Cambiare la data della spesa?',
+              text: manual
+                  ? change.blockedReason == null
+                        ? 'Alla nuova data le quote predefinite erano '
+                              'diverse.'
+                        : 'La data attuale è il '
+                              '${shortDayText(change.current)}.'
+                  : 'La data attuale è il ${shortDayText(change.current)}. '
+                        'La data cambia il mese in cui conta la spesa e le '
+                        'quote predefinite usate da «Con tutti».',
+              action: 'Cambia data',
+              checkboxLabel: change.blockedReason == null
+                  ? change.defaultsText
+                  : null,
+              initiallyChecked: true,
+              onChecked: (value) => useDefaults = value,
+              blockedReason: change.blockedReason,
+              destructive: !manual,
+            ),
+          ) ??
+          false);
   if (!confirmed || !context.mounted) return;
   final controller = ref.read(financeControllerProvider.notifier);
   final outcome = await controller.direct<OpResult>(
@@ -989,4 +1034,93 @@ Future<void> cancelTransfer(
       refusal: (key) => key == 'not_found' ? transferGone : refusalText(key),
     ),
   );
+}
+
+// Unione e "Pagato da" (docs/spec/inserimento.md)
+
+/// "Non è la stessa spesa": the confirmation with the red button, then
+/// `separate_manual_movement` with the version of the movement of the bank.
+/// The manual movement comes back, this one goes back to classify.
+Future<void> separateMerged(
+  BuildContext context,
+  WidgetRef ref,
+  TransactionDetail detail,
+  FinanceSnapshot snapshot,
+  void Function(String text) snack,
+) async {
+  final merge = snapshot.merges[detail.transactionId];
+  if (merge == null) return;
+  final confirmed = await confirmDanger(
+    context,
+    title: separateTitle,
+    text: separateText(enteredByName(snapshot, merge)),
+    action: separateAction,
+  );
+  if (!confirmed || !context.mounted) return;
+  final outcome = await ref
+      .read(financeControllerProvider.notifier)
+      .transactionAction(
+        detail.transactionId,
+        (remote, id, version) =>
+            remote.separateManualMovement(transactionId: id, version: version),
+      );
+  snack(directMessage(outcome, done: separatedSnack));
+}
+
+/// "Sposta sui miei Contanti": `move_manual_to_cash`, then a snackbar with
+/// "Annulla", which puts the movement back without account.
+Future<void> moveToCash(
+  WidgetRef ref,
+  TransactionDetail detail,
+  void Function(String text, {VoidCallback? onUndo}) snack,
+) async {
+  final controller = ref.read(financeControllerProvider.notifier);
+  final outcome = await controller.transactionAction(
+    detail.transactionId,
+    (remote, id, version) =>
+        remote.moveManualToCash(transactionId: id, version: version),
+  );
+  if (outcome.status != DirectStatus.done) {
+    snack(
+      directMessage(
+        outcome,
+        done: movedToCashSnack,
+        refusal: (key) => key == 'account_not_allowed'
+            ? 'non hai un conto Contanti attivo'
+            : refusalText(key),
+      ),
+    );
+    return;
+  }
+  snack(
+    movedToCashSnack,
+    onUndo: () => unawaited(() async {
+      final undone = await controller.transactionAction(
+        detail.transactionId,
+        (remote, id, version) => remote.clearManualAccount(
+          transactionId: id,
+          version: version,
+          payerId: detail.payerId,
+        ),
+      );
+      // E1 may be gone: the snackbar of the app says it.
+      if (undone.status != DirectStatus.done) {
+        ref.read(appMessengerProvider).currentState
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(directMessage(undone, done: '')),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+      }
+    }()),
+  );
+}
+
+/// The name of who entered the manual movement of [merge], inside a
+/// sentence.
+String enteredByName(FinanceSnapshot snapshot, CachedMerge merge) {
+  final id = merge.enteredByMemberId;
+  return id == null ? 'un membro' : memberNameInText(snapshot, id);
 }

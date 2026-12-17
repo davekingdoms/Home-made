@@ -82,6 +82,14 @@ class SupabaseFinanceRemote implements FinanceRemote {
           .from('installment_plan_shares')
           .select('plan_id, member_id, weight')
           .retry(enabled: false),
+      // The manual movements merged into a movement of the bank: the
+      // policies show them to who entered and who paid.
+      _client
+          .from('transactions')
+          .select('id, merged_into_id, entered_by_member_id, created_at')
+          .not('merged_into_id', 'is', null)
+          .not('deleted_at', 'is', null)
+          .retry(enabled: false),
     ]);
     final [
       memberId,
@@ -96,6 +104,7 @@ class SupabaseFinanceRemote implements FinanceRemote {
       shareSets,
       shareWeights,
       planShares,
+      merges,
     ] = results;
     final (householdId, startDate) = switch (household) {
       {'id': final String id, 'start_date': final String date} => (id, date),
@@ -153,6 +162,15 @@ class SupabaseFinanceRemote implements FinanceRemote {
           ),
       ],
       unclassified: unclassified! as int,
+      merges: [
+        for (final row in _rows(merges))
+          CachedMerge(
+            bankTransactionId: row['merged_into_id']! as String,
+            manualTransactionId: row['id']! as String,
+            enteredByMemberId: row['entered_by_member_id'] as String?,
+            enteredAt: row['created_at']! as String,
+          ),
+      ],
     );
   }
 

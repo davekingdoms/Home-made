@@ -6,6 +6,7 @@ import 'package:homemade/core/config/app_config.dart';
 import 'package:homemade/core/links/link_opener.dart';
 import 'package:homemade/core/links/text_sharer.dart';
 import 'package:homemade/core/router/app_router.dart';
+import 'package:homemade/core/shortcuts/app_shortcuts.dart';
 import 'package:homemade/core/storage/local_store.dart';
 import 'package:homemade/core/system/system_settings.dart';
 import 'package:homemade/design/hub_feature_card.dart';
@@ -113,6 +114,7 @@ Future<GoRouter> pumpApp(
   FinanceDatabaseOpener? financeDatabases,
   BankLinkRepository? banks,
   KeyFilePicker? keyPicker,
+  FakeAppShortcuts? shortcuts,
 }) async {
   if (window != null) setWindow(tester, window);
   final hubRepository = hub ?? FakeHubRepository();
@@ -141,6 +143,7 @@ Future<GoRouter> pumpApp(
         banks ?? FakeBankLinkRepository(),
       ),
       keyFilePickerProvider.overrideWithValue(keyPicker ?? fakeKeyPicker()),
+      appShortcutsProvider.overrideWithValue(shortcuts ?? FakeAppShortcuts()),
       financeRemoteProvider.overrideWithValue(financeRemote),
       classificationRemoteProvider.overrideWithValue(
         classification ?? FakeClassificationRemote(financeRemote),
@@ -221,4 +224,23 @@ Future<void> systemBack(WidgetTester tester) async {
 extension RouterLocation on GoRouter {
   /// The path the router currently shows.
   String get location => routerDelegate.currentConfiguration.uri.path;
+}
+
+/// The shortcuts of the icon, in memory: [choose] plays the launcher.
+class FakeAppShortcuts implements AppShortcuts {
+  /// The shortcuts the app set.
+  List<AppShortcut> shortcuts = const [];
+  void Function(String type)? _onChosen;
+
+  @override
+  Future<void> start(
+    List<AppShortcut> shortcuts,
+    void Function(String type) onChosen,
+  ) async {
+    this.shortcuts = shortcuts;
+    _onChosen = onChosen;
+  }
+
+  /// The user chose the shortcut [type] on the launcher.
+  void choose(String type) => _onChosen?.call(type);
 }

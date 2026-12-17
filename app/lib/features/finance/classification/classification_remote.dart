@@ -152,6 +152,32 @@ abstract interface class ClassificationRemote {
     required int version,
   });
 
+  /// `move_manual_to_cash` ("Sposta sui miei Contanti",
+  /// `docs/spec/inserimento.md`): the expense without account
+  /// [transactionId], paid by the own member, goes on the own cash.
+  Future<OpResult> moveManualToCash({
+    required String transactionId,
+    required int version,
+  });
+
+  /// "Annulla" of "Sposta sui miei Contanti": the manual movement
+  /// [transactionId], paid by [payerId] and entered by another member,
+  /// goes back without account, with an update of `transactions.account_id`
+  /// with the filter on [version]. No row changed: `conflict`.
+  Future<OpResult> clearManualAccount({
+    required String transactionId,
+    required int version,
+    required String payerId,
+  });
+
+  /// `separate_manual_movement` ("Non è la stessa spesa"): the movement of
+  /// the bank [transactionId] at [version] gives back the manual movement
+  /// merged into it, and goes back to classify.
+  Future<OpResult> separateManualMovement({
+    required String transactionId,
+    required int version,
+  });
+
   /// `cancel_transfer` (E1.11).
   Future<OpResult> cancelTransfer({
     required String transferId,

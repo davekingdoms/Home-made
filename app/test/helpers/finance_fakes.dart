@@ -335,6 +335,9 @@ class FakeFinanceRemote implements FinanceRemote {
   final transfers = <String, CachedTransfer>{};
   final settlements = <String, CachedSettlement>{};
 
+  /// The manual movements merged into a movement of the bank.
+  final merges = <CachedMerge>[];
+
   /// `unclassified_count()`, unless [unclassifiedOf] gives it.
   int get unclassified => unclassifiedOf?.call() ?? _unclassified;
   set unclassified(int count) => _unclassified = count;
@@ -424,6 +427,7 @@ class FakeFinanceRemote implements FinanceRemote {
                 ),
           ],
       unclassified: unclassified,
+      merges: [...merges],
     );
   }
 
@@ -982,6 +986,117 @@ class FakeClassificationRemote implements ClassificationRemote {
       );
     }
     return OpResult(status: 'ok', version: transaction.version + 1);
+  }
+
+  @override
+  Future<OpResult> moveManualToCash({
+    required String transactionId,
+    required int version,
+  }) async {
+    final scripted = await _direct<OpResult>('move_manual_to_cash', {
+      'transaction_id': transactionId,
+      'version': version,
+    });
+    if (scripted != null) return scripted;
+    final transaction = finance.transactions[transactionId];
+    if (transaction == null ||
+        transaction.source != 'manual' ||
+        transaction.deletedAt != null ||
+        transaction.paidByMemberId != finance.memberId) {
+      return const OpResult(status: 'error', error: 'not_found');
+    }
+    if (transaction.version != version) {
+      return OpResult(status: 'conflict', version: transaction.version);
+    }
+    final cash = finance.accounts
+        .where((account) => account.kind == 'cash' && !account.archived)
+        .firstOrNull;
+    if (cash == null) {
+      return const OpResult(status: 'error', error: 'account_not_allowed');
+    }
+    finance.transactions[transactionId] = transaction.copyWith(
+      accountId: Value(cash.id),
+      version: transaction.version + 1,
+      updatedAt: _later(),
+    );
+    return OpResult(status: 'ok', version: transaction.version + 1);
+  }
+
+  @override
+  Future<OpResult> clearManualAccount({
+    required String transactionId,
+    required int version,
+    required String payerId,
+  }) async {
+    final scripted = await _direct<OpResult>('clear_manual_account', {
+      'transaction_id': transactionId,
+      'version': version,
+    });
+    if (scripted != null) return scripted;
+    final transaction = finance.transactions[transactionId];
+    if (transaction == null || transaction.version != version) {
+      return const OpResult(status: 'conflict');
+    }
+    finance.transactions[transactionId] = transaction.copyWith(
+      accountId: const Value(null),
+      version: transaction.version + 1,
+      updatedAt: _later(),
+    );
+    return OpResult(status: 'ok', version: transaction.version + 1);
+  }
+
+  @override
+  Future<OpResult> separateManualMovement({
+    required String transactionId,
+    required int version,
+  }) async {
+    final scripted = await _direct<OpResult>('separate_manual_movement', {
+      'transaction_id': transactionId,
+      'version': version,
+    });
+    if (scripted != null) return scripted;
+    final bank = finance.transactions[transactionId];
+    final merge = finance.merges
+        .where((merge) => merge.bankTransactionId == transactionId)
+        .firstOrNull;
+    if (bank == null || merge == null) {
+      return const OpResult(status: 'error', error: 'not_found');
+    }
+    if (bank.version != version) {
+      return OpResult(status: 'conflict', version: bank.version);
+    }
+    finance.merges.remove(merge);
+    final manual = finance.transactions[merge.manualTransactionId];
+    if (manual != null) {
+      finance.transactions[manual.id] = manual.copyWith(
+        deletedAt: const Value(null),
+        version: manual.version + 1,
+        updatedAt: _later(),
+      );
+    }
+    for (final line in [...finance.lines.values]) {
+      if (line.transactionId == manual?.id) {
+        finance.lines[line.id] = line.copyWith(
+          deletedAt: const Value(null),
+          version: line.version + 1,
+          updatedAt: _later(),
+        );
+      }
+      if (line.transactionId == transactionId) {
+        finance.lines[line.id] = line.copyWith(
+          kind: const Value(null),
+          categoryId: const Value(null),
+          version: line.version + 1,
+          updatedAt: _later(),
+        );
+        _reshare(line.id, line.amountCents, {bank.paidByMemberId: '1'});
+      }
+    }
+    finance.transactions[transactionId] = bank.copyWith(
+      version: bank.version + 1,
+      updatedAt: _later(),
+    );
+    return OpResult(status: 'ok', version: bank.version + 1);
   }
 
   @override

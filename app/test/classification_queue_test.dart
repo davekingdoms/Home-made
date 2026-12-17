@@ -397,7 +397,7 @@ void main() {
 
     test('a cache of version 2 becomes the current version and keeps the '
         'operations waiting', () async {
-      expect(financeCacheVersion, 4);
+      expect(financeCacheVersion, 5);
       final old = FinanceCache(
         FinanceDatabase.withVersion(NativeDatabase(file), 2),
       );

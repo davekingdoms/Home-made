@@ -25,7 +25,7 @@ import 'package:homemade/features/finance/detail/split_sheet.dart';
 import 'package:homemade/features/finance/detail/tag_sheet.dart';
 import 'package:homemade/features/finance/finance_bar.dart';
 import 'package:homemade/features/finance/manual_entry/movement_texts.dart'
-    show deletedSnack;
+    show deletedSnack, enteredByText, mergedFromText, mergedLabel;
 import 'package:homemade/features/finance/manual_entry/queued_movement_view.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
@@ -148,6 +148,12 @@ class _TransactionDetailScreenState
         final transfer = detailTransfer(detail, snapshot);
         if (transfer == null) return;
         await cancelTransfer(context, ref, detail, transfer, _snack);
+      case DetailAction.separate:
+        await separateMerged(context, ref, detail, snapshot, _snack);
+      case DetailAction.moveToCash:
+        await moveToCash(ref, detail, (text, {onUndo}) {
+          if (mounted) _snack(text, onUndo: onUndo);
+        });
       case DetailAction.delete:
         // Once deleted E1 leaves on its own, with "Movimento eliminato".
         await deleteManualMovement(context, ref, detail, (text) {
@@ -904,6 +910,9 @@ class _TransactionDetailScreenState
     final funding = line.id == detail.lines.first.id && detail.owner
         ? paypalFundingOf(snapshot, detail.transactionId)
         : null;
+    final merge = line.id == detail.lines.first.id && detail.owner
+        ? snapshot.merges[detail.transactionId]
+        : null;
     final note = plan == null
         ? InstalmentNote.none
         : instalmentNote(snapshot, plan, line.line, line.shares);
@@ -984,6 +993,13 @@ class _TransactionDetailScreenState
           icon: Symbols.link_rounded,
           title: 'Collegamento',
           value: 'Conguaglio',
+        ),
+      if (merge != null)
+        _LinkEntry(
+          text: mergedFromText(
+            enteredByName(snapshot, merge),
+            shortDayText(dayOf(DateTime.parse(merge.enteredAt).toLocal())),
+          ),
         ),
       if (funding != null)
         _LinkEntry(
@@ -1157,6 +1173,8 @@ class _Header extends StatelessWidget {
     final labels = <RowTag>[
       if (toClassify && detail.owner)
         const RowTag(Symbols.inbox_rounded, 'Da classificare'),
+      if (detail.owner && snapshot.merges.containsKey(detail.transactionId))
+        const RowTag(Symbols.merge_rounded, mergedLabel),
       ...?lineItem?.tags,
       if (lineItem == null) ...markTags([?lineMarks(ops)[first.id]]),
     ];
@@ -1181,17 +1199,34 @@ class _Header extends StatelessWidget {
         color: cents > 0 ? context.appColors.credito : scheme.onSurface,
       ),
     );
+    // An expense without account (`docs/spec/inserimento.md`, "Pagato
+    // da"): who entered it sees who paid, who paid sees who entered it.
+    final withoutAccount =
+        detail.owner &&
+        transaction?.source == 'manual' &&
+        transaction?.accountId == null;
+    final otherPayer =
+        !detail.owner ||
+        (withoutAccount && detail.payerId != snapshot.memberId);
+    final enteredBy = withoutAccount && !otherPayer
+        ? transaction?.enteredByMemberId
+        : null;
     final when = Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 6,
       children: [
         Text(
-          detail.owner
-              ? [longDate(date), ?account].join(' · ')
-              : '${longDate(date)} ·',
+          otherPayer
+              ? '${longDate(date)} ·'
+              : [
+                  longDate(date),
+                  ?account,
+                  if (enteredBy != null && enteredBy != snapshot.memberId)
+                    enteredByText(memberName(snapshot, enteredBy)),
+                ].join(' · '),
           style: dateStyle,
         ),
-        if (!detail.owner) ...[
+        if (otherPayer) ...[
           ExcludeSemantics(
             child: _SmallCookie(name: avatarName(snapshot, detail.payerId)),
           ),

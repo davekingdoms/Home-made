@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icon of the shortcut of the app icon (docs/spec/inserimento.md,
+     "Scorciatoie dell'icona"): the Material icon "south_west" on a circle, in the
+     secondaryContainer and onSecondaryContainer of the teal light palette
+     (docs/spec/stile.md), as the circle of a movement row. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#FFBFE6EA"
+        android:pathData="M24,0a24,24 0,1 1,0 48a24,24 0,1 1,0 -48z"/>
+    <group
+        android:translateX="12"
+        android:translateY="12">
+        <path
+            android:fillColor="#FF161D1D"
+            android:pathData="M15,19v-2H8.41L20,5.41L18.59,4L7,15.59V9H5v10H15z"/>
+    </group>
+</vector>
