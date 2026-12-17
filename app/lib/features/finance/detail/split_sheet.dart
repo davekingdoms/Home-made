@@ -105,6 +105,55 @@ class SplitDraft {
   }
 
   bool get valid => included.isNotEmpty && warning == null;
+
+  /// The other ticked members of [member].
+  Set<String> _others(String member) => {...included}..remove(member);
+
+  /// The most [member] can have by hand: the amount of the line less the
+  /// other shares by hand, or the whole amount when every other ticked
+  /// member is by hand (they go back to automatic, [withShare]).
+  int maxFor(String member) {
+    final others = _others(member);
+    if (others.every(fixed.containsKey)) return total;
+    return total -
+        others
+            .where(fixed.containsKey)
+            .fold(0, (sum, other) => sum + fixed[other]!);
+  }
+
+  /// [member] with [cents] by hand, at most [maxFor]: the shares still add
+  /// up to the amount of the line. When every other ticked member is by
+  /// hand, they go back to automatic and take the rest (with two members
+  /// the other one has the amount less [cents]); the members left at zero
+  /// lose the tick.
+  SplitDraft withShare(String member, int cents) {
+    final share = cents.clamp(0, maxFor(member));
+    final others = _others(member);
+    final kept = others.every(fixed.containsKey)
+        ? <String, int>{}
+        : {
+            for (final other in others)
+              if (fixed.containsKey(other)) other: fixed[other]!,
+          };
+    final draft = copyWith(fixed: {...kept, member: share});
+    if (draft.rest > 0) return draft;
+    final left = {
+      for (final other in draft.included)
+        if (other == member || kept.containsKey(other)) other,
+    };
+    return copyWith(
+      included: left,
+      fixed: left.length == 1 ? const {} : {...kept, member: share},
+    );
+  }
+
+  /// The shares by hand go back to automatic when they cannot add up to
+  /// the amount of the line any more (a member ticked or unticked).
+  SplitDraft balanced() {
+    final rest = this.rest;
+    if (free.isEmpty ? rest == 0 : rest > 0) return this;
+    return copyWith(fixed: const {});
+  }
 }
 
 /// The weights [weights] for [members]: the ones known as they are, a member
@@ -375,7 +424,11 @@ class _SplitSheetState extends State<SplitSheet> {
     } else {
       included.remove(member);
     }
-    _set(_draft.copyWith(included: included, fixed: fixed, weights: weights));
+    _set(
+      _draft
+          .copyWith(included: included, fixed: fixed, weights: weights)
+          .balanced(),
+    );
   }
 
   Future<void> _write(String member) async {
@@ -384,6 +437,7 @@ class _SplitSheetState extends State<SplitSheet> {
       builder: (context) => AmountDialog(
         title: 'Quota di ${memberName(_s, member)}',
         initial: _draft.shares[member] ?? 0,
+        max: _draft.maxFor(member),
       ),
     );
     if (cents == null || !mounted) return;
@@ -392,7 +446,7 @@ class _SplitSheetState extends State<SplitSheet> {
       _toggle(member, false);
       return;
     }
-    _set(_draft.copyWith(fixed: {..._draft.fixed, member: cents}));
+    _set(_draft.withShare(member, cents));
   }
 
   bool get _mineSelected =>
@@ -652,11 +706,15 @@ String _shortMonth(DateTime date) => const [
 /// An amount in euro with the keypad: the share of a member, the amount of
 /// a line. It pops the cents, positive.
 class AmountDialog extends StatefulWidget {
-  const new({required this.title, required this.initial, super.key});
+  const new({required this.title, required this.initial, this.max, super.key});
 
   /// "Quota di Bruno", "Riga 2".
   final String title;
   final int initial;
+
+  /// The most it can be, in cents: a digit that would go beyond it gives
+  /// this amount (the share of a member is at most the amount of the line).
+  final int? max;
 
   @override
   State<AmountDialog> createState() => _AmountDialogState();
@@ -666,9 +724,10 @@ class _AmountDialogState extends State<AmountDialog> {
   /// What was typed: euros, then optionally a comma and up to two digits.
   String _typed = '';
 
-  int get _cents {
-    if (_typed.isEmpty) return widget.initial;
-    final [euros, ...rest] = _typed.split(',');
+  int get _cents => _typed.isEmpty ? widget.initial : _parse(_typed);
+
+  static int _parse(String typed) {
+    final [euros, ...rest] = typed.split(',');
     final cents = rest.isEmpty ? '00' : rest.single.padRight(2, '0');
     return int.parse(euros.isEmpty ? '0' : euros) * 100 + int.parse(cents);
   }
@@ -677,7 +736,11 @@ class _AmountDialogState extends State<AmountDialog> {
     final parts = _typed.split(',');
     if (parts.length == 2 && parts[1].length == 2) return;
     if (parts.length == 1 && parts[0].length >= 7) return;
-    _typed = _typed == '0' ? '$digit' : '$_typed$digit';
+    final typed = _typed == '0' ? '$digit' : '$_typed$digit';
+    final max = widget.max;
+    _typed = max != null && _parse(typed) > max
+        ? '${max ~/ 100},${'${max % 100}'.padLeft(2, '0')}'
+        : typed;
   });
 
   @override

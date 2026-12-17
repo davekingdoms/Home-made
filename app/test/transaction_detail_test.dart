@@ -413,6 +413,76 @@ void main() {
       );
     });
 
+    testWidgets('a share beyond the amount of the line becomes the amount '
+        'of the line', (tester) async {
+      int? popped;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async => popped = await showDialog<int>(
+                context: context,
+                builder: (context) => const AmountDialog(
+                  title: 'Quota di Anna',
+                  initial: 0,
+                  max: 2121,
+                ),
+              ),
+              child: const Text('Apri'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Apri'));
+      await tester.pumpAndSettle();
+      for (final digit in ['5', '5', '5']) {
+        await tester.tap(find.text(digit));
+        await tester.pump();
+      }
+      expect(find.text(const Money(2121).format()), findsOneWidget);
+      await tester.tap(find.text('Fatto'));
+      await tester.pumpAndSettle();
+      expect(popped, 2121);
+    });
+
+    test('two members: a share by hand leaves the other the rest, even '
+        'when the other was by hand', () {
+      final first = draft().withShare(annaId, 4000);
+      expect(first.shares, {annaId: 4000, brunoId: 2240});
+      final second = first.withShare(brunoId, 1000);
+      expect(second.maxFor(brunoId), 6240);
+      expect(second.shares, {annaId: 5240, brunoId: 1000});
+      expect(second.warning, isNull);
+    });
+
+    test('a share by hand is at most the amount less the others by hand; '
+        'who is left at zero loses the tick', () {
+      final split = draft(
+        included: {annaId, brunoId, carlaId},
+        weights: {annaId: '1', brunoId: '1', carlaId: '1'},
+      ).withShare(annaId, 4000);
+      expect(split.maxFor(brunoId), 2240);
+      final full = split.withShare(brunoId, 9000);
+      expect(full.included, {annaId, brunoId});
+      expect(full.shares, {annaId: 4000, brunoId: 2240});
+      expect(full.valid, isTrue);
+    });
+
+    test('the whole amount to one member: only that member', () {
+      final mine = draft().withShare(brunoId, 6240);
+      expect(mine.included, {brunoId});
+      expect(mine.fixed, isEmpty);
+    });
+
+    test('unticking leaves only shares by hand: they go back to automatic', () {
+      final split = draft(
+        included: {annaId, brunoId},
+        fixed: {annaId: 1000},
+      ).copyWith(included: {annaId}).balanced();
+      expect(split.fixed, isEmpty);
+      expect(split.shares, {annaId: 6240});
+    });
+
     test('nobody ticked: not valid', () {
       expect(draft(included: const {}).valid, isFalse);
     });
