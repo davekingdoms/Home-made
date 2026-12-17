@@ -1,0 +1,125 @@
+# Riepilogo e Saldi
+
+Specifica delle schermate **C1 Riepilogo**, **C2 Saldi**, **C3 Dettaglio persona**, **C4 Salvadanai** e dei fogli **C5 Pagamento** e **C6 Saldo iniziale tra i membri** della sezione Finanze. Rotte in [`navigazione.md`](navigazione.md); tabelle e funzioni in [`schema.md`](schema.md), sezione 10; stile e componenti in [`stile.md`](stile.md). Esempi inventati: membri Anna, Bruno e Carla in "Casa di prova", persone esterne, importi e date di fantasia.
+
+**Quando arriva cosa.** Iterazione 6: C1 (senza la card dei salvadanai), C2, C3 per i membri, C5, C6, conguagli e saldo iniziale, Conguaglio in E5 e "Non è un conguaglio" ([`dettaglio.md`](dettaglio.md), E5.3 ed E1.11), PayPal.Me ed email PayPal in I13. Iterazione 8: anticipi e persone esterne in C2 e C3, promemoria, rimborsi. Iterazione 9: avviso degli addebiti verso PayPal classificati come spese. Iterazione 10: C4 e card dei salvadanai. Iterazione 11: notifiche (saldo iniziale, conguagli, "Non è un conguaglio").
+
+## 0. Regole comuni
+
+- **Saldi netti** solo da `member_balances()` (anche gli ex membri; somma zero). **Piano dei pagamenti** calcolato nell'app dai saldi netti: chi deve di più paga chi deve ricevere di più, finché tutti sono in pari; al massimo N−1 pagamenti, visibile a tutti i membri.
+- **Credito** in `AppColors.credito`, **debito** in `AppColors.debito`, sempre con il segno (+/−) e un testo; zero in `onSurface`.
+- **Testi del saldo uguali all'hub** ([`hub.md`](hub.md)): "Il tuo saldo", **"Devi"**, **"Ti devono"**, **"In pari"**; con il debito e più di un pagamento "Per saldare: N pagamenti" (nell'hub "Devi · N pagamenti"); con il credito e più di un pagamento "Da ricevere: N pagamenti".
+- **Importi:** cifre tabellari, segno meno tipografico, formato italiano (1.234,56 €), in centesimi interi.
+- **Tablet:** tutte le schermate C e i fogli nel layout del telefono, centrati, larghezza massima 640 dp.
+- **Testo di sistema** fino al 200%, con scorrimento.
+- **Rete:** le azioni che scrivono (C5, C6, "Ricevuto") solo online; offline disattivate con "Serve la connessione".
+
+## C1 — Riepilogo
+
+Prima scheda di Finanze: cosa c'è da fare, quanto devi o ti devono, quanto hai speso questo mese, i tuoi conti.
+
+### C1.1 Ordine delle card
+1. **Avvisi** oppure **"Tutto a posto"**;
+2. **"Per iniziare"** (finché ha voci);
+3. **Conguaglio** (solo con almeno due membri);
+4. **Spese del mese**;
+5. **I tuoi conti**;
+6. **Salvadanai** (dall'iterazione 10).
+
+### C1.2 Avvisi e "Tutto a posto"
+- **Avvisi**, componente Avviso, in ordine di gravità: sincronizzazione non riuscita, consenso scaduto, consenso in scadenza (entro 7 giorni), da classificare, anticipi in sospeso da troppo tempo (iterazione 8). Raggruppati per tipo come nell'hub ("2 banche"). L'avviso del blocco schermo resta solo nell'hub.
+- **Numero "da classificare"** = badge di Movimenti ([`movimenti.md`](movimenti.md)), lo stesso dell'hub; oltre 99 "99+".
+- **"Tutto a posto":** senza avvisi, una riga compatta con l'icona di spunta (`primary`), "Tutto a posto" e sotto "Aggiornato alle 13:10" (ultima sincronizzazione riuscita dei propri conti).
+- **Trascina per aggiornare:** sincronizzazione manuale dei propri conti ([`conti.md`](conti.md)).
+
+### C1.3 Card "Per iniziare"
+- Card normale (`surfaceContainerLow`, raggio 28), titolo **"Per iniziare"**, fino a tre righe (icona tonda, titolo, sottotitolo, freccia):
+  - **"Collega la tua banca"** · "Importa i movimenti in automatico" → H4;
+  - **"Contanti nel portafoglio"** · secondo la propria data di inizio: "Quanti contanti hai adesso?", "Quanti contanti avevi il 1° marzo?" (data passata) o "Quanti contanti avrai il 1° marzo?" (data futura) → campo con il tastierino, salva il saldo iniziale del conto Contanti;
+  - **"Saldo iniziale tra i membri"** (solo con almeno due membri) · "Quanto vi dovevate al 1° marzo?" → C6.
+- Le prime due voci hanno una **"×"** che le nasconde **solo per sé**, nelle preferenze dell'account (chiave `finance.onboarding_dismissed`). Una voce fatta sparisce da sola (banca collegata, saldo iniziale dei Contanti indicato).
+- **Il saldo iniziale tra i membri non si salta:** sparisce per tutti quando esistono le righe di `initial_balances` (cifra inserita o "Nessun saldo da riportare").
+- La card sparisce quando non le resta nessuna voce.
+
+### C1.4 Card del conguaglio
+Solo con almeno due membri. Componente **riga di pagamento** (avatar 40, nome, testo, importo, azione a destra), uguale in C1 e C2.
+- **Debito:** "Il tuo saldo" · **"−47,30 €"** in `debito` · "Devi"; sotto "Per saldare: 1 pagamento" / "N pagamenti"; una riga per ogni pagamento proposto in cui paghi tu: "Devi 47,30 €" con il tasto **"PayPal"** se chi riceve ha un PayPal.Me, altrimenti **"Segna come pagato"**; tocco sulla riga → C5. Link **"Saldi"** → C2.
+- **Credito:** **"+32,00 €"** in `credito` · "Ti devono"; con più pagamenti "Da ricevere: N pagamenti"; una riga per ogni pagamento proposto verso di te: "Bruno ti deve 12,00 €", con il tasto di testo **"Ricevuto"** → C5 in modalità ricevuto.
+- **Zero:** card compatta, **"0,00 €"** in `onSurface` · "In pari" · "Nessun pagamento da fare." e il link Saldi.
+- **Con 3 o più membri:** solo i pagamenti che ti riguardano; il piano completo è in C2.
+- **Prima della data di inizio:** la card compare se c'è un saldo iniziale diverso da zero.
+
+### C1.5 Spese del mese
+- **"Le tue spese di marzo"** con l'importo (headlineMedium): **tua quota delle righe condivise** (chiunque abbia pagato) **+ tue spese personali**. Contano le righe di tipo Spesa, non escluse dal bilancio, del mese corrente, dalla tua data di inizio. Restano fuori le righe in cui non hai quota, le entrate, i giroconti, i conguagli e gli anticipi in sospeso. **È lo stesso numero della card grande dell'hub.**
+- Sotto: **"Condivise (tua quota) 81,20 € · Personali 42,25 €"**. Personali = righe in cui sei l'unico con una quota; Condivise = righe con una tua quota e almeno un altro membro coinvolto, comprese quelle pagate da altri. Ogni parte si tocca → Movimenti, Tutti, con i filtri del mese corrente, Tipo = Spesa, Ripartizione = Condivise o Personali, fuori dal bilancio esclusi ([`movimenti.md`](movimenti.md), D2.2): la riga di totale "Tua quota" mostra lo stesso numero.
+- **Con un membro:** solo il totale, senza la divisione.
+- Grafici e confronti con i mesi precedenti: nell'hub e in Analisi.
+
+### C1.6 I tuoi conti
+- **"I tuoi conti"** · totale dei propri conti (senza quelli esclusi dal totale) · "Aggiornato alle 13:10"; se un conto non è aggiornato, "1 conto non aggiornato" in `AppColors.avviso` con l'icona ([`conti.md`](conti.md)). Senza conti: "—" e sotto "Nessun conto collegato". Tocco → H1.
+
+### C1.7 Card dei salvadanai (iterazione 10)
+- Fino a 3 salvadanai (propri e condivisi in cui si è membri, non archiviati), i più recenti per attività: nome, barra verso l'obiettivo, "X di Y €"; senza obiettivo "X € accantonati". "Vedi tutti" → C4. Vuota: "Metti da parte per un obiettivo" e tasto tonale "Crea un salvadanaio". Fino all'iterazione 10 la card non c'è.
+
+### C1.8 Stati e casi
+- **Caricamento:** card con segnaposto; **offline:** ultimi dati salvati e chip "Offline"; **errore senza dati:** valori "—".
+- **Prima della data di inizio della casa:** riga informativa in cima "La casa parte il 1° marzo"; "Per iniziare" resta attiva; spese del mese "—".
+- **Un membro:** niente card del conguaglio né voce del saldo iniziale.
+- Nessun avviso "prossima rata": le rate stanno in Analisi.
+
+## C2 — Saldi
+
+Situazione completa del conguaglio tra i membri (e, dall'iterazione 8, degli anticipi verso persone esterne); saldare e correggere il saldo iniziale.
+
+### C2.1 Contenuti, dall'alto
+1. **Il tuo saldo:** la stessa card di C1.4.
+2. **Membri:** una **barra dei Saldi** per membro (te compreso), divisa al centro, `credito`/`debito` su `surfaceContainerHighest`, con nome, importo con segno e testo: per te "ti devono", "devi", "in pari"; per un altro membro "deve ricevere", "deve", "in pari". Gli **ex membri** solo con saldo diverso da zero, come "Ex membro". Tocco → C3 del membro.
+3. **Piano dei pagamenti** (solo con 3 o più membri): tutti i pagamenti proposti; i tuoi con l'azione (PayPal, Segna come pagato, Ricevuto), quelli tra altri membri solo come testo ("Bruno → Carla 15,00 €"). Sotto, in bodySmall: "Il piano compensa i debiti: puoi dover pagare un membro con cui non hai diviso spese."
+4. **Conguagli recenti:** i tuoi ultimi 5 (data, con chi, importo, etichetta "Segnato a mano" o "Collegato al movimento"); tocco → C5 in modifica; "Tutti" → C3 del membro.
+5. **Saldo iniziale al 1° marzo:** riga con il tuo importo (o "Nessun saldo da riportare") → C6 per correggere. Solo con almeno due membri e dopo l'inserimento.
+6. **Persone esterne** (iterazione 8): una riga per anticipo aperto in cui sei creditore: nome, "Ti deve 20,00 € di 40,00 €", sottotitolo "Condiviso con Bruno · da 23 giorni" o "Solo a te · da 23 giorni". Tocco → C3.
+
+### C2.2 Stati e casi
+- **Tutti in pari:** card in stato zero, barre a zero. **Nessuna persona esterna:** sezione assente.
+- **Un membro:** solo la sezione Persone esterne; Saldi si raggiunge solo con anticipi aperti.
+- **Offline:** dati salvati, azioni di pagamento disattivate con "Serve la connessione".
+
+## C3 — Dettaglio persona
+
+- **Membro della casa:** avatar, nome, **suo saldo netto** (visibile a tutti; "deve ricevere", "deve", "in pari"), nota "Il saldo netto di ogni membro è visibile a tutti i membri."; **storico dei conguagli tra voi due** (solo quelli in cui siete pagatore e ricevente), ognuno con data, verso, importo ed etichetta; tocco → C5 in modifica. Nessun saldo "tra voi due": esiste solo il saldo netto. Vuoto: "Nessun conguaglio con Bruno."
+- **Persona esterna** (iterazione 8): anticipi aperti e chiusi; "Segna come rimborsato" (anche parziale: "Resta aperto per 5,00 €."), "Trasforma in spesa", "Invia promemoria" con il foglio di condivisione ("Ciao Marta, ti ricordo i 20,00 € per Negozio di prova del 12 mar. Grazie!"). Vuoto: "Nessun anticipo con Marta."
+
+## C4 — Salvadanai (iterazione 10)
+
+Elenco, creazione, dettaglio, accantonamento virtuale o collegamento di un movimento Risparmio; l'ultimo membro di un salvadanaio non si toglie, si archivia. Dettagli con l'iterazione 10 ([`categorie.md`](categorie.md), salvadanai).
+
+## C5 — Pagamento (foglio)
+
+Rotta `/finance/summary/pay/:memberId`; foglio dal basso sopra la schermata da cui si apre.
+- **Apertura:** tocco su una riga di pagamento (C1, C2), su "Ricevuto", su un conguaglio dello storico (modifica).
+- **Pagare:** avatar e nome di chi riceve; **importo** proposto, modificabile con il tastierino (sotto "Proposto 47,30 €: puoi pagare meno (pagamento parziale)."); **data** (oggi); tasti **"Paga con PayPal.Me"** (principale; apre il link PayPal.Me di chi riceve con l'importo) e **"Segna come pagato"** (tonale).
+- **Senza PayPal.Me:** sottotitolo "Nessun PayPal.Me" e **"Segna come pagato"** come tasto principale.
+- **Ritorno da PayPal:** il foglio si riapre con **"Hai completato il pagamento?"** · **"Sì, segna come pagato"** / **"Non ancora"**. Nessuna creazione automatica.
+- **Ricevuto:** titolo "Pagamento da Bruno", stesso importo e data, tasto **"Segna come ricevuto"** (conguaglio con chi paga = l'altro membro, chi riceve = tu: per contanti e bonifici).
+- **Dopo il salvataggio:** conguaglio `manual` creato da chi segna; il saldo cambia subito. Nello storico l'etichetta è **"Segnato a mano"** finché non si collega un lato (dal server per PayPal, o da E5 con `set_manual_settlement`), poi **"Collegato al movimento"**. Nessuno stato "in attesa della banca".
+- **Modifica** (solo i due membri coinvolti): importo e data; con un lato collegato importo e data mostrano il lucchetto e non si modificano (`settlement_linked`), con la nota "Importo e data non si modificano: il pagamento è collegato al movimento della banca."; **"Elimina"** con la conferma con tasto rosso, con `cancel_settlement` (i lati collegati tornano da classificare).
+- **Conflitto di versione:** "Modificato da un altro membro" con i valori nuovi.
+
+## C6 — Saldo iniziale tra i membri (foglio)
+
+Rotta `/finance/summary/initial-balance`.
+- **Apertura:** dalla voce di "Per iniziare" o dalla riga di C2 (correzione).
+- **Testo:** "Quanto vi dovevate al 1° marzo, la data di inizio della casa? Per esempio il saldo di Tricount."
+- **Con 2 membri:** scelta a segmenti **"Bruno doveva a me"** / **"Io dovevo a Bruno"** e l'importo; sotto l'effetto: "Il tuo saldo iniziale: −15,20 € · quello di Bruno: +15,20 €".
+- **Con 3 o più:** un campo per ogni **membro idoneo** (data di inizio = quella della casa; gli altri non compaiono), con un piccolo segmented button "credito" / "debito" per riga; in fondo **"Somma: 0,00 €"** e "Deve fare 0,00 € per salvare. Compaiono solo i membri con la data di inizio della casa."; **"Salva"** disattivato finché la somma non è zero.
+- In basso il tasto di testo **"Nessun saldo da riportare"** (tutti gli importi a zero).
+- **Salvataggio:** `set_initial_balances`; conflitto di versione → "Modificato da un altro membro" con i valori nuovi.
+- **Notifiche agli altri membri** (iterazione 11): "Anna ha inserito il saldo iniziale: il tuo è −15,20 €."; "Anna ha indicato che non c'è nessun saldo da riportare."; "Bruno ha corretto il saldo iniziale: il tuo ora è …". Fino ad allora gli altri vedono il cambio nei saldi.
+
+## Criteri di accettazione (iterazione 6)
+
+- Con Anna e Bruno: Anna paga una spesa condivisa a metà di 30,00 €; C1 di Bruno mostra "Devi 15,00 €", quello di Anna "Bruno ti deve 15,00 €"; dopo "Segna come pagato" di Bruno entrambi sono "In pari".
+- Con Anna, Bruno e Carla: il piano ha al massimo due pagamenti e la somma dei saldi netti è zero; Carla vede in C2 il pagamento tra Anna e Bruno solo come testo.
+- Il saldo iniziale con 2 membri si salva e si corregge; con 3 membri "Salva" resta disattivato finché la somma non è zero; "Nessun saldo da riportare" toglie la voce di "Per iniziare" a tutti.
+- Un conguaglio segnato a mano si collega a un movimento da E5 e diventa "Collegato al movimento" con importo e data bloccati; "Non è un conguaglio" lo elimina e il movimento torna da classificare.
+- Offline: nessuna azione di scrittura; dati salvati con il chip "Offline".
