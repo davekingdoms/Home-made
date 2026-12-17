@@ -10,7 +10,8 @@
 --
 -- One new column, transactions.merged_into_id: on a manual movement merged
 -- into an imported one (deleted_at set) or separated from it (deleted_at
--- null again: the match is not made again).
+-- null again: the match is not made again). A separated movement deleted
+-- later loses it, so "merged" is always merged_into_id with deleted_at.
 
 alter table public.transactions
   add column merged_into_id uuid references public.transactions (id),
@@ -20,7 +21,8 @@ alter table public.transactions
 comment on column public.transactions.merged_into_id is
   'Manual movement merged into this imported one (deleted) or separated from it (not deleted).';
 
-create index transactions_merged_into_id
+-- One manual movement at most for each imported one.
+create unique index transactions_merged_into_id
   on public.transactions (merged_into_id)
   where merged_into_id is not null;
 
@@ -31,9 +33,27 @@ alter policy transactions_insert_manual on public.transactions
     source = 'manual'
     and household_id = (select public.current_household_id())
     and entered_by_member_id = (select public.current_member_id())
-    and (account_id is null or public.is_account_owner(account_id))
     and merged_into_id is null
     and deleted_at is null
+    and (
+      -- On an own cash or manual account, paid by the caller.
+      (
+        account_id is not null
+        and paid_by_member_id = (select public.current_member_id())
+        and exists (
+          select 1 from public.accounts a
+          where a.id = account_id
+            and a.kind in ('cash', 'manual')
+            and public.is_account_owner(a.id)
+        )
+      )
+      -- Without account: an expense paid by another member.
+      or (
+        account_id is null
+        and paid_by_member_id <> (select public.current_member_id())
+        and amount_cents < 0
+      )
+    )
   );
 
 -- Not security definer: current_user is the role of the caller.
@@ -43,13 +63,20 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  if current_user = 'authenticated' and (
-    new.merged_into_id is distinct from old.merged_into_id
-    or (old.merged_into_id is not null and old.deleted_at is not null
-        and new.deleted_at is null)
-  ) then
-    raise exception 'the merge of a movement does not change from the app'
-      using errcode = 'insufficient_privilege';
+  if current_user = 'authenticated' then
+    if new.merged_into_id is distinct from old.merged_into_id
+      or (old.merged_into_id is not null and old.deleted_at is not null
+          and new.deleted_at is null)
+    then
+      raise exception 'the merge of a movement does not change from the app'
+        using errcode = 'insufficient_privilege';
+    end if;
+    -- A separated movement deleted by the user is no longer "merged".
+    if old.merged_into_id is not null and old.deleted_at is null
+      and new.deleted_at is not null
+    then
+      new.merged_into_id := null;
+    end if;
   end if;
   return new;
 end;
@@ -215,6 +242,29 @@ begin
         or (v_account.kind not in ('cash', 'manual') and v_to.kind not in ('cash', 'manual'))
       then
         v_error := 'account_not_allowed';
+        exit op;
+      end if;
+
+      -- A withdrawal already arrived from the bank and recognised by its
+      -- code (an automatic transfer towards this cash, same amount, within
+      -- 3 days): not a second time.
+      if (v_account.kind in ('cash', 'manual')) <> (v_to.kind in ('cash', 'manual'))
+        and exists (
+          select 1
+          from public.transfers tr
+          join public.transactions bt
+            on bt.id = case when v_account.kind in ('cash', 'manual')
+                            then tr.in_transaction_id else tr.out_transaction_id end
+          where tr.deleted_at is null
+            and tr.origin = 'auto'
+            and tr.from_account_id = v_account.id
+            and tr.to_account_id = v_to.id
+            and bt.source = 'bank'
+            and abs(bt.amount_cents) = v_amount
+            and abs(bt.movement_date - v_date) <= 3
+        )
+      then
+        v_error := 'transfer_already_recorded';
         exit op;
       end if;
 
@@ -740,6 +790,10 @@ begin
     set deleted_at = null
     where t.id = v_manual.id;
 
+    update public.transactions t
+    set updated_at = now()
+    where t.id = v_transaction.id;
+
     set constraints all immediate;
     set constraints all deferred;
 
@@ -921,12 +975,24 @@ begin
     order by p.transfer_id
   loop
     begin
+      -- The rows again, locked: the app may have changed them meanwhile.
+      perform 1 from public.transactions t where t.id = v_pair.bank_id for update;
+      perform 1 from public.transaction_lines l
+      where l.transaction_id = v_pair.bank_id order by l.id for update;
+      if not public.manual_match_free(v_pair.bank_id) then
+        raise exception 'skip';
+      end if;
       if v_pair.bank_out then
         update public.transfers tr set out_transaction_id = v_pair.bank_id
-        where tr.id = v_pair.transfer_id and tr.out_transaction_id is null;
+        where tr.id = v_pair.transfer_id and tr.out_transaction_id is null
+          and tr.deleted_at is null;
       else
         update public.transfers tr set in_transaction_id = v_pair.bank_id
-        where tr.id = v_pair.transfer_id and tr.in_transaction_id is null;
+        where tr.id = v_pair.transfer_id and tr.in_transaction_id is null
+          and tr.deleted_at is null;
+      end if;
+      if not found then
+        raise exception 'skip';
       end if;
       perform public.set_transfer_line(v_pair.bank_id, v_pair.transfer_id);
       set constraints all immediate;
@@ -948,14 +1014,14 @@ begin
         and t.paid_by_member_id = v_member.id
         and t.deleted_at is null
         and t.merged_into_id is null
+        and t.amount_cents < 0
         and t.movement_date >= apply_manual_matches.since - 3
         and not exists (
           select 1 from public.transaction_lines l
           where l.transaction_id = t.id
             and l.deleted_at is null
             and (
-              l.kind is null
-              or l.kind not in ('expense', 'income')
+              l.kind is distinct from 'expense'
               or l.transfer_id is not null
               or l.settlement_id is not null
               or exists (select 1 from public.advances a where a.line_id = l.id)
@@ -972,6 +1038,8 @@ begin
         and a.archived_at is null
         and t.source = 'bank'
         and t.movement_date >= apply_manual_matches.since
+        -- A withdrawal is for step 3, never an expense.
+        and not ('CWDL' = any (string_to_array(upper(coalesce(t.bank_code, '')), '/')))
         and public.manual_match_free(t.id)
     ),
     pairs as (
@@ -989,6 +1057,22 @@ begin
     order by p.manual_id
   loop
     begin
+      -- The rows again, locked: the app may have changed them meanwhile.
+      perform 1 from public.transactions t
+      where t.id in (v_pair.manual_id, v_pair.bank_id) order by t.id for update;
+      perform 1 from public.transaction_lines l
+      where l.transaction_id in (v_pair.manual_id, v_pair.bank_id) order by l.id for update;
+      if not public.manual_match_free(v_pair.bank_id) or not exists (
+        select 1 from public.transactions t
+        where t.id = v_pair.manual_id
+          and t.deleted_at is null
+          and t.account_id is null
+          and t.merged_into_id is null
+          and t.paid_by_member_id = v_member.id
+      ) then
+        raise exception 'skip';
+      end if;
+
       v_first := true;
       for v_line in
         select l.*
@@ -1043,6 +1127,12 @@ begin
           deleted_at = now()
       where t.id = v_pair.manual_id;
 
+      -- The version of the imported movement goes up: the app sees the
+      -- merge, and a call with the version read before it is a conflict.
+      update public.transactions t
+      set updated_at = now()
+      where t.id = v_pair.bank_id;
+
       set constraints all immediate;
       set constraints all deferred;
       v_merged := v_merged + 1;
@@ -1074,9 +1164,30 @@ begin
         and t.movement_date >= greatest(apply_manual_matches.since, v_member.start_date)
         and 'CWDL' = any (string_to_array(upper(coalesce(t.bank_code, '')), '/'))
         and public.manual_match_free(t.id)
+        -- Not with a withdrawal entered by hand that step 1 did not link
+        -- (outside its window, or two candidates): E5 links it.
+        and not exists (
+          select 1
+          from public.transfers tr
+          join public.transactions mt on mt.id = tr.in_transaction_id
+          where tr.deleted_at is null
+            and tr.origin = 'manual'
+            and tr.from_account_id = t.account_id
+            and tr.out_transaction_id is null
+            and mt.deleted_at is null
+            and mt.amount_cents = -t.amount_cents
+            and abs(mt.movement_date - t.movement_date) <= 7
+        )
       order by t.movement_date, t.id
     loop
       begin
+        perform 1 from public.transactions x where x.id = v_pair.id for update;
+        perform 1 from public.transaction_lines l
+        where l.transaction_id = v_pair.id order by l.id for update;
+        if not public.manual_match_free(v_pair.id) then
+          raise exception 'skip';
+        end if;
+
         v_cash_tx_id := gen_random_uuid();
         insert into public.transactions (
           id, household_id, account_id, source, paid_by_member_id, entered_by_member_id,
@@ -1151,6 +1262,7 @@ declare
   v_funded public.transactions%rowtype;
   v_existing public.transfers%rowtype;
   v_waiting public.transfers%rowtype;
+  v_waiting_count int;
   v_other_manual boolean;
   v_from_id uuid;
   v_to_id uuid;
@@ -1278,12 +1390,38 @@ begin
         exit op;
       end if;
 
-      if set_manual_transfer.other_transaction_id is not null then
-        -- A manual transfer waiting for this account.
+      -- A manual transfer waiting for this account: the one given or,
+      -- without it, the only one (with more, the user picks it in E5).
+      select count(*) into v_waiting_count
+      from public.transfers tr
+      join public.transactions t
+        on t.id = coalesce(tr.in_transaction_id, tr.out_transaction_id)
+      where set_manual_transfer.other_transaction_id is null
+        and t.account_id = v_other_account.id
+        and t.source = 'manual'
+        and t.deleted_at is null
+        and t.currency = v_transaction.currency
+        and t.amount_cents = -v_line.amount_cents
+        and abs(t.movement_date - v_line.movement_date) <= 7
+        and tr.deleted_at is null
+        and tr.origin = 'manual'
+        and (
+          (v_line.amount_cents < 0 and tr.out_transaction_id is null
+            and tr.from_account_id = v_account.id)
+          or (v_line.amount_cents > 0 and tr.in_transaction_id is null
+            and tr.to_account_id = v_account.id)
+        );
+      if v_waiting_count > 1 then
+        v_error := 'transfer_side_not_valid';
+        exit op;
+      end if;
+
+      if set_manual_transfer.other_transaction_id is not null or v_waiting_count = 1 then
         select tr.* into v_waiting
         from public.transfers tr
         join public.transactions t
-          on t.id = set_manual_transfer.other_transaction_id
+          on t.id = coalesce(set_manual_transfer.other_transaction_id,
+                             tr.in_transaction_id, tr.out_transaction_id)
         where t.account_id = v_other_account.id
           and t.source = 'manual'
           and t.deleted_at is null

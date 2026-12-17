@@ -11,7 +11,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(70);
+select plan(80);
 
 create function pg_temp.login(user_id uuid)
 returns void
@@ -346,6 +346,20 @@ select throws_ok(
       'manual', pg_temp.m('a1'), pg_temp.m('a1'), current_date, -100, 'EUR', now())$$,
   '42501', null, 'a manual movement is not inserted deleted'
 );
+select throws_ok(
+  $$insert into public.transactions (id, household_id, account_id, source, paid_by_member_id,
+      entered_by_member_id, movement_date, amount_cents, currency)
+    values (pg_temp.id(13), '00000000-0000-4000-8000-0000000000f1', null,
+      'manual', pg_temp.m('a1'), pg_temp.m('a1'), current_date, -100, 'EUR')$$,
+  '42501', null, 'not inserted without account for oneself'
+);
+select throws_ok(
+  $$insert into public.transactions (id, household_id, account_id, source, paid_by_member_id,
+      entered_by_member_id, movement_date, amount_cents, currency)
+    values (pg_temp.id(13), '00000000-0000-4000-8000-0000000000f1', pg_temp.m('c1'),
+      'manual', pg_temp.m('a1'), pg_temp.m('a1'), current_date, -100, 'EUR')$$,
+  '42501', null, 'not inserted on a bank account'
+);
 
 -- Delete.
 select is(
@@ -441,6 +455,14 @@ select is(
   'the withdrawal by code: an automatic transfer with the cash side'
 );
 select is(pg_temp.tx(pg_temp.id(43)) ->> 'line_kind', null, 'another code: nothing');
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-00000000000a');
+select is(
+  public.save_manual_movement(pg_temp.tr(44, 2000, pg_temp.day(-1), pg_temp.m('c1'), pg_temp.cash_of(pg_temp.m('a1')), 45)) ->> 'error',
+  'transfer_already_recorded',
+  'the withdrawal already recognised from the bank: not entered again'
+);
+reset role;
 select is(
   (select jsonb_build_array(b ->> 'line_kind', b ->> 'line_category' = pg_temp.id(302)::text, b ->> 'shares',
      x.deleted_at is not null, x.merged_into_id = pg_temp.id(41), b ->> 'movement_date' = pg_temp.day(-1)::text)
@@ -491,6 +513,21 @@ select is(
   'the account is the cash'
 );
 select is(public.move_manual_to_cash(pg_temp.id(4), 1) ->> 'status', 'unchanged', 'moved twice: unchanged');
+select is(
+  public.delete_manual_movement(pg_temp.id(4), (select t.version from public.transactions t where t.id = pg_temp.id(4))) ->> 'status',
+  'ok',
+  'the separated expense deleted'
+);
+select is(
+  (select t.merged_into_id from public.transactions t where t.id = pg_temp.id(4)),
+  null,
+  'deleted: no longer marked as merged'
+);
+select is(
+  public.separate_manual_movement(pg_temp.id(41), (select t.version from public.transactions t where t.id = pg_temp.id(41))) ->> 'error',
+  'not_found',
+  'separating again does not bring it back'
+);
 
 -- Undo the withdrawal by code: the cash side is deleted.
 select pg_temp.login('00000000-0000-4000-8000-00000000000a');
@@ -614,6 +651,41 @@ select is(
   'the bank movement to classify, its cash side deleted, the other withdrawal kept'
 );
 
+-- A withdrawal entered today, the bank movement with the code the day
+-- before: not linked (before the withdrawal), not made again by the code.
+select is(
+  public.save_manual_movement(pg_temp.tr(70, 3000, pg_temp.day(0), pg_temp.m('c2'), pg_temp.cash_of(pg_temp.m('a1')), 71)) ->> 'status',
+  'ok',
+  'a withdrawal with the card'
+);
+reset role;
+select pg_temp.bank(72, pg_temp.m('c2'), pg_temp.day(-1), -3000, 'PMNT/CWDL');
+set local role service_role;
+select is(
+  public.apply_manual_matches(pg_temp.m('a1'), current_date - 30),
+  '{"linked": 0, "merged": 0, "withdrawals": 0}'::jsonb,
+  'the code does not count a withdrawal already entered'
+);
+reset role;
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-00000000000a');
+select is(
+  public.set_manual_transfer(
+    (select l.id from public.transaction_lines l where l.transaction_id = pg_temp.id(72)), 1,
+    pg_temp.cash_of(pg_temp.m('a1'))
+  ) ->> 'status',
+  'ok',
+  'E5 towards the cash'
+);
+select is(
+  (select jsonb_build_array(tr ->> 'out_transaction_id' = pg_temp.id(72)::text, tr ->> 'in_transaction_id' = pg_temp.id(70)::text,
+     (select count(*) from public.transactions t
+      where t.account_id = pg_temp.cash_of(pg_temp.m('a1')) and t.amount_cents = 3000 and t.deleted_at is null))
+   from pg_temp.transfer_of(pg_temp.id(72)) tr),
+  jsonb_build_array(true, true, 1),
+  'the only waiting withdrawal taken, no second cash side'
+);
+
 -- Dario sees and changes nothing of Casa di prova.
 select pg_temp.login('00000000-0000-4000-8000-00000000000d');
 select is(
@@ -655,8 +727,8 @@ select is(
 );
 select is(
   (select count(*) from public.transactions t where t.merged_into_id is not null),
-  1::bigint,
-  'one merge kept, separated'
+  0::bigint,
+  'no merge left'
 );
 select is(
   (select count(*) from public.transfers tr where tr.deleted_at is null and tr.origin = 'manual'
