@@ -16,6 +16,7 @@ import 'package:homemade/design/notice_card.dart';
 import 'package:homemade/design/number_tile.dart';
 import 'package:homemade/design/numeric_keypad.dart';
 import 'package:homemade/design/palette_radio_tile.dart';
+import 'package:homemade/design/payment_row.dart';
 import 'package:homemade/design/qr_code_box.dart';
 import 'package:homemade/design/quick_tiles.dart';
 import 'package:homemade/design/section_rail.dart';
@@ -104,6 +105,7 @@ const componentCatalog = <CatalogEntry>[
     _memberShareTile,
   ),
   CatalogEntry('balance_bar', 'Barra dei Saldi', _balanceBar),
+  CatalogEntry('payment_row', 'Riga di pagamento', _paymentRow),
   CatalogEntry('numeric_keypad', 'Tastierino numerico', _numericKeypad),
   CatalogEntry('refresh_indicator', 'Trascina per aggiornare', _refresh),
   CatalogEntry('cookie', 'Biscotto', _cookie),
@@ -1127,6 +1129,85 @@ Widget _balanceBar(BuildContext context) => _Variants([
     amount: const Money(0).format(sign: MoneySign.always),
   ),
 ]);
+
+Widget _paymentRow(BuildContext context) {
+  final amount = const Money(4730).format();
+  final small = const Money(1200).format();
+  return Card(
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        PaymentRow(
+          name: _members[1],
+          text: 'Devi $amount',
+          amount: const Money(-4730).format(sign: MoneySign.always),
+          tone: PaymentRowTone.debt,
+          actionLabel: 'PayPal',
+          onAction: _noop,
+          onTap: _noop,
+          semanticLabel: 'Devi $amount a ${_members[1]}',
+        ),
+        PaymentRow(
+          name: _members[2],
+          text: 'Devi $amount',
+          amount: const Money(-4730).format(sign: MoneySign.always),
+          tone: PaymentRowTone.debt,
+          actionLabel: 'Segna come pagato',
+          onAction: _noop,
+          onTap: _noop,
+          semanticLabel: 'Devi $amount a ${_members[2]}',
+        ),
+        PaymentRow(
+          name: _members[1],
+          text: '${_members[1]} ti deve $small',
+          amount: const Money(1200).format(sign: MoneySign.always),
+          tone: PaymentRowTone.credit,
+          actionLabel: 'Ricevuto',
+          actionStyle: PaymentActionStyle.text,
+          onAction: _noop,
+          onTap: _noop,
+          semanticLabel: '${_members[1]} ti deve $small',
+        ),
+        PaymentRow(
+          name: _members[1],
+          text: 'Devi $amount',
+          amount: const Money(-4730).format(sign: MoneySign.always),
+          tone: PaymentRowTone.debt,
+          actionLabel: 'PayPal',
+          note: 'Serve la connessione',
+          semanticLabel: 'Devi $amount a ${_members[1]}',
+        ),
+        PaymentRow(
+          name: '${_members[2]} ${PaymentRow.arrow} ${_members[1]}',
+          avatar: _members[2],
+          text: '${_members[2]} deve $small a ${_members[1]}',
+          amount: small,
+          semanticLabel: '${_members[2]} deve $small a ${_members[1]}',
+        ),
+        PaymentRow(
+          name: 'Tu ${PaymentRow.arrow} ${_members[1]}',
+          avatar: _members[1],
+          text: '18 nov',
+          note: 'Segnato a mano',
+          amount: const Money(2500).format(),
+          onTap: _noop,
+          semanticLabel: 'Hai pagato 25,00 € a ${_members[1]} il 18 nov',
+        ),
+        PaymentRow(
+          name: '${_members[1]} ${PaymentRow.arrow} Tu',
+          avatar: _members[1],
+          text: '2 nov',
+          note: 'Collegato al movimento',
+          amount: const Money(6000).format(),
+          noteIcon: Symbols.lock_rounded,
+          onTap: _noop,
+          semanticLabel: '${_members[1]} ti ha pagato 60,00 € il 2 nov',
+        ),
+      ],
+    ),
+  );
+}
 
 Widget _numericKeypad(BuildContext context) => _Demo<String>(
   initial: '12,5',
