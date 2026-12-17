@@ -129,7 +129,7 @@ Foglio senza rotta come E2, a scelta multipla: tag non archiviati (solo condivis
 
 ## E3 — Ripartizione (foglio)
 - Foglio senza rotta: titolo e riga (controparte, categoria, importo), scorciatoie **Mia** (solo chi ha pagato) e **Con tutti** (quote predefinite valide alla data della spesa), **risultato**, **elenco di tutti i membri** con avatar, nome, quota e spunta, "Conferma". Per chi è solo coinvolto la scorciatoia Mia non c'è.
-- Toccando l'importo di un membro spuntato si scrive la quota **in euro** (tastierino); sotto l'importo la **percentuale**. I pesi non si vedono mai.
+- Toccando l'importo di un membro spuntato si scrive la quota **in euro** (tastierino), al massimo l'importo della riga (o del totale dal gruppo): una cifra che lo supera dà l'importo della riga; sotto l'importo la **percentuale**. I pesi non si vedono mai.
 - **Membro che si spunta:** il suo peso è la somma dei pesi attuali dei membri già spuntati (non a mano) × il suo peso predefinito alla data della riga ÷ la somma dei pesi predefiniti di quei membri: da Mia, spuntare Bruno dà le stesse quote di "Con tutti". Se il membro nuovo o uno dei già spuntati non ha un peso predefinito a quella data, prende la media dei pesi dei già spuntati.
 - La quota scritta resta **fissa**, con **"a mano"** (labelSmall in `primary`), il bordo in `primary` e una **"×"** per tornare automatica; il resto si divide tra gli altri membri spuntati non fissi secondo i loro pesi attuali.
 - Tutte le quote spuntate fisse e somma diversa dall'importo: **"Mancano 3,20 €"** / **"Troppo 3,20 €"** in `error` con l'icona, sopra "Tocca un importo per cambiare la quota"; Conferma disattivato. Una quota a zero non è ammessa: si toglie la spunta.

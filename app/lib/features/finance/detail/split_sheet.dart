@@ -384,6 +384,7 @@ class _SplitSheetState extends State<SplitSheet> {
       builder: (context) => AmountDialog(
         title: 'Quota di ${memberName(_s, member)}',
         initial: _draft.shares[member] ?? 0,
+        max: _draft.total,
       ),
     );
     if (cents == null || !mounted) return;
@@ -652,11 +653,15 @@ String _shortMonth(DateTime date) => const [
 /// An amount in euro with the keypad: the share of a member, the amount of
 /// a line. It pops the cents, positive.
 class AmountDialog extends StatefulWidget {
-  const new({required this.title, required this.initial, super.key});
+  const new({required this.title, required this.initial, this.max, super.key});
 
   /// "Quota di Bruno", "Riga 2".
   final String title;
   final int initial;
+
+  /// The most it can be, in cents: a digit that would go beyond it gives
+  /// this amount (the share of a member is at most the amount of the line).
+  final int? max;
 
   @override
   State<AmountDialog> createState() => _AmountDialogState();
@@ -666,9 +671,10 @@ class _AmountDialogState extends State<AmountDialog> {
   /// What was typed: euros, then optionally a comma and up to two digits.
   String _typed = '';
 
-  int get _cents {
-    if (_typed.isEmpty) return widget.initial;
-    final [euros, ...rest] = _typed.split(',');
+  int get _cents => _typed.isEmpty ? widget.initial : _parse(_typed);
+
+  static int _parse(String typed) {
+    final [euros, ...rest] = typed.split(',');
     final cents = rest.isEmpty ? '00' : rest.single.padRight(2, '0');
     return int.parse(euros.isEmpty ? '0' : euros) * 100 + int.parse(cents);
   }
@@ -677,7 +683,11 @@ class _AmountDialogState extends State<AmountDialog> {
     final parts = _typed.split(',');
     if (parts.length == 2 && parts[1].length == 2) return;
     if (parts.length == 1 && parts[0].length >= 7) return;
-    _typed = _typed == '0' ? '$digit' : '$_typed$digit';
+    final typed = _typed == '0' ? '$digit' : '$_typed$digit';
+    final max = widget.max;
+    _typed = max != null && _parse(typed) > max
+        ? '${max ~/ 100},${'${max % 100}'.padLeft(2, '0')}'
+        : typed;
   });
 
   @override

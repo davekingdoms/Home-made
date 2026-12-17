@@ -413,6 +413,38 @@ void main() {
       );
     });
 
+    testWidgets('a share beyond the amount of the line becomes the amount '
+        'of the line', (tester) async {
+      int? popped;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async => popped = await showDialog<int>(
+                context: context,
+                builder: (context) => const AmountDialog(
+                  title: 'Quota di Anna',
+                  initial: 0,
+                  max: 2121,
+                ),
+              ),
+              child: const Text('Apri'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Apri'));
+      await tester.pumpAndSettle();
+      for (final digit in ['5', '5', '5']) {
+        await tester.tap(find.text(digit));
+        await tester.pump();
+      }
+      expect(find.text(const Money(2121).format()), findsOneWidget);
+      await tester.tap(find.text('Fatto'));
+      await tester.pumpAndSettle();
+      expect(popped, 2121);
+    });
+
     test('nobody ticked: not valid', () {
       expect(draft(included: const {}).valid, isFalse);
     });
