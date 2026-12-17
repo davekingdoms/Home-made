@@ -14,6 +14,8 @@ import 'package:homemade/features/finance/classification/refusal_texts.dart';
 import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/detail/split_sheet.dart';
+import 'package:homemade/features/finance/manual_entry/movement_texts.dart'
+    show deleteLabel, deleteText, deleteTitle, deleteTransferText, deletedSnack;
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/theme/app_text_theme.dart';
 import 'package:homemade/theme/dimens.dart';
@@ -41,6 +43,9 @@ enum DetailAction {
 
   /// "Non è un giroconto" or "Annulla il giroconto" (E1.11).
   cancelTransfer,
+
+  /// "Elimina" of a manual movement (E1.10, `docs/spec/inserimento.md`).
+  delete,
 }
 
 /// An item of the menu ⋮: off with [note] when it cannot run.
@@ -103,6 +108,14 @@ List<DetailMenuItem> detailMenuItems(
       DetailMenuItem(
         DetailAction.cancelTransfer,
         transferCancelLabel(transfer),
+        note: offline ? needsConnection : null,
+      ),
+    if (transaction.source == 'manual' &&
+        (transaction.paidByMemberId == snapshot.memberId ||
+            transaction.enteredByMemberId == snapshot.memberId))
+      DetailMenuItem(
+        DetailAction.delete,
+        deleteLabel,
         note: offline ? needsConnection : null,
       ),
   ];
@@ -909,6 +922,29 @@ class _MovementDateDialogState extends State<MovementDateDialog> {
 /// "Non è un giroconto" / "Annulla il giroconto": the confirmation with
 /// the red button, then `cancel_transfer` with the version of the
 /// transfer. The lines go back to classify; E1 stays.
+/// "Elimina" of a manual movement (E1.10): the confirmation with the red
+/// button, then `delete_manual_movement`; true when it is deleted.
+Future<bool> deleteManualMovement(
+  BuildContext context,
+  WidgetRef ref,
+  TransactionDetail detail,
+  void Function(String text) snack,
+) async {
+  final transfer = detail.lines.any((line) => line.line.transferId != null);
+  final confirmed = await confirmDanger(
+    context,
+    title: deleteTitle,
+    text: transfer ? deleteTransferText : deleteText,
+    action: deleteLabel,
+  );
+  if (!confirmed || !context.mounted) return false;
+  final outcome = await ref
+      .read(financeControllerProvider.notifier)
+      .deleteManualMovement(detail.transactionId);
+  snack(directMessage(outcome, done: deletedSnack));
+  return outcome.status == DirectStatus.done;
+}
+
 Future<void> cancelTransfer(
   BuildContext context,
   WidgetRef ref,

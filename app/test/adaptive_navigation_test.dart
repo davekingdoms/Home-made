@@ -11,6 +11,7 @@ import 'package:homemade/features/finance/accounts/account_detail_screen.dart';
 import 'package:homemade/features/finance/accounts/accounts_screen.dart';
 import 'package:homemade/features/finance/accounts/bank_link_return.dart';
 import 'package:homemade/features/finance/accounts/credentials_screen.dart';
+import 'package:homemade/features/finance/manual_entry/new_movement_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
 import 'package:homemade/theme/dimens.dart';
@@ -182,18 +183,17 @@ void main() {
       });
     }
 
-    testWidgets('the "+" of the side bar opens F1', (tester) async {
-      await pumpApp(tester, location: '/finance/transactions', window: _wide);
+    testWidgets('the "+" of the side bar opens F2', (tester) async {
+      await pumpApp(
+        tester,
+        location: '/finance/transactions',
+        window: _wide,
+        now: DateTime(2031, 12, 6, 10),
+      );
       await tester.tap(_railButton);
       await tester.pumpAndSettle();
 
-      expect(
-        find.descendant(
-          of: find.byType(BottomSheet),
-          matching: find.text('F1 · Menu "+"'),
-        ),
-        findsOneWidget,
-      );
+      expect(find.byType(NewMovementScreen), findsOneWidget);
     });
 
     testWidgets('each tab of the side bar keeps its place', (tester) async {
@@ -420,8 +420,15 @@ void main() {
     });
 
     testWidgets('a bottom sheet is at most 640 dp wide', (tester) async {
-      await pumpApp(tester, location: '/finance/summary', window: _wide);
+      await pumpApp(
+        tester,
+        location: '/finance/summary',
+        window: _wide,
+        now: DateTime(2031, 12, 6, 10),
+      );
       await tester.tap(_railButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Categoria'));
       await tester.pumpAndSettle();
 
       // The surface of the sheet; the widget around it spans the window.
@@ -436,7 +443,10 @@ void main() {
       expect(sheet.width, AppSizes.maxContentWidth);
       expect(sheet.center.dx, closeTo(_wide.width / 2, 0.5));
       expect(
-        Theme.of(tester.element(_rail)).bottomSheetTheme.constraints?.maxWidth,
+        Theme.of(tester.element(find.byType(BottomSheet)))
+            .bottomSheetTheme
+            .constraints
+            ?.maxWidth,
         AppSizes.maxContentWidth,
       );
     });

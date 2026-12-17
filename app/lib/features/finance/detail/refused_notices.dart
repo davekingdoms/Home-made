@@ -50,6 +50,7 @@ class _RefusedNoticesState extends ConsumerState<RefusedNotices> {
   }
 
   void _onEvent(QueueEvent event) {
+    if (event is MovementsRejected) return _onMovements(event);
     if (event is! LinesRejected) return;
     final finance = ref.read(financeControllerProvider);
     final snapshot = finance.snapshot;
@@ -84,6 +85,44 @@ class _RefusedNoticesState extends ConsumerState<RefusedNotices> {
               onPressed: () {
                 if (transactions.length == 1) {
                   router.go(detailPath(transactions.single));
+                } else {
+                  ref
+                      .read(transactionsViewControllerProvider.notifier)
+                      .show(TransactionsView.all);
+                  router.go(transactionsPath);
+                }
+              },
+            ),
+          ),
+        );
+  }
+
+  /// "1 movimento non inviato · Vedi" (`docs/spec/inserimento.md`), not
+  /// when the detail of the only one is open: it says why.
+  void _onMovements(MovementsRejected event) {
+    final router = ref.read(appRouterProvider);
+    final count = event.ids.length;
+    final shown = router.routerDelegate.currentConfiguration.uri.path;
+    if (count == 1 && shown == '$transactionsPath/${event.ids.single}') {
+      return;
+    }
+    ref
+        .read(appMessengerProvider)
+        .currentState
+        ?.showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            persist: false,
+            content: Text(
+              count == 1
+                  ? '1 movimento non inviato'
+                  : '$count movimenti non inviati',
+            ),
+            action: SnackBarAction(
+              label: 'Vedi',
+              onPressed: () {
+                if (count == 1) {
+                  router.go(detailPath(event.ids.single));
                 } else {
                   ref
                       .read(transactionsViewControllerProvider.notifier)

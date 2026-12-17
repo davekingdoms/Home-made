@@ -24,6 +24,9 @@ import 'package:homemade/features/finance/detail/kind_sheet.dart';
 import 'package:homemade/features/finance/detail/split_sheet.dart';
 import 'package:homemade/features/finance/detail/tag_sheet.dart';
 import 'package:homemade/features/finance/finance_bar.dart';
+import 'package:homemade/features/finance/manual_entry/movement_texts.dart'
+    show deletedSnack;
+import 'package:homemade/features/finance/manual_entry/queued_movement_view.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_view.dart';
@@ -114,6 +117,8 @@ class _TransactionDetailScreenState
     required bool offline,
   }) {
     if (detail == null || snapshot == null) return null;
+    // A new movement still on the device has its actions in the view.
+    if (isQueued(snapshot, widget.transactionId)) return null;
     final items = detailMenuItems(detail, snapshot, offline: offline);
     if (items.isEmpty) return null;
     return DetailMenu(
@@ -143,6 +148,11 @@ class _TransactionDetailScreenState
         final transfer = detailTransfer(detail, snapshot);
         if (transfer == null) return;
         await cancelTransfer(context, ref, detail, transfer, _snack);
+      case DetailAction.delete:
+        // Once deleted E1 leaves on its own, with "Movimento eliminato".
+        await deleteManualMovement(context, ref, detail, (text) {
+          if (text != deletedSnack && mounted) _snack(text);
+        });
     }
   }
 
@@ -612,11 +622,16 @@ class _TransactionDetailScreenState
       content = snapshot == null && finance.freshness != FinanceFreshness.failed
           ? const _Loading()
           : _Unavailable(onRetry: () => unawaited(_controller.refresh()));
+    } else if (isQueued(snapshot, widget.transactionId)) {
+      content = QueuedMovementView(transactionId: widget.transactionId);
     } else {
       content = _content(detail, snapshot, finance, embedded: embedded);
     }
 
-    final classify = detail != null && detail.toClassify
+    final classify =
+        detail != null &&
+            detail.toClassify &&
+            !isQueued(snapshot, widget.transactionId)
         ? _ClassifyButton(
             embedded: embedded,
             onPressed: _canClassify(detail, snapshot!)
@@ -756,6 +771,9 @@ class _TransactionDetailScreenState
     final title =
         detail.lines.first.line.counterparty ??
         transaction?.description ??
+        (transaction?.source == 'manual'
+            ? snapshot.categories[detail.lines.first.line.categoryId]?.name
+            : null) ??
         'Movimento';
     final String heading;
     if (detail.owner) {
