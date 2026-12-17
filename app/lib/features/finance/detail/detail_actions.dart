@@ -13,6 +13,8 @@ import 'package:homemade/features/finance/classification/line_state.dart';
 import 'package:homemade/features/finance/classification/refusal_texts.dart';
 import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
+import 'package:homemade/features/finance/detail/refused_notices.dart'
+    show appMessengerProvider;
 import 'package:homemade/features/finance/detail/split_sheet.dart';
 import 'package:homemade/features/finance/manual_entry/movement_texts.dart'
     show
@@ -115,14 +117,19 @@ List<DetailMenuItem> detailMenuItems(
   } else {
     splitNote = offline ? needsConnection : null;
   }
-  final transfer = detailTransfer(detail, snapshot);
   final manual = transaction.source == 'manual';
+  final transfer = detailTransfer(detail, snapshot);
   final online = offline ? needsConnection : null;
   return [
     DetailMenuItem(DetailAction.split, 'Dividi in righe', note: splitNote),
     // A manual movement is seen only by its owner: for one without account,
     // who entered it and who paid it (`docs/spec/inserimento.md`).
-    DetailMenuItem(DetailAction.date, 'Cambia la data', note: online),
+    // One side of a manual transfer does not move alone.
+    DetailMenuItem(
+      DetailAction.date,
+      'Cambia la data',
+      note: manual && transfer != null ? 'Annulla prima il giroconto' : online,
+    ),
     if (transfer != null)
       DetailMenuItem(
         DetailAction.cancelTransfer,
@@ -1090,11 +1097,22 @@ Future<void> moveToCash(
     onUndo: () => unawaited(() async {
       final undone = await controller.transactionAction(
         detail.transactionId,
-        (remote, id, version) =>
-            remote.clearManualAccount(transactionId: id, version: version),
+        (remote, id, version) => remote.clearManualAccount(
+          transactionId: id,
+          version: version,
+          payerId: detail.payerId,
+        ),
       );
+      // E1 may be gone: the snackbar of the app says it.
       if (undone.status != DirectStatus.done) {
-        snack(directMessage(undone, done: ''));
+        ref.read(appMessengerProvider).currentState
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(directMessage(undone, done: '')),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
       }
     }()),
   );

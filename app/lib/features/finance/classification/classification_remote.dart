@@ -161,12 +161,13 @@ abstract interface class ClassificationRemote {
   });
 
   /// "Annulla" of "Sposta sui miei Contanti": the manual movement
-  /// [transactionId] goes back without account, with an update of
-  /// `transactions.account_id` with the filter on [version]. No row
-  /// changed: `conflict`.
+  /// [transactionId], paid by [payerId] and entered by another member,
+  /// goes back without account, with an update of `transactions.account_id`
+  /// with the filter on [version]. No row changed: `conflict`.
   Future<OpResult> clearManualAccount({
     required String transactionId,
     required int version,
+    required String payerId,
   });
 
   /// `separate_manual_movement` ("Non è la stessa spesa"): the movement of

@@ -1026,6 +1026,7 @@ class FakeClassificationRemote implements ClassificationRemote {
   Future<OpResult> clearManualAccount({
     required String transactionId,
     required int version,
+    required String payerId,
   }) async {
     final scripted = await _direct<OpResult>('clear_manual_account', {
       'transaction_id': transactionId,
