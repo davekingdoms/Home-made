@@ -33,16 +33,20 @@
  *    imported (also with `partial`), the matches of the owner (section 7):
  *    first the PayPal installment plans (`installments.ts`, 7.3), then the
  *    PayPal settlements (`settlements.ts`, 7.2), then the automatic
- *    transfers (`transfers.ts`, 7.1). The installments linked go in
+ *    transfers (`transfers.ts`, 7.1), then the manual matches (`manual.ts`,
+ *    7.4: bank sides of the manual transfers, merges of the manual
+ *    movements without account, cash withdrawals by bank code; their
+ *    counts only in the log). The installments linked go in
  *    `matched_installments` and the purchases left in
  *    `purchase_already_classified` (both on the row of the connection), the
  *    sides linked in `matched_settlements`, the transfers in
  *    `matched_transfers`. A failure leaves the outcome of the accounts as it
  *    is, only its code in the log and its count at 0; a failure of the plans
  *    skips the settlements and the transfers of the run, a failure of the
- *    settlements the transfers (their counts at 0), so an installment does
- *    not end up in a settlement or a transfer, nor a movement meant for a
- *    settlement in a transfer;
+ *    settlements the transfers (their counts at 0), a failure of the
+ *    transfers the manual matches, so an installment does not end up in a
+ *    settlement or a transfer, nor a movement meant for a settlement in a
+ *    transfer, nor one meant for a transfer in a manual match;
  * 5. `finish_sync_run`: `ok` when every account is imported, `partial` with
  *    the code of the first failed account, `error` when the connection
  *    itself fails. A rate limit ends the connection: the accounts left are
@@ -104,6 +108,7 @@ import {
   NO_INSTALLMENTS,
 } from "./installments.ts";
 import { memberSettlements } from "./settlements.ts";
+import { memberManualMatches, NO_MANUAL } from "./manual.ts";
 import { memberTransfers } from "./transfers.ts";
 import {
   isoDay,
@@ -550,11 +555,13 @@ async function runSync(work: Work, step: Step): Promise<Outcome> {
 /**
  * The matches of the owner (section 7), once a run: the PayPal installment
  * plans (step `plan`, 7.3), the PayPal settlements (step `settle`, 7.2),
- * then the automatic transfers (step `match`, 7.1). A failure leaves only
- * its code in the log and counts 0; a failure of the plans also skips the
- * settlements and the transfers, a failure of the settlements the
- * transfers. The accounts keep their outcome; the next run tries again
- * (the window of 45 days covers it).
+ * then the automatic transfers (step `match`, 7.1), then the manual matches
+ * (step `manual`, 7.4). A failure leaves only its code in the log and
+ * counts 0; a failure of the plans also skips the settlements, the
+ * transfers and the manual matches, a failure of the settlements the
+ * transfers and the manual matches, a failure of the transfers the manual
+ * matches. The accounts keep their outcome; the next run tries again (the
+ * window of 45 days covers it).
  */
 async function matches(
   work: Work,
@@ -594,22 +601,46 @@ async function matches(
     );
   } catch {
     // A movement meant for a settlement must not end up in a transfer.
-    work.log({ fn: "eb-sync", step: "matched_settlements", count: 0 });
-    work.log({ fn: "eb-sync", step: "matched_transfers", count: 0 });
+    for (const name of MATCHED_STEPS.slice(2)) {
+      work.log({ fn: "eb-sync", step: name, count: 0 });
+    }
     return { ...NOTHING_MATCHED, ...plans };
   }
   work.log({ fn: "eb-sync", step: "matched_settlements", count: linked });
 
   let created = 0;
+  let transfersDone = false;
   try {
     created = await step(
       "match",
       () => memberTransfers(work.db, memberId, today),
     );
+    transfersDone = true;
   } catch {
     // Only the code in the log.
   }
   work.log({ fn: "eb-sync", step: "matched_transfers", count: created });
+
+  // A movement meant for an automatic transfer must not end up merged with
+  // a manual one: without the transfers, no manual matches either.
+  let manual = NO_MANUAL;
+  if (transfersDone) {
+    try {
+      manual = await step(
+        "manual",
+        () => memberManualMatches(work.db, memberId, today),
+      );
+    } catch {
+      // Only the code in the log.
+    }
+  }
+  work.log({ fn: "eb-sync", step: "matched_manual", count: manual.linked });
+  work.log({ fn: "eb-sync", step: "merged_manual", count: manual.merged });
+  work.log({
+    fn: "eb-sync",
+    step: "matched_withdrawals",
+    count: manual.withdrawals,
+  });
   return { ...plans, matchedSettlements: linked, matchedTransfers: created };
 }
 
@@ -619,6 +650,9 @@ const MATCHED_STEPS = [
   "purchase_already_classified",
   "matched_settlements",
   "matched_transfers",
+  "matched_manual",
+  "merged_manual",
+  "matched_withdrawals",
 ] as const;
 
 async function syncAccount(

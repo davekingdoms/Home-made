@@ -80,7 +80,7 @@ Ognuno vede solo i propri conti; con un membro niente riga "Gli altri membri ved
 
 ## H3 — Conta i contanti (foglio)
 
-"Quanti contanti hai adesso?" con l'importo; righe "Nell'app", "Contati", "Differenza". Con una differenza: "Registra la differenza" → movimento manuale (spesa o entrata, categoria Differenza di cassa, quota Mia, conto Contanti, data di oggi), snackbar "Differenza registrata · Annulla". Senza differenza: "I conti tornano.". Prima conta senza saldo iniziale: "Non avevi indicato i contanti al 1° gen: questa conta diventa il saldo iniziale, non una differenza." e "Imposta il saldo iniziale". Offline il movimento nasce "Da inviare". Disattivato prima della data di inizio.
+"Quanti contanti hai adesso?" con l'importo; righe "Nell'app", "Contati", "Differenza". Con una differenza: "Registra la differenza" → movimento manuale (spesa o entrata, categoria Differenza di cassa, quota Mia, conto Contanti, data di oggi), snackbar "Differenza registrata · Annulla". Senza differenza: "I conti tornano.". Prima conta senza saldo iniziale: "Non avevi indicato i contanti al 1° gen: questa conta diventa il saldo iniziale, non una differenza." e "Imposta il saldo iniziale" (saldo iniziale = contati − somma dei movimenti del conto). Se il risultato fosse negativo (per esempio un prelievo non contato), il saldo iniziale è 0 e il resto diventa una Differenza di cassa, con la nota "Il resto diventa una differenza di cassa di −20,00 €." (importo di esempio). Offline la differenza nasce "Da inviare" ([`inserimento.md`](inserimento.md)); il saldo iniziale si imposta solo online ("Serve la connessione"), come le altre modifiche ai conti. Disattivato prima della data di inizio.
 
 ## H4 — Collega banca (`/finance/accounts/link`)
 

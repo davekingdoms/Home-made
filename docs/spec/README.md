@@ -12,6 +12,7 @@ Una specifica per modulo, da leggere prima di scrivere codice. Descrivono compor
 | [`movimenti.md`](movimenti.md) | Movimenti (D1): cache sul dispositivo, Da classificare e Tutti, riga movimento, piani e giroconti, selezione multipla, ricerca; filtri (D2); doppio pannello sul tablet | Pronta; nel codice dalla 5.1, per parti |
 | [`schema.md`](schema.md) | Tabelle, colonne, vincoli, policy RLS e funzioni del database | Pronta |
 | [`conti.md`](conti.md) | Conti (H1–H6): conti e banche, saldi, Collega banca con il ritorno dalla pagina di Pages, conto manuale, la propria applicazione Enable Banking, sincronizzazione manuale | Pronta; nel codice H4, H6 e parte di H1 dalla 7.2 |
+| [`inserimento.md`](inserimento.md) | Inserimento manuale (F1–F2): spesa, entrata, giroconto e prelievo, "Pagato da", scorciatoie, movimenti non inviati, unione con i movimenti importati | Pronta; nel codice dalla 7.4, per parti |
 | [`sincronizzazione.md`](sincronizzazione.md) | Sincronizzazione bancaria lato server con Enable Banking: credenziali, collegamento, grezzo e deduplicazione, normalizzazione, abbinamenti, programmazione, test | Pronta |
 
-In arrivo: riepilogo e saldi, dettaglio della transazione, inserimento manuale, analisi, impostazioni.
+In arrivo: riepilogo e saldi, dettaglio della transazione, analisi, impostazioni.
