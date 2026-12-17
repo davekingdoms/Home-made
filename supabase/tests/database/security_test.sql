@@ -48,7 +48,8 @@ select set_eq(
     'my_accounts', 'my_accounts_total', 'is_line_linked', 'classification_weights',
     'weights_equivalent', 'classify_lines', 'set_line_amount', 'delete_line',
     'cancel_transfer', 'cancel_settlement', 'classify_plan', 'set_manual_transfer',
-    'my_eb_credentials'
+    'my_eb_credentials', 'save_manual_movement', 'delete_manual_movement',
+    'move_manual_to_cash', 'separate_manual_movement'
   ],
   'the app calls only the support and RPC functions'
 );

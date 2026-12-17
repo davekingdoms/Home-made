@@ -824,16 +824,16 @@ select results_eq(
 );
 select is(
   array[
-    public.set_manual_transfer(pg_temp.line(125), 1, pg_temp.cash_of(pg_temp.m('a1'))) ->> 'error',
+    public.set_manual_transfer(pg_temp.line(125), 1, pg_temp.cash_of(pg_temp.m('a1')), null, pg_temp.id(124)) ->> 'error',
     public.set_manual_transfer(pg_temp.line(125), 1, pg_temp.acc('c5')) ->> 'error',
     public.set_manual_transfer(pg_temp.line(125), 1, pg_temp.acc('c2')) ->> 'error',
     public.set_manual_transfer(pg_temp.line(125), 1, pg_temp.acc('c3'), pg_temp.id(126)) ->> 'error',
     public.set_manual_transfer(pg_temp.line(125), 1, pg_temp.acc('c3'), pg_temp.id(121)) ->> 'error',
     public.set_manual_transfer(pg_temp.line(125), 1, pg_temp.acc('c3'), null, pg_temp.id(124)) ->> 'error'
   ],
-  array['account_not_allowed', 'account_not_allowed', 'account_not_allowed', 'transfer_side_not_valid',
+  array['transfer_side_not_valid', 'account_not_allowed', 'account_not_allowed', 'transfer_side_not_valid',
         'transfer_side_not_valid', 'transfer_side_not_valid'],
-  'towards Contanti, an account of Bruno, the same account, a side 8 days away, another amount, a funded payment not towards PayPal'
+  'towards Contanti with a funded payment, an account of Bruno, the same account, a side 8 days away, another amount, a funded payment not towards PayPal'
 );
 select is(
   public.set_manual_transfer(pg_temp.line(125), 1, pg_temp.acc('c3'), pg_temp.id(127)) ->> 'status',

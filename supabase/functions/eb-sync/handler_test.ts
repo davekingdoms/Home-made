@@ -255,6 +255,7 @@ function setup(options: Setup = {}) {
       apply_settlements: (args) => (args.settlements as unknown[]).length,
       transfer_candidates: () => ({ accounts: [], movements: [] }),
       apply_transfers: (args) => (args.transfers as unknown[]).length,
+      apply_manual_matches: () => ({ linked: 0, merged: 0, withdrawals: 0 }),
       ...options.rpc,
     },
   });
@@ -1175,6 +1176,7 @@ Deno.test("step 4: the transfers of the owner once, after all the accounts, coun
     "settlement_candidates",
     "transfer_candidates",
     "apply_transfers",
+    "apply_manual_matches",
     "finish_sync_run",
   ]);
   const candidates = project.rpcCalls.find((c) =>
@@ -1256,6 +1258,7 @@ Deno.test("step 4: also with an account not imported; never without an imported 
     assertFalse(rpcNames(project).includes("settlement_candidates"));
     assertFalse(rpcNames(project).includes("transfer_candidates"));
     assertFalse(rpcNames(project).includes("apply_transfers"));
+    assertFalse(rpcNames(project).includes("apply_manual_matches"));
     assertEquals(closed(finished).matchedInstallments, 0);
     assertEquals(closed(finished).purchaseAlreadyClassified, 0);
     assertEquals(closed(finished).matchedSettlements, 0);
@@ -1327,6 +1330,8 @@ Deno.test("step 4 failing: the accounts keep their outcome, only the code in the
     ]);
     assertEquals(logged(logs, "match_ms").length, 1);
     assertEquals(logged(logs, "matched_transfers")[0]?.count, 0);
+    assertEquals(logged(logs, "manual"), []);
+    assertEquals(logged(logs, "matched_manual")[0]?.count, 0);
     assertCleanLogs(logs, [...TOP_UP_VALUES, "Failing row", "canceling"]);
   }
 });
@@ -1375,6 +1380,7 @@ Deno.test("step 4: the settlements of the owner before the transfers, the sides 
     "apply_settlements",
     "transfer_candidates",
     "apply_transfers",
+    "apply_manual_matches",
     "finish_sync_run",
   ]);
   const candidates = project.rpcCalls.find((c) =>
@@ -1594,6 +1600,7 @@ Deno.test("step 4: the plans of the owner first, the installments and the purcha
     "apply_settlements",
     "transfer_candidates",
     "apply_transfers",
+    "apply_manual_matches",
     "finish_sync_run",
   ]);
   const candidates = project.rpcCalls.find((c) =>
@@ -1783,4 +1790,69 @@ Deno.test("step 4 with the settlements failing: the plans keep their counts", as
     [run.matchedInstallments, run.matchedSettlements, run.matchedTransfers],
     [1, 0, 0],
   );
+});
+
+Deno.test("step 4: the manual matches after the transfers, their counts only in the log", async () => {
+  const { call, project, finished, logs } = setup({
+    rpc: {
+      apply_manual_matches: () => ({ linked: 1, merged: 2, withdrawals: 3 }),
+    },
+  });
+  await call();
+  const names = rpcNames(project);
+  assertEquals(names.slice(-3), [
+    "transfer_candidates",
+    "apply_manual_matches",
+    "finish_sync_run",
+  ]);
+  const manual = project.rpcCalls.find((c) =>
+    c.name === "apply_manual_matches"
+  )!;
+  // The window of 45 days before 2031-03-20.
+  assertEquals(manual.args, { member_id: ANNA.memberId, since: "2031-02-03" });
+  assertEquals(manual.apikey, SECRET_KEY);
+  assertEquals(closed(finished).status, "ok");
+  assertEquals(logged(logs, "manual"), [
+    { fn: "eb-sync", step: "manual", code: "ok" },
+  ]);
+  assertEquals(logged(logs, "matched_manual"), [
+    { fn: "eb-sync", step: "matched_manual", count: 1 },
+  ]);
+  assertEquals(logged(logs, "merged_manual"), [
+    { fn: "eb-sync", step: "merged_manual", count: 2 },
+  ]);
+  assertEquals(logged(logs, "matched_withdrawals"), [
+    { fn: "eb-sync", step: "matched_withdrawals", count: 3 },
+  ]);
+});
+
+Deno.test("step 4 with the manual matches failing: the accounts and the transfers keep their outcome", async () => {
+  const detail = "Failing row contains (Negozio di prova).";
+  const cases: [string, Record<string, RpcHandler>][] = [
+    ["member_not_eligible", {
+      apply_manual_matches: () =>
+        pgError(400, "P0001", "member_not_eligible", detail),
+    }],
+    ["internal", { apply_manual_matches: () => ({ linked: "1" }) }],
+    ["57014", {
+      apply_manual_matches: () => pgError(500, "57014", "canceling statement"),
+    }],
+  ];
+  for (const [code, rpc] of cases) {
+    const { call, finished, logs } = setup({
+      rpc: { transfer_candidates: () => topUpCandidates(), ...rpc },
+    });
+    assertEquals((await call()).status, 202);
+    const run = closed(finished);
+    assertEquals([run.status, run.errorCode, run.matchedTransfers], [
+      "ok",
+      null,
+      1,
+    ]);
+    assertEquals(logged(logs, "manual"), [
+      { fn: "eb-sync", step: "manual", code },
+    ]);
+    assertEquals(logged(logs, "merged_manual")[0]?.count, 0);
+    assertCleanLogs(logs, ["Negozio", "Failing row", "canceling"]);
+  }
 });
