@@ -25,6 +25,7 @@ class HubData {
     required this.cashSet,
     this.accountsTotalCents,
     this.netBalanceCents,
+    this.paymentsToMake = 0,
     this.bankProblems = const [],
   });
 
@@ -43,19 +44,11 @@ class HubData {
     cashSet: json['cash_set']! as bool,
     accountsTotalCents: json['accounts_total_cents'] as int?,
     netBalanceCents: json['net_balance_cents'] as int?,
+    // Missing in a snapshot saved before iteration 6.
+    paymentsToMake: json['payments_to_make'] as int? ?? 0,
     bankProblems: [
       for (final problem in json['bank_problems']! as List<Object?>)
-        if (problem case {
-          'kind': final String kind,
-          'bank_name': final String bankName,
-          'days_left': final int? daysLeft,
-        })
-          BankProblem(
-            kind: BankProblemKind.values.byName(kind),
-            bankName: bankName,
-            daysLeft: daysLeft,
-            connectionId: problem['connection_id'] as String?,
-          ),
+        ?BankProblem.fromJson(problem),
     ],
   );
 
@@ -97,6 +90,11 @@ class HubData {
   /// members or more.
   final int? netBalanceCents;
 
+  /// The payments of the plan of the Balances the own member makes
+  /// (`docs/spec/riepilogo-saldi.md`, section 0): 0 when alone or not in
+  /// debt.
+  final int paymentsToMake;
+
   /// The own connections to the banks with a problem.
   final List<BankProblem> bankProblems;
 
@@ -119,6 +117,7 @@ class HubData {
     cashSet: cashSet,
     accountsTotalCents: accountsTotalCents,
     netBalanceCents: netBalanceCents,
+    paymentsToMake: paymentsToMake,
     bankProblems: bankProblems,
   );
 
@@ -137,15 +136,8 @@ class HubData {
     'cash_set': cashSet,
     'accounts_total_cents': accountsTotalCents,
     'net_balance_cents': netBalanceCents,
-    'bank_problems': [
-      for (final problem in bankProblems)
-        {
-          'kind': problem.kind.name,
-          'bank_name': problem.bankName,
-          'days_left': problem.daysLeft,
-          'connection_id': problem.connectionId,
-        },
-    ],
+    'payments_to_make': paymentsToMake,
+    'bank_problems': [for (final problem in bankProblems) problem.toJson()],
   };
 }
 

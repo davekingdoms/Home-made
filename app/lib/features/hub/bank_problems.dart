@@ -58,6 +58,22 @@ class BankProblem {
     this.connectionId,
   });
 
+  /// The problem of [json], written by [toJson]; null when it is not one.
+  static BankProblem? fromJson(Object? json) => switch (json) {
+    {
+      'kind': final String kind,
+      'bank_name': final String bankName,
+      'days_left': final int? daysLeft,
+    } =>
+      BankProblem(
+        kind: BankProblemKind.values.byName(kind),
+        bankName: bankName,
+        daysLeft: daysLeft,
+        connectionId: json['connection_id'] as String?,
+      ),
+    _ => null,
+  };
+
   final BankProblemKind kind;
   final String bankName;
 
@@ -79,6 +95,14 @@ class BankProblem {
 
   @override
   int get hashCode => Object.hash(kind, bankName, daysLeft, connectionId);
+
+  /// The problem as the snapshots in the cache of the finances keep it.
+  Map<String, Object?> toJson() => {
+    'kind': kind.name,
+    'bank_name': bankName,
+    'days_left': daysLeft,
+    'connection_id': connectionId,
+  };
 
   @override
   String toString() => 'BankProblem(${kind.name}, $daysLeft)';

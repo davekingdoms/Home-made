@@ -41,9 +41,9 @@ Con 3 o 4 sezioni ogni card ha icona, nome e due dati rapidi.
 | Membri attivi | Etichetta | Valore | Testo | Tocco |
 |---|---|---|---|---|
 | 1 | "I tuoi conti" | `my_accounts_total()`; senza banche, solo se il saldo iniziale dei contanti è indicato, altrimenti "—" | "saldo" | H1 |
-| 2 o più | "Il tuo saldo" | proprio saldo netto, con il segno | "Devi" (`debito`), "Ti devono" (`credito`), "In pari" (0,00 €, `onSurface`) | C2 |
+| 2 o più | "Il tuo saldo" | proprio saldo netto, con il segno | "Devi" (`debito`), "Ti devono" (`credito`), "In pari" (0,00 €, `onSurface`); in debito con più di un pagamento del piano dei Saldi "Devi · 2 pagamenti" | C2 |
 
-Il numero dei pagamenti con tre o più membri arriva con i Saldi.
+Il numero dei pagamenti viene dal piano dei pagamenti di C2 ([`riepilogo-saldi.md`](riepilogo-saldi.md), sezione 0), calcolato nell'app dai saldi di `member_balances()`.
 
 ## 4. Finestre
 

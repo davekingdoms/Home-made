@@ -376,6 +376,29 @@ void main() {
   });
 
   group('Finance', () {
+    testWidgets('in debt with more payments says how many', (tester) async {
+      await _pump(
+        tester,
+        data: HubData(
+          today: hubToday,
+          householdName: 'Casa Esempio',
+          householdStartDate: DateTime(2031, 3),
+          memberStartDate: DateTime(2031, 3),
+          activeMembers: 3,
+          displayName: 'Anna',
+          avatarUrl: null,
+          unclassified: 8,
+          spendingByMonth: const [0, 0, 0, 0, 0, 0],
+          hasBank: true,
+          cashSet: true,
+          netBalanceCents: -4730,
+          paymentsToMake: 2,
+        ),
+      );
+
+      expect(find.text('Devi · 2 pagamenti'), findsOneWidget);
+    });
+
     testWidgets('with two members and three shows the own balance', (
       tester,
     ) async {

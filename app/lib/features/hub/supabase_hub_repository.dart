@@ -1,3 +1,4 @@
+import 'package:homemade/features/finance/summary/payment_plan.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/hub/bank_problems.dart';
 import 'package:homemade/features/hub/hub_repository.dart';
@@ -128,6 +129,7 @@ class SupabaseHubRepository implements HubRepository {
               {'net_cents': final int net} => net,
               _ => throw StateError('no balance for the signed-in user'),
             },
+      paymentsToMake: alone ? 0 : _paymentsOf(pill, memberId),
       bankProblems: [
         for (final row in connections! as List<Object?>)
           if (_connection(row) case final connection?)
@@ -144,6 +146,14 @@ class SupabaseHubRepository implements HubRepository {
       )
       .isFilter('left_at', null)
       .retry(enabled: false);
+
+  /// The payments of the plan of [rows] of `member_balances()` that
+  /// [memberId] makes.
+  static int _paymentsOf(Object? rows, Object? memberId) => paymentPlan({
+    for (final row in rows! as List<Object?>)
+      if (row case {'member_id': final String id, 'net_cents': final int net})
+        id: net,
+  }).where((payment) => payment.payerId == memberId).length;
 
   /// The row of [rows] whose [key] is [value].
   static Object? _rowWith(Object? rows, String key, Object? value) {
