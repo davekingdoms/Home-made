@@ -18,6 +18,8 @@ import 'package:homemade/features/finance/detail/detail_actions.dart'
     show MovementDateDialog, dayOf;
 import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
+import 'package:homemade/features/finance/detail/refused_notices.dart'
+    show appMessengerProvider;
 import 'package:homemade/features/finance/detail/split_sheet.dart';
 import 'package:homemade/features/finance/detail/tag_sheet.dart';
 import 'package:homemade/features/finance/manual_entry/entry_sheets.dart';
@@ -96,7 +98,10 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
   void initState() {
     super.initState();
     final editId = widget.editId;
-    if (editId == null) return;
+    if (editId == null) {
+      _leaveIfNotStarted();
+      return;
+    }
     final op = movementOps(ref.read(financeControllerProvider).ops)
         .where((op) => op.lineId == editId)
         .firstOrNull;
@@ -114,6 +119,40 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
     _pairId = movement.pairId ?? _pairId;
     _date = DateTime.parse(movement.date);
     _tags = movement.tagIds;
+  }
+
+  /// Before the start of the household F2 does not open
+  /// (`docs/spec/inserimento.md`, F1): the "+" checks it itself, a shortcut
+  /// of the icon arrives here, also before the cache is read.
+  void _leaveIfNotStarted() {
+    ProviderSubscription<FinanceSnapshot?>? listening;
+    var checked = false;
+    void check(FinanceSnapshot? snapshot) {
+      if (checked || snapshot == null || !mounted) return;
+      checked = true;
+      listening?.close();
+      final start = DateTime.parse(snapshot.householdStartDate);
+      if (!_today.isBefore(start)) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(appMessengerProvider).currentState
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(notStartedSnack(dayMonth(start))),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        _close();
+      });
+    }
+
+    listening = ref.listenManual(
+      financeControllerProvider.select((finance) => finance.snapshot),
+      (_, snapshot) => check(snapshot),
+      fireImmediately: true,
+    );
+    if (checked) listening.close();
   }
 
   static String _textOf(int cents) {

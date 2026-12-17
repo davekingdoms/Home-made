@@ -104,6 +104,8 @@ void main() {
             // the location (A11) show only while their step is missing; once
             // done they lead to the hub.
             auth: FakeAuthRepository(signedIn: entry.code != 'A2'),
+            // F2 opens only from the start of the invented household.
+            now: entry.code == 'F2' ? DateTime(2031, 12, 6, 9) : null,
             store: MemoryLocalStore(locationChosen: entry.code != 'A11'),
             accounts: FakeAccountRepository(
               status: switch (entry.code) {
