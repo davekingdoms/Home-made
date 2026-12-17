@@ -7,8 +7,8 @@ part 'finance_database.g.dart';
 /// again from scratch; from version 2 the operations waiting to be sent
 /// ([PendingOps]) stay. Version 3: the `version` of transactions, transfers
 /// and plans, the weights of the plans, the funding account and the email
-/// of the PayPal accounts.
-const financeCacheVersion = 3;
+/// of the PayPal accounts. Version 4: who entered a manual movement.
+const financeCacheVersion = 4;
 
 /// The first version that keeps [PendingOps] across a change of version.
 const _firstVersionWithPendingOps = 2;
@@ -80,6 +80,11 @@ class CachedTransactions extends Table {
   /// `bank` or `manual`.
   TextColumn get source => text()();
   TextColumn get paidByMemberId => text()();
+
+  /// Who entered a manual movement (`entered_by_member_id`): for an
+  /// expense paid by another member, the one who wrote it. Null for the
+  /// movements of the banks.
+  TextColumn get enteredByMemberId => text().nullable()();
   TextColumn get movementDate => text()();
 
   /// `YYYY-MM-DD`; null when the bank gave none.
@@ -290,12 +295,17 @@ class PendingOps extends Table {
   /// A UUID made on the device.
   TextColumn get id => text()();
 
-  /// `classify_line`; `insert_movement` is kept for iteration 7.
+  /// `classify_line` or `insert_movement`.
   TextColumn get op => text()();
+
+  /// The line of `classify_line`; the id of the new movement of
+  /// `insert_movement`, made on the device.
   TextColumn get lineId => text()();
 
-  /// The whole state wanted, as JSON: `kind`, `category_id`, `shares`,
-  /// `tag_ids`, `deductible_730`, `excluded_from_budget`.
+  /// The whole state wanted, as JSON. `classify_line`: `kind`,
+  /// `category_id`, `shares`, `tag_ids`, `deductible_730`,
+  /// `excluded_from_budget`. `insert_movement`: the argument of
+  /// `save_manual_movement`.
   TextColumn get state => text()();
 
   /// The `version` read when the first change of the line was made.

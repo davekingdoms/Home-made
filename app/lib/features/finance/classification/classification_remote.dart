@@ -139,6 +139,19 @@ abstract interface class ClassificationRemote {
     required String date,
   });
 
+  /// `save_manual_movement` (F2, `docs/spec/inserimento.md`): [movement]
+  /// as `ManualMovement.toJson` writes it. Idempotent for its id: a second
+  /// call answers `unchanged`. A refusal comes as an outcome with its key,
+  /// also `invalid_movement` when the shape is refused.
+  Future<OpResult> saveManualMovement(Map<String, Object?> movement);
+
+  /// `delete_manual_movement` (E1.10): the manual movement [transactionId]
+  /// at [version] of its transaction; its transfer is undone.
+  Future<OpResult> deleteManualMovement({
+    required String transactionId,
+    required int version,
+  });
+
   /// `cancel_transfer` (E1.11).
   Future<OpResult> cancelTransfer({
     required String transferId,

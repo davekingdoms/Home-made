@@ -10,6 +10,8 @@ import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/cache/finance_remote.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/finance/classification/line_state.dart';
+import 'package:homemade/features/finance/manual_entry/manual_movement.dart';
+import 'package:homemade/features/finance/manual_entry/queued_movements.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:uuid/uuid.dart';
 
@@ -18,7 +20,8 @@ abstract final class OpKind {
   /// The whole state of one line, sent with `classify_lines`.
   static const classifyLine = 'classify_line';
 
-  /// New movements: iteration 7, not handled yet.
+  /// A new manual movement, sent with `save_manual_movement`
+  /// (`docs/spec/inserimento.md`, "Movimenti non inviati").
   static const insertMovement = 'insert_movement';
 }
 
@@ -45,8 +48,12 @@ Iterable<PendingOp> shownOps(List<PendingOp> ops) => ops.where(
 /// the preview of the shares of every line they touch, and the number to
 /// classify less the items of "Da classificare" they classify, never under
 /// zero. The refused operations are not applied: their lines stay as the
-/// server sees them.
-FinanceSnapshot applyOps(FinanceSnapshot raw, List<PendingOp> ops) {
+/// server sees them. The new movements of the queue come on top
+/// ([withQueuedMovements]).
+FinanceSnapshot applyOps(FinanceSnapshot raw, List<PendingOp> ops) =>
+    withQueuedMovements(_applyLineOps(raw, ops), ops);
+
+FinanceSnapshot _applyLineOps(FinanceSnapshot raw, List<PendingOp> ops) {
   final shown = shownOps(ops).toList();
   if (shown.isEmpty) return raw;
   final lines = {for (final line in raw.lines) line.id: line};
@@ -113,6 +120,14 @@ class LinesRejected extends QueueEvent {
   const new(this.lineIds);
 
   final List<String> lineIds;
+}
+
+/// Supabase refused the new movements [ids] (`save_manual_movement`): "Non
+/// inviato".
+class MovementsRejected extends QueueEvent {
+  const new(this.ids);
+
+  final List<String> ids;
 }
 
 /// How a sending went.
@@ -218,6 +233,59 @@ class ClassificationQueue {
     return (op: op, replaced: pending);
   }
 
+  /// Makes the operation that saves [movement] (F2, H3). The same movement
+  /// still waiting or refused is replaced ("Correggi", a change from E1):
+  /// it is sent again from scratch. [hold] keeps it on the device that
+  /// long, or until [release]: the time of a snackbar with "Annulla".
+  Future<Enqueued> enqueueMovement(
+    ManualMovement movement, {
+    Duration? hold,
+  }) async {
+    final ops = await cache.readOps();
+    final existing = [
+      for (final op in movementOps(ops))
+        if (op.lineId == movement.id && op.status != OpStatus.sent) op,
+    ].firstOrNull;
+    final holdUntil = hold == null
+        ? null
+        : now().add(hold).toUtc().toIso8601String();
+    final op =
+        existing?.copyWith(
+          state: movement.encode(),
+          status: OpStatus.pending,
+          errorKey: const Value(null),
+          holdUntil: Value(holdUntil),
+          attempts: 0,
+        ) ??
+        PendingOp(
+          id: _newId(),
+          op: OpKind.insertMovement,
+          lineId: movement.id,
+          state: movement.encode(),
+          readVersion: 0,
+          reapplyOnConflict: false,
+          createdAt: now().toUtc().toIso8601String(),
+          holdUntil: holdUntil,
+          attempts: 0,
+          status: OpStatus.pending,
+        );
+    await cache.putOp(op);
+    return (op: op, replaced: existing);
+  }
+
+  /// The new movement [id] leaves the device unsent (E1 "Elimina"); false
+  /// when it was already sent.
+  Future<bool> removeMovement(String id) async {
+    var removed = false;
+    for (final op in movementOps(await cache.readOps())) {
+      if (op.lineId == id && op.status != OpStatus.sent) {
+        await cache.deleteOp(op.id);
+        removed = true;
+      }
+    }
+    return removed;
+  }
+
   /// "Annulla": [enqueued] goes, and the operation it replaced comes back.
   Future<void> undo(Enqueued enqueued) async {
     final replaced = enqueued.replaced;
@@ -262,11 +330,24 @@ class ClassificationQueue {
   }
 
   /// Removes the sent operations that [raw] already shows: the cache has
-  /// their line with the version returned, or no longer has the line.
-  Future<void> settle(FinanceSnapshot raw) async {
+  /// their line with the version returned, or no longer has the line; a
+  /// new movement goes when the cache has its transaction, or when it was
+  /// among [readAfter], the ones already sent when an update began (a
+  /// movement the cache will not show, for example merged at once).
+  Future<void> settle(
+    FinanceSnapshot raw, {
+    Set<String> readAfter = const {},
+  }) async {
     final lines = {for (final line in raw.lines) line.id: line};
     for (final op in await cache.readOps()) {
       if (op.status != OpStatus.sent) continue;
+      if (op.op == OpKind.insertMovement) {
+        if (raw.transactions.containsKey(op.lineId) ||
+            readAfter.contains(op.id)) {
+          await cache.deleteOp(op.id);
+        }
+        continue;
+      }
       final line = lines[op.lineId];
       if (line == null || line.version >= (op.returnedVersion ?? 0)) {
         await cache.deleteOp(op.id);
@@ -275,28 +356,104 @@ class ClassificationQueue {
   }
 
   /// Whether an operation is ready to leave.
-  Future<bool> hasReady() async => (await _ready()).isNotEmpty;
+  Future<bool> hasReady() async =>
+      (await _ready(OpKind.insertMovement)).isNotEmpty ||
+      (await _ready(OpKind.classifyLine)).isNotEmpty;
 
-  Future<List<PendingOp>> _ready() async {
+  Future<List<PendingOp>> _ready(String kind) async {
     final time = now();
     return [
       for (final op in await cache.readOps())
-        if (op.op == OpKind.classifyLine &&
+        if (op.op == kind &&
             op.status == OpStatus.pending &&
             (op.holdUntil == null ||
                 !DateTime.parse(op.holdUntil!).isAfter(time)))
           op,
-    ].take(maxOps).toList();
+    ].take(kind == OpKind.classifyLine ? maxOps : maxMovements).toList();
   }
 
+  /// New movements in one sending, one call each.
+  static const maxMovements = 50;
+
   /// Sends the pending operations that are not held, in the order they
-  /// were made, at most [maxOps]; the answers become the states of the
-  /// operations, and the [QueueEvent]s of the outcome.
+  /// were made: first the new movements, one call of
+  /// `save_manual_movement` each, then at most [maxOps] classifications;
+  /// the answers become the states of the operations, and the
+  /// [QueueEvent]s of the outcome.
   Future<SendOutcome> send(
     FinanceRemote reads,
     ClassificationRemote writes,
   ) async {
-    final ready = await _ready();
+    final movements = await _sendMovements(writes);
+    if (movements.result == SendResult.failed) return movements;
+    final lines = await _sendLines(reads, writes);
+    if (movements.result == SendResult.nothing) return lines;
+    return SendOutcome(
+      lines.result == SendResult.failed
+          ? SendResult.failed
+          : SendResult.answered,
+      [...movements.events, ...lines.events],
+    );
+  }
+
+  /// The new movements ready, in order; the first one without an answer
+  /// stops the sending, and they stay pending.
+  Future<SendOutcome> _sendMovements(ClassificationRemote writes) async {
+    final ready = await _ready(OpKind.insertMovement);
+    if (ready.isEmpty) return const SendOutcome(SendResult.nothing);
+    final rejected = <String>[];
+    var saved = 0;
+    for (final op in ready) {
+      final OpResult result;
+      try {
+        result = await writes
+            .saveManualMovement(ManualMovement.decode(op.state).toJson())
+            .timeout(timeout);
+      } on Object catch (error) {
+        developer.log(
+          'insert failed: ${remoteErrorCode(error)}, '
+          '$saved saved before',
+          name: 'finance',
+        );
+        await cache.putOp(op.copyWith(attempts: op.attempts + 1));
+        return SendOutcome(SendResult.failed, [
+          if (rejected.isNotEmpty) MovementsRejected(rejected),
+        ]);
+      }
+      if (result.saved) {
+        saved++;
+        await cache.putOp(
+          op.copyWith(
+            status: OpStatus.sent,
+            returnedVersion: Value(result.version),
+            holdUntil: const Value(null),
+          ),
+        );
+      } else {
+        rejected.add(op.lineId);
+        await cache.putOp(
+          op.copyWith(
+            status: OpStatus.rejected,
+            errorKey: Value(result.error ?? 'unexpected'),
+          ),
+        );
+      }
+    }
+    developer.log(
+      'insert answered: ${ready.length} sent, $saved saved, '
+      '${rejected.length} refused',
+      name: 'finance',
+    );
+    return SendOutcome(SendResult.answered, [
+      if (rejected.isNotEmpty) MovementsRejected(rejected),
+    ]);
+  }
+
+  Future<SendOutcome> _sendLines(
+    FinanceRemote reads,
+    ClassificationRemote writes,
+  ) async {
+    final ready = await _ready(OpKind.classifyLine);
     if (ready.isEmpty) return const SendOutcome(SendResult.nothing);
 
     final List<OpResult> results;
