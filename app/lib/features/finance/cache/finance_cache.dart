@@ -26,6 +26,7 @@ class FinanceSnapshot {
     required this.shareSets,
     required this.unclassified,
     required this.refreshedAt,
+    this.queued = const {},
   });
 
   /// The own member.
@@ -67,13 +68,21 @@ class FinanceSnapshot {
   /// When the last update ended, by the clock of the device.
   final DateTime refreshedAt;
 
-  /// The same snapshot with other [lines], [shares], [lineTags] and
-  /// [unclassified]: the operations waiting to be sent, applied on top.
+  /// The transactions of the new movements still in the queue of the
+  /// device (`docs/spec/inserimento.md`, "Movimenti non inviati"): shown,
+  /// never in the totals.
+  final Set<String> queued;
+
+  /// The same snapshot with other [lines], [shares], [lineTags],
+  /// [transactions], [unclassified] and [queued]: the operations waiting to
+  /// be sent, applied on top.
   FinanceSnapshot copyWith({
     List<CachedLine>? lines,
     Map<String, List<CachedShare>>? shares,
     Map<String, List<String>>? lineTags,
+    Map<String, CachedTransaction>? transactions,
     int? unclassified,
+    Set<String>? queued,
   }) => FinanceSnapshot(
     memberId: memberId,
     memberStartDate: memberStartDate,
@@ -82,7 +91,7 @@ class FinanceSnapshot {
     lines: lines ?? this.lines,
     shares: shares ?? this.shares,
     lineTags: lineTags ?? this.lineTags,
-    transactions: transactions,
+    transactions: transactions ?? this.transactions,
     accounts: accounts,
     categories: categories,
     tags: tags,
@@ -94,6 +103,7 @@ class FinanceSnapshot {
     shareSets: shareSets,
     unclassified: unclassified ?? this.unclassified,
     refreshedAt: refreshedAt,
+    queued: queued ?? this.queued,
   );
 }
 

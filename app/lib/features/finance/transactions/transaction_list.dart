@@ -397,6 +397,10 @@ enum LineMark {
 
   /// "Non salvato": Supabase refused it.
   refused,
+
+  /// "Non inviato": Supabase refused a new movement
+  /// (`docs/spec/inserimento.md`).
+  notSent,
 }
 
 /// The labels of [marks], after the others of a row.
@@ -405,6 +409,8 @@ List<RowTag> markTags(Iterable<LineMark> marks) => [
     const RowTag(Symbols.schedule_rounded, 'Da inviare'),
   if (marks.contains(LineMark.refused))
     const RowTag(Symbols.error_rounded, 'Non salvato', error: true),
+  if (marks.contains(LineMark.notSent))
+    const RowTag(Symbols.error_rounded, 'Non inviato', error: true),
 ];
 
 /// "Ex membro": a member who left, or whose profile is gone.
@@ -445,9 +451,10 @@ List<TransactionItem> inboxItems(
 /// How many rows "Da classificare" has on the cache.
 int inboxCount(FinanceSnapshot snapshot) => inboxItems(snapshot).length;
 
-/// The rows of "Tutti" (D1.3): every line the own member paid or has a
-/// share of, and the plans of the own accounts bought from the start date.
-/// The income of the other members is not among them (section 2).
+/// The rows of "Tutti" (D1.3): every line the own member paid, has a share
+/// of or entered by hand for another member (`docs/spec/inserimento.md`,
+/// "Pagato da"), and the plans of the own accounts bought from the start
+/// date. The income of the other members is not among them (section 2).
 List<TransactionItem> allItems(
   FinanceSnapshot snapshot, {
   Map<String, LineMark> marks = const {},
@@ -458,6 +465,7 @@ List<TransactionItem> allItems(
   return [
     for (final line in snapshot.lines)
       if (line.paidByMemberId == me ||
+          snapshot.transactions[line.transactionId]?.enteredByMemberId == me ||
           (snapshot.shares[line.id] ?? const []).any(
             (share) => share.memberId == me,
           ))
@@ -862,9 +870,15 @@ class _Rows {
       line.amountCents,
       currency: transaction?.currency ?? Money.euro,
     );
-    final title = line.counterparty ?? transaction?.description ?? 'Movimento';
     final own = line.paidByMemberId == me;
     final category = s.categories[line.categoryId];
+    // A manual movement without a description shows its category
+    // (`docs/spec/inserimento.md`, F2).
+    final title =
+        line.counterparty ??
+        transaction?.description ??
+        (transaction?.source == 'manual' ? category?.name : null) ??
+        'Movimento';
     final macro = category?.parentId == null
         ? category
         : s.categories[category!.parentId];

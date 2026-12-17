@@ -37,11 +37,12 @@ const componentCatalogCode = 'DEV';
 /// "Crea" of A8.
 const settingsInvitePath = '/settings/household/invite';
 
-/// Values of `:kind` in the New entry route (F2), with their Italian names.
+/// Values of `:kind` in the New entry route (F2), with their Italian names:
+/// the segments of F2, which stand for F1 (`docs/spec/inserimento.md`).
 const newEntryKinds = <String, String>{
-  'cash-expense': 'Spesa in contanti',
+  'expense': 'Spesa',
   'income': 'Entrata',
-  'transfer': 'Giroconto o prelievo',
+  'transfer': 'Giroconto',
 };
 
 class ScreenEntry {
@@ -216,20 +217,21 @@ const screenCatalog = <ScreenEntry>[
     path: '/settings/security',
   ),
 
-  // Level 1: Finance tabs. The "+" button of C1 and D1 opens F1.
+  // Level 1: Finance tabs. The "+" button of C1 and D1 opens F2 on Spesa:
+  // its segmented button stands for F1.
   ScreenEntry(
     'C1',
     'Riepilogo',
     ScreenLevel.section,
     path: '/finance/summary',
-    opens: ['C2', 'C4', 'H1'],
+    opens: ['C2', 'C4', 'H1', 'F2'],
   ),
   ScreenEntry(
     'D1',
     'Movimenti',
     ScreenLevel.section,
     path: '/finance/transactions',
-    opens: ['E1', 'E6', 'D2'],
+    opens: ['E1', 'E6', 'D2', 'F2'],
   ),
   ScreenEntry(
     'G1',
@@ -330,8 +332,7 @@ const screenCatalog = <ScreenEntry>[
   ScreenEntry('E3', 'Ripartizione', ScreenLevel.sheet),
   ScreenEntry('E4', 'Rimborsabile da terzi', ScreenLevel.sheet),
   ScreenEntry('E5', 'Tipo di movimento', ScreenLevel.sheet),
-  ScreenEntry('F1', 'Menu "+"', ScreenLevel.sheet, opens: ['F2']),
-  ScreenEntry('H3', 'Riconciliazione contanti', ScreenLevel.sheet),
+  ScreenEntry('H3', 'Conta i contanti', ScreenLevel.sheet),
 
   // Development: opened from the screen index, back returns there.
   ScreenEntry(

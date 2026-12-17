@@ -97,8 +97,14 @@ ExpenseTotal? shownTotal(
   if (views.view != TransactionsView.all || !views.current.lines.expensesOnly) {
     return null;
   }
+  // The new movements still on the device do not count yet
+  // (`docs/spec/inserimento.md`, "Movimenti non inviati").
   return expenseTotal(
-    [for (final item in items) ...item.lines],
+    [
+      for (final item in items)
+        for (final line in item.lines)
+          if (!snapshot.queued.contains(line.transactionId)) line,
+    ],
     snapshot.shares,
     memberId: snapshot.memberId,
     startDate: snapshot.memberStartDate,

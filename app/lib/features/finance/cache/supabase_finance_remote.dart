@@ -163,7 +163,8 @@ class SupabaseFinanceRemote implements FinanceRemote {
   }) async => [
     for (final row in await _pages(
       'transactions',
-      'id, account_id, source, paid_by_member_id, movement_date, '
+      'id, account_id, source, paid_by_member_id, entered_by_member_id, '
+          'movement_date, '
           'booking_date, amount_cents, currency, original_amount_cents, '
           'original_currency, exchange_rate, description, counterparty, '
           'installment_plan_id, deleted_at, created_at, updated_at, version',
@@ -174,6 +175,7 @@ class SupabaseFinanceRemote implements FinanceRemote {
         accountId: row['account_id'] as String?,
         source: row['source']! as String,
         paidByMemberId: row['paid_by_member_id']! as String,
+        enteredByMemberId: row['entered_by_member_id'] as String?,
         movementDate: row['movement_date']! as String,
         bookingDate: row['booking_date'] as String?,
         amountCents: row['amount_cents']! as int,

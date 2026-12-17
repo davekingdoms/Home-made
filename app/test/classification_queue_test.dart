@@ -395,9 +395,9 @@ void main() {
       expect((await next.readOps()).single.id, 'op-kept');
     });
 
-    test('a cache of version 2 becomes version 3 and keeps the '
+    test('a cache of version 2 becomes the current version and keeps the '
         'operations waiting', () async {
-      expect(financeCacheVersion, 3);
+      expect(financeCacheVersion, 4);
       final old = FinanceCache(
         FinanceDatabase.withVersion(NativeDatabase(file), 2),
       );

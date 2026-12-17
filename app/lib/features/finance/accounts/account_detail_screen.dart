@@ -15,10 +15,14 @@ import 'package:homemade/features/finance/accounts/accounts_screen.dart';
 import 'package:homemade/features/finance/accounts/amount_sheet.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/finance/accounts/bank_status.dart';
+import 'package:homemade/features/finance/accounts/cash_count_sheet.dart';
 import 'package:homemade/features/finance/accounts/manual_sync.dart';
 import 'package:homemade/features/finance/accounts/sync_snack.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
+import 'package:homemade/features/finance/manual_entry/manual_movement.dart';
+import 'package:homemade/features/finance/manual_entry/movement_texts.dart'
+    show movementRefusalSnack, queuedSnack;
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart'
     show detailPath;
@@ -30,6 +34,7 @@ import 'package:homemade/theme/app_text_theme.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
 
 /// Texts of H2 (`docs/spec/conti.md`).
 const shownBalanceTitle = 'Saldo mostrato';
@@ -253,6 +258,104 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
     if (chosen == null || chosen.skipped || !mounted) return;
     if (chosen.cents == account.openingBalanceCents) return;
     await _save(AccountChange(openingBalanceCents: chosen.cents));
+  }
+
+  /// H3 "Conta i contanti" (`docs/spec/conti.md`): the difference goes
+  /// through the queue, with "Annulla"; the first count sets the opening
+  /// balance, only online, and a negative rest becomes a difference.
+  Future<void> _countCash(OwnAccount account, DateTime start) async {
+    final balance = account.balance?.cents ?? account.openingBalanceCents ?? 0;
+    final chosen = await showDetailSheet<CashCount>(
+      context,
+      (context) => CashCountSheet(
+        balance: balance,
+        openingBalance: account.openingBalanceCents,
+        startDay: dayMonth(start),
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    switch (chosen) {
+      case RecordDifference(:final cents):
+        await _recordDifference(account, cents, undo: true);
+      case SetOpening(:final opening, :final rest):
+        final saved = await _save(
+          AccountChange(openingBalanceCents: opening),
+          done: rest == 0 ? savedText : null,
+        );
+        if (saved && rest != 0) {
+          await _recordDifference(account, rest, undo: false);
+        }
+    }
+  }
+
+  /// A Differenza di cassa of [cents] (negative: an expense) on the cash,
+  /// today, the own share: a new manual movement through the queue.
+  Future<void> _recordDifference(
+    OwnAccount account,
+    int cents, {
+    required bool undo,
+  }) async {
+    final controller = ref.read(financeControllerProvider.notifier);
+    final snapshot = ref.read(financeControllerProvider).snapshot;
+    final kind = cents < 0 ? MovementKind.expense : MovementKind.income;
+    final category = snapshot?.categories.values
+        .where(
+          (category) =>
+              category.systemKey == 'cash_difference' &&
+              category.kind == kind.key,
+        )
+        .firstOrNull;
+    if (category == null) {
+      _snack(notSavedText);
+      return;
+    }
+    final outcome = await controller.saveMovement(
+      ManualMovement(
+        id: const Uuid().v4(),
+        kind: kind,
+        cents: cents.abs(),
+        date: isoDate(dateOnly(ref.read(wallClockProvider)())),
+        accountId: account.id,
+        categoryId: category.id,
+      ),
+      hold: undo,
+    );
+    if (!mounted) return;
+    final enqueued = outcome.enqueued;
+    if (outcome.status == MovementSaved.refused || enqueued == null) {
+      _snack(movementRefusalSnack(outcome.error));
+      return;
+    }
+    if (!undo) {
+      _snack(
+        outcome.status == MovementSaved.saved
+            ? differenceRecordedSnack
+            : queuedSnack,
+      );
+      unawaited(_read());
+      return;
+    }
+    var undone = false;
+    final closed = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    final snack = closed.showSnackBar(
+      SnackBar(
+        content: const Text(differenceRecordedSnack),
+        behavior: SnackBarBehavior.floating,
+        persist: false,
+        action: SnackBarAction(
+          label: 'Annulla',
+          onPressed: () {
+            undone = true;
+            unawaited(controller.undo(enqueued));
+          },
+        ),
+      ),
+    );
+    await snack.closed;
+    if (undone) return;
+    await controller.release(enqueued.op.id);
+    await controller.send();
+    if (mounted) await _read();
   }
 
   Future<void> _sync(OwnConnection connection) async {
@@ -545,6 +648,16 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                       children: otherBalances,
                     ),
                   EntryGroup(children: entries),
+                  if (account.kind == 'cash' && !account.archived)
+                    FilledButton.tonalIcon(
+                      icon: const Icon(Symbols.payments_rounded),
+                      label: const Text(cashCountTitle),
+                      onPressed: started && !_saving
+                          ? () => unawaited(
+                              _countCash(account, overview.memberStartDate),
+                            )
+                          : null,
+                    ),
                   if (account.excludedFromTotal)
                     Text(excludedNote, style: muted),
                   for (final note in account.notes) SyncNote(note),

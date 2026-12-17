@@ -13,6 +13,8 @@ import 'package:homemade/features/finance/cache/finance_remote.dart';
 import 'package:homemade/features/finance/classification/classification_queue.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/finance/classification/line_state.dart';
+import 'package:homemade/features/finance/manual_entry/manual_movement.dart';
+import 'package:homemade/features/finance/manual_entry/queued_movements.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -113,14 +115,51 @@ bool notSentYet(PendingOp? op) =>
 bool refused(PendingOp? op) => op != null && op.status == OpStatus.rejected;
 
 /// The labels of the queue on the rows of Transactions (D1.5): "Da
-/// inviare" and "Non salvato", by line.
+/// inviare" and "Non salvato", by line; for a new movement "Da inviare"
+/// until it is sent and "Non inviato" when Supabase refused it, on each of
+/// its sides (`docs/spec/inserimento.md`, "Movimenti non inviati").
 Map<String, LineMark> lineMarks(List<PendingOp> ops) => {
   for (final op in ops)
-    if (notSentYet(op))
+    if (op.op == OpKind.insertMovement) ...{
+      if (_movementMark(op) case final mark?)
+        for (final id in ManualMovement.decode(op.state).transactionIds)
+          id: mark,
+    } else if (notSentYet(op))
       op.lineId: LineMark.unsent
     else if (refused(op))
       op.lineId: LineMark.refused,
 };
+
+LineMark? _movementMark(PendingOp op) => switch (op.status) {
+  OpStatus.pending => LineMark.unsent,
+  OpStatus.rejected => LineMark.notSent,
+  _ => null,
+};
+
+/// How the saving of a new movement went (F2, H3).
+enum MovementSaved {
+  /// Supabase saved it.
+  saved,
+
+  /// It waits on the device: no answer, or held by a snackbar.
+  queued,
+
+  /// Supabase refused it, with the key in [MovementOutcome.error]; it is
+  /// no longer in the queue.
+  refused,
+}
+
+/// The outcome of [FinanceController.saveMovement].
+@immutable
+class MovementOutcome {
+  const new(this.status, {this.error, this.enqueued});
+
+  final MovementSaved status;
+  final String? error;
+
+  /// The operation made: "Annulla" takes it away.
+  final Enqueued? enqueued;
+}
 
 /// How "Classifica N movimenti" went (`docs/spec/movimenti.md`, D1.8).
 @immutable
@@ -237,6 +276,9 @@ class FinanceController extends _$FinanceController {
   /// The lines of "Classifica N movimenti" being sent: their refusals are
   /// told by the selection, not by "Non salvato".
   final _bulk = <String>{};
+
+  /// The new movements F2 is waiting for: their refusals are told by F2.
+  final _awaited = <String>{};
   final _events = StreamController<QueueEvent>.broadcast();
 
   /// What the sendings tell: conflicts won, lines gone, operations refused.
@@ -295,11 +337,20 @@ class FinanceController extends _$FinanceController {
     state = state.copyWith(updating: true);
     try {
       final now = ref.read(wallClockProvider);
+      // The new movements already sent are in what this update reads.
+      final sentBefore = {
+        for (final op in movementOps(await cache.readOps()))
+          if (op.status == OpStatus.sent) op.id,
+      };
       await cache
           .update(ref.read(financeRemoteProvider), now())
           .timeout(updateTimeout);
       if (userId != _userId) return;
-      await _publish(freshness: FinanceFreshness.fresh, reachable: true);
+      await _publish(
+        freshness: FinanceFreshness.fresh,
+        reachable: true,
+        readAfter: sentBefore,
+      );
       _checkCount(_raw);
     } on Object catch (error) {
       developer.log(
@@ -325,13 +376,17 @@ class FinanceController extends _$FinanceController {
   }
 
   /// Reads the cache and its operations again and shows them.
-  Future<void> _publish({FinanceFreshness? freshness, bool? reachable}) async {
+  Future<void> _publish({
+    FinanceFreshness? freshness,
+    bool? reachable,
+    Set<String> readAfter = const {},
+  }) async {
     final cache = _cache;
     final queue = _queue;
     if (cache == null || queue == null) return;
     final userId = _userId;
     var raw = await cache.read();
-    if (raw != null) await queue.settle(raw);
+    if (raw != null) await queue.settle(raw, readAfter: readAfter);
     final ops = await cache.readOps();
     if (userId != _userId) return;
     _raw = raw;
@@ -508,6 +563,7 @@ class FinanceController extends _$FinanceController {
       if (outcome.result == SendResult.failed) {
         _failures++;
         await _publish(reachable: false);
+        _tell(outcome.events);
         _scheduleRetry();
         break;
       }
@@ -515,21 +571,113 @@ class FinanceController extends _$FinanceController {
       _failures = 0;
       _retry?.cancel();
       await _publish(reachable: true);
-      for (final event in outcome.events) {
-        if (event case LinesRejected(:final lineIds)) {
+      _tell(outcome.events);
+    }
+    _scheduleRelease();
+    return result;
+  }
+
+  /// Tells the screens the [events] of a sending, less the refusals that
+  /// "Classifica N movimenti" and F2 tell on their own.
+  void _tell(List<QueueEvent> events) {
+    for (final event in events) {
+      switch (event) {
+        case MovementsRejected(:final ids):
+          final told = [
+            for (final id in ids)
+              if (!_awaited.contains(id)) id,
+          ];
+          if (told.isNotEmpty) _events.add(MovementsRejected(told));
+        case LinesRejected(:final lineIds):
           final told = [
             for (final id in lineIds)
               if (!_bulk.contains(id)) id,
           ];
           if (told.isNotEmpty) _events.add(LinesRejected(told));
-        } else {
+        default:
           _events.add(event);
-        }
       }
     }
-    _scheduleRelease();
-    return result;
   }
+
+  /// Saves the new [movement] (F2, H3) through the queue
+  /// (`docs/spec/inserimento.md`, "Movimenti non inviati"): on screen at
+  /// once. With [hold] it stays on the device while a snackbar with
+  /// "Annulla" shows ([holdTime] at most, or until [release]): `queued`.
+  /// Otherwise, with the network, it waits for the answer of Supabase: a
+  /// refusal leaves the queue, so F2 keeps its data and says why. Without
+  /// the network, or without an answer, it waits on the device: `queued`.
+  Future<MovementOutcome> saveMovement(
+    ManualMovement movement, {
+    bool hold = false,
+  }) async {
+    final queue = _queue;
+    if (queue == null) {
+      return const MovementOutcome(MovementSaved.refused, error: 'unexpected');
+    }
+    final enqueued = await queue.enqueueMovement(
+      movement,
+      hold: hold ? holdTime : null,
+    );
+    await _publish();
+    if (hold) {
+      _scheduleRelease();
+      return MovementOutcome(MovementSaved.queued, enqueued: enqueued);
+    }
+    if (!state.reachable) {
+      unawaited(send());
+      return MovementOutcome(MovementSaved.queued, enqueued: enqueued);
+    }
+    _awaited.add(movement.id);
+    try {
+      // A sending already running may not carry it: after it, one more.
+      for (var running = _sending; running != null; running = _sending) {
+        await running;
+      }
+      await send();
+    } finally {
+      _awaited.remove(movement.id);
+    }
+    final op = movementOps(state.ops)
+        .where((op) => op.lineId == movement.id)
+        .firstOrNull;
+    switch (op?.status) {
+      case OpStatus.pending:
+        return MovementOutcome(MovementSaved.queued, enqueued: enqueued);
+      case OpStatus.rejected:
+        await queue.removeMovement(movement.id);
+        await _publish();
+        return MovementOutcome(MovementSaved.refused, error: op!.errorKey);
+      default:
+        unawaited(refresh());
+        return MovementOutcome(MovementSaved.saved, enqueued: enqueued);
+    }
+  }
+
+  /// "Elimina" of a new movement still on the device (E1): it leaves the
+  /// queue unsent. False when it was sent meanwhile.
+  Future<bool> removeQueuedMovement(String id) async {
+    final removed = await _queue?.removeMovement(id) ?? false;
+    await _publish();
+    return removed;
+  }
+
+  /// `delete_manual_movement` (E1.10): a direct action, never in the queue.
+  Future<Direct<OpResult>> deleteManualMovement(String transactionId) =>
+      direct<OpResult>(
+        lineIds: {
+          for (final line in _raw?.lines ?? const <CachedLine>[])
+            if (line.transactionId == transactionId) line.id,
+        },
+        call: (saved) => ref
+            .read(classificationRemoteProvider)
+            .deleteManualMovement(
+              transactionId: transactionId,
+              version: saved.transactions[transactionId]?.version ?? 0,
+            ),
+        outcome: (answer) => answer,
+        stillValid: (saved) => saved.transactions.containsKey(transactionId),
+      );
 
   /// Calls of `classify_lines` one after the other in one sending.
   static const _callsInARow = 5;

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homemade/design/fade_through_stack.dart';
@@ -103,7 +101,7 @@ class FinanceShell extends ConsumerWidget {
     final addButton = !detail && !selecting && index < _tabsWithAddButton
         ? FloatingActionButton(
             tooltip: 'Aggiungi',
-            onPressed: () => unawaited(showManualEntryMenu(context)),
+            onPressed: () => openNewMovement(context, ref),
             child: const Icon(Symbols.add_rounded),
           )
         : null;

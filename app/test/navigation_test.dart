@@ -10,6 +10,8 @@ import 'package:homemade/features/finance/accounts/bank_link_screen.dart';
 import 'package:homemade/features/finance/accounts/credentials_screen.dart';
 import 'package:homemade/features/finance/accounts/manual_account_screen.dart';
 import 'package:homemade/features/finance/detail/transaction_detail_screen.dart';
+import 'package:homemade/features/finance/manual_entry/movement_texts.dart';
+import 'package:homemade/features/finance/manual_entry/new_movement_screen.dart';
 import 'package:homemade/features/finance/plans/plan_detail_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:homemade/features/household/create_household_screen.dart';
@@ -46,9 +48,9 @@ void main() {
   final sheets = inventory.where((entry) => entry.isSheet).toList();
 
   group('catalog', () {
-    test('has the 34 screens and 8 sheets of the specification', () {
+    test('has the 34 screens and 7 sheets of the specification', () {
       expect(screens, hasLength(34));
-      expect(sheets, hasLength(8));
+      expect(sheets, hasLength(7));
     });
 
     test('has the component catalog as its only development screen', () {
@@ -164,6 +166,11 @@ void main() {
               // The example id is not in the cache.
               expect(find.byType(PlanDetailScreen), findsOneWidget);
               expect(find.text('Movimento non disponibile'), findsOneWidget);
+              expect(find.byType(NavigationBar), findsNothing);
+              return;
+            case 'F2':
+              expect(find.byType(NewMovementScreen), findsOneWidget);
+              expect(find.text(newMovementTitle), findsOneWidget);
               expect(find.byType(NavigationBar), findsNothing);
               return;
             case 'H1':
@@ -430,22 +437,16 @@ void main() {
       }
     });
 
-    testWidgets('opens F1, from which F2 opens above the section', (
-      tester,
-    ) async {
-      final router = await pumpApp(tester, location: '/finance/transactions');
+    testWidgets('opens F2 on Spesa above the section', (tester) async {
+      final router = await pumpApp(
+        tester,
+        location: '/finance/transactions',
+        now: DateTime(2031, 12, 6, 10),
+      );
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pumpAndSettle();
-      expect(inSheet(find.text('F1 · Menu "+"')), findsOneWidget);
-      expect(
-        inSheet(find.text('F2 · Nuovo movimento · Giroconto o prelievo')),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.text('F2 · Nuovo movimento · Entrata'));
-      await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsNothing);
-      expect(find.text('F2 · Nuovo movimento'), findsOneWidget);
+      expect(find.byType(NewMovementScreen), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
 
       await systemBack(tester);

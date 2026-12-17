@@ -901,6 +901,89 @@ class FakeClassificationRemote implements ClassificationRemote {
     return OpResult(status: 'ok', version: transaction.version + 1);
   }
 
+  /// The arguments of every call of `save_manual_movement`.
+  final movementCalls = <Map<String, Object?>>[];
+
+  /// The answers of the next calls of `save_manual_movement`, in place of
+  /// the work.
+  final movementAnswers = <OpResult>[];
+
+  @override
+  Future<OpResult> saveManualMovement(Map<String, Object?> movement) async {
+    movementCalls.add(movement);
+    await _check();
+    if (movementAnswers.isNotEmpty) return movementAnswers.removeAt(0);
+    final id = movement['id']! as String;
+    if (finance.transactions.containsKey(id)) {
+      return const OpResult(status: 'unchanged', version: 1);
+    }
+    final kind = movement['kind']! as String;
+    final cents = movement['amount_cents']! as int;
+    if (kind == 'transfer') {
+      // Only the side of the account From, enough for the tests.
+      finance.addMovement(
+        transactionOf(
+          id,
+          cents: -cents,
+          date: movement['movement_date']! as String,
+          accountId: movement['account_id'] as String?,
+          source: 'manual',
+          minute: 50,
+        ),
+        kind: 'transfer',
+      );
+      return const OpResult(status: 'ok', version: 1);
+    }
+    finance.addMovement(
+      transactionOf(
+        id,
+        cents: kind == 'expense' ? -cents : cents,
+        date: movement['movement_date']! as String,
+        accountId: movement['account_id'] as String?,
+        paidBy: movement['paid_by_member_id'] as String? ?? annaId,
+        counterparty: movement['counterparty'] as String?,
+        source: 'manual',
+        minute: 50,
+      ),
+      kind: kind,
+      categoryId: movement['category_id'] as String?,
+    );
+    return const OpResult(status: 'ok', version: 1);
+  }
+
+  @override
+  Future<OpResult> deleteManualMovement({
+    required String transactionId,
+    required int version,
+  }) async {
+    final scripted = await _direct<OpResult>('delete_manual_movement', {
+      'transaction_id': transactionId,
+      'version': version,
+    });
+    if (scripted != null) return scripted;
+    final transaction = finance.transactions[transactionId];
+    if (transaction == null || transaction.source != 'manual') {
+      return const OpResult(status: 'error', error: 'not_found');
+    }
+    if (transaction.version != version) {
+      return OpResult(status: 'conflict', version: transaction.version);
+    }
+    finance.transactions[transactionId] = transaction.copyWith(
+      deletedAt: Value(_later()),
+      version: transaction.version + 1,
+      updatedAt: _later(),
+    );
+    for (final line in [...finance.lines.values]) {
+      if (line.transactionId != transactionId) continue;
+      finance.lines[line.id] = line.copyWith(
+        deletedAt: Value(_later()),
+        version: line.version + 1,
+        updatedAt: _later(),
+      );
+    }
+    return OpResult(status: 'ok', version: transaction.version + 1);
+  }
+
   @override
   Future<OpResult> cancelTransfer({
     required String transferId,

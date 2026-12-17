@@ -83,6 +83,21 @@ class SupabaseClassificationRemote implements ClassificationRemote {
   });
 
   @override
+  Future<OpResult> saveManualMovement(Map<String, Object?> movement) =>
+      _keyed(() => _result('save_manual_movement', {'movement': movement}));
+
+  @override
+  Future<OpResult> deleteManualMovement({
+    required String transactionId,
+    required int version,
+  }) => _keyed(
+    () => _result('delete_manual_movement', {
+      'transaction_id': transactionId,
+      'version': version,
+    }),
+  );
+
+  @override
   Future<OpResult> deleteLine({required String lineId, required int version}) =>
       _result('delete_line', {'line_id': lineId, 'version': version});
 
