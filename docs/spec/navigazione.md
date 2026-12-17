@@ -22,7 +22,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
   - **Link d'invito:** il router lo riconosce prima di ogni altro controllo, ne fa l'invito in sospeso (valore del dispositivo, [`accesso.md`](accesso.md), sezione 1) e prosegue come se fosse stata chiesta la schermata d'ingresso: il link non è mai una destinazione (`from`) né una rotta mostrata. Un link senza token o codice validi si ignora.
 - **Finanze:** barra Riepilogo · Movimenti · Analisi · Conti, con etichette sempre visibili e il badge su Movimenti. Ogni scheda ricorda il proprio stato (filtri, scorrimento): una pila di navigazione per scheda (`StatefulShellRoute.indexedStack`).
 - **Badge di Movimenti:** il numero da classificare di `unclassified_count()` salvato nella cache delle finanze, lo stesso del biscotto dell'hub e del segmento "Da classificare" ([`movimenti.md`](movimenti.md), D1.10); nascosto a 0, "99+" oltre 99; etichetta "Movimenti, 8 da classificare". Sulle due barre.
-- **Tasto "+":** specifico per sezione; in Finanze apre il menu F1, da cui si apre F2.
+- **Tasto "+":** specifico per sezione; in Finanze apre direttamente F2 su Spesa, sopra la sezione: F1 è il segmented button in alto in F2 ([`inserimento.md`](inserimento.md)). Prima della data di inizio della casa F2 non si apre (snackbar).
 - **Tasto indietro di Android:** chiude il foglio → chiude il dettaglio → dalla seconda, terza o quarta scheda torna alla prima (Riepilogo) → dalla prima torna all'hub → dall'hub esce dall'app. Indietro predittivo attivo.
 - **Impostazioni:** si aprono dall'avatar dell'hub; l'indietro torna all'hub.
 - **Link diretti** (notifiche, inviti, ritorno dal collegamento bancario): App Link su Cloudflare Pages; il link di invito apre A10 con il codice compilato (anche dopo A2 e A3, se manca l'account). Gli altri link da definire. Ogni link apre la schermata con sotto la sua sezione, così l'indietro funziona.
@@ -75,7 +75,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | C4 | Salvadanai | `/finance/summary/savings` | C1 (card dei salvadanai) |
 | E1 | Dettaglio transazione | `/finance/transactions/:transactionId`; con `?from=inbox` quando si apre da Da classificare (contatore e prossimo da classificare, [`dettaglio.md`](dettaglio.md), E1.5) | D1 |
 | E6 | Dettaglio del piano a rate | `/finance/plans/:planId` (con `?from=inbox` da Da classificare) | D1; E1 delle rate (voce Collegamenti) |
-| F2 | Nuovo movimento | `/finance/new/:kind` (`cash-expense`, `income`, `transfer`) | F1 |
+| F2 | Nuovo movimento | `/finance/new/:kind` (`expense`, `income`, `transfer`); con `?edit=<id>` la modifica di un movimento nuovo ancora in coda | tasto "+" di C1 e D1 (e della barra laterale); E1 di un movimento non inviato ("Modifica", "Correggi") |
 | G2 | Report | `/finance/analytics/reports` | G1 |
 | H2 | Dettaglio conto | `/finance/accounts/:accountId` | H1; H5 dopo il salvataggio (al posto di H5) |
 | H4 | Collega banca | `/finance/accounts/link`; con `?connection=<id>` il rinnovo dal passo 2 ([`conti.md`](conti.md), H4) | H1 ("Collega banca", "Rinnova"); H2 ("Rinnova"); avvisi dell'hub e B2 (pillola "Rinnova" con una banca sola); link di ritorno dalla banca |
@@ -96,10 +96,9 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | E5 | Tipo di movimento | E1 |
 | — | Tag | E1; D2 e "Classifica N movimenti" |
 | — | Classifica N movimenti | D1 (selezione multipla); nella classe estesa nel pannello destro |
-| F1 | Menu "+" | tasto "+" di C1 e D1 |
-| H3 | Riconciliazione contanti | H2 |
+| H3 | Conta i contanti | H2 (Contanti) |
 
-Totale: 34 schermate e 8 fogli, più il foglio dei tag, il foglio "Classifica N movimenti", i fogli "Dividi in righe", della riga ("Riga 2") e "Addebiti su" di I13 e H2 senza un codice proprio. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
+Totale: 34 schermate e 7 fogli (F1 non è un foglio: è la scelta del tipo dentro F2), più il foglio dei tag, il foglio "Classifica N movimenti", i fogli "Dividi in righe", della riga ("Riga 2") e "Addebiti su" di I13 e H2 senza un codice proprio. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
 
 E2, E3, E5, il foglio dei tag, "Classifica N movimenti", "Dividi in righe" e il foglio della riga (dal menu ⋮ e dall'importo delle card di E1, [`dettaglio.md`](dettaglio.md), E1.8) e "Addebiti su" di I13 e H2 non hanno una rotta; il menu ⋮ di E1 è un menu, il calendario del cambio di data e le conferme con tasto rosso sono dialoghi: sono fogli dal basso (`showModalBottomSheet`) aperti da E1 (o da D1 e D2), e nella classe estesa stanno al centro, larghi al massimo 640 dp (sezione 5).
 

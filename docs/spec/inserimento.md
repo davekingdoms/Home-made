@@ -10,7 +10,7 @@ Schermata **F2 Nuovo movimento** (con la scelta del tipo in alto, che fa da **F1
 - **Un solo pagatore.** Con un conto, chi paga è il proprietario del conto; senza conto solo per una spesa pagata da un altro membro ("Pagato da").
 - **Conti ammessi:** Contanti e i propri conti manuali; **mai un conto della banca, della carta o di PayPal** (il movimento arriverebbe due volte), tranne come lato "banca" di un giroconto.
 - **Salvataggio atomico** con `save_manual_movement`: transazione, riga già classificata (tipo, categoria, quote, tag) e, per il giroconto, il record in `transfers`. **Idempotente per id:** l'id lo genera il dispositivo, una seconda chiamata con lo stesso id risponde `unchanged` e non crea doppioni (coda offline). Il movimento nasce classificato: non passa da Da classificare.
-- **Eliminazione** logica con `delete_manual_movement`, da E1 con la conferma con tasto rosso; un movimento in un giroconto annulla il giroconto ed elimina anche l'altro lato manuale.
+- **Eliminazione** logica con `delete_manual_movement`, da E1 (menu ⋮ "Elimina", per chi ha pagato o inserito il movimento, solo online) con la conferma con tasto rosso "Eliminare il movimento?" · "Il movimento non conterà più nei conti, nel bilancio e nei saldi." (con un giroconto: "… e il giroconto si annulla.") · "Elimina"; un movimento in un giroconto annulla il giroconto ed elimina anche l'altro lato manuale.
 - **Niente note:** la **Descrizione** facoltativa va in `counterparty` (la vedono anche i membri coinvolti nelle righe).
 - **Quote:** E3 riusato tale e quale (Mia, Con tutti, elenco dei membri con spunta e quota; quote predefinite alla data della spesa; centesimi dal server).
 - **Importi:** tastierino numerico, tipo `Money`; si scrive sempre in positivo, il segno lo dà il tipo; zero non ammesso.
@@ -82,7 +82,7 @@ App Shortcuts di Android statiche: **"Spesa in contanti"** (`/finance/new/expens
 
 - Il salvataggio passa dalla coda del dispositivo: il movimento compare subito in Movimenti › Tutti, nel suo giorno, con l'etichetta **"Da inviare"** (icona `schedule`, `onSurfaceVariant`); snackbar **"Salvato · verrà inviato appena sei online"**.
 - **Totali** (saldo dei Contanti, Riepilogo, Analisi, saldi netti): solo dopo l'invio, li calcola il server.
-- **In E1:** si modifica (sostituisce quella in coda) e si elimina (la toglie dalla coda, con la conferma con tasto rosso); le altre azioni "Serve la connessione".
+- **In E1:** si modifica (sostituisce quella in coda) e si elimina (la toglie dalla coda, con la conferma con tasto rosso); le altre azioni "Serve la connessione". Nel codice E1 di un movimento in coda mostra cosa contiene, l'etichetta, "Verrà inviato appena sei online." (o il motivo del rifiuto) e i bottoni "Modifica" (o "Correggi"), che riapre F2 sul movimento (`?edit=<id>`, senza "Salva e nuovo"), ed "Elimina" ("Eliminare il movimento?" · "Non è ancora stato inviato: non verrà salvato."). Senza descrizione la riga e E1 mostrano il nome della categoria.
 - **Rifiutato dal server:** etichetta **"Non inviato"** in `error`; in E1 il motivo (es. "Non inviato: la data è prima del tuo inizio (1° gen).") con "Correggi" ed "Elimina"; al ritorno della rete snackbar "1 movimento non inviato · Vedi".
 - Non entra in Da classificare e non conta nel badge.
 
