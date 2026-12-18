@@ -127,6 +127,12 @@ class PreferencesStore extends ChangeNotifier
   void chooseThemeMode(ThemeMode themeMode) =>
       _choose(PreferenceKeys.theme, themeMode.name);
 
+  /// Hides the item [item] of "Per iniziare" for the user.
+  void dismissOnboarding(String item) {
+    final items = {..._value.onboardingDismissed, item}.toList()..sort();
+    _choose(PreferenceKeys.onboardingDismissed, items.join(','));
+  }
+
   /// Sends the choices not sent yet, if any.
   Future<void> send() async {
     if (_sending) return;

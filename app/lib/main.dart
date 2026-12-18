@@ -16,6 +16,8 @@ import 'package:homemade/features/finance/cache/finance_remote.dart';
 import 'package:homemade/features/finance/cache/supabase_finance_remote.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/finance/classification/supabase_classification_remote.dart';
+import 'package:homemade/features/finance/summary/summary_repository.dart';
+import 'package:homemade/features/finance/summary/supabase_summary_repository.dart';
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/household/supabase_household_repository.dart';
 import 'package:homemade/features/hub/hub_repository.dart';
@@ -63,6 +65,7 @@ Future<void> main() async {
     serverClientId: config.googleWebClientId,
   );
 
+  final banks = SupabaseBankLinkRepository(supabase.client);
   final container = ProviderContainer(
     overrides: [
       appConfigProvider.overrideWithValue(config),
@@ -79,8 +82,9 @@ Future<void> main() async {
       hubRepositoryProvider.overrideWithValue(
         SupabaseHubRepository(supabase.client),
       ),
-      bankLinkRepositoryProvider.overrideWithValue(
-        SupabaseBankLinkRepository(supabase.client),
+      bankLinkRepositoryProvider.overrideWithValue(banks),
+      summaryRepositoryProvider.overrideWithValue(
+        SupabaseSummaryRepository(supabase.client, banks),
       ),
       financeRemoteProvider.overrideWithValue(
         SupabaseFinanceRemote(supabase.client),

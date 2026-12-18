@@ -6,6 +6,7 @@ import 'package:homemade/core/storage/local_store.dart';
 import 'package:homemade/core/system/system_settings.dart';
 import 'package:homemade/features/auth/device_lock.dart';
 import 'package:homemade/features/device/device_repository.dart';
+import 'package:homemade/features/finance/summary/summary_repository.dart';
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/hub/bank_problems.dart';
 import 'package:homemade/features/hub/hub_repository.dart';
@@ -473,6 +474,79 @@ class FakeHubRepository implements HubRepository {
   Future<HubData> readHub(DateTime now) async {
     reads.add(now);
     await gate?.future;
+    final error = this.error;
+    if (error != null) throw error;
+    return data;
+  }
+}
+
+/// Invented members of the Summary: Anna is the own one.
+const memberAnna = SummaryMember(id: 'member-anna', active: true, name: 'Anna');
+const memberBruno = SummaryMember(
+  id: 'member-bruno',
+  active: true,
+  name: 'Bruno',
+  paypalMe: 'BrunoProva',
+);
+const memberCarla = SummaryMember(
+  id: 'member-carla',
+  active: true,
+  name: 'Carla',
+);
+
+/// Invented numbers of the Summary: with Anna and Bruno, Anna owes Bruno
+/// 47,30 €.
+SummaryData summaryData({
+  DateTime? today,
+  DateTime? startDate,
+  List<SummaryMember> members = const [memberAnna, memberBruno],
+  Map<String, int>? balances,
+  List<SummarySettlement> settlements = const [],
+  Map<String, int>? initialBalances = const {},
+  int sharedCents = 124050,
+  int personalCents = 31280,
+  SummaryAccounts accounts = const SummaryAccounts(
+    totalCents: 564215,
+    hasAccounts: true,
+    hasBank: true,
+    notUpdated: 0,
+    cashAccountId: 'account-cash',
+    cashOpeningSet: true,
+  ),
+  int unclassified = 8,
+  List<BankProblem> bankProblems = const [],
+}) => SummaryData(
+  today: today ?? hubToday,
+  memberId: memberAnna.id,
+  householdStartDate: startDate ?? DateTime(2031, 3),
+  memberStartDate: startDate ?? DateTime(2031, 3),
+  members: members,
+  balances: balances ?? {memberAnna.id: -4730, memberBruno.id: 4730},
+  settlements: settlements,
+  initialBalances: initialBalances,
+  sharedCents: sharedCents,
+  personalCents: personalCents,
+  accounts: accounts,
+  unclassified: unclassified,
+  bankProblems: bankProblems,
+);
+
+/// [SummaryRepository] in memory.
+class FakeSummaryRepository implements SummaryRepository {
+  new([SummaryData? data]) : data = data ?? summaryData();
+
+  /// What [readSummary] returns.
+  SummaryData data;
+
+  /// When set, [readSummary] throws it.
+  Exception? error;
+
+  /// The times asked, in order.
+  final reads = <DateTime>[];
+
+  @override
+  Future<SummaryData> readSummary(DateTime now) async {
+    reads.add(now);
     final error = this.error;
     if (error != null) throw error;
     return data;

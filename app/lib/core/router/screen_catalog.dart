@@ -224,7 +224,7 @@ const screenCatalog = <ScreenEntry>[
     'Riepilogo',
     ScreenLevel.section,
     path: '/finance/summary',
-    opens: ['C2', 'C4', 'H1', 'F2'],
+    opens: ['C2', 'C4', 'C5', 'C6', 'H1', 'H4', 'D1', 'F2'],
   ),
   ScreenEntry(
     'D1',
@@ -254,13 +254,14 @@ const screenCatalog = <ScreenEntry>[
     'Saldi',
     ScreenLevel.detail,
     path: '/finance/summary/balances',
-    opens: ['C3'],
+    opens: ['C3', 'C5', 'C6'],
   ),
   ScreenEntry(
     'C3',
     'Dettaglio persona',
     ScreenLevel.detail,
     path: '/finance/summary/balances/people/:personId',
+    opens: ['C5'],
   ),
   ScreenEntry(
     'C4',
@@ -333,6 +334,20 @@ const screenCatalog = <ScreenEntry>[
   ScreenEntry('E4', 'Rimborsabile da terzi', ScreenLevel.sheet),
   ScreenEntry('E5', 'Tipo di movimento', ScreenLevel.sheet),
   ScreenEntry('H3', 'Conta i contanti', ScreenLevel.sheet),
+  // Sheets with a route, to come back after PayPal.Me and from the links
+  // (`docs/spec/navigazione.md`); placeholders until iteration 6.3.
+  ScreenEntry(
+    'C5',
+    'Pagamento',
+    ScreenLevel.sheet,
+    path: '/finance/summary/pay/:memberId',
+  ),
+  ScreenEntry(
+    'C6',
+    'Saldo iniziale tra i membri',
+    ScreenLevel.sheet,
+    path: '/finance/summary/initial-balance',
+  ),
 
   // Development: opened from the screen index, back returns there.
   ScreenEntry(

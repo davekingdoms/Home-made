@@ -963,6 +963,21 @@ class FinanceController extends _$FinanceController {
     if (_raw != null && _raw!.unclassified != unclassified) await _publish();
   }
 
+  /// The snapshot of the Summary saved in the cache; null without one.
+  Future<String?> readSummary() async {
+    final cache = await _open();
+    return cache == null ? null : await cache.readSummary();
+  }
+
+  /// Saves the snapshot of the Summary, and its number to classify.
+  Future<void> saveSummary(String json, {required int unclassified}) async {
+    final cache = await _open();
+    if (cache == null) return;
+    await cache.saveSummary(json);
+    await cache.saveUnclassified(unclassified);
+    if (_raw != null && _raw!.unclassified != unclassified) await _publish();
+  }
+
   /// Erases the cache of [userId], the operations waiting included: "Esci"
   /// and the deletion of the account. It never throws.
   Future<void> erase(String userId) async {

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homemade/features/device/supabase_device_repository.dart';
+import 'package:homemade/features/finance/summary/supabase_summary_repository.dart';
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/household/supabase_household_repository.dart';
 import 'package:homemade/features/hub/bank_problems.dart';
@@ -12,6 +13,8 @@ import 'package:homemade/features/startup/supabase_account_repository.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'helpers/bank_fakes.dart';
 
 /// Invented ids.
 const _userId = '00000000-0000-4000-8000-00000000a001';
@@ -637,6 +640,10 @@ void main() {
         {'kind': 'bank', 'opening_balance_cents': null},
       ],
       List<Object?> connections = const [],
+      List<Object?> balances = const [
+        {'member_id': 'member-2', 'net_cents': 4730},
+        {'member_id': 'member-1', 'net_cents': -4730},
+      ],
     }) =>
         (request) async => _json(switch (request.url.pathSegments.last) {
           'households' => [
@@ -668,15 +675,31 @@ void main() {
           'accounts' => accounts,
           'bank_connections' => connections,
           'my_accounts_total' => 564215,
-          'member_balances' => [
-            {'member_id': 'member-2', 'net_cents': 4730},
-            {'member_id': 'member-1', 'net_cents': -4730},
-          ],
+          'member_balances' => balances,
           final path => throw StateError(path),
         });
 
     Iterable<String> paths(List<http.Request> requests) =>
         requests.map((request) => request.url.pathSegments.last);
+
+    test('counts the payments of the plan the own member makes', () async {
+      final client = _client(
+        [],
+        answers(
+          balances: const [
+            {'member_id': 'member-1', 'net_cents': -3000},
+            {'member_id': 'member-2', 'net_cents': 2000},
+            {'member_id': 'member-3', 'net_cents': 1000},
+          ],
+        ),
+      );
+
+      final data = await SupabaseHubRepository(client)
+          .readHub(DateTime(2031, 6, 9));
+
+      expect(data.netBalanceCents, -3000);
+      expect(data.paymentsToMake, 2);
+    });
 
     test('reads a household of two with the balances', () async {
       final requests = <http.Request>[];
@@ -695,6 +718,7 @@ void main() {
       expect(data.unclassified, 8);
       expect(data.spendingByMonth, [105, 205, 305, 405, 505, 605]);
       expect(data.netBalanceCents, -4730);
+      expect(data.paymentsToMake, 1);
       expect(data.accountsTotalCents, isNull);
       expect(data.hasBank, isTrue);
       expect(data.cashSet, isFalse);
@@ -786,6 +810,118 @@ void main() {
         paths(requests).where((path) => path == 'unclassified_count'),
         hasLength(1),
       );
+    });
+  });
+
+  group('summary', () {
+    Future<http.Response> answers(http.Request request) async => _json(
+      switch (request.url.pathSegments.last) {
+        'households' => [
+          {'start_date': '2031-03-01'},
+        ],
+        'members' => [
+          {
+            'id': 'member-1',
+            'start_date': '2031-03-01',
+            'left_at': null,
+            'joined_at': '2031-02-20T10:00:00+00:00',
+            'profile': {
+              'display_name': 'Anna',
+              'avatar_url': null,
+              'paypal_me': null,
+            },
+          },
+          {
+            'id': 'member-2',
+            'start_date': '2031-03-01',
+            'left_at': null,
+            'joined_at': '2031-02-21T10:00:00+00:00',
+            'profile': {
+              'display_name': 'Bruno',
+              'avatar_url': null,
+              'paypal_me': 'BrunoProva',
+            },
+          },
+          {
+            'id': 'member-3',
+            'start_date': '2031-03-01',
+            'left_at': '2031-05-01T10:00:00+00:00',
+            'joined_at': '2031-02-22T10:00:00+00:00',
+            'profile': null,
+          },
+        ],
+        'current_member_id' => 'member-1',
+        'unclassified_count' => 3,
+        'my_spending_by_month' => [
+          {'month': '2031-06-01', 'shared_cents': 8120, 'personal_cents': 4225},
+        ],
+        'member_balances' => [
+          {'member_id': 'member-1', 'net_cents': -4730},
+          {'member_id': 'member-2', 'net_cents': 4000},
+          {'member_id': 'member-3', 'net_cents': 730},
+        ],
+        'settlements' => [
+          {
+            'id': 'settlement-1',
+            'payer_member_id': 'member-1',
+            'payee_member_id': 'member-2',
+            'amount_cents': 2500,
+            'currency': 'EUR',
+            'settled_on': '2031-05-18',
+            'payer_transaction_id': null,
+            'payee_transaction_id': 'transaction-9',
+          },
+        ],
+        'initial_balances' => const <Object?>[],
+        final path => throw StateError(path),
+      },
+    );
+
+    test('reads the balances, the settlements and the spending', () async {
+      final requests = <http.Request>[];
+      final client = _client(requests, answers);
+
+      final data = await SupabaseSummaryRepository(
+        client,
+        FakeBankLinkRepository(),
+      ).readSummary(DateTime(2031, 6, 9, 9, 40));
+
+      expect(data.today, DateTime(2031, 6, 9));
+      expect(data.memberId, 'member-1');
+      expect(data.householdStartDate, DateTime(2031, 3));
+      expect(data.members.map((member) => member.name), [
+        'Anna',
+        'Bruno',
+        null,
+      ]);
+      expect(data.members.last.active, isFalse);
+      expect(data.member('member-2')?.paypalMe, 'BrunoProva');
+      expect(data.balances, {
+        'member-1': -4730,
+        'member-2': 4000,
+        'member-3': 730,
+      });
+      expect(data.ownPayments, hasLength(2));
+      expect(data.settlements.single.linked, isTrue);
+      expect(data.settlements.single.settledOn, DateTime(2031, 5, 18));
+      expect(data.initialBalances, isNull);
+      expect(data.sharedCents, 8120);
+      expect(data.personalCents, 4225);
+      expect(data.unclassified, 3);
+      // The fake has an empty cash account and no bank.
+      expect(data.accounts.hasBank, isFalse);
+      expect(data.accounts.cashAccountId, 'cash');
+      expect(data.accounts.cashOpeningSet, isFalse);
+      final spending = requests.singleWhere(
+        (request) => request.url.path.endsWith('my_spending_by_month'),
+      );
+      expect(jsonDecode(spending.body), {'today': '2031-06-09', 'months': 1});
+      final byTable = {
+        for (final request in requests)
+          request.url.pathSegments.last: request.url.queryParameters,
+      };
+      expect(byTable['members'], isNot(contains('left_at')));
+      expect(byTable['settlements'], containsPair('deleted_at', 'is.null'));
     });
   });
 

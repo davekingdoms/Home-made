@@ -171,13 +171,18 @@ HubPill _pill(
     );
   }
   final net = Money(data.netBalanceCents!);
+  final payments = data.paymentsToMake;
   return HubPill(
     label: label,
     value: net.format(sign: MoneySign.always),
+    // With three members or more the plan can ask for more payments
+    // (A410-7).
     caption: net.isZero
         ? 'In pari'
         : net.isNegative
-        ? 'Devi'
+        ? payments > 1
+              ? 'Devi · $payments pagamenti'
+              : 'Devi'
         : 'Ti devono',
     valueColor: net.isZero
         ? null

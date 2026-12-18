@@ -29,6 +29,7 @@ class NoticeCard extends StatelessWidget {
     this.subtitle,
     this.actionLabel,
     this.onAction,
+    this.onTap,
     super.key,
   }) : assert(
          (actionLabel == null) == (onAction == null),
@@ -40,6 +41,10 @@ class NoticeCard extends StatelessWidget {
   final String? subtitle;
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// A tap on the card, apart from its action; null: it does not open
+  /// anything.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -84,29 +89,31 @@ class NoticeCard extends StatelessWidget {
             child: Text(actionLabel),
           );
 
+    final content = Padding(
+      padding: const EdgeInsets.all(AppSpacing.cardPadding),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpacing.sm,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xxs),
+            child: Icon(kind.icon, color: iconColor),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpacing.sm,
+              children: [texts, if (action != null && stacked) action],
+            ),
+          ),
+          if (action != null && !stacked) action,
+        ],
+      ),
+    );
     return Card(
       color: scheme.surfaceContainerHigh,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.cardPadding),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: AppSpacing.sm,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xxs),
-              child: Icon(kind.icon, color: iconColor),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppSpacing.sm,
-                children: [texts, if (action != null && stacked) action],
-              ),
-            ),
-            if (action != null && !stacked) action,
-          ],
-        ),
-      ),
+      clipBehavior: onTap == null ? null : Clip.antiAlias,
+      child: onTap == null ? content : InkWell(onTap: onTap, child: content),
     );
   }
 }
