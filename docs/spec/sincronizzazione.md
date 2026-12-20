@@ -209,6 +209,8 @@ Le righe collegate prendono `kind = 'transfer'` e `transfer_id`; categoria e quo
 
 **Movimento con PayPal**, per qualsiasi banca e carta, senza regole per istituto: la controparte contiene "PAYPAL" (maiuscole o minuscole); se la controparte **manca** (banca senza il campo dedicato e senza un formato della sezione 8), la descrizione contiene la parola "PAYPAL", anche attaccata a segni o numeri (`…0001/PAYPAL`, `ORD:PAYPAL`), non dentro un'altra parola. Una controparte presente che non contiene "PAYPAL" decide: un pagamento a qualcun altro che nomina PayPal solo nella descrizione resta da classificare. La regola legge i movimenti già importati: vale dalla prossima sincronizzazione anche per quelli della finestra di 45 giorni ancora liberi.
 
+Un **prelievo** (uscita PayPal con l'entrata dello stesso importo, a distanza ≤ 3 giorni, su un conto `bank` o `card` del membro con un movimento con PayPal, non annullata) non è mai un pagamento finanziato, né di uguale importo né maggiore: resta per la regola tra due conti.
+
 Il pagamento PayPal finanziato non si tocca (resta con il suo tipo, anche già classificato): basta che non compaia in un giroconto, annullato o no, e non sia annullato. Un pagamento collegato a un conguaglio non eliminato resta finanziabile, e così una rata di un piano non eliminato (7.3); una rata di un piano eliminato è annullata e non si finanzia. Per trovarlo `eb-sync` legge anche i movimenti dei 7 giorni prima della finestra di 45 giorni, che servono solo a questo.
 
 **Candidati alla pari**, caso per caso:
