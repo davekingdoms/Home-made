@@ -86,7 +86,7 @@ Situazione completa del conguaglio tra i membri (e, dall'iterazione 8, degli ant
 
 ## C3 — Dettaglio persona
 
-- **Membro della casa:** avatar, nome, **suo saldo netto** (visibile a tutti; "deve ricevere", "deve", "in pari"), nota "Il saldo netto di ogni membro è visibile a tutti i membri."; **storico dei conguagli tra voi due** (solo quelli in cui siete pagatore e ricevente), ognuno con data, verso, importo ed etichetta; tocco → C5 in modifica. Nessun saldo "tra voi due": esiste solo il saldo netto. Vuoto: "Nessun conguaglio con Bruno."
+- **Membro della casa:** avatar, nome, **suo saldo netto** (visibile a tutti; "deve ricevere", "deve", "in pari"), nota "Il saldo netto di ogni membro è visibile a tutti i membri."; **storico dei conguagli tra voi due** (solo quelli in cui siete pagatore e ricevente), ognuno con data, verso, importo, la spesa di riferimento se c'è ("per Negozio di prova") ed etichetta; tocco → C5 in modifica. Nessun saldo "tra voi due": esiste solo il saldo netto. Vuoto: "Nessun conguaglio con Bruno."
 - **Persona esterna** (iterazione 8): anticipi aperti e chiusi; "Segna come rimborsato" (anche parziale: "Resta aperto per 5,00 €."), "Trasforma in spesa", "Invia promemoria" con il foglio di condivisione ("Ciao Marta, ti ricordo i 20,00 € per Negozio di prova del 12 mar. Grazie!"). Vuoto: "Nessun anticipo con Marta."
 
 ## C4 — Salvadanai (iterazione 10)
@@ -99,6 +99,7 @@ Rotta `/finance/summary/pay/:memberId`; foglio dal basso sopra la schermata da c
 - **Apertura:** tocco su una riga di pagamento (C1, C2), su "Ricevuto", su un conguaglio dello storico (modifica).
 - **Pagare:** avatar e nome di chi riceve; **importo** proposto, modificabile con il tastierino (sotto "Proposto 47,30 €: puoi pagare meno (pagamento parziale)."); **data** (oggi); tasti **"Paga con PayPal.Me"** (principale; apre il link PayPal.Me di chi riceve con l'importo) e **"Segna come pagato"** (tonale).
 - **Senza PayPal.Me:** sottotitolo "Nessun PayPal.Me" e **"Segna come pagato"** come tasto principale.
+- **Spesa di riferimento** (facoltativa, it6-8): voce sotto la data, "Nessuna" o "5 dic · Negozio di prova · 30,00 €"; foglio con "Nessuna" e le spese divise tra i due membri (pagate da uno, con una quota dell'altro), le più recenti prima, con la nota "Facoltativa: ricorda a quale spesa si riferisce il pagamento. Il saldo non cambia."; senza spese "Nessuna spesa divisa tra voi due.". Si cambia anche con un lato collegato (in modifica "Salva" resta); `expense_not_valid` "La spesa scelta non è più valida".
 - **Ritorno da PayPal:** il foglio si riapre con **"Hai completato il pagamento?"** · **"Sì, segna come pagato"** / **"Non ancora"**. Nessuna creazione automatica.
 - **Ricevuto:** titolo "Pagamento da Bruno", stesso importo e data, tasto **"Segna come ricevuto"** (conguaglio con chi paga = l'altro membro, chi riceve = tu: per contanti e bonifici).
 - **Dopo il salvataggio:** conguaglio `manual` creato da chi segna; il saldo cambia subito. Nello storico l'etichetta è **"Segnato a mano"** finché non si collega un lato (dal server per PayPal, o da E5 con `set_manual_settlement`), poi **"Collegato al movimento"**. Nessuno stato "in attesa della banca".
