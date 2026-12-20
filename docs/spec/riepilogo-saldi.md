@@ -104,6 +104,10 @@ Rotta `/finance/summary/pay/:memberId`; foglio dal basso sopra la schermata da c
 - **Dopo il salvataggio:** conguaglio `manual` creato da chi segna; il saldo cambia subito. Nello storico l'etichetta è **"Segnato a mano"** finché non si collega un lato (dal server per PayPal, o da E5 con `set_manual_settlement`), poi **"Collegato al movimento"**. Nessuno stato "in attesa della banca".
 - **Modifica** (solo i due membri coinvolti): importo e data; con un lato collegato importo e data mostrano il lucchetto e non si modificano (`settlement_linked`), con la nota "Importo e data non si modificano: il pagamento è collegato al movimento della banca."; **"Elimina"** con la conferma con tasto rosso, con `cancel_settlement` (i lati collegati tornano da classificare).
 - **Conflitto di versione:** "Modificato da un altro membro" con i valori nuovi.
+- **Link PayPal.Me:** `https://paypal.me/BrunoProva/47.30EUR` (importo con il punto decimale e la valuta subito dopo, come dice l'aiuto di PayPal.Me). Il ritorno si riconosce quando l'app torna in primo piano con il foglio aperto.
+- **"Segna come pagato"** inserisce il conguaglio con un id generato sul dispositivo: un nuovo tentativo con lo stesso id non ne crea un secondo.
+- **"Elimina":** conferma "Eliminare il pagamento?" · "Il saldo torna come prima. I movimenti collegati tornano da classificare." · tasto rosso "Elimina".
+- **Esiti** (snackbar): "Segnato come pagato", "Segnato come ricevuto", "Pagamento salvato", "Pagamento eliminato"; `member_not_eligible` "Un membro non può avere un pagamento in questa data"; la data si sceglie dal giorno in cui partono entrambi i membri fino a oggi.
 
 ## C6 — Saldo iniziale tra i membri (foglio)
 
@@ -113,7 +117,8 @@ Rotta `/finance/summary/initial-balance`.
 - **Con 2 membri:** scelta a segmenti **"Bruno doveva a me"** / **"Io dovevo a Bruno"** e l'importo; sotto l'effetto: "Il tuo saldo iniziale: −15,20 € · quello di Bruno: +15,20 €".
 - **Con 3 o più:** un campo per ogni **membro idoneo** (data di inizio = quella della casa; gli altri non compaiono), con un piccolo segmented button "credito" / "debito" per riga; in fondo **"Somma: 0,00 €"** e "Deve fare 0,00 € per salvare. Compaiono solo i membri con la data di inizio della casa."; **"Salva"** disattivato finché la somma non è zero.
 - In basso il tasto di testo **"Nessun saldo da riportare"** (tutti gli importi a zero).
-- **Salvataggio:** `set_initial_balances`; conflitto di versione → "Modificato da un altro membro" con i valori nuovi.
+- **Salvataggio:** `set_initial_balances`; conflitto di versione → "Modificato da un altro membro" con i valori nuovi. La funzione non riceve versioni: prima di salvare l'app rilegge le righe e, se una versione è cambiata dall'apertura del foglio, mostra i valori nuovi e non salva. Esito "Saldo iniziale salvato".
+- **Con 3 o più** l'importo di ogni riga si scrive col foglio dell'importo (tastierino), il segno con "credito" / "debito".
 - **Notifiche agli altri membri** (iterazione 11): "Anna ha inserito il saldo iniziale: il tuo è −15,20 €."; "Anna ha indicato che non c'è nessun saldo da riportare."; "Bruno ha corretto il saldo iniziale: il tuo ora è …". Fino ad allora gli altri vedono il cambio nei saldi.
 
 ## Criteri di accettazione (iterazione 6)
