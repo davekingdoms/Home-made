@@ -6,7 +6,10 @@ import 'package:homemade/features/finance/accounts/account_name.dart';
 import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
+import 'package:homemade/features/finance/cache/finance_remote.dart';
 import 'package:homemade/features/finance/classification/refusal_texts.dart';
+import 'package:homemade/features/finance/detail/detail_actions.dart'
+    show capitalized;
 import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/theme/dimens.dart';
@@ -30,10 +33,24 @@ class TransferMade extends KindChoice {
   const new();
 }
 
+/// A settlement by hand was made or linked: the line is a settlement now.
+class SettlementMade extends KindChoice {
+  const new();
+}
+
 /// Why a kind cannot be chosen.
 const _notYet = 'Non ancora disponibile';
 const _payerOnly = 'Solo chi ha pagato';
 const _needsNetwork = 'Serve la connessione';
+const _euroOnly = 'Solo in euro per ora';
+const _wholeOnly = 'Solo per un movimento con una sola riga, non una rata';
+const _ownAccountOnly = 'Solo per un movimento di un tuo conto';
+
+/// The refusals of `set_manual_settlement` (E5.3).
+const Map<String, String> settlementRefusalTexts = {
+  'settlement_side_not_valid': 'Il conguaglio scelto non è più collegabile',
+  'currency_not_supported': _euroOnly,
+};
 
 /// The kinds of E5 (`docs/spec/dettaglio.md`, E5.1).
 enum _Kind {
@@ -102,6 +119,7 @@ class _KindSheet extends ConsumerStatefulWidget {
 
 class _KindSheetState extends ConsumerState<_KindSheet> {
   bool _transfer = false;
+  bool _settlement = false;
 
   @override
   Widget build(BuildContext context) {
@@ -111,6 +129,13 @@ class _KindSheetState extends ConsumerState<_KindSheet> {
         detail: widget.detail,
         line: widget.line,
         onBack: () => setState(() => _transfer = false),
+      );
+    }
+    if (_settlement) {
+      return _SettlementStep(
+        snapshot: widget.snapshot,
+        line: widget.line,
+        onBack: () => setState(() => _settlement = false),
       );
     }
     final line = widget.line.line;
@@ -141,7 +166,17 @@ class _KindSheetState extends ConsumerState<_KindSheet> {
     String? reason(_Kind kind) => switch (kind) {
       _Kind.advance || _Kind.refund => _notYet,
       _Kind.settlement when !owner => _payerOnly,
-      _Kind.settlement => _notYet,
+      _Kind.settlement
+          when (widget.detail.transaction?.currency ?? Money.euro) !=
+              Money.euro =>
+        _euroOnly,
+      _Kind.settlement
+          when widget.detail.lines.length > 1 ||
+              line.installmentPlanId != null ||
+              widget.detail.transaction?.installmentPlanId != null =>
+        _wholeOnly,
+      _Kind.settlement when account == null => _ownAccountOnly,
+      _Kind.settlement when !reachable => _needsNetwork,
       _Kind.saving || _Kind.transfer when !owner => _payerOnly,
       _Kind.transfer
           when account == null ||
@@ -156,6 +191,7 @@ class _KindSheetState extends ConsumerState<_KindSheet> {
       'income' => _Kind.income,
       'saving' => _Kind.saving,
       'transfer' => _Kind.transfer,
+      'settlement' => _Kind.settlement,
       _ => null,
     };
     final amount = Money(line.amountCents).format(sign: MoneySign.always);
@@ -204,7 +240,9 @@ class _KindSheetState extends ConsumerState<_KindSheet> {
         Navigator.of(context).pop(const KindPicked('income'));
       case _Kind.saving:
         Navigator.of(context).pop(const KindPicked('saving'));
-      case _Kind.refund || _Kind.settlement || _Kind.advance:
+      case _Kind.settlement:
+        setState(() => _settlement = true);
+      case _Kind.refund || _Kind.advance:
         break;
     }
   }
@@ -598,6 +636,246 @@ class _TransferStepState extends ConsumerState<_TransferStep> {
                 ? null
                 : () => unawaited(_create()),
             child: const Text('Crea giroconto'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Conguaglio" of E5 (E5.3): with whom (the active members, the own
+/// excluded), then "Collega a un conguaglio segnato a mano" (the settlements
+/// with that member in the direction of the sign, of the same amount, with
+/// the own side free) or "Crea un conguaglio" with the date of the
+/// movement. Only with the network.
+class _SettlementStep extends ConsumerStatefulWidget {
+  const new({required this.snapshot, required this.line, required this.onBack});
+
+  final FinanceSnapshot snapshot;
+  final DetailLine line;
+  final VoidCallback onBack;
+
+  @override
+  ConsumerState<_SettlementStep> createState() => _SettlementStepState();
+}
+
+class _SettlementStepState extends ConsumerState<_SettlementStep> {
+  String? _member;
+
+  /// The settlements of [_member] to link; null while they are read.
+  List<OpenSettlement>? _open;
+
+  /// The settlement to link; null for a new one.
+  String? _linked;
+  bool _saving = false;
+  String? _error;
+
+  CachedLine get _line => widget.line.line;
+
+  bool get _outgoing => _line.amountCents < 0;
+
+  Future<void> _choose(String member) async {
+    setState(() {
+      _member = member;
+      _open = null;
+      _linked = null;
+      _error = null;
+    });
+    List<OpenSettlement>? open;
+    try {
+      open = await ref
+          .read(financeControllerProvider.notifier)
+          .openSettlements(
+            otherMemberId: member,
+            outgoing: _outgoing,
+            cents: _line.amountCents.abs(),
+          );
+    } on Object {
+      open = null;
+    }
+    if (!mounted || _member != member) return;
+    setState(() {
+      _open = open ?? const [];
+      // A settlement marked by hand is the payment of this movement, most
+      // of the times: it comes chosen.
+      _linked = open?.firstOrNull?.id;
+      if (open == null) _error = _needsNetwork;
+    });
+  }
+
+  Future<void> _save() async {
+    final member = _member;
+    if (member == null) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    String? error;
+    try {
+      final result = await ref
+          .read(financeControllerProvider.notifier)
+          .setManualSettlement(
+            lineId: _line.id,
+            otherMemberId: member,
+            settlementId: _linked,
+          );
+      if (result == null) {
+        error = _needsNetwork;
+      } else if (!result.saved) {
+        error =
+            settlementRefusalTexts[result.error] ??
+            capitalized(
+              refusalText(
+                result.error,
+                memberName: memberName(widget.snapshot, member),
+              ),
+            );
+      }
+    } on Object {
+      error = 'Non è stato possibile salvare il conguaglio. Riprova.';
+    }
+    if (!mounted) return;
+    if (error == null) {
+      Navigator.of(context).pop(const SettlementMade());
+      return;
+    }
+    setState(() {
+      _saving = false;
+      _error = error;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final reachable = ref.watch(
+      financeControllerProvider.select((state) => state.reachable),
+    );
+    final members = [
+      for (final member in widget.snapshot.members.values)
+        if (member.active && member.id != widget.snapshot.memberId) member,
+    ]..sort((a, b) => a.joinedAt.compareTo(b.joinedAt));
+    final open = _open;
+    Widget label(String text) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+      child: Text(
+        text,
+        style: theme.textTheme.titleSmall?.copyWith(
+          color: scheme.onSurfaceVariant,
+        ),
+      ),
+    );
+    final amount = Money(_line.amountCents.abs()).format();
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.xl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.md,
+        children: [
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Indietro',
+                onPressed: _saving ? null : widget.onBack,
+                icon: const Icon(Symbols.arrow_back_rounded),
+              ),
+              Expanded(
+                child: SheetTitle(
+                  'Conguaglio',
+                  subtitle: _outgoing
+                      ? 'Pagamento a un membro per pareggiare'
+                      : 'Da un membro per pareggiare',
+                ),
+              ),
+            ],
+          ),
+          label(_outgoing ? 'Pagato a' : 'Ricevuto da'),
+          EntryGroup(
+            children: [
+              for (final member in members)
+                _RadioRow(
+                  title: memberName(widget.snapshot, member.id),
+                  selected: _member == member.id,
+                  enabled: !_saving,
+                  onTap: () => unawaited(_choose(member.id)),
+                ),
+            ],
+          ),
+          if (_member != null && open == null)
+            const Center(child: CircularProgressIndicator()),
+          if (_member != null && open != null) ...[
+            if (open.isNotEmpty) ...[
+              label('Collega a un conguaglio segnato a mano'),
+              EntryGroup(
+                children: [
+                  for (final settlement in open)
+                    _RadioRow(
+                      title: [
+                        formatShortDate(DateTime.parse(settlement.settledOn)),
+                        amount,
+                      ].join(' · '),
+                      subtitle: 'Segnato a mano',
+                      selected: _linked == settlement.id,
+                      enabled: !_saving,
+                      onTap: () => setState(() => _linked = settlement.id),
+                    ),
+                ],
+              ),
+            ],
+            EntryGroup(
+              children: [
+                _RadioRow(
+                  title: 'Crea un conguaglio',
+                  subtitle: 'Con la data del movimento',
+                  selected: _linked == null,
+                  enabled: !_saving,
+                  onTap: () => setState(() => _linked = null),
+                ),
+              ],
+            ),
+          ],
+          if (_error case final error?)
+            Row(
+              spacing: AppSpacing.xs,
+              children: [
+                Icon(
+                  Symbols.error_rounded,
+                  size: AppSizes.iconSmall,
+                  color: scheme.error,
+                ),
+                Expanded(
+                  child: Text(
+                    error,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.error,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          if (!reachable)
+            Text(
+              _needsNetwork,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(AppSizes.fab),
+            ),
+            onPressed: _member == null || open == null || _saving || !reachable
+                ? null
+                : () => unawaited(_save()),
+            child: Text(
+              _linked == null ? 'Crea conguaglio' : 'Collega al conguaglio',
+            ),
           ),
         ],
       ),

@@ -9,7 +9,8 @@ part 'finance_database.g.dart';
 /// and plans, the weights of the plans, the funding account and the email
 /// of the PayPal accounts. Version 4: who entered a manual movement.
 /// Version 5: the manual movements merged into a movement of the bank.
-const financeCacheVersion = 5;
+/// Version 6: the `version` of the settlements ("Non è un conguaglio").
+const financeCacheVersion = 6;
 
 /// The first version that keeps [PendingOps] across a change of version.
 const _firstVersionWithPendingOps = 2;
@@ -255,6 +256,7 @@ class CachedSettlements extends Table {
   /// Always null in the cache: a deleted settlement leaves it.
   TextColumn get deletedAt => text().nullable()();
   TextColumn get updatedAt => text()();
+  IntColumn get version => integer()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};

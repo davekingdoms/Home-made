@@ -335,7 +335,7 @@ const screenCatalog = <ScreenEntry>[
   ScreenEntry('E5', 'Tipo di movimento', ScreenLevel.sheet),
   ScreenEntry('H3', 'Conta i contanti', ScreenLevel.sheet),
   // Sheets with a route, to come back after PayPal.Me and from the links
-  // (`docs/spec/navigazione.md`); placeholders until iteration 6.3.
+  // (`docs/spec/navigazione.md`).
   ScreenEntry(
     'C5',
     'Pagamento',

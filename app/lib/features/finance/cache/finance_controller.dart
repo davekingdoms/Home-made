@@ -788,6 +788,61 @@ class FinanceController extends _$FinanceController {
     return result;
   });
 
+  /// A settlement by hand (`set_manual_settlement`, E5.3): never in the
+  /// queue. A conflict reads the line again and tries once more; then the
+  /// cache is updated. Null without an answer.
+  Future<OpResult?> setManualSettlement({
+    required String lineId,
+    required String otherMemberId,
+    String? settlementId,
+  }) => _online(() async {
+    final writes = ref.read(classificationRemoteProvider);
+    final reads = ref.read(financeRemoteProvider);
+    var version = _raw?.lines
+        .where((line) => line.id == lineId)
+        .firstOrNull
+        ?.version;
+    if (version == null) {
+      return const OpResult(status: 'error', error: 'not_found');
+    }
+    var result = const OpResult(status: 'conflict');
+    for (var attempt = 0; attempt < 2; attempt++) {
+      result = await writes
+          .setManualSettlement(
+            lineId: lineId,
+            version: version!,
+            otherMemberId: otherMemberId,
+            settlementId: settlementId,
+          )
+          .timeout(ClassificationQueue.timeout);
+      if (result.status != 'conflict') break;
+      final lines = await reads.readLinesById([lineId]);
+      version = lines.firstOrNull?.version;
+      if (version == null) {
+        return const OpResult(status: 'error', error: 'not_found');
+      }
+    }
+    return result;
+  });
+
+  /// The settlements a movement of [cents] can be linked to by hand with
+  /// [otherMemberId] (E5.3); null without an answer.
+  Future<List<OpenSettlement>?> openSettlements({
+    required String otherMemberId,
+    required bool outgoing,
+    required int cents,
+  }) => _online(
+    () => ref
+        .read(financeRemoteProvider)
+        .readOpenSettlements(
+          otherMemberId: otherMemberId,
+          outgoing: outgoing,
+          cents: cents,
+        )
+        .timeout(ClassificationQueue.timeout),
+    refreshAfter: false,
+  );
+
   /// A direct action (A55-3): only with the network, never in the queue.
   /// First the queue is sent; if operations on [lineIds] still wait, sent
   /// and not yet in the cache, or refused, nothing starts (`blocked`). Then
