@@ -28,6 +28,47 @@ List<CachedLine> expenseCandidates(
   return found.take(limit).toList();
 }
 
+/// How many days before a settlement its proposed expense can be (it6-9b).
+const proposalWindowDays = 60;
+
+/// The expenses to propose for a settlement of [cents] from [payerId] to
+/// [payeeId] on [settledOn] (it6-9b, `docs/spec/riepilogo-saldi.md`, C5):
+/// paid by [payeeId], with the share of [payerId] equal to [cents], from
+/// [proposalWindowDays] days before [settledOn] to that day, and not the
+/// expense of another settlement than [settlementId]; the most recent
+/// first. Only a suggestion: who confirms it is the member.
+List<CachedLine> proposedExpenses(
+  FinanceSnapshot snapshot, {
+  required String payerId,
+  required String payeeId,
+  required int cents,
+  required DateTime settledOn,
+  String? settlementId,
+}) {
+  if (cents <= 0) return const [];
+  final last = DateTime(settledOn.year, settledOn.month, settledOn.day);
+  final first = DateTime(last.year, last.month, last.day - proposalWindowDays);
+  final taken = {
+    for (final settlement in snapshot.settlements.values)
+      if (settlement.id != settlementId && settlement.expenseLineId != null)
+        settlement.expenseLineId,
+  };
+  final found = [
+    for (final line in snapshot.lines)
+      if (line.kind == 'expense' &&
+          line.paidByMemberId == payeeId &&
+          !taken.contains(line.id) &&
+          !DateTime.parse(line.movementDate).isBefore(first) &&
+          !DateTime.parse(line.movementDate).isAfter(last) &&
+          (snapshot.shares[line.id] ?? const <CachedShare>[]).any(
+            (share) =>
+                share.memberId == payerId && share.amountCents.abs() == cents,
+          ))
+        line,
+  ]..sort((a, b) => b.movementDate.compareTo(a.movementDate));
+  return found;
+}
+
 /// The expense line [id] in [snapshot], while it is visible and an
 /// expense; null otherwise.
 CachedLine? expenseLine(FinanceSnapshot? snapshot, String? id) {
