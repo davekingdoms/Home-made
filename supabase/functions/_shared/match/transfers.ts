@@ -28,7 +28,8 @@
  *   there is none and the funding account of the PayPal account is the
  *   account of the outflow, the only free PayPal outflow of a greater
  *   amount in the same days (a payment split between the PayPal balance
- *   and the bank);
+ *   and the bank). A withdrawal (a PayPal outflow with its inflow on a
+ *   bank or card of the member) is never a funded payment;
  * - between two accounts of the member: same amount and currency, opposite
  *   signs, different accounts, at most 3 days away; with a PayPal account,
  *   the other side is a movement with PayPal (`isPaypalMovement`; two
@@ -123,6 +124,15 @@ export function matchTransfers(
     if (movement !== undefined) used.add(movement.transaction_id);
   };
   const proposals: TransferProposal[] = [];
+  // A PayPal outflow with the inflow of the same amount at most 3 days
+  // away on a bank or card with PayPal: a withdrawal, never a payment.
+  const isWithdrawal = (outflow: CandidateMovement) =>
+    movements.some((inflow) =>
+      inflow.amount_cents > 0 && !inflow.cancelled &&
+      accountOf(inflow).kind !== "paypal" && opposite(outflow, inflow) &&
+      Math.abs(daysBetween(outflow, inflow)) <= BETWEEN_ACCOUNTS_DAYS &&
+      isPaypalMovement(inflow)
+    );
 
   // Monthly charge of the credit card.
   const charges: { charge: CandidateMovement; card: CandidateAccount }[] = [];
@@ -175,7 +185,8 @@ export function matchTransfers(
     if (charges.length === 0) continue;
     const payments = movements.filter((movement) =>
       unused(movement) && movement.account_id === paypal.id &&
-      movement.amount_cents < 0 && !movement.in_transfer && !movement.cancelled
+      movement.amount_cents < 0 && !movement.in_transfer &&
+      !movement.cancelled && !isWithdrawal(movement)
     );
     const inDays = (charge: CandidateMovement, payment: CandidateMovement) => {
       const days = daysBetween(payment, charge);

@@ -840,8 +840,8 @@ Deno.test("to PayPal: a payment to someone else naming PayPal, or no PayPal at a
 Deno.test("PayPal → bank: an inflow without counterparty, by the description", () => {
   assertEquals(
     match([OTHER_BANK, PAYPAL], [
-      movement("u", PAYPAL, "2031-03-08", -50000),
-      movement("e", OTHER_BANK, "2031-03-08", 50000, {
+      movement("u", PAYPAL, "2031-03-08", -42000),
+      movement("e", OTHER_BANK, "2031-03-08", 42000, {
         description: "ORD:PAYPAL DT.ORD:080331 SCT ISTANTANEO",
       }),
     ]),
@@ -850,11 +850,61 @@ Deno.test("PayPal → bank: an inflow without counterparty, by the description",
   // Without PayPal on the bank side: never between a bank and PayPal.
   assertEquals(
     match([OTHER_BANK, PAYPAL], [
-      movement("u", PAYPAL, "2031-03-08", -50000),
-      movement("e", OTHER_BANK, "2031-03-08", 50000, {
+      movement("u", PAYPAL, "2031-03-08", -42000),
+      movement("e", OTHER_BANK, "2031-03-08", 42000, {
         description: "BONIFICO DA BRUNO ESEMPIO",
       }),
     ]),
     [],
   );
+});
+
+Deno.test("to PayPal: a withdrawal to the bank is never the funded payment, of a greater or of the same amount", () => {
+  const paypal = { ...PAYPAL, funding_account_id: OTHER_BANK.id };
+  const withdrawal = {
+    description: "ORD:PAYPAL DT.ORD:080331 SCT ISTANTANEO",
+  };
+  // The charge has no payment of its amount: the withdrawal of 420,00 is
+  // not taken as a split, and goes with its inflow.
+  assertEquals(
+    match([OTHER_BANK, paypal], [
+      movement("u", paypal, "2031-03-08", -42000),
+      movement("e", OTHER_BANK, "2031-03-08", 42000, withdrawal),
+      movement("a", OTHER_BANK, "2031-03-11", -3200, SDD_PAYPAL),
+    ]),
+    [
+      transfer(OTHER_BANK, paypal, "a"),
+      transfer(paypal, OTHER_BANK, "u", "e"),
+    ],
+  );
+  // The same amount: still a withdrawal, not a payment.
+  assertEquals(
+    match([OTHER_BANK, paypal], [
+      movement("u", paypal, "2031-03-08", -3200),
+      movement("e", OTHER_BANK, "2031-03-09", 3200, withdrawal),
+      movement("a", OTHER_BANK, "2031-03-11", -3200, SDD_PAYPAL),
+    ]),
+    [
+      transfer(OTHER_BANK, paypal, "a"),
+      transfer(paypal, OTHER_BANK, "u", "e"),
+    ],
+  );
+  // An inflow without PayPal, or 4 days away, does not make a withdrawal.
+  for (
+    const inflow of [
+      movement("e", OTHER_BANK, "2031-03-08", 42000, {
+        description: "BONIFICO DA BRUNO ESEMPIO",
+      }),
+      movement("e", OTHER_BANK, "2031-03-04", 42000, withdrawal),
+    ]
+  ) {
+    assertEquals(
+      match([OTHER_BANK, paypal], [
+        movement("u", paypal, "2031-03-08", -42000),
+        inflow,
+        movement("a", OTHER_BANK, "2031-03-11", -3200, SDD_PAYPAL),
+      ]),
+      [transfer(OTHER_BANK, paypal, "a", null, "u")],
+    );
+  }
 });
