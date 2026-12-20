@@ -23,6 +23,7 @@ import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/detail/kind_sheet.dart';
 import 'package:homemade/features/finance/detail/split_sheet.dart';
 import 'package:homemade/features/finance/detail/tag_sheet.dart';
+import 'package:homemade/features/finance/detail/transfer_suggestion.dart';
 import 'package:homemade/features/finance/finance_bar.dart';
 import 'package:homemade/features/finance/manual_entry/movement_texts.dart'
     show deletedSnack, enteredByText, mergedFromText, mergedLabel;
@@ -758,6 +759,23 @@ class _TransactionDetailScreenState
     }
   }
 
+  /// The suggested transfer to PayPal of this movement, if any (7.5).
+  TransferSuggestion? _suggestion(TransactionDetail detail) => ref
+      .watch(transferSuggestionsProvider)
+      .value
+      ?.where((one) => one.transactionId == detail.transactionId)
+      .firstOrNull;
+
+  Future<void> _confirmSuggestion(TransferSuggestion suggestion) async {
+    final text = await confirmSuggestion(context, ref, suggestion);
+    if (text != null && mounted) _snack(text);
+  }
+
+  Future<void> _dismissSuggestion(TransferSuggestion suggestion) async {
+    final text = await dismissSuggestion(ref, suggestion);
+    if (mounted) _snack(text);
+  }
+
   bool _canClassify(TransactionDetail detail, FinanceSnapshot snapshot) =>
       detail.lines.any(
         (line) =>
@@ -812,6 +830,19 @@ class _TransactionDetailScreenState
               _drafts[refusedLine.id] = LineState.decode(refusedLine.op!.state);
             }),
             onDiscard: () => unawaited(_controller.discard(refusedLine.op!.id)),
+          ),
+        if (detail.owner ? _suggestion(detail) : null case final suggestion?)
+          TransferSuggestionBanner(
+            payment: suggestionPayment(
+              suggestion,
+              ref.read(wallClockProvider)(),
+            ),
+            onConfirm: _offline
+                ? () => _snack(needsConnection)
+                : () => unawaited(_confirmSuggestion(suggestion)),
+            onDismiss: _offline
+                ? () => _snack(needsConnection)
+                : () => unawaited(_dismissSuggestion(suggestion)),
           ),
         _Header(
           detail: detail,

@@ -22,6 +22,7 @@ import 'package:homemade/features/finance/accounts/key_file.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_remote.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
+import 'package:homemade/features/finance/detail/transfer_suggestion.dart';
 import 'package:homemade/features/finance/summary/summary_repository.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/household/household_repository.dart';
@@ -121,6 +122,7 @@ Future<GoRouter> pumpApp(
   BankLinkRepository? banks,
   KeyFilePicker? keyPicker,
   FakeAppShortcuts? shortcuts,
+  TransferSuggestionRepository? transferSuggestions,
 }) async {
   if (window != null) setWindow(tester, window);
   final hubRepository = hub ?? FakeHubRepository();
@@ -157,6 +159,10 @@ Future<GoRouter> pumpApp(
       classificationRemoteProvider.overrideWithValue(
         classification ?? FakeClassificationRemote(financeRemote),
       ),
+      if (transferSuggestions != null)
+        transferSuggestionRepositoryProvider.overrideWithValue(
+          transferSuggestions,
+        ),
       financeDatabaseOpenerProvider.overrideWithValue(
         financeDatabases ?? MemoryDatabases().opener,
       ),
