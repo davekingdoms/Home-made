@@ -19,12 +19,13 @@ import 'package:homemade/features/finance/accounts/manual_sync.dart';
 import 'package:homemade/features/finance/accounts/sync_snack.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
+import 'package:homemade/features/finance/detail/transfer_suggestion.dart';
 import 'package:homemade/features/finance/finance_bar.dart';
 import 'package:homemade/features/finance/summary/summary_controller.dart';
 import 'package:homemade/features/finance/summary/summary_parts.dart';
 import 'package:homemade/features/finance/summary/summary_repository.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart'
-    show transactionsPath;
+    show detailPath, transactionsPath;
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/hub/finance_section.dart' show unknownValue;
 import 'package:homemade/features/hub/hub_controller.dart';
@@ -98,8 +99,10 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
     });
   }
 
-  Future<void> _refresh() =>
-      ref.read(summaryControllerProvider.notifier).refresh();
+  Future<void> _refresh() {
+    ref.invalidate(transferSuggestionsProvider);
+    return ref.read(summaryControllerProvider.notifier).refresh();
+  }
 
   @override
   void didChangeDependencies() {
@@ -305,7 +308,10 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
       renewBank: (id) => _open(renewPath(id)),
     );
     final unclassified = data.beforeStart ? 0 : data.unclassified;
-    if (banks.isEmpty && unclassified == 0) {
+    final suggestions =
+        ref.watch(transferSuggestionsProvider).value ??
+        const <TransferSuggestion>[];
+    if (banks.isEmpty && unclassified == 0 && suggestions.isEmpty) {
       return [_AllGoodRow(updated: data.accounts.lastSuccessAt, now: now)];
     }
     return [
@@ -329,6 +335,15 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
           actionLabel: 'Apri',
           onAction: () => _open(transactionsPath),
           onTap: () => _open(transactionsPath),
+        ),
+      if (suggestions.isNotEmpty)
+        NoticeCard(
+          kind: NoticeKind.info,
+          title: suggestionsTitle(suggestions.length),
+          subtitle: 'Finanze · Movimenti',
+          actionLabel: 'Apri',
+          onAction: () => _open(detailPath(suggestions.first.transactionId)),
+          onTap: () => _open(detailPath(suggestions.first.transactionId)),
         ),
     ];
   }

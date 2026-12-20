@@ -28,6 +28,7 @@ Prima scheda di Finanze: cosa c'è da fare, quanto devi o ti devono, quanto hai 
 
 ### C1.2 Avvisi e "Tutto a posto"
 - **Avvisi**, componente Avviso, in ordine di gravità: sincronizzazione non riuscita, consenso scaduto, consenso in scadenza (entro 7 giorni), da classificare, anticipi in sospeso da troppo tempo (iterazione 8). Raggruppati per tipo come nell'hub ("2 banche"). L'avviso del blocco schermo resta solo nell'hub.
+- **Giroconti proposti verso PayPal** ([`sincronizzazione.md`](sincronizzazione.md), 7.5): dopo "da classificare", avviso informativo **"1 addebito sembra un giroconto verso PayPal"** / "N addebiti sembrano giroconti verso PayPal", sottotitolo "Finanze · Movimenti", "Apri" → E1 dell'addebito più recente. Senza risposta del server nessun avviso.
 - **Numero "da classificare"** = badge di Movimenti ([`movimenti.md`](movimenti.md)), lo stesso dell'hub; oltre 99 "99+".
 - **"Tutto a posto":** senza avvisi, una riga compatta con l'icona di spunta (`primary`), "Tutto a posto" e sotto "Aggiornato alle 13:10" (ultima sincronizzazione riuscita dei propri conti).
 - **Trascina per aggiornare:** sincronizzazione manuale dei propri conti ([`conti.md`](conti.md)).

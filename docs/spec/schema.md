@@ -253,6 +253,7 @@ PK (`account_id`, `currency`, `balance_type`): si tiene l'ultimo valore. Il sald
 | `bank_code` | text null | `bank_transaction_code` |
 | `installment_plan_id` | uuid null | per le rate |
 | `deleted_at` | timestamptz null | solo per i movimenti manuali |
+| `transfer_suggestion_dismissed_at` | timestamptz null | quando il proprietario ha rifiutato il giroconto proposto verso PayPal ("No, è una spesa", [`sincronizzazione.md`](sincronizzazione.md) 7.5); solo con `dismiss_transfer_suggestion` |
 | `merged_into_id` | uuid null | solo su un movimento manuale: il movimento della banca in cui è stato **unito** (con `deleted_at`) o da cui è stato **separato** (senza `deleted_at`: l'unione non si rifà); un manuale separato ed eliminato dopo lo perde, così "unito" è sempre `merged_into_id` con `deleted_at`. Indice unico: un solo manuale per movimento della banca; → `transactions` |
 | comuni | | |
 

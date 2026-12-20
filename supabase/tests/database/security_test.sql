@@ -49,7 +49,8 @@ select set_eq(
     'weights_equivalent', 'classify_lines', 'set_line_amount', 'delete_line',
     'cancel_transfer', 'cancel_settlement', 'classify_plan', 'set_manual_transfer',
     'my_eb_credentials', 'save_manual_movement', 'delete_manual_movement',
-    'move_manual_to_cash', 'separate_manual_movement', 'set_manual_settlement'
+    'move_manual_to_cash', 'separate_manual_movement', 'set_manual_settlement',
+    'paypal_transfer_suggestions', 'dismiss_transfer_suggestion'
   ],
   'the app calls only the support and RPC functions'
 );
