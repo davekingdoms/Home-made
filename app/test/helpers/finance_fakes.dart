@@ -272,6 +272,7 @@ FinanceSnapshot snapshotOf({
   List<CachedAccount>? accounts,
   List<CachedTransfer> transfers = const [],
   List<ShareSet> shareSets = const [],
+  Map<String, CachedSettlement> settlements = const {},
 }) {
   final byLine = <String, List<CachedShare>>{};
   for (final share in shares) {
@@ -293,7 +294,7 @@ FinanceSnapshot snapshotOf({
     planShares: planShares,
     members: {for (final row in members ?? twoMembers()) row.id: row},
     transfers: {for (final row in transfers) row.id: row},
-    settlements: const {},
+    settlements: settlements,
     shareSets: shareSets,
     unclassified: 0,
     refreshedAt: DateTime(2031, 12, 6),
