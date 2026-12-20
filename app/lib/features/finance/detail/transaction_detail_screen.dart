@@ -27,6 +27,7 @@ import 'package:homemade/features/finance/finance_bar.dart';
 import 'package:homemade/features/finance/manual_entry/movement_texts.dart'
     show deletedSnack, enteredByText, mergedFromText, mergedLabel;
 import 'package:homemade/features/finance/manual_entry/queued_movement_view.dart';
+import 'package:homemade/features/finance/summary/settlement_expense.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_view.dart';
@@ -998,6 +999,23 @@ class _TransactionDetailScreenState
           title: 'Collegamento',
           value: 'Conguaglio',
         ),
+      if (expenseLine(
+            snapshot,
+            snapshot.settlements[line.line.settlementId]?.expenseLineId,
+          )
+          case final expense?)
+        _LinkEntry(
+          text: '$settlementExpenseText ${expenseLabel(expense)}',
+          onTap: expense.transactionId == widget.transactionId
+              ? null
+              : () =>
+                    GoRouter.of(context).go(detailPath(expense.transactionId)),
+        ),
+      if (line.line.kind == 'expense' &&
+          snapshot.settlements.values.any(
+            (settlement) => settlement.expenseLineId == line.line.id,
+          ))
+        const _LinkEntry(text: expenseSettledText),
       if (merge != null)
         _LinkEntry(
           text: mergedFromText(
@@ -1531,6 +1549,10 @@ class _LineCard extends StatelessWidget {
 
 /// The movement linked to the line: "Giroconto · Banca Uno → PayPal", with
 /// the arrow as an icon.
+/// Texts of the expense of a settlement in Collegamenti (it6-8).
+const settlementExpenseText = 'Per la spesa:';
+const expenseSettledText = 'Un conguaglio si riferisce a questa spesa';
+
 class _LinkEntry extends StatelessWidget {
   const new({required this.text, this.onTap});
 

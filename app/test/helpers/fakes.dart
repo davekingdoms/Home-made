@@ -596,6 +596,7 @@ class FakeSummaryRepository implements SummaryRepository {
     required String payeeId,
     required int cents,
     required DateTime settledOn,
+    String? expenseLineId,
   }) async {
     marks.add({
       'id': id,
@@ -603,6 +604,7 @@ class FakeSummaryRepository implements SummaryRepository {
       'payee': payeeId,
       'cents': cents,
       'settled_on': settledOn,
+      'expense_line_id': expenseLineId,
     });
     if (await _refused() case final refusal?) return refusal;
     settlements[id] = SummarySettlement(
@@ -612,6 +614,7 @@ class FakeSummaryRepository implements SummaryRepository {
       cents: cents,
       settledOn: settledOn,
       linked: false,
+      expenseLineId: expenseLineId,
     );
     return const OpResult(status: 'ok', version: 1);
   }
@@ -622,19 +625,22 @@ class FakeSummaryRepository implements SummaryRepository {
     required int version,
     required int cents,
     required DateTime settledOn,
+    String? expenseLineId,
   }) async {
     updates.add({
       'id': id,
       'version': version,
       'cents': cents,
       'settled_on': settledOn,
+      'expense_line_id': expenseLineId,
     });
     if (await _refused() case final refusal?) return refusal;
     final saved = settlements[id];
     if (saved == null || saved.version != version) {
       return const OpResult(status: 'conflict');
     }
-    if (saved.linked) {
+    if (saved.linked &&
+        (cents != saved.cents || settledOn != saved.settledOn)) {
       return const OpResult(status: 'error', error: 'settlement_linked');
     }
     settlements[id] = SummarySettlement(
@@ -643,8 +649,9 @@ class FakeSummaryRepository implements SummaryRepository {
       payeeId: saved.payeeId,
       cents: cents,
       settledOn: settledOn,
-      linked: false,
+      linked: saved.linked,
       version: version + 1,
+      expenseLineId: expenseLineId,
     );
     return OpResult(status: 'ok', version: version + 1);
   }

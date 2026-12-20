@@ -56,7 +56,7 @@ class SupabaseSummaryRepository implements SummaryRepository {
           .select(
             'id, payer_member_id, payee_member_id, amount_cents, '
             'currency, settled_on, payer_transaction_id, '
-            'payee_transaction_id, version',
+            'payee_transaction_id, version, expense_line_id',
           )
           .isFilter('deleted_at', null)
           .eq('currency', 'EUR')
@@ -159,6 +159,7 @@ class SupabaseSummaryRepository implements SummaryRepository {
                   row['payer_transaction_id'] != null ||
                   row['payee_transaction_id'] != null,
               version: row['version'] as int? ?? 1,
+              expenseLineId: row['expense_line_id'] as String?,
             ),
       ],
       initialBalances: initial.isEmpty
@@ -220,7 +221,8 @@ class SupabaseSummaryRepository implements SummaryRepository {
         .from('settlements')
         .select(
           'id, payer_member_id, payee_member_id, amount_cents, settled_on, '
-          'payer_transaction_id, payee_transaction_id, version',
+          'payer_transaction_id, payee_transaction_id, version, '
+          'expense_line_id',
         )
         .eq('id', id)
         .isFilter('deleted_at', null)
@@ -244,6 +246,7 @@ class SupabaseSummaryRepository implements SummaryRepository {
             row['payer_transaction_id'] != null ||
             row['payee_transaction_id'] != null,
         version: version,
+        expenseLineId: row['expense_line_id'] as String?,
       );
     }
     return null;
@@ -256,6 +259,7 @@ class SupabaseSummaryRepository implements SummaryRepository {
     required String payeeId,
     required int cents,
     required DateTime settledOn,
+    String? expenseLineId,
   }) => _keyed(() async {
     final household = await _client
         .rpc<Object?>('current_household_id')
@@ -279,6 +283,7 @@ class SupabaseSummaryRepository implements SummaryRepository {
             'settled_on': isoDate(settledOn),
             'origin': 'manual',
             'created_by_member_id': memberId,
+            'expense_line_id': expenseLineId,
           })
           .retry(enabled: false);
     } on PostgrestException catch (error) {
@@ -297,10 +302,15 @@ class SupabaseSummaryRepository implements SummaryRepository {
     required int version,
     required int cents,
     required DateTime settledOn,
+    String? expenseLineId,
   }) => _keyed(() async {
     final rows = await _client
         .from('settlements')
-        .update({'amount_cents': cents, 'settled_on': isoDate(settledOn)})
+        .update({
+          'amount_cents': cents,
+          'settled_on': isoDate(settledOn),
+          'expense_line_id': expenseLineId,
+        })
         .eq('id', id)
         .eq('version', version)
         .isFilter('deleted_at', null)
