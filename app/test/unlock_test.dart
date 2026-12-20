@@ -111,7 +111,7 @@ void main() {
       expect(find.byType(HubScreen), findsOneWidget);
       expect(unlockScreen, findsNothing);
 
-      await away(tester, clock, const Duration(minutes: 2));
+      await away(tester, clock, const Duration(minutes: 20));
       expect(unlockScreen, findsNothing);
       expect(lock.requests, 0);
     });
@@ -143,7 +143,7 @@ void main() {
     });
   });
 
-  group('back after a minute', () {
+  group('back after 15 minutes', () {
     /// The app unlocked on Conti, with the detail of an account (H2) open.
     Future<void> openAccountDetail(
       WidgetTester tester,
@@ -169,7 +169,7 @@ void main() {
       final clock = FakeClock();
       await openAccountDetail(tester, lock, clock);
 
-      await away(tester, clock, const Duration(minutes: 2));
+      await away(tester, clock, const Duration(minutes: 20));
       expect(unlockScreen, findsOneWidget);
       expect(lock.requestOpen, isTrue);
 
@@ -199,7 +199,7 @@ void main() {
       final lock = FakeDeviceLock(secure: true);
       final clock = FakeClock();
       await openAccountDetail(tester, lock, clock);
-      await away(tester, clock, const Duration(minutes: 2));
+      await away(tester, clock, const Duration(minutes: 20));
       final calls = recordPlatformCalls(tester);
 
       await systemBack(tester);
@@ -241,7 +241,7 @@ void main() {
                   .arguments
               as bool?;
 
-      await away(tester, clock, const Duration(minutes: 2));
+      await away(tester, clock, const Duration(minutes: 20));
       expect(handlesBack(), isFalse);
 
       lock.answer(UnlockResult.unlocked);
@@ -256,7 +256,7 @@ void main() {
       await openAccountDetail(tester, lock, clock);
       expect(find.semantics.byLabel(credentialsTitle), findsOneWidget);
 
-      await away(tester, clock, const Duration(minutes: 2));
+      await away(tester, clock, const Duration(minutes: 20));
 
       expect(find.semantics.byLabel(credentialsTitle), findsNothing);
       expect(find.semantics.byLabel('Sblocca per continuare'), findsOneWidget);
@@ -270,7 +270,7 @@ void main() {
       lock.answer(UnlockResult.unlocked);
       await tester.pumpAndSettle();
 
-      await away(tester, clock, const Duration(minutes: 2));
+      await away(tester, clock, const Duration(minutes: 20));
       await tester.tap(hubFinanceCard, warnIfMissed: false);
       await tester.pumpAndSettle();
 
@@ -304,7 +304,7 @@ void main() {
       await tester.showKeyboard(field);
       expect(tester.testTextInput.hasAnyClients, isTrue);
 
-      await away(tester, clock, const Duration(minutes: 2));
+      await away(tester, clock, const Duration(minutes: 20));
 
       expect(tester.testTextInput.hasAnyClients, isFalse);
     });

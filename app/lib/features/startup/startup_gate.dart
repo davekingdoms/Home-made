@@ -57,9 +57,9 @@ class StartupGate extends ChangeNotifier
     _starting = false;
   }
 
-  /// Time hidden after which the app locks again on its return: one minute,
+  /// Time hidden after which the app locks again on its return: 15 minutes,
   /// with no setting.
-  static const lockAfter = Duration(minutes: 1);
+  static const lockAfter = Duration(minutes: 15);
 
   /// Longest wait for the state of the account: then the start goes on with
   /// the state saved on the device.
