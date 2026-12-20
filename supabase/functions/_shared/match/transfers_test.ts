@@ -12,6 +12,7 @@ import {
   type Candidates,
   candidatesSince,
   isPaypalCounterparty,
+  isPaypalMovement,
   matchTransfers,
   type TransferProposal,
   windowStart,
@@ -736,5 +737,124 @@ Deno.test("PayPal as counterparty, in any case", () => {
   assertEquals(
     [null, "ANNA ESEMPIO", "PAY PAL"].map(isPaypalCounterparty),
     [false, false, false],
+  );
+});
+
+/** Invented descriptions of banks without a counterparty for the row. */
+const SDD_PAYPAL = {
+  description:
+    "SDD A : PAYPAL EUROPE S.A.R.L. ET CIE S.C.A 1000000000001/PAYPAL ADDEBITO SDD NUMERO 0000000001",
+};
+
+Deno.test("PayPal movement: the counterparty first, the description only without one", () => {
+  const cases: [
+    Pick<CandidateMovement, "counterparty" | "description">,
+    boolean,
+  ][] = [
+    // Counterparty with PayPal, whatever the description.
+    [{ counterparty: "PayPal Europe", description: null }, true],
+    [{ counterparty: "PAYPAL *NEGOZIO", description: "ACQUISTO" }, true],
+    // Without counterparty: the word PayPal in the description, any bank.
+    [{ counterparty: null, ...SDD_PAYPAL }, true],
+    [{
+      counterparty: null,
+      description: "ORD:PAYPAL DT.ORD:010331 SCT ISTANTANEO",
+    }, true],
+    [
+      {
+        counterparty: null,
+        description: "PAGAMENTO POS PAYPAL *NEGOZIO PROVA",
+      },
+      true,
+    ],
+    [
+      { counterparty: null, description: "addebito diretto paypal (europe)" },
+      true,
+    ],
+    [{ counterparty: null, description: "Paypal" }, true],
+    // A counterparty that is not PayPal decides.
+    [
+      { counterparty: "ANNA ESEMPIO", description: "RIMBORSO SPESA PAYPAL" },
+      false,
+    ],
+    [
+      { counterparty: "FERRAMENTA PROVA", description: "PAGATO CON PAYPAL" },
+      false,
+    ],
+    // Without the word: inside another word, split, or nothing.
+    [{ counterparty: null, description: "NEGOZIOPAYPALPROVA SRL" }, false],
+    [{ counterparty: null, description: "PAY PAL ESEMPIO" }, false],
+    [{ counterparty: null, description: "BONIFICO A BRUNO ESEMPIO" }, false],
+    [{ counterparty: null, description: null }, false],
+  ];
+  assertEquals(
+    cases.map(([movement]) => isPaypalMovement(movement)),
+    cases.map(([, expected]) => expected),
+  );
+});
+
+Deno.test("to PayPal: a bank without counterparty, by the description, to the PayPal funded by it", () => {
+  const paypal = { ...PAYPAL, funding_account_id: OTHER_BANK.id };
+  assertEquals(
+    match([OTHER_BANK, OTHER_CARD, paypal], [
+      movement("a", OTHER_BANK, "2031-03-11", -3200, SDD_PAYPAL),
+      movement("p", paypal, "2031-03-07", -3200),
+      movement("c", OTHER_CARD, "2031-03-12", -900, {
+        description: "PAYPAL *NEGOZIO PROVA CITTAPROVA",
+      }),
+      movement("q", paypal, "2031-03-12", -900),
+    ]),
+    [
+      transfer(OTHER_BANK, paypal, "a", null, "p"),
+      transfer(OTHER_CARD, paypal, "c", null, "q"),
+    ],
+  );
+  // The split with the funding account works by the description too.
+  assertEquals(
+    match([OTHER_BANK, paypal], [
+      movement("a", OTHER_BANK, "2031-03-11", -1000, SDD_PAYPAL),
+      movement("p", paypal, "2031-03-10", -2500),
+    ]),
+    [transfer(OTHER_BANK, paypal, "a", null, "p")],
+  );
+});
+
+Deno.test("to PayPal: a payment to someone else naming PayPal, or no PayPal at all, stays to classify", () => {
+  const paypal = { ...PAYPAL, funding_account_id: OTHER_BANK.id };
+  assertEquals(
+    match([OTHER_BANK, paypal], [
+      movement("a", OTHER_BANK, "2031-03-11", -3200, {
+        counterparty: "ANNA ESEMPIO",
+        description: "BONIFICO RIMBORSO PAYPAL",
+      }),
+      movement("b", OTHER_BANK, "2031-03-11", -4100, {
+        description: "SDD A : ESEMPIO ENERGIA SPA",
+      }),
+      movement("p", paypal, "2031-03-08", -3200),
+      movement("q", paypal, "2031-03-09", -4100),
+    ]),
+    [],
+  );
+});
+
+Deno.test("PayPal → bank: an inflow without counterparty, by the description", () => {
+  assertEquals(
+    match([OTHER_BANK, PAYPAL], [
+      movement("u", PAYPAL, "2031-03-08", -50000),
+      movement("e", OTHER_BANK, "2031-03-08", 50000, {
+        description: "ORD:PAYPAL DT.ORD:080331 SCT ISTANTANEO",
+      }),
+    ]),
+    [transfer(PAYPAL, OTHER_BANK, "u", "e")],
+  );
+  // Without PayPal on the bank side: never between a bank and PayPal.
+  assertEquals(
+    match([OTHER_BANK, PAYPAL], [
+      movement("u", PAYPAL, "2031-03-08", -50000),
+      movement("e", OTHER_BANK, "2031-03-08", 50000, {
+        description: "BONIFICO DA BRUNO ESEMPIO",
+      }),
+    ]),
+    [],
   );
 });
