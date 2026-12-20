@@ -368,7 +368,7 @@ class SupabaseFinanceRemote implements FinanceRemote {
   }) async => [
     for (final row in await _pages(
       'settlements',
-      'id, origin, deleted_at, updated_at, version',
+      'id, origin, deleted_at, updated_at, version, expense_line_id',
       (query) => _changed(query, changedSince),
     ))
       CachedSettlement(
@@ -377,6 +377,7 @@ class SupabaseFinanceRemote implements FinanceRemote {
         deletedAt: row['deleted_at'] as String?,
         updatedAt: row['updated_at']! as String,
         version: row['version']! as int,
+        expenseLineId: row['expense_line_id'] as String?,
       ),
   ];
 

@@ -6,6 +6,8 @@ import 'package:homemade/design/numeric_keypad.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/finance/detail/detail_actions.dart';
+import 'package:homemade/features/finance/detail/transaction_detail_screen.dart'
+    show expenseSettledText;
 import 'package:homemade/features/finance/summary/initial_balance_sheet.dart';
 import 'package:homemade/features/finance/summary/payment_sheet.dart';
 import 'package:homemade/features/finance/summary/summary_parts.dart';
@@ -116,6 +118,7 @@ void main() {
         'payee': memberBruno.id,
         'cents': 4730,
         'settled_on': hubToday,
+        'expense_line_id': null,
       });
       expect(find.byType(PaymentSheet), findsNothing);
       expect(find.text(paidSnack), findsOneWidget);
@@ -176,7 +179,8 @@ void main() {
       expect(find.text('Pagamento a Bruno'), findsOneWidget);
       expect(find.text(lockedPaymentNote), findsOneWidget);
       expect(find.byType(NumericKeypad), findsNothing);
-      expect(find.widgetWithText(FilledButton, 'Salva'), findsNothing);
+      // "Salva" stays for the expense it refers to.
+      expect(find.widgetWithText(FilledButton, 'Salva'), findsOneWidget);
 
       await _tap(tester, deletePaymentLabel);
       expect(find.byType(DangerDialog), findsOneWidget);
@@ -209,6 +213,117 @@ void main() {
       expect(find.text(changedByOtherText), findsOneWidget);
       expect(find.text(const Money(2500).format()), findsOneWidget);
       expect(find.byType(PaymentSheet), findsOneWidget);
+    });
+  });
+
+  group('Spesa di riferimento (it6-8)', () {
+    /// An expense of Anna of 30,00 € shared with Bruno, and one only hers,
+    /// invented.
+    FakeFinanceRemote finances() {
+      final finance = FakeFinanceRemote(unclassified: 0)
+        ..addMovement(
+          transactionOf(
+            't1',
+            cents: -3000,
+            date: '2031-12-05',
+            counterparty: 'Negozio di prova',
+            minute: 3,
+          ),
+          kind: 'expense',
+          categoryId: groceryId,
+        )
+        ..addMovement(
+          transactionOf(
+            't2',
+            cents: -1200,
+            date: '2031-12-04',
+            counterparty: 'Solo di Anna',
+            minute: 2,
+          ),
+          kind: 'expense',
+          categoryId: groceryId,
+        );
+      finance.shares.add(shareOf('line-t1', brunoId, -1500));
+      return finance;
+    }
+
+    testWidgets('C5: only the expenses of the two members, saved with the '
+        'payment', (tester) async {
+      final summary = FakeSummaryRepository(
+        summaryData(balances: {memberAnna.id: 1500, memberBruno.id: -1500}),
+      );
+      await pumpApp(
+        tester,
+        location: paymentPath(memberBruno.id, received: true),
+        summary: summary,
+        finance: finances(),
+        window: const Size(390, 2000),
+        now: _now,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(noExpenseText), findsOneWidget);
+
+      await _tap(tester, expenseEntryLabel);
+      final label = '5 dic · Negozio di prova · ${const Money(3000).format()}';
+      expect(find.text(label), findsOneWidget);
+      expect(find.textContaining('Solo di Anna'), findsNothing);
+      await _tap(tester, label);
+      expect(find.text(label), findsOneWidget);
+
+      await _tap(tester, markReceivedLabel);
+      expect(summary.marks.single['expense_line_id'], 'line-t1');
+    });
+
+    testWidgets('C5: the expense of a settlement linked still changes', (
+      tester,
+    ) async {
+      final summary = FakeSummaryRepository(
+        summaryData(settlements: [_settlement(linked: true)]),
+      );
+      await pumpApp(
+        tester,
+        location: paymentPath(memberBruno.id, settlementId: 'settlement-1'),
+        summary: summary,
+        finance: finances(),
+        window: const Size(390, 2000),
+        now: _now,
+      );
+      await tester.pumpAndSettle();
+      await _tap(tester, expenseEntryLabel);
+      await _tap(
+        tester,
+        '5 dic · Negozio di prova · ${const Money(3000).format()}',
+      );
+      await _tap(tester, 'Salva');
+      expect(summary.updates.single['expense_line_id'], 'line-t1');
+      expect(summary.updates.single['cents'], 2000);
+      expect(find.text(savedPaymentSnack), findsOneWidget);
+    });
+
+    testWidgets('E1: the expense says a settlement refers to it', (
+      tester,
+    ) async {
+      final finance = finances()
+        ..settlements['settlement-1'] = const CachedSettlement(
+          id: 'settlement-1',
+          origin: 'manual',
+          updatedAt: '2031-12-05T10:00:00Z',
+          version: 1,
+          expenseLineId: 'line-t1',
+        );
+      await pumpApp(
+        tester,
+        location: '$transactionsPath/t1',
+        now: _now,
+        finance: finance,
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.textContaining(expenseSettledText),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.textContaining(expenseSettledText), findsOneWidget);
     });
   });
 

@@ -15,8 +15,10 @@ import 'package:homemade/features/finance/accounts/account_parts.dart';
 import 'package:homemade/features/finance/accounts/amount_sheet.dart'
     show saveLabel;
 import 'package:homemade/features/finance/cache/finance_controller.dart';
+import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
+import 'package:homemade/features/finance/summary/settlement_expense.dart';
 import 'package:homemade/features/finance/summary/summary_controller.dart';
 import 'package:homemade/features/finance/summary/summary_parts.dart';
 import 'package:homemade/features/finance/summary/summary_repository.dart';
@@ -42,6 +44,12 @@ const lockedPaymentNote =
 const changedByOtherText = 'Modificato da un altro membro';
 const paymentGoneText = 'Il pagamento non c’è più.';
 const paymentDateLabel = 'Data';
+const expenseEntryLabel = 'Spesa di riferimento';
+const noExpenseText = 'Nessuna';
+const expenseSheetNote =
+    'Facoltativa: ricorda a quale spesa si riferisce il pagamento. Il saldo '
+    'non cambia.';
+const noExpenseCandidates = 'Nessuna spesa divisa tra voi due.';
 const deletePaymentLabel = 'Elimina';
 const deletePaymentTitle = 'Eliminare il pagamento?';
 const deletePaymentText =
@@ -73,6 +81,7 @@ String paymentRefusalText(String? key) => switch (key) {
     'Un membro non può avere un pagamento in questa data',
   'settlement_linked' => lockedPaymentNote,
   'not_found' => paymentGoneText,
+  'expense_not_valid' => 'La spesa scelta non è più valida',
   _ => 'Non è stato possibile salvare. Riprova.',
 };
 
@@ -106,6 +115,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
 
   TypedAmount? _amount;
   DateTime? _date;
+  String? _expense;
   SummarySettlement? _settlement;
   bool _loading = false;
   bool _gone = false;
@@ -138,6 +148,9 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
       if (ref.read(summaryControllerProvider).data == null) {
         unawaited(ref.read(summaryControllerProvider.notifier).refresh());
       }
+      if (ref.read(financeControllerProvider).snapshot == null) {
+        unawaited(ref.read(financeControllerProvider.notifier).refresh());
+      }
       if (_edit) unawaited(_load());
     });
   }
@@ -163,6 +176,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
         if (settlement != null) {
           _amount = TypedAmount.cents(settlement.cents);
           _date = settlement.settledOn;
+          _expense = settlement.expenseLineId;
         }
         _notice = notice;
       });
@@ -223,6 +237,19 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
       lastDate: last,
     );
     if (picked != null && mounted) setState(() => _date = dateOnly(picked));
+  }
+
+  /// "Spesa di riferimento": the expenses of the two members, or none.
+  Future<void> _pickExpense(String payerId, String payeeId) async {
+    final snapshot = ref.read(financeControllerProvider).snapshot;
+    final candidates = snapshot == null
+        ? const <CachedLine>[]
+        : expenseCandidates(snapshot, payerId, payeeId);
+    final chosen = await showDetailSheet<({String? id})>(
+      context,
+      (context) => _ExpenseSheet(candidates: candidates, selected: _expense),
+    );
+    if (chosen != null && mounted) setState(() => _expense = chosen.id);
   }
 
   Future<void> _openPaypal(String name, int cents) async {
@@ -296,6 +323,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
         payeeId: widget.received ? me : widget.memberId,
         cents: cents,
         settledOn: date,
+        expenseLineId: _expense,
       ),
       done: widget.received ? receivedSnack : paidSnack,
     );
@@ -308,6 +336,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
           version: settlement.version,
           cents: cents,
           settledOn: date,
+          expenseLineId: _expense,
         ),
         done: savedPaymentSnack,
         onConflict: () => _load(notice: changedByOtherText),
@@ -335,6 +364,9 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(summaryControllerProvider);
+    final finance = ref.watch(
+      financeControllerProvider.select((state) => state.snapshot),
+    );
     final data = state.data;
     if (data == null || (_edit && _settlement == null && !_gone)) {
       return SafeArea(
@@ -418,14 +450,13 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
           child: const Text(paypalReturnNo),
         ),
       ] else if (settlement != null) ...[
-        if (!locked)
-          FilledButton(
-            style: big,
-            onPressed: ready
-                ? () => unawaited(_save(settlement, cents, date))
-                : null,
-            child: const Text(saveLabel),
-          ),
+        FilledButton(
+          style: big,
+          onPressed: ready
+              ? () => unawaited(_save(settlement, cents, date))
+              : null,
+          child: const Text(saveLabel),
+        ),
         TextButton(
           style: TextButton.styleFrom(foregroundColor: scheme.error),
           onPressed: online && !_saving
@@ -514,6 +545,22 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                         ? null
                         : () => unawaited(_pickDate(data)),
                   ),
+                  DetailEntry(
+                    icon: Symbols.receipt_long_rounded,
+                    title: expenseEntryLabel,
+                    value: switch (expenseLine(finance, _expense)) {
+                      final line? => expenseLabel(line),
+                      null => noExpenseText,
+                    },
+                    onTap: _saving || _askPaid
+                        ? null
+                        : () => unawaited(
+                            _pickExpense(
+                              paid ? data.memberId : widget.memberId,
+                              paid ? widget.memberId : data.memberId,
+                            ),
+                          ),
+                  ),
                 ],
               ),
               if (!locked && !_askPaid)
@@ -539,6 +586,64 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
             if (_error case final error?) message(error, error: true),
             if (!online) message(needsConnectionText),
             ...buttons,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The choice of the expense of a settlement: the expenses of the two
+/// members, the most recent first, and "Nessuna".
+class _ExpenseSheet extends StatelessWidget {
+  const new({required this.candidates, required this.selected});
+
+  final List<CachedLine> candidates;
+  final String? selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    Widget option(String? id, String text) {
+      final on = id == selected;
+      return Semantics(
+        selected: on,
+        inMutuallyExclusiveGroup: true,
+        child: ListTile(
+          leading: Icon(
+            on
+                ? Symbols.radio_button_checked_rounded
+                : Symbols.radio_button_unchecked_rounded,
+          ),
+          title: Text(text),
+          onTap: () => Navigator.of(context).pop<({String? id})>((id: id)),
+        ),
+      );
+    }
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: SheetTitle(expenseEntryLabel, subtitle: expenseSheetNote),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            option(null, noExpenseText),
+            for (final line in candidates) option(line.id, expenseLabel(line)),
+            if (candidates.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Text(
+                  noExpenseCandidates,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
           ],
         ),
       ),

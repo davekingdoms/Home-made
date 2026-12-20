@@ -477,12 +477,13 @@ RLS: tutto con `is_account_owner(from_account_id)`. Annullare un giroconto: `can
 | `origin` | text | `paypal`, `manual` ("Segna come pagato"), `bank_transfer` |
 | `payer_transaction_id`, `payee_transaction_id` | uuid null | **lati facoltativi**; unici tra i conguagli non eliminati (indici parziali): un movimento di un conguaglio annullato si collega a mano a un altro |
 | `created_by_member_id` | uuid null | null se creato dal server |
+| `expense_line_id` | uuid null | **spesa di riferimento**, facoltativa e solo informativa (it6-8): una riga `expense` non eliminata della casa, pagata da uno dei due membri e con una quota dell'altro, così la vedono entrambi (altrimenti `expense_not_valid`, controllato quando cambia); `on delete set null`; non sposta i saldi |
 | `deleted_at` | timestamptz null | |
 | comuni | | |
 
 Il primo lato che arriva crea il conguaglio; il secondo (stessa coppia, stesso importo e valuta, data entro ±3 giorni, lato libero) **si collega** a quello. L'abbinamento lo fa il server.
 Pagatore, ricevente e chi lo crea sono membri attivi della casa, con la data di inizio non successiva a `settled_on`, anche dal server (`member_not_eligible`); ogni lato è un movimento del suo membro. Quando il server ha collegato almeno un lato, dall'app importo e data non cambiano più (`settlement_linked`); l'eliminazione resta possibile.
-RLS: **select**, insert e update solo il pagatore e il ricevente. Dall'app solo conguagli `manual`, creati da uno dei due; cambiano solo importo, data ed eliminazione; i lati li collega il server o, da E5, `set_manual_settlement`. Annullare un conguaglio con le righe dei due lati: `cancel_settlement` (sezione 5, "Funzioni della classificazione").
+RLS: **select**, insert e update solo il pagatore e il ricevente. Dall'app solo conguagli `manual`, creati da uno dei due; cambiano solo importo, data, spesa di riferimento ed eliminazione (la spesa anche con un lato collegato); i lati li collega il server o, da E5, `set_manual_settlement`. Annullare un conguaglio con le righe dei due lati: `cancel_settlement` (sezione 5, "Funzioni della classificazione").
 
 ### `initial_balances` — saldo iniziale tra i membri
 `household_id`, `member_id`, `amount_cents` (con segno: positivo = credito), `set_by_member_id`, comuni; PK (`household_id`, `member_id`).

@@ -7,7 +7,9 @@ import 'package:homemade/design/balance_bar.dart';
 import 'package:homemade/design/content_column.dart';
 import 'package:homemade/features/finance/accounts/accounts_screen.dart'
     show offlineText;
+import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/finance_bar.dart';
+import 'package:homemade/features/finance/summary/settlement_expense.dart';
 import 'package:homemade/features/finance/summary/summary_controller.dart';
 import 'package:homemade/features/finance/summary/summary_parts.dart';
 import 'package:homemade/features/finance/summary/summary_repository.dart';
@@ -148,7 +150,23 @@ class _BalancesScreenState extends ConsumerState<BalancesScreen> {
           child: Column(
             children: [
               for (final settlement in recent)
-                settlementRow(data, settlement, online: online, open: _open),
+                settlementRow(
+                  data,
+                  settlement,
+                  online: online,
+                  open: _open,
+                  expense: switch (expenseLine(
+                    ref.watch(
+                      financeControllerProvider.select(
+                        (state) => state.snapshot,
+                      ),
+                    ),
+                    settlement.expenseLineId,
+                  )) {
+                    final line? => expenseShortText(line),
+                    null => null,
+                  },
+                ),
             ],
           ),
         ),

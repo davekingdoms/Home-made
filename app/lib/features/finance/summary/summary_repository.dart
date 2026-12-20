@@ -68,6 +68,7 @@ class SummarySettlement {
     required this.settledOn,
     required this.linked,
     this.version = 1,
+    this.expenseLineId,
   });
 
   factory fromJson(Map<String, Object?> json) => SummarySettlement(
@@ -78,6 +79,7 @@ class SummarySettlement {
     settledOn: DateTime.parse(json['settled_on']! as String),
     linked: json['linked']! as bool,
     version: json['version'] as int? ?? 1,
+    expenseLineId: json['expense_line_id'] as String?,
   );
 
   final String id;
@@ -97,6 +99,9 @@ class SummarySettlement {
   /// The version of the row, for the changes of C5.
   final int version;
 
+  /// The expense line the settlement refers to (it6-8); only informative.
+  final String? expenseLineId;
+
   /// The other member of the settlement, seen by [memberId].
   String otherThan(String memberId) => payerId == memberId ? payeeId : payerId;
 
@@ -108,6 +113,7 @@ class SummarySettlement {
     'settled_on': settledOn.toIso8601String(),
     'linked': linked,
     'version': version,
+    'expense_line_id': expenseLineId,
   };
 }
 
@@ -330,16 +336,19 @@ abstract interface class SummaryRepository {
     required String payeeId,
     required int cents,
     required DateTime settledOn,
+    String? expenseLineId,
   });
 
-  /// Amount and date of the settlement [id] at [version] (C5): `conflict`
-  /// when another member changed it; `settlement_linked` once a side is
-  /// linked.
+  /// Amount, date and expense of the settlement [id] at [version] (C5):
+  /// `conflict` when another member changed it; `settlement_linked` when
+  /// amount or date change once a side is linked; `expense_not_valid` for
+  /// an expense that is not of the two members.
   Future<OpResult> updateSettlement({
     required String id,
     required int version,
     required int cents,
     required DateTime settledOn,
+    String? expenseLineId,
   });
 
   /// "Elimina" of C5 and "Non è un conguaglio": `cancel_settlement`.

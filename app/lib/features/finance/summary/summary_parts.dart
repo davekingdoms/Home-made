@@ -133,13 +133,14 @@ PaymentRow plannedPaymentRow(
 }
 
 /// The row of [settlement] of the history, as [data] sees it: date, with
-/// whom, the amount and "Segnato a mano" or "Collegato al movimento"; a tap
-/// changes it (C5).
+/// whom, the amount, the [expense] it refers to ("per Negozio di prova")
+/// and "Segnato a mano" or "Collegato al movimento"; a tap changes it (C5).
 PaymentRow settlementRow(
   SummaryData data,
   SummarySettlement settlement, {
   required bool online,
   required void Function(String path) open,
+  String? expense,
 }) {
   final me = data.memberId;
   final paid = settlement.payerId == me;
@@ -158,7 +159,7 @@ PaymentRow settlementRow(
   return PaymentRow(
     name: who,
     avatar: name,
-    text: online ? date : '$date · $needsConnectionText',
+    text: [date, ?expense, if (!online) needsConnectionText].join(' · '),
     amount: amount,
     note: label,
     noteIcon: settlement.linked ? Symbols.lock_rounded : null,

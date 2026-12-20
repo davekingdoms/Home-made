@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homemade/core/money/money.dart';
 import 'package:homemade/design/cookie.dart';
+import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/summary/balances_screen.dart';
+import 'package:homemade/features/finance/summary/settlement_expense.dart';
 import 'package:homemade/features/finance/summary/summary_controller.dart';
 import 'package:homemade/features/finance/summary/summary_parts.dart';
 import 'package:homemade/features/finance/summary/summary_repository.dart';
@@ -123,7 +125,23 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
           child: Column(
             children: [
               for (final settlement in history)
-                settlementRow(data, settlement, online: online, open: _open),
+                settlementRow(
+                  data,
+                  settlement,
+                  online: online,
+                  open: _open,
+                  expense: switch (expenseLine(
+                    ref.watch(
+                      financeControllerProvider.select(
+                        (state) => state.snapshot,
+                      ),
+                    ),
+                    settlement.expenseLineId,
+                  )) {
+                    final line? => expenseShortText(line),
+                    null => null,
+                  },
+                ),
             ],
           ),
         ),
