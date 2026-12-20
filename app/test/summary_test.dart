@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homemade/design/payment_row.dart';
 import 'package:homemade/features/finance/summary/payment_plan.dart';
+import 'package:homemade/features/finance/summary/payment_sheet.dart';
 import 'package:homemade/features/finance/summary/person_screen.dart';
 import 'package:homemade/features/finance/summary/summary_controller.dart';
 import 'package:homemade/features/finance/summary/summary_parts.dart';
@@ -175,7 +176,8 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'PayPal'));
       await tester.pumpAndSettle();
 
-      expect(find.text('C5 · Pagamento'), findsOneWidget);
+      expect(find.byType(PaymentSheet), findsOneWidget);
+      expect(find.text('paypal.me/BrunoProva'), findsOneWidget);
     });
 
     testWidgets('without PayPal.Me: "Segna come pagato"', (tester) async {

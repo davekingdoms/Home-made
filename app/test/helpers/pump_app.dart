@@ -28,6 +28,7 @@ import 'package:homemade/features/household/invite_link.dart';
 import 'package:homemade/features/hub/hub_repository.dart';
 import 'package:homemade/features/location/city_list.dart';
 import 'package:homemade/features/location/location_access.dart';
+import 'package:homemade/features/settings/paypal_repository.dart';
 import 'package:homemade/features/settings/preferences_repository.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
@@ -111,6 +112,7 @@ Future<GoRouter> pumpApp(
   LocationAccess? locationAccess,
   CitySource? cities,
   PreferencesRepository? preferences,
+  PaypalRepository? paypal,
   SystemSettings? systemSettings,
   FakeFinanceRemote? finance,
   FakeClassificationRemote? classification,
@@ -177,6 +179,9 @@ Future<GoRouter> pumpApp(
       ),
       preferencesRepositoryProvider.overrideWithValue(
         preferences ?? FakePreferencesRepository(),
+      ),
+      paypalRepositoryProvider.overrideWithValue(
+        paypal ?? FakePaypalRepository(),
       ),
       systemSettingsProvider.overrideWithValue(
         systemSettings ?? FakeSystemSettings(),

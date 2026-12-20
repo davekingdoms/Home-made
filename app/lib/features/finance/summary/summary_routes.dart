@@ -1,6 +1,9 @@
 import 'package:go_router/go_router.dart';
 import 'package:homemade/core/router/placeholder_route.dart';
+import 'package:homemade/core/router/sheet_page.dart';
 import 'package:homemade/features/finance/summary/balances_screen.dart';
+import 'package:homemade/features/finance/summary/initial_balance_sheet.dart';
+import 'package:homemade/features/finance/summary/payment_sheet.dart';
 import 'package:homemade/features/finance/summary/person_screen.dart';
 import 'package:homemade/features/finance/summary/summary_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,16 +34,27 @@ StatefulShellBranch summaryBranch(
           ],
         ),
         placeholderRoute('C4', path: 'savings', parentNavigatorKey: rootKey),
-        // Sheets of iteration 6.3, placeholders until then.
-        placeholderRoute(
-          'C5',
+        // Sheets with a route, to come back after PayPal.Me and from the
+        // links (`docs/spec/navigazione.md`).
+        GoRoute(
           path: 'pay/:memberId',
           parentNavigatorKey: rootKey,
+          pageBuilder: (context, state) => SheetPage<void>(
+            key: state.pageKey,
+            child: PaymentSheet(
+              memberId: state.pathParameters['memberId']!,
+              received: state.uri.queryParameters['mode'] == 'received',
+              settlementId: state.uri.queryParameters['settlement'],
+            ),
+          ),
         ),
-        placeholderRoute(
-          'C6',
+        GoRoute(
           path: 'initial-balance',
           parentNavigatorKey: rootKey,
+          pageBuilder: (context, state) => SheetPage<void>(
+            key: state.pageKey,
+            child: const InitialBalanceSheet(),
+          ),
         ),
       ],
     ),

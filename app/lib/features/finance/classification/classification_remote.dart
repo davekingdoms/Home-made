@@ -178,6 +178,22 @@ abstract interface class ClassificationRemote {
     required int version,
   });
 
+  /// `set_manual_settlement` (E5.3): the only line [lineId] becomes the
+  /// side of a settlement with [otherMemberId], the free side of
+  /// [settlementId] or a new one.
+  Future<OpResult> setManualSettlement({
+    required String lineId,
+    required int version,
+    required String otherMemberId,
+    String? settlementId,
+  });
+
+  /// `cancel_settlement` ("Non è un conguaglio", E1.11).
+  Future<OpResult> cancelSettlement({
+    required String settlementId,
+    required int version,
+  });
+
   /// `cancel_transfer` (E1.11).
   Future<OpResult> cancelTransfer({
     required String transferId,
