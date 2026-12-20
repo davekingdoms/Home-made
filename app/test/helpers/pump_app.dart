@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -229,6 +230,27 @@ Finder get hubAvatar => find.byWidgetPredicate(
 /// Presses the system back button.
 Future<void> systemBack(WidgetTester tester) async {
   await tester.binding.handlePopRoute();
+  await tester.pumpAndSettle();
+}
+
+/// Plays the predictive back gesture of Android, from the left edge to its
+/// end.
+Future<void> systemBackGesture(WidgetTester tester) async {
+  Future<void> send(MethodCall call) =>
+      tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        SystemChannels.backGesture.name,
+        const StandardMethodCodec().encodeMethodCall(call),
+        (_) {},
+      );
+  await send(
+    const MethodCall('startBackGesture', <String, Object>{
+      'touchOffset': <double>[5, 300],
+      'progress': 0.0,
+      'swipeEdge': 0,
+    }),
+  );
+  await tester.pump();
+  await send(const MethodCall('commitBackGesture'));
   await tester.pumpAndSettle();
 }
 

@@ -774,7 +774,7 @@ void main() {
       expect(gate.value, const StartupState.location());
 
       gate.handleHide();
-      harness.clock.advance(const Duration(minutes: 5));
+      harness.clock.advance(const Duration(minutes: 20));
       gate.handleResume();
       await flush();
 
@@ -1100,7 +1100,7 @@ void main() {
       final harness = _Harness();
       final gate = harness.start();
       await flush();
-      away(harness, gate, const Duration(minutes: 5));
+      away(harness, gate, const Duration(minutes: 20));
       await flush();
 
       expect(gate.value, const StartupState.hub());
@@ -1121,7 +1121,7 @@ void main() {
     });
 
     test(
-      'comes after a minute hidden on the hub, after a sign-in too',
+      'comes after 15 minutes hidden on the hub, after a sign-in too',
       () async {
         final harness = _Harness(signedIn: false, secure: true);
         final gate = harness.start();
@@ -1129,7 +1129,7 @@ void main() {
         harness.auth.openSession();
         await flush();
 
-        away(harness, gate, const Duration(seconds: 59));
+        away(harness, gate, StartupGate.lockAfter - const Duration(seconds: 1));
         await flush();
         expect(gate.value.locked, isFalse);
 
@@ -1163,7 +1163,7 @@ void main() {
       await flush();
       expect(gate.value.step, StartupStep.welcome);
 
-      away(harness, gate, const Duration(minutes: 5));
+      away(harness, gate, const Duration(minutes: 20));
       await flush();
 
       expect(gate.value.locked, isFalse);
@@ -1174,7 +1174,7 @@ void main() {
       final harness = _Harness(secure: true);
       final gate = await unlockedOnHub(harness);
 
-      harness.clock.advance(const Duration(minutes: 5));
+      harness.clock.advance(const Duration(minutes: 20));
       gate.handleResume();
       await flush();
 
@@ -1188,7 +1188,7 @@ void main() {
       expect(harness.lock.requests, 1);
 
       // The screen of the PIN hides the app.
-      away(harness, gate, const Duration(minutes: 2));
+      away(harness, gate, const Duration(minutes: 20));
       await flush();
       expect(harness.lock.requests, 1);
 
@@ -1318,14 +1318,14 @@ void main() {
       expect(gate.value.locked, isFalse);
 
       harness.lock.secure = true;
-      away(harness, gate, const Duration(minutes: 2));
+      away(harness, gate, const Duration(minutes: 20));
       await flush();
       expect(gate.value.locked, isTrue);
       harness.lock.answer(UnlockResult.unlocked);
       await flush();
 
       harness.lock.secure = false;
-      away(harness, gate, const Duration(minutes: 2));
+      away(harness, gate, const Duration(minutes: 20));
       await flush();
       expect(gate.value.locked, isFalse);
       expect(harness.lock.checks, 3);

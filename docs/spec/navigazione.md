@@ -23,7 +23,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 - **Finanze:** barra Riepilogo · Movimenti · Analisi · Conti, con etichette sempre visibili e il badge su Movimenti. Ogni scheda ricorda il proprio stato (filtri, scorrimento): una pila di navigazione per scheda (`StatefulShellRoute.indexedStack`).
 - **Badge di Movimenti:** il numero da classificare di `unclassified_count()` salvato nella cache delle finanze, lo stesso del biscotto dell'hub e del segmento "Da classificare" ([`movimenti.md`](movimenti.md), D1.10); nascosto a 0, "99+" oltre 99; etichetta "Movimenti, 8 da classificare". Sulle due barre.
 - **Tasto "+":** specifico per sezione; in Finanze apre direttamente F2 su Spesa, sopra la sezione: F1 è il segmented button in alto in F2 ([`inserimento.md`](inserimento.md)). Prima della data di inizio della casa F2 non si apre (snackbar).
-- **Tasto indietro di Android:** chiude il foglio → chiude il dettaglio → dalla seconda, terza o quarta scheda torna alla prima (Riepilogo) → dalla prima torna all'hub → dall'hub esce dall'app. Indietro predittivo attivo.
+- **Tasto indietro di Android:** chiude il foglio → chiude il dettaglio → dalla seconda, terza o quarta scheda torna alla prima (Riepilogo) → dalla prima torna all'hub → dall'hub esce dall'app. Indietro predittivo attivo. Con un foglio o un dialogo aperto l'indietro chiude solo quello, anche sopra un dettaglio dentro una scheda (E1, E6): il dettaglio sotto non accetta il gesto finché qualcosa lo copre.
 - **Impostazioni:** si aprono dall'avatar dell'hub; l'indietro torna all'hub.
 - **Link diretti** (notifiche, inviti, ritorno dal collegamento bancario): App Link su Cloudflare Pages; il link di invito apre A10 con il codice compilato (anche dopo A2 e A3, se manca l'account). Gli altri link da definire. Ogni link apre la schermata con sotto la sua sezione, così l'indietro funziona.
   - **Ritorno dal collegamento bancario:** il tasto "Torna a Home-made" della pagina di ritorno su Pages manda un intent di Android con il pacchetto del flavor su `{PAGES_BASE_URL}/bank-link/app/?esito=…&codice=…` (`prod`) o `{PAGES_BASE_URL}/dev/bank-link/app/?…` (`dev`): filtro senza verifica, perché l'intent porta già il pacchetto. Il router lo riconosce come il link d'invito, ne legge solo `esito` e `codice` (lettura rigida: altri parametri, ripetuti o valori sconosciuti = esito sconosciuto) e apre H4 sul risultato; il link non è mai una destinazione (`from`) né una rotta mostrata ([`conti.md`](conti.md), H4.3).
@@ -37,7 +37,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 
 | Codice | Schermata | Percorso | Si apre da |
 |---|---|---|---|
-| A1 | Sblocco | `/unlock` | copre l'app all'avvio con sessione e al ritorno dopo 1 minuto; il percorso è solo l'anteprima dell'indice |
+| A1 | Sblocco | `/unlock` | copre l'app all'avvio con sessione e al ritorno dopo 15 minuti; il percorso è solo l'anteprima dell'indice |
 | A2 | Accesso | `/sign-in` | avvio senza sessione; Esci (I2) |
 | A3 | Primo accesso | `/welcome` | A2, al primo accesso |
 | A7 | Crea o entra in una casa | `/household` | A3 |
