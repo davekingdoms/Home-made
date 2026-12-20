@@ -50,6 +50,16 @@ const expenseSheetNote =
     'Facoltativa: ricorda a quale spesa si riferisce il pagamento. Il saldo '
     'non cambia.';
 const noExpenseCandidates = 'Nessuna spesa divisa tra voi due.';
+const linkExpenseLabel = 'Collega';
+const chooseExpenseLabel = 'Scegli';
+const sameAmountText = 'Stesso importo';
+
+/// "Per la spesa 5 dic · Negozio di prova · 30,00 €?": the proposal of
+/// C5 with one expense (it6-9a).
+String expenseProposalText(String label) => 'Per la spesa $label?';
+
+/// "2 spese con questo importo": the proposal with more expenses (it6-9c).
+String expenseProposalsText(int count) => '$count spese con questo importo';
 const deletePaymentLabel = 'Elimina';
 const deletePaymentTitle = 'Eliminare il pagamento?';
 const deletePaymentText =
@@ -239,17 +249,35 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
     if (picked != null && mounted) setState(() => _date = dateOnly(picked));
   }
 
-  /// "Spesa di riferimento": the expenses of the two members, or none.
-  Future<void> _pickExpense(String payerId, String payeeId) async {
+  /// "Spesa di riferimento": "Nessuna" and the expenses of the two
+  /// members, those of [proposed] first with "Stesso importo" (it6-9d).
+  /// With [onChosen] the choice goes there (the proposal of a saved
+  /// settlement, saved at once).
+  Future<void> _pickExpense(
+    String payerId,
+    String payeeId, {
+    List<CachedLine> proposed = const [],
+    void Function(String id)? onChosen,
+  }) async {
     final snapshot = ref.read(financeControllerProvider).snapshot;
-    final candidates = snapshot == null
-        ? const <CachedLine>[]
-        : expenseCandidates(snapshot, payerId, payeeId);
+    final same = {for (final line in proposed) line.id};
+    final candidates = [
+      ...proposed,
+      if (snapshot != null)
+        for (final line in expenseCandidates(snapshot, payerId, payeeId))
+          if (!same.contains(line.id)) line,
+    ];
     final chosen = await showDetailSheet<({String? id})>(
       context,
-      (context) => _ExpenseSheet(candidates: candidates, selected: _expense),
+      (context) => _ExpenseSheet(
+        candidates: candidates,
+        selected: _expense,
+        sameAmount: same,
+      ),
     );
-    if (chosen != null && mounted) setState(() => _expense = chosen.id);
+    if (chosen == null || !mounted) return;
+    setState(() => _expense = chosen.id);
+    if (chosen.id case final id? when onChosen != null) onChosen(id);
   }
 
   Future<void> _openPaypal(String name, int cents) async {
@@ -397,6 +425,27 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
     final paypalMe = paid && !_edit ? member?.paypalMe : null;
     final online = state.online;
     final ready = online && !_saving && cents > 0 && member != null;
+    final payerId = paid ? data.memberId : widget.memberId;
+    final payeeId = paid ? widget.memberId : data.memberId;
+    final proposals = finance == null || _expense != null || _gone || _askPaid
+        ? const <CachedLine>[]
+        : proposedExpenses(
+            finance,
+            payerId: payerId,
+            payeeId: payeeId,
+            cents: cents,
+            settledOn: date,
+            settlementId: settlement?.id,
+          );
+
+    /// The proposal confirmed: in a new payment it is only chosen, in a
+    /// saved one it is saved at once with the rest of the sheet (it6-9a).
+    void confirm(String id) {
+      setState(() => _expense = id);
+      if (settlement != null && ready) {
+        unawaited(_save(settlement, cents, date));
+      }
+    }
 
     final title = _edit || widget.received
         ? (paid ? 'Pagamento a $name' : 'Pagamento da $name')
@@ -555,14 +604,32 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                     onTap: _saving || _askPaid
                         ? null
                         : () => unawaited(
-                            _pickExpense(
-                              paid ? data.memberId : widget.memberId,
-                              paid ? widget.memberId : data.memberId,
-                            ),
+                            _pickExpense(payerId, payeeId, proposed: proposals),
                           ),
                   ),
                 ],
               ),
+              if (proposals.isNotEmpty)
+                _ExpenseProposal(
+                  text: proposals.length == 1
+                      ? expenseProposalText(expenseLabel(proposals.single))
+                      : expenseProposalsText(proposals.length),
+                  action: proposals.length == 1
+                      ? linkExpenseLabel
+                      : chooseExpenseLabel,
+                  onPressed: _saving || (settlement != null && !ready)
+                      ? null
+                      : proposals.length == 1
+                      ? () => confirm(proposals.single.id)
+                      : () => unawaited(
+                          _pickExpense(
+                            payerId,
+                            payeeId,
+                            proposed: proposals,
+                            onChosen: settlement == null ? null : confirm,
+                          ),
+                        ),
+                ),
               if (!locked && !_askPaid)
                 Center(
                   child: SizedBox(
@@ -596,15 +663,22 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
 /// The choice of the expense of a settlement: the expenses of the two
 /// members, the most recent first, and "Nessuna".
 class _ExpenseSheet extends StatelessWidget {
-  const new({required this.candidates, required this.selected});
+  const new({
+    required this.candidates,
+    required this.selected,
+    this.sameAmount = const {},
+  });
 
   final List<CachedLine> candidates;
   final String? selected;
 
+  /// The expenses with the share equal to the payment: "Stesso importo".
+  final Set<String> sameAmount;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    Widget option(String? id, String text) {
+    Widget option(String? id, String text, {String? note}) {
       final on = id == selected;
       return Semantics(
         selected: on,
@@ -616,6 +690,7 @@ class _ExpenseSheet extends StatelessWidget {
                 : Symbols.radio_button_unchecked_rounded,
           ),
           title: Text(text),
+          subtitle: note == null ? null : Text(note),
           onTap: () => Navigator.of(context).pop<({String? id})>((id: id)),
         ),
       );
@@ -633,7 +708,12 @@ class _ExpenseSheet extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             option(null, noExpenseText),
-            for (final line in candidates) option(line.id, expenseLabel(line)),
+            for (final line in candidates)
+              option(
+                line.id,
+                expenseLabel(line),
+                note: sameAmount.contains(line.id) ? sameAmountText : null,
+              ),
             if (candidates.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(AppSpacing.md),
@@ -647,6 +727,39 @@ class _ExpenseSheet extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The proposal of the expense under "Spesa di riferimento" (it6-9a,
+/// it6-9c): the text and one action, "Collega" or "Scegli".
+class _ExpenseProposal extends StatelessWidget {
+  const new({required this.text, required this.action, this.onPressed});
+
+  final String text;
+  final String action;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final variant = theme.colorScheme.onSurfaceVariant;
+    return Row(
+      spacing: AppSpacing.xs,
+      children: [
+        Icon(
+          Symbols.lightbulb_rounded,
+          size: AppSizes.iconSmall,
+          color: variant,
+        ),
+        Expanded(
+          child: Text(
+            text,
+            style: theme.textTheme.bodyMedium?.copyWith(color: variant),
+          ),
+        ),
+        TextButton(onPressed: onPressed, child: Text(action)),
+      ],
     );
   }
 }

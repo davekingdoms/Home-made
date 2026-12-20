@@ -10,6 +10,7 @@ import 'package:homemade/features/finance/detail/transaction_detail_screen.dart'
     show expenseSettledText;
 import 'package:homemade/features/finance/summary/initial_balance_sheet.dart';
 import 'package:homemade/features/finance/summary/payment_sheet.dart';
+import 'package:homemade/features/finance/summary/settlement_expense.dart';
 import 'package:homemade/features/finance/summary/summary_parts.dart';
 import 'package:homemade/features/finance/summary/summary_repository.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
@@ -298,6 +299,172 @@ void main() {
       expect(summary.updates.single['expense_line_id'], 'line-t1');
       expect(summary.updates.single['cents'], 2000);
       expect(find.text(savedPaymentSnack), findsOneWidget);
+    });
+
+    test('the proposal: paid by who receives, with the share of who pays '
+        'equal to the payment, in the 60 days before, not taken', () {
+      final finance = finances()
+        ..addMovement(
+          transactionOf(
+            't3',
+            cents: -1500,
+            date: '2031-10-01',
+            counterparty: 'Troppo vecchia',
+            minute: 4,
+          ),
+          kind: 'expense',
+          categoryId: groceryId,
+        );
+      finance.shares.add(shareOf('line-t3', brunoId, -1500));
+      final snapshot = snapshotOf(
+        lines: finance.lines.values.toList(),
+        shares: finance.shares,
+      );
+      List<String> ids({String payer = brunoId, int cents = 1500}) => [
+        for (final line in proposedExpenses(
+          snapshot,
+          payerId: payer,
+          payeeId: payer == brunoId ? memberAnna.id : brunoId,
+          cents: cents,
+          settledOn: DateTime(2031, 12, 6),
+        ))
+          line.id,
+      ];
+      expect(ids(), ['line-t1']);
+      expect(ids(cents: 3000), isEmpty);
+      expect(ids(payer: memberAnna.id), isEmpty);
+      expect(
+        proposedExpenses(
+          snapshot,
+          payerId: brunoId,
+          payeeId: memberAnna.id,
+          cents: 1500,
+          settledOn: DateTime(2031, 12, 4),
+        ),
+        isEmpty,
+      );
+      final taken = snapshotOf(
+        lines: finance.lines.values.toList(),
+        shares: finance.shares,
+        settlements: {
+          'settlement-1': const CachedSettlement(
+            id: 'settlement-1',
+            origin: 'manual',
+            updatedAt: '2031-12-05T10:00:00Z',
+            version: 1,
+            expenseLineId: 'line-t1',
+          ),
+        },
+      );
+      List<String> takenIds(String? settlementId) => [
+        for (final line in proposedExpenses(
+          taken,
+          payerId: brunoId,
+          payeeId: memberAnna.id,
+          cents: 1500,
+          settledOn: DateTime(2031, 12, 6),
+          settlementId: settlementId,
+        ))
+          line.id,
+      ];
+      expect(takenIds(null), isEmpty);
+      expect(takenIds('settlement-1'), ['line-t1']);
+    });
+
+    testWidgets('C5: the expense with the same share is proposed, one tap '
+        'links it', (tester) async {
+      final summary = FakeSummaryRepository(
+        summaryData(balances: {memberAnna.id: 1500, memberBruno.id: -1500}),
+      );
+      await pumpApp(
+        tester,
+        location: paymentPath(memberBruno.id, received: true),
+        summary: summary,
+        finance: finances(),
+        window: const Size(390, 2000),
+        now: _now,
+      );
+      await tester.pumpAndSettle();
+      final label = '5 dic · Negozio di prova · ${const Money(3000).format()}';
+      expect(find.text(expenseProposalText(label)), findsOneWidget);
+
+      await _tap(tester, linkExpenseLabel);
+      expect(find.text(expenseProposalText(label)), findsNothing);
+      expect(find.text(label), findsOneWidget);
+
+      await _tap(tester, markReceivedLabel);
+      expect(summary.marks.single['expense_line_id'], 'line-t1');
+    });
+
+    testWidgets('C5: on a saved settlement "Collega" saves at once', (
+      tester,
+    ) async {
+      final summary = FakeSummaryRepository(
+        summaryData(
+          settlements: [
+            SummarySettlement(
+              id: 'settlement-2',
+              payerId: memberBruno.id,
+              payeeId: memberAnna.id,
+              cents: 1500,
+              settledOn: DateTime(2031, 12, 6),
+              linked: true,
+            ),
+          ],
+        ),
+      );
+      await pumpApp(
+        tester,
+        location: paymentPath(memberBruno.id, settlementId: 'settlement-2'),
+        summary: summary,
+        finance: finances(),
+        window: const Size(390, 2000),
+        now: _now,
+      );
+      await tester.pumpAndSettle();
+      await _tap(tester, linkExpenseLabel);
+      expect(summary.updates.single['expense_line_id'], 'line-t1');
+      expect(summary.updates.single['cents'], 1500);
+      expect(find.text(savedPaymentSnack), findsOneWidget);
+    });
+
+    testWidgets('C5: with more expenses "Scegli", those first with "Stesso '
+        'importo"', (tester) async {
+      final finance = finances()
+        ..addMovement(
+          transactionOf(
+            't3',
+            cents: -1500,
+            date: '2031-12-03',
+            counterparty: 'Altro negozio',
+            minute: 4,
+          ),
+          kind: 'expense',
+          categoryId: groceryId,
+        );
+      finance.shares.add(shareOf('line-t3', brunoId, -1500));
+      final summary = FakeSummaryRepository(
+        summaryData(balances: {memberAnna.id: 1500, memberBruno.id: -1500}),
+      );
+      await pumpApp(
+        tester,
+        location: paymentPath(memberBruno.id, received: true),
+        summary: summary,
+        finance: finance,
+        window: const Size(390, 2000),
+        now: _now,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(expenseProposalsText(2)), findsOneWidget);
+
+      await _tap(tester, chooseExpenseLabel);
+      expect(find.text(sameAmountText), findsNWidgets(2));
+      final label = '3 dic · Altro negozio · ${const Money(1500).format()}';
+      await _tap(tester, label);
+      expect(find.text(expenseProposalsText(2)), findsNothing);
+
+      await _tap(tester, markReceivedLabel);
+      expect(summary.marks.single['expense_line_id'], 'line-t3');
     });
 
     testWidgets('E1: the expense says a settlement refers to it', (
