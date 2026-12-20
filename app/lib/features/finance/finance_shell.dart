@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:homemade/core/router/covered_back.dart';
 import 'package:homemade/design/fade_through_stack.dart';
 import 'package:homemade/design/section_rail.dart';
 import 'package:homemade/features/finance/accounts/accounts_routes.dart';
@@ -19,8 +20,10 @@ import 'package:material_ui/material_ui.dart';
 /// "fade through" one another.
 RouteBase financeRoute(GlobalKey<NavigatorState> rootKey) => StatefulShellRoute(
   parentNavigatorKey: rootKey,
+  // The details inside the tabs (E1, E6) leave the back to the sheets
+  // above the shell (CoveredBackGuard).
   builder: (context, state, navigationShell) =>
-      FinanceShell(navigationShell: navigationShell),
+      CoveredShellScope(child: FinanceShell(navigationShell: navigationShell)),
   navigatorContainerBuilder: (context, navigationShell, children) =>
       FadeThroughStack(
         currentIndex: navigationShell.currentIndex,

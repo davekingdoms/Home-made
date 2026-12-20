@@ -541,6 +541,24 @@ void main() {
     });
   });
 
+  testWidgets('back closes a sheet of E1, not E1 under it', (tester) async {
+    await pumpApp(
+      tester,
+      location: '$transactionsPath/t1',
+      now: _now,
+      finance: _finances(),
+    );
+    await _tap(tester, 'Categoria');
+    expect(find.text('Cibo'), findsOneWidget);
+
+    await systemBackGesture(tester);
+    expect(find.text('Cibo'), findsNothing);
+    expect(find.byType(TransactionDetailScreen), findsOneWidget);
+
+    await systemBackGesture(tester);
+    expect(find.byType(TransactionDetailScreen), findsNothing);
+  });
+
   testWidgets('a detail opened from elsewhere has no counter', (tester) async {
     await pumpApp(
       tester,
