@@ -16,8 +16,8 @@
  *   from the account to the card, with the inflow of the card of the same
  *   amount at most 5 days away, before or after, as the incoming side. With
  *   more cards in the connection the charge stays to classify;
- * - bank or card → PayPal: an outflow of a bank or card account whose
- *   counterparty is PayPal, to a PayPal account of the member, without
+ * - bank or card → PayPal: an outflow of a bank or card account to PayPal
+ *   (`isPaypalMovement`), to a PayPal account of the member, without
  *   incoming side. The PayPal account is the only one whose funding account
  *   (`funding_account_id`) is the account of the outflow; when no PayPal
  *   account has that funding account, the only PayPal account without one;
@@ -31,8 +31,8 @@
  *   and the bank);
  * - between two accounts of the member: same amount and currency, opposite
  *   signs, different accounts, at most 3 days away; with a PayPal account,
- *   the counterparty of the other side holds PayPal (two PayPal accounts:
- *   never). PayPal → bank is this rule: never an income.
+ *   the other side is a movement with PayPal (`isPaypalMovement`; two
+ *   PayPal accounts: never). PayPal → bank is this rule: never an income.
  *
  * Candidates on a par: between two accounts, an outflow with more possible
  * inflows (or an inflow with more possible outflows) is not matched; for
@@ -164,7 +164,7 @@ export function matchTransfers(
   const toPaypal = open.filter((movement) =>
     unused(movement) && movement.amount_cents < 0 &&
     accountOf(movement).kind !== "paypal" &&
-    isPaypalCounterparty(movement.counterparty)
+    isPaypalMovement(movement)
   );
   toPaypal.forEach(use);
   const paypals = candidates.accounts.filter((a) => a.kind === "paypal");
@@ -263,6 +263,27 @@ export function isPaypalCounterparty(counterparty: string | null): boolean {
   return counterparty !== null && /paypal/i.test(counterparty);
 }
 
+/** The word PayPal, also glued to a sign or a number (`0001/PAYPAL`). */
+const PAYPAL_WORD = /(?:^|[^a-z])paypal(?:$|[^a-z])/i;
+
+/**
+ * A bank or card movement with PayPal on the other side, for any bank: the
+ * counterparty holds PayPal; without a counterparty (a bank without the
+ * dedicated field and without a format of section 8), the description
+ * holds the word PayPal. A counterparty that is not PayPal decides: a
+ * payment to someone else that only names PayPal in the description is
+ * not one.
+ */
+export function isPaypalMovement(
+  movement: Pick<CandidateMovement, "counterparty" | "description">,
+): boolean {
+  if (movement.counterparty !== null) {
+    return isPaypalCounterparty(movement.counterparty);
+  }
+  return movement.description !== null &&
+    PAYPAL_WORD.test(movement.description);
+}
+
 function formatOf(account: CandidateAccount) {
   return bankFormat({
     aspspName: account.aspsp_name,
@@ -273,7 +294,7 @@ function formatOf(account: CandidateAccount) {
 
 /**
  * With a PayPal account on one side, the other side is a bank or a card
- * with PayPal as counterparty.
+ * movement with PayPal (`isPaypalMovement`).
  */
 function paypalSides(
   outAccount: CandidateAccount,
@@ -284,8 +305,8 @@ function paypalSides(
   const outPaypal = outAccount.kind === "paypal";
   const inPaypal = inAccount.kind === "paypal";
   if (outPaypal && inPaypal) return false;
-  if (outPaypal) return isPaypalCounterparty(inflow.counterparty);
-  if (inPaypal) return isPaypalCounterparty(outflow.counterparty);
+  if (outPaypal) return isPaypalMovement(inflow);
+  if (inPaypal) return isPaypalMovement(outflow);
   return true;
 }
 
