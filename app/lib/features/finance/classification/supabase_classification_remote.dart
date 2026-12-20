@@ -174,6 +174,28 @@ class SupabaseClassificationRemote implements ClassificationRemote {
   );
 
   @override
+  Future<OpResult> setManualSettlement({
+    required String lineId,
+    required int version,
+    required String otherMemberId,
+    String? settlementId,
+  }) => _result('set_manual_settlement', {
+    'line_id': lineId,
+    'version': version,
+    'other_member_id': otherMemberId,
+    'settlement_id': settlementId,
+  });
+
+  @override
+  Future<OpResult> cancelSettlement({
+    required String settlementId,
+    required int version,
+  }) => _result('cancel_settlement', {
+    'settlement_id': settlementId,
+    'version': version,
+  });
+
+  @override
   Future<OpResult> cancelTransfer({
     required String transferId,
     required int version,

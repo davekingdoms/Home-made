@@ -58,6 +58,9 @@ enum DetailAction {
   /// "Non è un giroconto" or "Annulla il giroconto" (E1.11).
   cancelTransfer,
 
+  /// "Non è un conguaglio" (E1.11).
+  cancelSettlement,
+
   /// "Non è la stessa spesa": a movement of the bank merged with a manual
   /// one (`docs/spec/inserimento.md`).
   separate,
@@ -98,6 +101,28 @@ CachedTransfer? detailTransfer(
   return null;
 }
 
+/// The settlement of a line of [detail], if the cache has it.
+CachedSettlement? detailSettlement(
+  TransactionDetail detail,
+  FinanceSnapshot snapshot,
+) {
+  for (final line in detail.lines) {
+    if (snapshot.settlements[line.line.settlementId] case final settlement?) {
+      return settlement;
+    }
+  }
+  return null;
+}
+
+/// Texts of "Non è un conguaglio" (E1.11).
+const settlementCancelLabel = 'Non è un conguaglio';
+const settlementCancelText =
+    'Il movimento torna da classificare, come quello dell’altro membro se '
+    'è collegato, e il saldo cambia.';
+const settlementCancelAction = 'Annulla conguaglio';
+const settlementCancelledSnack = 'Conguaglio annullato';
+const settlementGone = "il conguaglio non c'è più";
+
 /// The items of the menu ⋮ of [detail]; empty for who is only involved, and
 /// then the menu is not there.
 List<DetailMenuItem> detailMenuItems(
@@ -134,6 +159,12 @@ List<DetailMenuItem> detailMenuItems(
       DetailMenuItem(
         DetailAction.cancelTransfer,
         transferCancelLabel(transfer),
+        note: online,
+      ),
+    if (detailSettlement(detail, snapshot) != null)
+      DetailMenuItem(
+        DetailAction.cancelSettlement,
+        settlementCancelLabel,
         note: online,
       ),
     if (transaction.source == 'bank' &&
@@ -988,6 +1019,47 @@ Future<bool> deleteManualMovement(
       .deleteManualMovement(detail.transactionId);
   snack(directMessage(outcome, done: deletedSnack));
   return outcome.status == DirectStatus.done;
+}
+
+/// "Non è un conguaglio" (E1.11): `cancel_settlement` with the version of
+/// the settlement, after the confirmation with the red button; the lines of
+/// both sides go back to classify.
+Future<void> cancelSettlement(
+  BuildContext context,
+  WidgetRef ref,
+  TransactionDetail detail,
+  CachedSettlement settlement,
+  void Function(String text) snack,
+) async {
+  final confirmed = await confirmDanger(
+    context,
+    title: settlementCancelLabel,
+    text: settlementCancelText,
+    action: settlementCancelAction,
+  );
+  if (!confirmed || !context.mounted) return;
+  final outcome = await ref
+      .read(financeControllerProvider.notifier)
+      .direct<OpResult>(
+        lineIds: lineIdsOf(detail),
+        stillValid: (saved) => saved.settlements.containsKey(settlement.id),
+        call: (saved) => ref
+            .read(classificationRemoteProvider)
+            .cancelSettlement(
+              settlementId: settlement.id,
+              version:
+                  saved.settlements[settlement.id]?.version ??
+                  settlement.version,
+            ),
+        outcome: (result) => result,
+      );
+  snack(
+    directMessage(
+      outcome,
+      done: settlementCancelledSnack,
+      refusal: (key) => key == 'not_found' ? settlementGone : refusalText(key),
+    ),
+  );
 }
 
 Future<void> cancelTransfer(

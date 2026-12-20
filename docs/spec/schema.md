@@ -41,7 +41,7 @@ Le migrazioni stanno in `supabase/migrations/`, i test pgTAP in `supabase/tests/
 | `id` | uuid PK | = `auth.users.id`, `on delete cascade` |
 | `display_name` | text | 1–80 caratteri dopo `btrim` |
 | `avatar_url` | text null | foto dell'account Google |
-| `paypal_me` | text null | nome PayPal.Me, 1–20 caratteri alfanumerici (regole esatte da verificare con il link PayPal.Me) |
+| `paypal_me` | text null | nome PayPal.Me: solo lettere (A–Z) e numeri, al massimo 20, come vuole PayPal.Me (verificato nell'iterazione 6); il link con l'importo è `https://paypal.me/<nome>/<importo>EUR`, con il punto decimale ([`riepilogo-saldi.md`](riepilogo-saldi.md), C5) |
 | `is_demo` | bool | predefinito `false`; account demo, solo sviluppo ([`accesso.md`](accesso.md), sezione 12) |
 | comuni | | `version`, `created_at`, `updated_at` |
 

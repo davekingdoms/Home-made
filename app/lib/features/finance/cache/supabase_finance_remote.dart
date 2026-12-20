@@ -368,7 +368,7 @@ class SupabaseFinanceRemote implements FinanceRemote {
   }) async => [
     for (final row in await _pages(
       'settlements',
-      'id, origin, deleted_at, updated_at',
+      'id, origin, deleted_at, updated_at, version',
       (query) => _changed(query, changedSince),
     ))
       CachedSettlement(
@@ -376,8 +376,41 @@ class SupabaseFinanceRemote implements FinanceRemote {
         origin: row['origin']! as String,
         deletedAt: row['deleted_at'] as String?,
         updatedAt: row['updated_at']! as String,
+        version: row['version']! as int,
       ),
   ];
+
+  @override
+  Future<List<OpenSettlement>> readOpenSettlements({
+    required String otherMemberId,
+    required bool outgoing,
+    required int cents,
+  }) async {
+    final me = await _client
+        .rpc<Object?>('current_member_id')
+        .retry(enabled: false);
+    if (me is! String) return const [];
+    final rows = await _client
+        .from('settlements')
+        .select('id, settled_on')
+        .isFilter('deleted_at', null)
+        .eq('currency', 'EUR')
+        .eq('amount_cents', cents)
+        .eq('payer_member_id', outgoing ? me : otherMemberId)
+        .eq('payee_member_id', outgoing ? otherMemberId : me)
+        .isFilter(
+          outgoing ? 'payer_transaction_id' : 'payee_transaction_id',
+          null,
+        )
+        .order('settled_on', ascending: false)
+        .limit(50)
+        .retry(enabled: false);
+    return [
+      for (final row in rows)
+        if (row case {'id': final String id, 'settled_on': final String date})
+          (id: id, settledOn: date),
+    ];
+  }
 
   /// Every row of [table] that [filter] keeps, page after page in the order
   /// of [orderBy].

@@ -8,6 +8,7 @@ import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/finance/detail/detail_actions.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
+import 'package:homemade/features/settings/paypal_identity.dart';
 import 'package:homemade/features/settings/settings_parts.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -22,10 +23,10 @@ const paypalFundingNote =
     'questo PayPal. Vale dalla prossima sincronizzazione, anche per gli '
     'addebiti degli ultimi 45 giorni ancora da classificare.';
 
-/// PayPal (I13), the minimal part of PR 5.5: for each PayPal account not
-/// archived, "Addebiti su" with the bank or card account that funds it
+/// PayPal (I13): the PayPal.Me name and the PayPal emails
+/// ([PaypalIdentitySection]), then for each PayPal account not archived
+/// "Addebiti su" with the bank or card account that funds it
 /// (`accounts.funding_account_id`), saved at once, only with the network.
-/// PayPal.Me and the PayPal emails come with iteration 6.
 class PaypalSettingsScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -65,6 +66,7 @@ class _PaypalSettingsScreenState extends ConsumerState<PaypalSettingsScreen> {
     return SettingsPage(
       title: screenByCode('I13').label,
       children: [
+        PaypalIdentitySection(offline: offline),
         if (snapshot == null)
           const Padding(
             padding: EdgeInsets.all(AppSpacing.xl),

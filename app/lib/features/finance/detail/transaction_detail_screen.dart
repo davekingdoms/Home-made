@@ -148,6 +148,10 @@ class _TransactionDetailScreenState
         final transfer = detailTransfer(detail, snapshot);
         if (transfer == null) return;
         await cancelTransfer(context, ref, detail, transfer, _snack);
+      case DetailAction.cancelSettlement:
+        final settlement = detailSettlement(detail, snapshot);
+        if (settlement == null) return;
+        await cancelSettlement(context, ref, detail, settlement, _snack);
       case DetailAction.separate:
         await separateMerged(context, ref, detail, snapshot, _snack);
       case DetailAction.moveToCash:

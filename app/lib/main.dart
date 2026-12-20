@@ -23,8 +23,10 @@ import 'package:homemade/features/household/supabase_household_repository.dart';
 import 'package:homemade/features/hub/hub_repository.dart';
 import 'package:homemade/features/hub/supabase_hub_repository.dart';
 import 'package:homemade/features/location/city_license.dart';
+import 'package:homemade/features/settings/paypal_repository.dart';
 import 'package:homemade/features/settings/preferences_repository.dart';
 import 'package:homemade/features/settings/preferences_store.dart';
+import 'package:homemade/features/settings/supabase_paypal_repository.dart';
 import 'package:homemade/features/settings/supabase_preferences_repository.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/supabase_account_repository.dart';
@@ -94,6 +96,9 @@ Future<void> main() async {
       ),
       preferencesRepositoryProvider.overrideWithValue(
         SupabasePreferencesRepository(supabase.client),
+      ),
+      paypalRepositoryProvider.overrideWithValue(
+        SupabasePaypalRepository(supabase.client),
       ),
       localStoreProvider.overrideWithValue(SharedPreferencesLocalStore()),
     ],

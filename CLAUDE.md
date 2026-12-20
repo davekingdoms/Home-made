@@ -65,7 +65,7 @@ Ogni commit segue [Conventional Commits](https://www.conventionalcommits.org/) e
 | `app/lib/core/links/` | Apertura delle pagine web nel browser (`url_launcher`), sostituibile nei test |
 | `app/lib/core/money/` | `Money`: importo in centesimi interi e valuta ISO 4217, formato italiano |
 | `app/lib/core/remote/` | Errori delle richieste a Supabase: connessione o risposta d'errore, codice per i log |
-| `app/lib/core/router/` | Router (go_router), redirect dello stato dell'avvio e catalogo delle schermate e dei fogli |
+| `app/lib/core/router/` | Router (go_router), redirect dello stato dell'avvio, catalogo delle schermate e dei fogli, fogli dal basso con una rotta (`SheetPage`) |
 | `app/lib/core/shortcuts/` | Scorciatoie dell'icona dell'app (`quick_actions`), sostituibili nei test |
 | `app/lib/core/storage/` | `LocalStore`: piccoli valori del dispositivo (`shared_preferences`), mai dati delle finanze |
 | `app/lib/core/system/` | Impostazioni di Android (canale dell'app in `MainActivity.kt`), sostituibili nei test |
@@ -79,7 +79,7 @@ Ogni commit segue [Conventional Commits](https://www.conventionalcommits.org/) e
 | `app/lib/features/location/` | Posizione (A11) |
 | `app/lib/features/hub/` | Hub (B1) |
 | `app/lib/features/finance/` | Sezione Finanze: `cache` (cache drift delle finanze, un database per account, cancellato all'uscita), `summary`, `transactions` (D1 e doppio pannello), `manual_entry`, `analytics`, `accounts` |
-| `app/lib/features/settings/` | Impostazioni (I1–I9): Aspetto (I3, anche le etichette della casa dell'hub), preferenze dell'account (`PreferencesStore`) |
+| `app/lib/features/settings/` | Impostazioni (I1–I9, I13): Aspetto (I3, anche le etichette della casa dell'hub), PayPal (I13: PayPal.Me, email PayPal, conto di addebito), preferenze dell'account (`PreferencesStore`) |
 | `app/lib/features/dev/` | Indice delle schermate e catalogo dei componenti (`/dev/components`), temporanei |
 | `app/test/` | Test dell'app; in `test/golden/` i golden test dei componenti (tag `golden`), con le immagini in `test/golden/goldens/` |
 | `supabase/` | Configurazione locale di Supabase; migrazioni, test pgTAP ed Edge Functions in arrivo |

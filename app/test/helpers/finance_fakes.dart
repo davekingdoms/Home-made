@@ -540,6 +540,25 @@ class FakeFinanceRemote implements FinanceRemote {
           row,
     ];
   }
+
+  /// What [readOpenSettlements] gives, and the questions asked.
+  final openSettlements = <OpenSettlement>[];
+  final openQuestions = <Map<String, Object?>>[];
+
+  @override
+  Future<List<OpenSettlement>> readOpenSettlements({
+    required String otherMemberId,
+    required bool outgoing,
+    required int cents,
+  }) async {
+    _check();
+    openQuestions.add({
+      'other_member_id': otherMemberId,
+      'outgoing': outgoing,
+      'cents': cents,
+    });
+    return [...openSettlements];
+  }
 }
 
 /// [ClassificationRemote] in memory: it changes the rows of [finance] as
@@ -681,6 +700,80 @@ class FakeClassificationRemote implements ClassificationRemote {
       updatedAt: _later(),
     );
     return OpResult(status: 'ok', version: line.version + 1);
+  }
+
+  /// The calls of `set_manual_settlement`, and the answer to give in
+  /// place of the work.
+  final settlementCalls = <Map<String, Object?>>[];
+  OpResult? settlementAnswer;
+
+  @override
+  Future<OpResult> setManualSettlement({
+    required String lineId,
+    required int version,
+    required String otherMemberId,
+    String? settlementId,
+  }) async {
+    settlementCalls.add({
+      'line_id': lineId,
+      'version': version,
+      'other_member_id': otherMemberId,
+      'settlement_id': settlementId,
+    });
+    await _check();
+    if (settlementAnswer case final answer?) return answer;
+    final line = finance.lines[lineId]!;
+    final id = settlementId ?? 'settlement-${settlementCalls.length}';
+    finance.settlements[id] = CachedSettlement(
+      id: id,
+      origin: settlementId == null ? 'bank_transfer' : 'manual',
+      updatedAt: _later(),
+      version: 1,
+    );
+    finance.lines[lineId] = line.copyWith(
+      kind: const Value('settlement'),
+      settlementId: Value(id),
+      categoryId: const Value(null),
+      version: line.version + 1,
+      updatedAt: _later(),
+    );
+    return OpResult(status: 'ok', version: line.version + 1);
+  }
+
+  @override
+  Future<OpResult> cancelSettlement({
+    required String settlementId,
+    required int version,
+  }) async {
+    final scripted = await _direct<OpResult>('cancel_settlement', {
+      'settlement_id': settlementId,
+      'version': version,
+    });
+    if (scripted != null) return scripted;
+    final settlement = finance.settlements[settlementId];
+    if (settlement == null) {
+      return const OpResult(status: 'error', error: 'not_found');
+    }
+    if (settlement.version != version) {
+      return OpResult(status: 'conflict', version: settlement.version);
+    }
+    finance.settlements[settlementId] = settlement.copyWith(
+      deletedAt: Value(_later()),
+      version: settlement.version + 1,
+      updatedAt: _later(),
+    );
+    for (final line in [...finance.lines.values]) {
+      if (line.settlementId != settlementId) continue;
+      finance.lines[line.id] = line.copyWith(
+        kind: const Value(null),
+        settlementId: const Value(null),
+        categoryId: const Value(null),
+        version: line.version + 1,
+        updatedAt: _later(),
+      );
+      _reshare(line.id, line.amountCents, {line.paidByMemberId: '1'});
+    }
+    return OpResult(status: 'ok', version: settlement.version + 1);
   }
 
   /// The direct actions called (A55-3), by name, with their arguments.

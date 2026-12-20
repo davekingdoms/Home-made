@@ -6,6 +6,7 @@ import 'package:homemade/core/storage/local_store.dart';
 import 'package:homemade/core/system/system_settings.dart';
 import 'package:homemade/features/auth/device_lock.dart';
 import 'package:homemade/features/device/device_repository.dart';
+import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/finance/summary/summary_repository.dart';
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/hub/bank_problems.dart';
@@ -13,6 +14,7 @@ import 'package:homemade/features/hub/hub_repository.dart';
 import 'package:homemade/features/location/city_list.dart';
 import 'package:homemade/features/location/location_access.dart';
 import 'package:homemade/features/location/location_choice.dart';
+import 'package:homemade/features/settings/paypal_repository.dart';
 import 'package:homemade/features/settings/preferences_repository.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
@@ -551,6 +553,145 @@ class FakeSummaryRepository implements SummaryRepository {
     if (error != null) throw error;
     return data;
   }
+
+  /// When set, the next write answers it instead of saving.
+  OpResult? refusal;
+
+  /// When set, every write throws it.
+  Exception? writeError;
+
+  /// The settlements as saved, by id: the ones of [data] until a write.
+  late final Map<String, SummarySettlement> settlements = {
+    for (final settlement in data.settlements) settlement.id: settlement,
+  };
+
+  /// The calls of the writes, in order, as maps.
+  final marks = <Map<String, Object?>>[];
+  final updates = <Map<String, Object?>>[];
+  final cancels = <Map<String, Object?>>[];
+  final initialWrites = <Map<String, int>>[];
+
+  /// The opening balances as saved, by member.
+  final initial = <String, InitialBalance>{};
+
+  Future<OpResult?> _refused() async {
+    final error = writeError;
+    if (error != null) throw error;
+    final refusal = this.refusal;
+    this.refusal = null;
+    return refusal;
+  }
+
+  @override
+  Future<SummarySettlement?> readSettlement(String id) async {
+    final error = this.error;
+    if (error != null) throw error;
+    return settlements[id];
+  }
+
+  @override
+  Future<OpResult> markSettlement({
+    required String id,
+    required String payerId,
+    required String payeeId,
+    required int cents,
+    required DateTime settledOn,
+  }) async {
+    marks.add({
+      'id': id,
+      'payer': payerId,
+      'payee': payeeId,
+      'cents': cents,
+      'settled_on': settledOn,
+    });
+    if (await _refused() case final refusal?) return refusal;
+    settlements[id] = SummarySettlement(
+      id: id,
+      payerId: payerId,
+      payeeId: payeeId,
+      cents: cents,
+      settledOn: settledOn,
+      linked: false,
+    );
+    return const OpResult(status: 'ok', version: 1);
+  }
+
+  @override
+  Future<OpResult> updateSettlement({
+    required String id,
+    required int version,
+    required int cents,
+    required DateTime settledOn,
+  }) async {
+    updates.add({
+      'id': id,
+      'version': version,
+      'cents': cents,
+      'settled_on': settledOn,
+    });
+    if (await _refused() case final refusal?) return refusal;
+    final saved = settlements[id];
+    if (saved == null || saved.version != version) {
+      return const OpResult(status: 'conflict');
+    }
+    if (saved.linked) {
+      return const OpResult(status: 'error', error: 'settlement_linked');
+    }
+    settlements[id] = SummarySettlement(
+      id: id,
+      payerId: saved.payerId,
+      payeeId: saved.payeeId,
+      cents: cents,
+      settledOn: settledOn,
+      linked: false,
+      version: version + 1,
+    );
+    return OpResult(status: 'ok', version: version + 1);
+  }
+
+  @override
+  Future<OpResult> cancelSettlement({
+    required String id,
+    required int version,
+  }) async {
+    cancels.add({'id': id, 'version': version});
+    if (await _refused() case final refusal?) return refusal;
+    final saved = settlements[id];
+    if (saved == null) return const OpResult(status: 'unchanged');
+    if (saved.version != version) return const OpResult(status: 'conflict');
+    settlements.remove(id);
+    return OpResult(status: 'ok', version: version + 1);
+  }
+
+  @override
+  Future<Map<String, InitialBalance>> readInitialBalances() async {
+    final error = this.error;
+    if (error != null) throw error;
+    return {...initial};
+  }
+
+  @override
+  Future<OpResult> setInitialBalances(Map<String, int> balances) async {
+    initialWrites.add({...balances});
+    if (await _refused() case final refusal?) return refusal;
+    if (balances.values.fold(0, (sum, cents) => sum + cents) != 0) {
+      return const OpResult(
+        status: 'error',
+        error: 'initial_balance_not_zero_sum',
+      );
+    }
+    for (final member in data.activeMembers) {
+      if (member.startDate != null &&
+          member.startDate != data.householdStartDate) {
+        continue;
+      }
+      initial[member.id] = (
+        cents: balances[member.id] ?? 0,
+        version: (initial[member.id]?.version ?? 0) + 1,
+      );
+    }
+    return const OpResult(status: 'ok');
+  }
 }
 
 /// An error of `create_household` with the key [key], as PostgREST sends
@@ -798,5 +939,60 @@ class FakeLocationAccess implements LocationAccess {
     await gate?.future;
     if (result == LocationAccessResult.failed) onError?.call('test_error');
     return result;
+  }
+}
+
+/// [PaypalRepository] in memory: the PayPal.Me name and the emails.
+class FakePaypalRepository implements PaypalRepository {
+  new({this.paypalMe, List<PaypalEmail>? emails}) : emails = emails ?? [];
+
+  String? paypalMe;
+  final List<PaypalEmail> emails;
+
+  /// Emails of other accounts: adding one is refused.
+  final taken = <String>{};
+
+  /// When set, every call throws it.
+  Exception? error;
+
+  /// The names saved, in order.
+  final savedNames = <String?>[];
+
+  void _check() {
+    final error = this.error;
+    if (error != null) throw error;
+  }
+
+  @override
+  Future<PaypalProfile> read() async {
+    _check();
+    return (paypalMe: paypalMe, emails: [...emails]);
+  }
+
+  @override
+  Future<void> setPaypalMe(String? name) async {
+    _check();
+    savedNames.add(name);
+    paypalMe = name;
+  }
+
+  @override
+  Future<PaypalEmailRefusal?> addEmail(String email) async {
+    _check();
+    if (taken.contains(email)) return PaypalEmailRefusal.taken;
+    emails.add(
+      PaypalEmail(
+        id: 'email-${emails.length + 1}',
+        email: email,
+        linked: false,
+      ),
+    );
+    return null;
+  }
+
+  @override
+  Future<void> removeEmail(String id) async {
+    _check();
+    emails.removeWhere((email) => email.id == id && !email.linked);
   }
 }

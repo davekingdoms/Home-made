@@ -59,6 +59,10 @@ class FinanceBasics {
   final List<CachedMerge> merges;
 }
 
+/// A settlement a movement can be linked to by hand: its id and its date,
+/// `YYYY-MM-DD`.
+typedef OpenSettlement = ({String id, String settledOn});
+
 /// The finances on Supabase, as the cache reads them: always under the
 /// policies of the signed-in user. Every method throws when Supabase cannot
 /// be reached or answers with an error.
@@ -100,6 +104,16 @@ abstract interface class FinanceRemote {
   Future<List<CachedTransfer>> readTransfers({String? changedSince});
 
   Future<List<CachedSettlement>> readSettlements({String? changedSince});
+
+  /// "Collega a un conguaglio segnato a mano" (E5.3): the own settlements
+  /// with [otherMemberId], not deleted, in EUR, of [cents], in the direction
+  /// of [outgoing] (the own member pays), with the own side free; the most
+  /// recent first.
+  Future<List<OpenSettlement>> readOpenSettlements({
+    required String otherMemberId,
+    required bool outgoing,
+    required int cents,
+  });
 }
 
 /// The remote of the app. `main` overrides it; tests use a fake.

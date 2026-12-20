@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/finance/summary/payment_plan.dart';
 import 'package:homemade/features/hub/bank_problems.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -14,6 +15,7 @@ class SummaryMember {
     this.name,
     this.avatarUrl,
     this.paypalMe,
+    this.startDate,
   });
 
   factory fromJson(Map<String, Object?> json) => SummaryMember(
@@ -22,6 +24,10 @@ class SummaryMember {
     name: json['name'] as String?,
     avatarUrl: json['avatar_url'] as String?,
     paypalMe: json['paypal_me'] as String?,
+    startDate: switch (json['start_date']) {
+      final String date => DateTime.parse(date),
+      _ => null,
+    },
   );
 
   final String id;
@@ -36,12 +42,17 @@ class SummaryMember {
   /// The PayPal.Me name, without the address; null without one.
   final String? paypalMe;
 
+  /// The start date of the member, a local date at midnight; null in a
+  /// snapshot saved before it was read.
+  final DateTime? startDate;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'active': active,
     'name': name,
     'avatar_url': avatarUrl,
     'paypal_me': paypalMe,
+    'start_date': startDate?.toIso8601String(),
   };
 }
 
@@ -56,6 +67,7 @@ class SummarySettlement {
     required this.cents,
     required this.settledOn,
     required this.linked,
+    this.version = 1,
   });
 
   factory fromJson(Map<String, Object?> json) => SummarySettlement(
@@ -65,6 +77,7 @@ class SummarySettlement {
     cents: json['cents']! as int,
     settledOn: DateTime.parse(json['settled_on']! as String),
     linked: json['linked']! as bool,
+    version: json['version'] as int? ?? 1,
   );
 
   final String id;
@@ -81,6 +94,9 @@ class SummarySettlement {
   /// otherwise "Segnato a mano".
   final bool linked;
 
+  /// The version of the row, for the changes of C5.
+  final int version;
+
   /// The other member of the settlement, seen by [memberId].
   String otherThan(String memberId) => payerId == memberId ? payeeId : payerId;
 
@@ -91,6 +107,7 @@ class SummarySettlement {
     'cents': cents,
     'settled_on': settledOn.toIso8601String(),
     'linked': linked,
+    'version': version,
   };
 }
 
@@ -290,12 +307,50 @@ class SummaryData {
   };
 }
 
-/// The numbers of the Summary on Supabase.
+/// An opening balance among the members as saved (C6): with its version,
+/// for the rule of the conflicts.
+typedef InitialBalance = ({int cents, int version});
+
+/// The numbers of the Summary on Supabase, and the writes of C5 and C6.
+/// Every method throws when Supabase cannot be reached or answers with an
+/// error without a key; a refusal with a key comes as an [OpResult].
 abstract interface class SummaryRepository {
   /// Everything C1, C2 and C3 show at [now], the time of the device.
-  ///
-  /// It throws when Supabase cannot be reached or answers with an error.
   Future<SummaryData> readSummary(DateTime now);
+
+  /// The own settlement [id], not deleted; null when it is not there.
+  Future<SummarySettlement?> readSettlement(String id);
+
+  /// "Segna come pagato" or "Segna come ricevuto" (C5): a `manual`
+  /// settlement with the [id] made on the device, so that one more try
+  /// does not make a second one (`unchanged`).
+  Future<OpResult> markSettlement({
+    required String id,
+    required String payerId,
+    required String payeeId,
+    required int cents,
+    required DateTime settledOn,
+  });
+
+  /// Amount and date of the settlement [id] at [version] (C5): `conflict`
+  /// when another member changed it; `settlement_linked` once a side is
+  /// linked.
+  Future<OpResult> updateSettlement({
+    required String id,
+    required int version,
+    required int cents,
+    required DateTime settledOn,
+  });
+
+  /// "Elimina" of C5 and "Non è un conguaglio": `cancel_settlement`.
+  Future<OpResult> cancelSettlement({required String id, required int version});
+
+  /// The opening balances among the members by member, with their
+  /// versions; empty until they are set.
+  Future<Map<String, InitialBalance>> readInitialBalances();
+
+  /// `set_initial_balances` with [balances] by member (C6).
+  Future<OpResult> setInitialBalances(Map<String, int> balances);
 }
 
 /// The repository of the app. `main` overrides it; tests use a fake.
