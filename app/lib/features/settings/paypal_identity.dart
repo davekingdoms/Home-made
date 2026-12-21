@@ -17,6 +17,7 @@ const paypalMeLabel = 'Nome PayPal.Me';
 const paypalMePrefix = 'paypal.me/';
 const paypalMeHelp = 'Gli altri membri lo usano per pagarti.';
 const paypalMeError = 'Solo lettere e numeri, fino a 20.';
+const savePaypalMeTooltip = 'Salva';
 const paypalEmailsTitle = 'Email PayPal';
 const paypalEmailsNote =
     'Servono a riconoscere i pagamenti tra voi. Le vedi solo tu.';
@@ -31,8 +32,9 @@ const paypalSavedSnack = 'Salvato';
 const paypalFailedSnack = 'Non è stato possibile salvare. Riprova.';
 
 /// The PayPal.Me name and the PayPal emails of I13, above "Addebiti su":
-/// always there, also with one member. PayPal.Me is saved when the
-/// keyboard confirms; the emails at once. Only with the network.
+/// always there, also with one member. PayPal.Me is saved with the ✓ in
+/// the field, shown once the name changes, or when the keyboard confirms;
+/// the emails at once. Only with the network.
 class PaypalIdentitySection extends ConsumerStatefulWidget {
   const new({required this.offline, super.key});
 
@@ -53,12 +55,15 @@ class _PaypalIdentitySectionState extends ConsumerState<PaypalIdentitySection> {
   @override
   void initState() {
     super.initState();
+    _name.addListener(_nameChanged);
     unawaited(_read());
   }
 
   @override
   void dispose() {
-    _name.dispose();
+    _name
+      ..removeListener(_nameChanged)
+      ..dispose();
     super.dispose();
   }
 
@@ -77,6 +82,18 @@ class _PaypalIdentitySectionState extends ConsumerState<PaypalIdentitySection> {
         name: 'settings',
       );
       if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  /// Whether the name typed differs from the one saved.
+  bool get _nameEdited => _name.text.trim() != (_profile?.paypalMe ?? '');
+
+  bool _wasEdited = false;
+
+  /// The ✓ shown or hidden as the name typed changes.
+  void _nameChanged() {
+    if (_nameEdited != _wasEdited && mounted) {
+      setState(() => _wasEdited = _nameEdited);
     }
   }
 
@@ -119,7 +136,7 @@ class _PaypalIdentitySectionState extends ConsumerState<PaypalIdentitySection> {
     }
     setState(() => _nameError = null);
     final value = name.isEmpty ? null : name;
-    if (value == _profile?.paypalMe) return;
+    if (_saving || value == _profile?.paypalMe) return;
     if (await _run((repository) => repository.setPaypalMe(value)) && mounted) {
       _snack(paypalSavedSnack);
     }
@@ -177,6 +194,15 @@ class _PaypalIdentitySectionState extends ConsumerState<PaypalIdentitySection> {
             helperText: widget.offline ? needsConnection : paypalMeHelp,
             errorText: _nameError,
             counterText: '',
+            suffixIcon: _nameEdited
+                ? IconButton(
+                    tooltip: savePaypalMeTooltip,
+                    onPressed: enabled
+                        ? () => unawaited(_saveName(_name.text))
+                        : null,
+                    icon: const Icon(Symbols.check_rounded),
+                  )
+                : null,
           ),
           onSubmitted: (value) => unawaited(_saveName(value)),
         ),
