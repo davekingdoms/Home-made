@@ -31,6 +31,7 @@ import 'package:homemade/features/hub/hub_repository.dart';
 import 'package:homemade/features/location/city_list.dart';
 import 'package:homemade/features/location/location_access.dart';
 import 'package:homemade/features/settings/account_settings_repository.dart';
+import 'package:homemade/features/settings/household_settings_repository.dart';
 import 'package:homemade/features/settings/paypal_repository.dart';
 import 'package:homemade/features/settings/preferences_repository.dart';
 import 'package:homemade/features/startup/account_status.dart';
@@ -117,6 +118,7 @@ Future<GoRouter> pumpApp(
   PreferencesRepository? preferences,
   PaypalRepository? paypal,
   AccountSettingsRepository? accountSettings,
+  HouseholdSettingsRepository? householdSettings,
   SystemSettings? systemSettings,
   FakeFinanceRemote? finance,
   FakeClassificationRemote? classification,
@@ -128,6 +130,7 @@ Future<GoRouter> pumpApp(
 }) async {
   if (window != null) setWindow(tester, window);
   final hubRepository = hub ?? FakeHubRepository();
+  final householdRepository = households ?? FakeHouseholdRepository();
   final financeRemote =
       finance ??
       FakeFinanceRemote(
@@ -145,9 +148,7 @@ Future<GoRouter> pumpApp(
       deviceRepositoryProvider.overrideWithValue(
         devices ?? FakeDeviceRepository(),
       ),
-      householdRepositoryProvider.overrideWithValue(
-        households ?? FakeHouseholdRepository(),
-      ),
+      householdRepositoryProvider.overrideWithValue(householdRepository),
       hubRepositoryProvider.overrideWithValue(hubRepository),
       summaryRepositoryProvider.overrideWithValue(
         summary ?? FakeSummaryRepository(),
@@ -194,6 +195,14 @@ Future<GoRouter> pumpApp(
       ),
       accountSettingsRepositoryProvider.overrideWithValue(
         accountSettings ?? FakeAccountSettingsRepository(),
+      ),
+      householdSettingsRepositoryProvider.overrideWithValue(
+        householdSettings ??
+            FakeHouseholdSettingsRepository(
+              invites: householdRepository is FakeHouseholdRepository
+                  ? householdRepository
+                  : null,
+            ),
       ),
       systemSettingsProvider.overrideWithValue(
         systemSettings ?? FakeSystemSettings(),

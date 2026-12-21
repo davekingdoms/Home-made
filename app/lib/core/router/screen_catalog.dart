@@ -161,7 +161,7 @@ const screenCatalog = <ScreenEntry>[
     'Impostazioni',
     ScreenLevel.global,
     path: '/settings',
-    opens: ['I2', 'I3', 'I9', 'I12', 'I4', 'H1', 'I13'],
+    opens: ['I2', 'I3', 'I9', 'I12', 'I4', 'I5', 'H1', 'I13'],
   ),
   ScreenEntry(
     'I2',
@@ -185,10 +185,9 @@ const screenCatalog = <ScreenEntry>[
   ),
   ScreenEntry(
     'I5',
-    'Impostazioni Finanze',
+    'Quote predefinite',
     ScreenLevel.global,
-    path: '/settings/finance',
-    opens: ['I6', 'I7', 'I8', 'I13'],
+    path: '/settings/shares',
   ),
   ScreenEntry(
     'I13',

@@ -25,11 +25,12 @@ import 'package:homemade/features/hub/hub_screen.dart';
 import 'package:homemade/features/location/location_screen.dart';
 import 'package:homemade/features/settings/account_screen.dart';
 import 'package:homemade/features/settings/appearance_screen.dart';
+import 'package:homemade/features/settings/household_screen.dart';
 import 'package:homemade/features/settings/info_screen.dart';
 import 'package:homemade/features/settings/paypal_settings_screen.dart';
 import 'package:homemade/features/settings/security_screen.dart';
-import 'package:homemade/features/settings/settings_routes.dart';
 import 'package:homemade/features/settings/settings_screen.dart';
+import 'package:homemade/features/settings/shares_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers/fake_auth_repository.dart';
@@ -243,6 +244,13 @@ void main() {
             case 'I12':
               expect(find.byType(InfoScreen), findsOneWidget);
               return;
+            case 'I4':
+              expect(find.byType(HouseholdScreen), findsOneWidget);
+              expect(find.text('Casa Esempio'), findsOneWidget);
+              return;
+            case 'I5':
+              expect(find.byType(SharesScreen), findsOneWidget);
+              return;
           }
           expect(find.text(entry.label), findsOneWidget);
           expect(find.text('Segnaposto'), findsOneWidget);
@@ -347,7 +355,7 @@ void main() {
       await tester.pumpAndSettle();
       await systemBack(tester);
       expect(router.location, '/settings/household');
-      expect(find.text('I4 · Casa e membri'), findsOneWidget);
+      expect(find.byType(HouseholdScreen), findsOneWidget);
     });
 
     testWidgets('I1 opens I4, which has "Invita un membro"', (tester) async {

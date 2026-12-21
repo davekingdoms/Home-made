@@ -11,7 +11,9 @@ import 'package:homemade/design/placeholder_screen.dart';
 import 'package:homemade/features/auth/auth_repository.dart';
 import 'package:homemade/features/dev/screen_index_screen.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
+import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/hub/hub_controller.dart';
+import 'package:homemade/features/settings/default_shares.dart';
 import 'package:homemade/features/settings/paypal_repository.dart';
 import 'package:homemade/features/settings/preferences_store.dart';
 import 'package:homemade/features/settings/security_screen.dart';
@@ -75,7 +77,8 @@ String lockSubtitle(Duration after, {required bool secure}) {
 /// Settings (I1), opened from the avatar of the hub: the groups App, Casa
 /// and Finanze (`docs/spec/impostazioni.md`, I1). A row appears when its
 /// screen is built: Notifiche, Categorie, Tag, Rubrica and the switch of
-/// the income come with their iterations.
+/// the income come with their iterations. Quote predefinite only with two
+/// members or more.
 class SettingsScreen extends ConsumerStatefulWidget {
   const new({this.flavor = AppFlavor.current, super.key});
 
@@ -126,6 +129,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       }
     }
 
+    final shares = ref.watch(
+      financeControllerProvider.select((finance) => finance.snapshot),
+    );
     final banks = summary?.banks;
     final paypalMe = summary?.paypalMe;
     return SettingsPage(
@@ -197,6 +203,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         const SettingsGroupTitle('Finanze'),
         SettingsCard(
           children: [
+            // Only with two members or more.
+            if (members != null && members > 1)
+              SettingsTile(
+                icon: Symbols.pie_chart_rounded,
+                title: screenByCode('I5').title,
+                subtitle: shares == null ? null : sharesSubtitle(shares),
+                onTap: () => open('I5'),
+              ),
             SettingsTile(
               icon: Symbols.account_balance_rounded,
               title: 'Conti collegati',

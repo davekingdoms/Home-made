@@ -1,27 +1,20 @@
-import 'dart:async';
-
 import 'package:go_router/go_router.dart';
 import 'package:homemade/core/config/app_flavor.dart';
 import 'package:homemade/core/router/placeholder_route.dart';
-import 'package:homemade/core/router/screen_catalog.dart';
 import 'package:homemade/features/household/invite_screen.dart';
 import 'package:homemade/features/settings/account_screen.dart';
 import 'package:homemade/features/settings/appearance_screen.dart';
+import 'package:homemade/features/settings/household_screen.dart';
 import 'package:homemade/features/settings/info_screen.dart';
 import 'package:homemade/features/settings/paypal_settings_screen.dart';
 import 'package:homemade/features/settings/security_screen.dart';
 import 'package:homemade/features/settings/settings_screen.dart';
-import 'package:homemade/theme/app_button_styles.dart';
-import 'package:homemade/theme/dimens.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:homemade/features/settings/shares_screen.dart';
 
-/// Text of the button of I4 that opens invite (A9).
-const inviteMemberLabel = 'Invita un membro';
-
-/// Settings (I1), opened from the avatar of the hub, with its pages. Casa e
-/// membri (I4) is still a placeholder: it ends with "Invita un membro",
-/// which opens A9 on top of it.
+/// Settings (I1), opened from the avatar of the hub, with its pages. A9
+/// opens on top of Casa e membri (I4). `/settings/finance` is no screen:
+/// it holds the paths of I6–I8, still placeholders, and of I13, and sends
+/// back to I1.
 RouteBase settingsRoute({String? flavor = AppFlavor.current}) => GoRoute(
   path: 'settings',
   builder: (context, state) => SettingsScreen(flavor: flavor),
@@ -34,10 +27,9 @@ RouteBase settingsRoute({String? flavor = AppFlavor.current}) => GoRoute(
       path: 'appearance',
       builder: (context, state) => const AppearanceScreen(),
     ),
-    placeholderRoute(
-      'I4',
+    GoRoute(
       path: 'household',
-      footer: const InviteMemberButton(),
+      builder: (context, state) => const HouseholdScreen(),
       routes: [
         // A9 out of the startup steps, at [settingsInvitePath].
         GoRoute(
@@ -46,9 +38,11 @@ RouteBase settingsRoute({String? flavor = AppFlavor.current}) => GoRoute(
         ),
       ],
     ),
-    placeholderRoute(
-      'I5',
+    GoRoute(path: 'shares', builder: (context, state) => const SharesScreen()),
+    GoRoute(
       path: 'finance',
+      redirect: (context, state) =>
+          state.uri.path == '/settings/finance' ? '/settings' : null,
       routes: [
         placeholderRoute('I6', path: 'categories'),
         placeholderRoute('I7', path: 'tags'),
@@ -69,17 +63,3 @@ RouteBase settingsRoute({String? flavor = AppFlavor.current}) => GoRoute(
     ),
   ],
 );
-
-/// "Invita un membro", a tonal button in the style of the placeholder:
-/// it opens invite (A9) on top of I4, and the back returns there.
-class InviteMemberButton extends StatelessWidget {
-  const new({super.key});
-
-  @override
-  Widget build(BuildContext context) => FilledButton.tonalIcon(
-    style: context.buttonStyles.tonal,
-    onPressed: () => unawaited(context.push<void>(settingsInvitePath)),
-    icon: const Icon(Symbols.person_add_rounded, size: AppSizes.iconSmall),
-    label: const Text(inviteMemberLabel),
-  );
-}

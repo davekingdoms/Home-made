@@ -4,14 +4,16 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homemade/design/hub_notice.dart';
 import 'package:homemade/features/auth/unlock_shield.dart';
+import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/hub/hub_notices_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/design_harness.dart';
 import '../helpers/fakes.dart';
+import '../helpers/finance_fakes.dart';
 import '../helpers/pump_app.dart';
 
-/// The sheet of the notices (B2) and the settings (I1, I2, I3, I9, I12) on
+/// The sheet of the notices (B2) and the settings (I1–I5, I9, I12) on
 /// a phone, in Teal, one pixel per dp.
 ///
 /// The reference pictures are drawn on Linux, by the CI: to regenerate them,
@@ -27,6 +29,9 @@ void main() {
     String labels = 'icons',
     double textScale = 1,
     bool secure = false,
+    FakeHouseholdRepository? households,
+    FakeHouseholdSettingsRepository? householdSettings,
+    FakeFinanceRemote? finance,
     Future<void> Function(WidgetTester tester)? then,
   }) {
     testWidgets(name, (tester) async {
@@ -51,6 +56,9 @@ void main() {
         preferences: FakePreferencesRepository(
           account: {'appearance.theme': theme, 'hub.labels': labels},
         ),
+        households: households,
+        householdSettings: householdSettings,
+        finance: finance,
         now: DateTime(2031, 12, 6, 9, 40),
       );
       await then?.call(tester);
@@ -80,4 +88,62 @@ void main() {
   screen('i9_dark', location: '/settings/security', secure: true);
   screen('i9_no_lock', location: '/settings/security');
   screen('i12_dark', location: '/settings/info', secure: true);
+  screen(
+    'i4_dark',
+    location: '/settings/household',
+    secure: true,
+    households: FakeHouseholdRepository()
+      ..openInvites = [
+        OpenInvite(
+          id: 'invite-1',
+          label: 'Carla',
+          expiresAt: DateTime(2031, 12, 12, 10),
+          createdAt: DateTime(2031, 12, 5, 10),
+        ),
+      ],
+  );
+  screen(
+    'i4_full_light',
+    location: '/settings/household',
+    theme: 'light',
+    secure: true,
+    householdSettings: FakeHouseholdSettingsRepository(
+      members: exampleMembers(count: 3),
+    )..openInvites = [
+        for (var i = 0; i < 5; i++)
+          OpenInvite(
+            id: 'invite-$i',
+            label: i.isEven ? null : 'Ospite $i',
+            expiresAt: DateTime(2031, 12, 12, 10),
+            createdAt: DateTime(2031, 12, 5, 10 + i),
+          ),
+      ],
+  );
+  screen('i4_text_200', location: '/settings/household', textScale: 2);
+  screen('i5_dark', location: '/settings/shares', secure: true);
+  screen(
+    'i5_three_light',
+    location: '/settings/shares',
+    theme: 'light',
+    secure: true,
+    finance: FakeFinanceRemote(
+      members: [
+        member(annaId, 'Anna'),
+        member(brunoId, 'Bruno'),
+        member(carlaId, 'Carla'),
+      ],
+    ),
+  );
+  screen(
+    'i5_sum_error',
+    location: '/settings/shares',
+    secure: true,
+    then: (tester) async {
+      await tester.enterText(
+        find.byKey(const ValueKey('share-$annaId')),
+        '55',
+      );
+      await tester.pumpAndSettle();
+    },
+  );
 }
