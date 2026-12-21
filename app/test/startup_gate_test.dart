@@ -1129,16 +1129,55 @@ void main() {
         harness.auth.openSession();
         await flush();
 
-        away(harness, gate, StartupGate.lockAfter - const Duration(seconds: 1));
+        away(
+          harness,
+          gate,
+          StartupGate.defaultLockAfter - const Duration(seconds: 1),
+        );
         await flush();
         expect(gate.value.locked, isFalse);
 
-        away(harness, gate, StartupGate.lockAfter);
+        away(harness, gate, StartupGate.defaultLockAfter);
         await flush();
         expect(gate.value, const StartupState.hub().withLock(locked: true));
         expect(harness.lock.requests, 1);
       },
     );
+
+    test('comes at once with "Subito", and the choice is saved', () async {
+      final harness = _Harness(secure: true);
+      final gate = await unlockedOnHub(harness);
+
+      await gate.chooseLockAfter(Duration.zero);
+      expect(gate.lockAfter, Duration.zero);
+      expect(harness.store.values[StartupGate.lockAfterKey], '0');
+
+      away(harness, gate, const Duration(seconds: 1));
+      await flush();
+      expect(gate.value, const StartupState.hub().withLock(locked: true));
+    });
+
+    test('reads the choice saved on the device', () async {
+      final harness = _Harness(secure: true);
+      harness.store.values[StartupGate.lockAfterKey] = '60';
+      final gate = await unlockedOnHub(harness);
+      expect(gate.lockAfter, const Duration(minutes: 1));
+
+      away(harness, gate, const Duration(seconds: 59));
+      await flush();
+      expect(gate.value.locked, isFalse);
+
+      away(harness, gate, const Duration(minutes: 1));
+      await flush();
+      expect(gate.value.locked, isTrue);
+    });
+
+    test('ignores a saved value that is not a choice', () async {
+      final harness = _Harness(secure: true);
+      harness.store.values[StartupGate.lockAfterKey] = '42';
+      final gate = await unlockedOnHub(harness);
+      expect(gate.lockAfter, StartupGate.defaultLockAfter);
+    });
 
     test('counts each time hidden on its own', () async {
       final harness = _Harness(secure: true);
