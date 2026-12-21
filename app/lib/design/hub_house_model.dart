@@ -208,8 +208,13 @@ Color _litBack(CasaColors colors) => colors.litBack;
 Color _litSide(CasaColors colors) => colors.litSide;
 Color _litFloor(CasaColors colors) => colors.litFloor;
 Color _litGlass(CasaColors colors) => casaLitGlass;
-Color _glow(CasaColors colors) => casaLight;
+Color _glow(CasaColors colors) =>
+    casaLight.withValues(alpha: colors.glowOpacity);
 Color _lampShade(CasaColors colors) => casaLampShade;
+
+// The construction-site tape, the same in every palette.
+Color _tapeYellow(CasaColors colors) => nastroGiallo;
+Color _tapeBlack(CasaColors colors) => nastroNero;
 
 const double _shadowOpacity = 0.45;
 
@@ -414,6 +419,7 @@ class _HouseBuilder {
     _rightWall();
     _roof();
     _kennel();
+    _tape();
     _tree(-26, _d + 44, 40, 16);
     return _shapes;
   }
@@ -442,7 +448,7 @@ class _HouseBuilder {
 
   void _studio() {
     _room(0, _xm - _t / 2, _y2, _y3, lit: true);
-    _ellipse(_p(36, _y2 + 40, 10), 40, 30, _glow, opacity: casaGlowOpacity);
+    _ellipse(_p(36, _y2 + 40, 10), 40, 30, _glow);
 
     // Window on the left wall.
     _qx(0, 12, 44, _y2 + 26, _y2 + 54, _litGlass);
@@ -774,6 +780,39 @@ class _HouseBuilder {
         _p(middle, ridge - 2.5, z1 + 3),
         _p(x, wallTop - 3.5, z1 + 3),
       ], _verdeLuce);
+    }
+  }
+
+  /// The construction-site tape in front of the kennel, while the section
+  /// Animali is being built: two stakes and a yellow band with black
+  /// stripes, a little lower on the right.
+  void _tape() {
+    const z = _d + 23;
+    const left = _w + 27;
+    const right = _w + 65;
+    const bottom = 9.0;
+    const top = 13.0;
+    const sag = 1.2;
+    const stripes = 7;
+    for (final x in const [left, right]) {
+      _seg(_p(x, _ground, z), _p(x, top + 3, z), _mobileScuro, 2.2);
+    }
+    _poly([
+      _p(left, bottom, z),
+      _p(right, bottom - sag, z),
+      _p(right, top - sag, z),
+      _p(left, top, z),
+    ], _tapeYellow);
+    double drop(double x) => -sag * (x - left) / (right - left);
+    for (var i = 0; i < stripes; i++) {
+      final a = left + (right - left) * (i + 0.15) / stripes;
+      final b = a + (right - left) * 0.45 / stripes;
+      _poly([
+        _p(a + 1.6, bottom + drop(a), z),
+        _p(b + 1.6, bottom + drop(b), z),
+        _p(b, top + drop(b), z),
+        _p(a, top + drop(a), z),
+      ], _tapeBlack);
     }
   }
 }

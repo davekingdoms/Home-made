@@ -1266,6 +1266,17 @@ Widget _hubHouse(BuildContext context) => _Variants([
       onOpenFinance: _noop,
     ),
     HubHouse(unclassified: 120, onOpenFinance: _noop),
+    // The sky of the real hour (section 9.4).
+    HubHouse(
+      unclassified: _toClassify,
+      onOpenFinance: _noop,
+      time: CasaTime.dawn,
+    ),
+    HubHouse(
+      unclassified: _toClassify,
+      onOpenFinance: _noop,
+      time: CasaTime.day,
+    ),
   ])
     SizedBox(width: 358, height: 406, child: house),
   const FittedBox(
