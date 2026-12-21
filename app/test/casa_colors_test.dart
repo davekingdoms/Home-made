@@ -23,6 +23,7 @@ List<Color> _tokenColors() => [
   counterBadgeDark,
   onCounterBadgeDark,
   casaSunset,
+  casaSunsetSky,
 ];
 
 /// Opaque sRGB colours spread over the whole cube, greys included.
@@ -323,6 +324,100 @@ void main() {
       expect(recoloured.litBack, Colors.red);
       expect(recoloured.litSide, Colors.green);
       expect(recoloured.litFloor, Colors.blue);
+    });
+  });
+
+  group('sky', () {
+    test('sunset has the colours of dawn', () {
+      for (final palette in AppPalette.values) {
+        for (final role in CasaRole.values) {
+          expect(
+            CasaColors.compute(role, palette, CasaTime.sunset),
+            CasaColors.compute(role, palette, CasaTime.dawn),
+          );
+        }
+      }
+    });
+
+    test('at night the sky is the one of section 9.2, with the bands', () {
+      for (final palette in AppPalette.values) {
+        final casa = CasaColors.of(palette);
+        expect(casa.sky.top, casaNightSky[palette]);
+        expect(casa.sky.bottom, casaNightSkyLow[palette]);
+        expect(casa.sky.band1, casa[CasaRole.banda1]);
+        expect(casa.sky.band2, casa[CasaRole.banda2]);
+        expect(casa.sky.bandOpacity, 1);
+        expect(casa.glowOpacity, 0.18);
+      }
+    });
+
+    test('by day the sky has the hue of the bands, 0.60 on top and 0.80 '
+        'below', () {
+      for (final palette in AppPalette.values) {
+        final sky = CasaSky.of(palette, CasaTime.day);
+        final band = CasaColors.compute(
+          CasaRole.banda1,
+          palette,
+          CasaTime.night,
+        );
+        final top = Oklab.fromColor(sky.top);
+        final bottom = Oklab.fromColor(sky.bottom);
+        expect(top.l, closeTo(0.60, 0.005), reason: palette.name);
+        expect(bottom.l, closeTo(0.80, 0.005), reason: palette.name);
+        expect(top.hue, closeTo(band.hue, 0.02), reason: palette.name);
+        expect(sky.bandOpacity, 0.5);
+      }
+      expect(CasaColors.of(AppPalette.teal, CasaTime.day).glowOpacity, 0.08);
+    });
+
+    test('at dawn and sunset the sky leans to the orange, more below', () {
+      final orange = Oklab.fromColor(casaSunsetSky);
+      for (final palette in AppPalette.values) {
+        final night = CasaSky.of(palette, CasaTime.night);
+        final day = CasaSky.of(palette, CasaTime.day);
+        final dawn = CasaSky.of(palette, CasaTime.dawn);
+        for (final (pick, amount) in <(Color Function(CasaSky), double)>[
+          ((sky) => sky.top, 0.10),
+          ((sky) => sky.bottom, 0.22),
+        ]) {
+          final expected = Oklab.lerp(
+            Oklab.lerp(
+              Oklab.fromColor(pick(night)),
+              Oklab.fromColor(pick(day)),
+              0.5,
+            ),
+            orange,
+            amount,
+          );
+          expect(
+            Oklab.fromColor(pick(dawn)).l,
+            closeTo(expected.l, 0.005),
+            reason: palette.name,
+          );
+        }
+        expect(CasaSky.of(palette, CasaTime.sunset), dawn);
+        expect(dawn.bandOpacity, 0.7);
+      }
+      expect(CasaColors.of(AppPalette.teal, CasaTime.dawn).glowOpacity, 0.12);
+    });
+
+    test('the colours at another time are computed once', () {
+      final teal = CasaColors.of(AppPalette.teal);
+      expect(teal.at(CasaTime.night), same(teal));
+      expect(teal.at(CasaTime.day), same(teal.at(CasaTime.day)));
+      expect(teal.at(CasaTime.day).time, CasaTime.day);
+      expect(teal.at(CasaTime.day).palette, AppPalette.teal);
+    });
+
+    test('the sun is lighter than the accent, and orange when low', () {
+      final day = Oklab.fromColor(
+        CasaColors.of(AppPalette.teal, CasaTime.day).sun,
+      );
+      final dawn = Oklab.fromColor(
+        CasaColors.of(AppPalette.teal, CasaTime.dawn).sun,
+      );
+      expect(day.l, greaterThan(0.9));
+      expect(dawn.b, greaterThan(day.b));
     });
   });
 }
