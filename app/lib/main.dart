@@ -24,6 +24,7 @@ import 'package:homemade/features/finance/summary/supabase_summary_repository.da
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/household/supabase_household_repository.dart';
 import 'package:homemade/features/hub/hub_repository.dart';
+import 'package:homemade/features/hub/sky/hub_weather.dart';
 import 'package:homemade/features/hub/supabase_hub_repository.dart';
 import 'package:homemade/features/location/city_license.dart';
 import 'package:homemade/features/settings/account_settings_repository.dart';
@@ -116,6 +117,9 @@ Future<void> main() async {
       ),
       householdSettingsRepositoryProvider.overrideWithValue(
         SupabaseHouseholdSettingsRepository(supabase.client),
+      ),
+      weatherRepositoryProvider.overrideWithValue(
+        SupabaseWeatherRepository(supabase.client),
       ),
       localStoreProvider.overrideWithValue(SharedPreferencesLocalStore()),
     ],

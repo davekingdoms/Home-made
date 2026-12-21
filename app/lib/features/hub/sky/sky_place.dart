@@ -52,9 +52,9 @@ DevicePosition devicePosition(Ref ref) => GeolocatorDevicePosition();
 /// choice of A11 on this device, the city or the position of the device.
 ///
 /// The position is rounded to about 10 km and kept on the device only, to
-/// be used when it cannot be read; it is never sent to the server, written
-/// in a log or in the analytics. Without any, a fixed point of the time
-/// zone.
+/// be used when it cannot be read; it reaches the server only rounded, to
+/// ask the weather, and is never saved there, written in a log or in the
+/// analytics. Without any, a fixed point of the time zone.
 class SkyPlaces {
   const new(this._store, this._device);
 
@@ -85,22 +85,35 @@ class SkyPlaces {
   );
 
   /// The place of the sky at [now].
-  Future<SkyPlace> read(DateTime now) async {
+  Future<SkyPlace> read(DateTime now) async => (await readKnown(now)).place;
+
+  /// The place of the sky at [now], and whether it is a real one: the city
+  /// or a position of the device, not the fixed point of the time zone.
+  Future<({SkyPlace place, bool known})> readKnown(DateTime now) async {
     final choice = await _readChoice();
     if (choice?.kind == LocationChoiceKind.city) {
       final city = choice!.city!;
-      return (latitude: city.latitude, longitude: city.longitude);
+      return (
+        place: (latitude: city.latitude, longitude: city.longitude),
+        known: true,
+      );
     }
+    ({SkyPlace place, bool known}) lastOrFallback(SkyPlace? last) =>
+        last == null
+        ? (place: fallback(now), known: false)
+        : (place: last, known: true);
     final last = await _readLast();
     if (choice?.kind != LocationChoiceKind.device) {
-      return last?.place ?? fallback(now);
+      return lastOrFallback(last?.place);
     }
-    if (last != null && now.difference(last.at) < fresh) return last.place;
+    if (last != null && now.difference(last.at) < fresh) {
+      return (place: last.place, known: true);
+    }
     final read = await _device.read();
-    if (read == null) return last?.place ?? fallback(now);
+    if (read == null) return lastOrFallback(last?.place);
     final place = rounded(read);
     await _write(place, now);
-    return place;
+    return (place: place, known: true);
   }
 
   Future<LocationChoice?> _readChoice() async {
