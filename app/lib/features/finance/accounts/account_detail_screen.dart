@@ -229,6 +229,7 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
         balances: euros,
         defaultType: fallback,
         selected: account.preferredBalanceType,
+        card: account.cashAccountType == 'CARD',
       ),
     );
     if (chosen == null || !mounted) return;
@@ -444,6 +445,7 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
     ].join(' · ');
 
     final balance = account.balance;
+    final card = account.cashAccountType == 'CARD';
     final head = <Widget>[
       if (account.archivedByServer)
         NoticeCard(
@@ -466,7 +468,7 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
       else if (balance != null)
         Text(
           [
-            balanceTypeName(balance.type),
+            balanceTypeName(balance.type, card: card),
             if (balance.fetchedAt case final at?) balanceDateText(at),
           ].join(' · '),
           style: muted,
@@ -486,7 +488,7 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
         for (final other in account.balances)
           if (other.currency == 'EUR' && other.type != balance?.type)
             _BalanceLine(
-              label: balanceTypeName(other.type),
+              label: balanceTypeName(other.type, card: card),
               amount: Money(other.cents).format(),
             ),
     ];
@@ -505,8 +507,10 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
           title: shownBalanceTitle,
           value: switch (account.preferredBalanceType) {
             final type? when euros.any((b) => b.type == type) =>
-              balanceTypeName(type),
-            _ => '${balanceTypeName(defaultType ?? '')} · $defaultLabel',
+              balanceTypeName(type, card: card),
+            _ =>
+              '${balanceTypeName(defaultType ?? '', card: card)} · '
+                  '$defaultLabel',
           },
           onTap: editable
               ? () => unawaited(_chooseShownBalance(account))
@@ -808,11 +812,15 @@ class _ShownBalanceSheet extends StatelessWidget {
     required this.balances,
     required this.defaultType,
     required this.selected,
+    required this.card,
   });
 
   final List<AccountBalance> balances;
   final String? defaultType;
   final String? selected;
+
+  /// Whether the account is a credit card, for the name of `OTHR`.
+  final bool card;
 
   @override
   Widget build(BuildContext context) {
@@ -855,13 +863,13 @@ class _ShownBalanceSheet extends StatelessWidget {
               defaultChoice,
               fallback == null
                   ? null
-                  : '${balanceTypeName(fallback.type)} · '
+                  : '${balanceTypeName(fallback.type, card: card)} · '
                         '${Money(fallback.cents).format()}',
             ),
             for (final balance in balances)
               option(
                 balance.type,
-                '${balanceTypeName(balance.type)} · '
+                '${balanceTypeName(balance.type, card: card)} · '
                 '${Money(balance.cents).format()}',
                 null,
               ),
