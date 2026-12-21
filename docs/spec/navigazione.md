@@ -46,14 +46,14 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | A10 | Entra con invito | `/household/join` | A7; link d'invito |
 | A11 | Posizione | `/location` | dopo A9, A10 o l'accesso su un secondo dispositivo; una volta per dispositivo |
 | B1 | Hub | `/` | avvio |
-| I1 | Impostazioni | `/settings` | avatar dell'hub; da qui si aprono, sopra I1, I2, I3, I9, I12, I4 e I13, e H1 con la sua sezione ([`impostazioni.md`](impostazioni.md), I1) |
+| I1 | Impostazioni | `/settings` | avatar dell'hub; da qui si aprono, sopra I1, I2, I3, I9, I12, I4, I5 (con due membri o più) e I13, e H1 con la sua sezione ([`impostazioni.md`](impostazioni.md), I1) |
 | I2 | Account | `/settings/account` | I1 |
 | I3 | Aspetto | `/settings/appearance` | I1 |
 | I4 | Casa e membri | `/settings/household` | I1 |
-| I5 | Impostazioni Finanze | `/settings/finance` | indice delle schermate (segnaposto: le sue pagine si aprono da I1 quando sono costruite) |
-| I6 | Categorie | `/settings/finance/categories` | I5 |
-| I7 | Tag | `/settings/finance/tags` | I5 |
-| I8 | Rubrica persone esterne | `/settings/finance/people` | I5 |
+| I5 | Quote predefinite | `/settings/shares` | I1 (sopra I1) |
+| I6 | Categorie | `/settings/finance/categories` | indice delle schermate (segnaposto; `/settings/finance` non è una schermata e rimanda a I1) |
+| I7 | Tag | `/settings/finance/tags` | indice delle schermate (segnaposto) |
+| I8 | Rubrica persone esterne | `/settings/finance/people` | indice delle schermate (segnaposto) |
 | I13 | PayPal | `/settings/finance/paypal` | I1 (sopra I1) |
 | I9 | Sicurezza | `/settings/security` | I1 |
 | I12 | Info | `/settings/info` | I1 |
