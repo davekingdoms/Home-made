@@ -114,6 +114,12 @@ const componentCatalog = <CatalogEntry>[
   // With its own golden images, also with large text.
   CatalogEntry('hub_house', "Casa dell'hub", _hubHouse, hasText: false),
   CatalogEntry(
+    'hub_house_sky',
+    "Casa dell'hub con il cielo dell'ora",
+    _hubHouseSky,
+    hasText: false,
+  ),
+  CatalogEntry(
     'location_scene',
     'Scena della posizione',
     _locationScene,
@@ -1266,17 +1272,6 @@ Widget _hubHouse(BuildContext context) => _Variants([
       onOpenFinance: _noop,
     ),
     HubHouse(unclassified: 120, onOpenFinance: _noop),
-    // The sky of the real hour (section 9.4).
-    HubHouse(
-      unclassified: _toClassify,
-      onOpenFinance: _noop,
-      time: CasaTime.dawn,
-    ),
-    HubHouse(
-      unclassified: _toClassify,
-      onOpenFinance: _noop,
-      time: CasaTime.day,
-    ),
   ])
     SizedBox(width: 358, height: 406, child: house),
   const FittedBox(
@@ -1304,6 +1299,21 @@ Widget _hubHouse(BuildContext context) => _Variants([
     height: 300,
     child: HubHouse(labels: HubHouseLabels.text, onOpenFinance: _noop),
   ),
+]);
+
+/// The house under the sky of the real hour (section 9.4): dawn, day and
+/// sunset; the night is in the house above.
+Widget _hubHouseSky(BuildContext context) => _Variants([
+  for (final time in const [CasaTime.dawn, CasaTime.day, CasaTime.sunset])
+    SizedBox(
+      width: 358,
+      height: 406,
+      child: HubHouse(
+        unclassified: _toClassify,
+        onOpenFinance: _noop,
+        time: time,
+      ),
+    ),
 ]);
 
 /// The scene of A11, as wide as the column of a phone.
