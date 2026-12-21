@@ -129,12 +129,12 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('account-name')));
       await tester.pumpAndSettle();
       expect(find.text(nameHelp), findsOneWidget);
-      await tester.enterText(find.byType(TextField), '  Anna Bianchi  ');
+      await tester.enterText(find.byType(TextField), '  Anna Esempio  ');
       await tester.tap(find.text('Salva'));
       await tester.pumpAndSettle();
 
-      expect(account.savedNames, ['Anna Bianchi']);
-      expect(find.text('Anna Bianchi'), findsOneWidget);
+      expect(account.savedNames, ['Anna Esempio']);
+      expect(find.text('Anna Esempio'), findsOneWidget);
       expect(find.text('Nome salvato'), findsOneWidget);
     });
 
