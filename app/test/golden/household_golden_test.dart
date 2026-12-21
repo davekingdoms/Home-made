@@ -83,7 +83,7 @@ Future<void> _pumpInvite(WidgetTester tester) async {
 Future<void> _pumpInviteFromSettings(WidgetTester tester) async {
   await pumpApp(
     tester,
-    location: '/settings',
+    location: '/settings/household',
     households: FakeHouseholdRepository()
       ..openInvites = [
         OpenInvite(
