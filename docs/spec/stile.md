@@ -239,3 +239,11 @@ python3 tools/contrasti/contrasti.py docs/spec/stile.md
 ## 12. Ancora aperto
 - Valori fini della casa e del cielo (luminosità del giorno, quantità di arancio, croma del maltempo): nella fase 1b.
 - Verifiche tecniche: font variabile in Flutter, pacchetto delle icone, termini di MET Norway (proxy per le app mobili e uso con molti utenti).
+
+## 13. Logo e icona dell'app
+- **Segno:** una casa con gli angoli arrotondati, la porta ritagliata nella base e **una finestra accesa** nella luce gialla dell'hub (`casaLight`, #FFC94D, sezione 9.1). Niente simboli delle finanze: l'app avrà anche le altre sezioni. Geometria unica, nelle 108 unità di un'icona adattiva di Android, in `tools/logo/logo.py`; gli SVG di riferimento in `tools/logo/out/` (anche per iOS e Pages).
+- **Logo nell'app** (`AppLogo`): la casa su un biscotto nei ruoli della palette dell'utente, `primary` con la casa in `onPrimary`, nelle card in evidenza `tertiary` con la casa in `onTertiary`; la finestra sempre gialla. La casa è larga il 57,5% del biscotto. Lo usano la schermata d'avvio, A1 e A2.
+- **Icona di Android:** icona adattiva con colori fissi della palette Teal, perché l'icona non può seguire la palette di ognuno: fondo `primaryContainer` (#00666F), casa `tertiary` (#A6EEF6), finestra gialla. Per Android 24 e 25 PNG rotondi ricavati dagli stessi SVG.
+- **Variante di `dev`:** lo stesso segno con il **nastro del cantiere** (`nastroGiallo` e `nastroNero`) in diagonale sull'angolo in basso a destra, così "Home-made dev" si distingue da "Home-made".
+- **Icona monocroma** (icone a tema di Android 13 e successivi): la sola sagoma, con porta e finestra ritagliate; in `dev` il nastro inverte la sagoma dove la attraversa.
+- **Schermata di lancio:** fondo `surface` della palette Teal (#F4FBFA nel tema chiaro, #161A1A nello scuro), il colore della prima schermata dell'app; da Android 12 il sistema ci mette al centro l'icona.

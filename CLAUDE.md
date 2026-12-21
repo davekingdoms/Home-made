@@ -70,7 +70,7 @@ Ogni commit segue [Conventional Commits](https://www.conventionalcommits.org/) e
 | `app/lib/core/storage/` | `LocalStore`: piccoli valori del dispositivo (`shared_preferences`), mai dati delle finanze |
 | `app/lib/core/system/` | Impostazioni di Android (canale dell'app in `MainActivity.kt`), sostituibili nei test |
 | `app/lib/theme/` | Sistema grafico da `docs/spec/stile.md`: token delle sei combinazioni (`tokens.dart`), `AppColors`, `CasaColors` (colori della casa, calcolati in OKLab), scala tipografica in Google Sans Flex, spaziature, raggi, dimensioni e limiti delle classi di larghezza (`dimens.dart`), classe di larghezza della finestra (`window_class.dart`), durate e transizioni, temi dei componenti Material, varianti dei bottoni (`AppButtonStyles`), palette e tema scelti (`appearance.dart`) |
-| `app/lib/design/` | Componenti fatti a mano, condivisi tra le schermate: biscotto, banda diagonale, card in evidenza, avviso, card di sezione dell'hub, tessere, riga movimento, riga di pagamento, barra dei Saldi, tastierino, barra laterale delle sezioni, "fade through" tra le schede; più il segnaposto, il logo provvisorio, la colonna centrata (`ContentColumn`) e il layout del telefono centrato. Ricevono valori già pronti: niente logica di business |
+| `app/lib/design/` | Componenti fatti a mano, condivisi tra le schermate: biscotto, banda diagonale, card in evidenza, avviso, card di sezione dell'hub, tessere, riga movimento, riga di pagamento, barra dei Saldi, tastierino, barra laterale delle sezioni, "fade through" tra le schede; più il segnaposto, il logo (`AppLogo`), la colonna centrata (`ContentColumn`) e il layout del telefono centrato. Ricevono valori già pronti: niente logica di business |
 | `app/assets/fonts/` | Google Sans Flex con la sua licenza `OFL.txt`: istanza del file variabile ufficiale con opsz, ROND e slnt fissati, restano gli assi `wght` e `wdth` (comando in `docs/spec/stile.md`, sezione 3) |
 | `app/lib/features/startup/` | Stato dell'avvio (`StartupGate`): primo passo mancante, stato dell'account letto e salvato per account, schermata d'avvio |
 | `app/lib/features/auth/` | Sblocco, accesso, primo accesso (A1–A3), uscita dall'account con conferma |
@@ -140,6 +140,7 @@ supabase db reset                         # ricrea il database locale dalle migr
 supabase test db                          # test pgTAP
 supabase stop                             # ferma Supabase
 python tools/contrasti/contrasti.py docs/spec/stile.md   # controllo dei contrasti
+python tools/logo/logo.py                 # icone Android e SVG del logo (poi node tools/logo/render_png.cjs per i PNG)
 ```
 
 **Edge Functions** in `supabase/functions/` (Deno, versione in `.dvmrc`; codice comune in `_shared/`), script di servizio in `supabase/scripts/`. Dalla radice: `deno task --config supabase/functions/deno.json fmt:check` (e `lint`, `test`; `fmt` corregge la formattazione).
