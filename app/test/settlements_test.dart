@@ -611,6 +611,35 @@ void main() {
       expect(find.text(paypalSavedSnack), findsOneWidget);
     });
 
+    testWidgets('PayPal.Me: the ✓ in the field once the name changes, then '
+        'saved with it', (tester) async {
+      final paypal = FakePaypalRepository(paypalMe: 'AnnaProva');
+      await pumpApp(
+        tester,
+        location: '/settings/finance/paypal',
+        now: _now,
+        paypal: paypal,
+        finance: FakeFinanceRemote(unclassified: 0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip(savePaypalMeTooltip), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'AnnaCasa');
+      await tester.pump();
+      expect(find.byTooltip(savePaypalMeTooltip), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'AnnaProva');
+      await tester.pump();
+      expect(find.byTooltip(savePaypalMeTooltip), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'AnnaCasa');
+      await tester.pump();
+      await tester.tap(find.byTooltip(savePaypalMeTooltip));
+      await tester.pumpAndSettle();
+      expect(paypal.savedNames, ['AnnaCasa']);
+      expect(find.text(paypalSavedSnack), findsOneWidget);
+      expect(find.byTooltip(savePaypalMeTooltip), findsNothing);
+    });
+
     testWidgets('"Aggiungi email": not valid, already there, used by another '
         'member, then added and removed', (tester) async {
       final paypal = FakePaypalRepository(
