@@ -201,9 +201,25 @@ class HubHouseScene {
     return trees;
   }
 
+  /// Where the sun is at [time] (section 9.4): by day where the moon is at
+  /// night; at dawn on the left and at sunset on the right, lower, and above
+  /// the roof.
+  Offset sunAt(CasaTime time) {
+    if (!time.isTwilight) return moon;
+    final roof = place(HubHouseModel.bounds.topLeft).dy - moonRadius * 2.4;
+    return Offset(
+      size.width * (time == CasaTime.dawn ? 0.26 : 0.74),
+      math.max(moon.dy, math.min(size.height * 0.36, roof)),
+    );
+  }
+
   void paint(Canvas canvas, CasaColors colors) {
     _paintSky(canvas, colors);
-    _paintStarsAndMoon(canvas, colors);
+    if (colors.time == CasaTime.night) {
+      _paintStarsAndMoon(canvas, colors);
+    } else {
+      _paintSun(canvas, colors);
+    }
     _paintGround(canvas, colors);
     canvas
       ..save()
@@ -231,10 +247,11 @@ class HubHouseScene {
         sky,
         Paint()
           ..shader = ui.Gradient.linear(sky.topLeft, sky.bottomLeft, [
-            colors.nightSky,
-            colors.nightSkyLow,
+            colors.sky.top,
+            colors.sky.bottom,
           ]),
       );
+    final bands = colors.sky.bandOpacity;
     void band(double x, double y, Offset pivot, Color color) => canvas
       ..save()
       ..translate(pivot.dx, pivot.dy)
@@ -248,12 +265,17 @@ class HubHouseScene {
         Paint()..color = color,
       )
       ..restore();
-    band(150, -200, const Offset(215, 80), colors[CasaRole.banda1]);
+    band(
+      150,
+      -200,
+      const Offset(215, 80),
+      colors.sky.band1.withValues(alpha: bands),
+    );
     band(
       250,
       -120,
       const Offset(315, 160),
-      colors[CasaRole.banda2].withValues(alpha: 0.7),
+      colors.sky.band2.withValues(alpha: 0.7 * bands),
     );
     canvas.restore();
   }
@@ -269,9 +291,41 @@ class HubHouseScene {
       ..drawCircle(
         moon.translate(moonRadius * 0.46, -moonRadius * 0.38),
         moonRadius * 0.85,
-        Paint()..color = colors[CasaRole.banda1],
+        Paint()..color = colors.sky.band1,
       );
   }
+
+  /// The sun with two halos and, when it is low, an orange glow on the
+  /// horizon.
+  void _paintSun(Canvas canvas, CasaColors colors) {
+    final sun = sunAt(colors.time);
+    if (colors.time.isTwilight) {
+      final horizon = Offset(sun.dx, origin.dy + _hill * scale);
+      canvas.drawRect(
+        Offset.zero & size,
+        Paint()
+          ..shader = ui.Gradient.radial(horizon, size.longestSide * 0.9, [
+            casaSunsetSky.withValues(alpha: _horizonGlow),
+            casaSunsetSky.withValues(alpha: 0),
+          ]),
+      );
+    }
+    canvas
+      ..drawCircle(
+        sun,
+        moonRadius * 2.1,
+        Paint()..color = colors.sun.withValues(alpha: 0.18),
+      )
+      ..drawCircle(
+        sun,
+        moonRadius * 1.45,
+        Paint()..color = colors.sun.withValues(alpha: 0.22),
+      )
+      ..drawCircle(sun, moonRadius, Paint()..color = colors.sun);
+  }
+
+  /// Opacity of the orange glow on the horizon at dawn and sunset.
+  static const double _horizonGlow = 0.34;
 
   void _paintGround(Canvas canvas, CasaColors colors) {
     double y(double model) => origin.dy + model * scale;

@@ -505,4 +505,36 @@ void main() {
       CasaColors.of(AppPalette.teal)[CasaRole.tetto],
     );
   });
+
+  testWidgets('the sky follows the time it is given, not the theme', (
+    tester,
+  ) async {
+    await _pump(tester, const HubHouse(unclassified: 8, time: CasaTime.day));
+    final painter =
+        tester.widget<CustomPaint>(_painting).painter! as HubHousePainter;
+    expect(painter.colors.time, CasaTime.day);
+    expect(
+      painter.colors.sky,
+      CasaColors.of(AppPalette.teal, CasaTime.day).sky,
+    );
+    final ring = tester.widget<Ink>(_label).decoration! as ShapeDecoration;
+    expect(
+      (ring.shape as CircleBorder).side.color,
+      CasaColors.of(AppPalette.teal, CasaTime.day).sky.top,
+    );
+  });
+
+  test('the sun is above the roof: on the left at dawn, on the right at '
+      'sunset, where the moon is by day', () {
+    final scene = HubHouseScene.of(_phone);
+    final roof = scene.place(HubHouseModel.bounds.topLeft).dy;
+    expect(scene.sunAt(CasaTime.day), scene.moon);
+    final dawn = scene.sunAt(CasaTime.dawn);
+    final sunset = scene.sunAt(CasaTime.sunset);
+    expect(dawn.dx, lessThan(_phone.width / 2));
+    expect(sunset.dx, greaterThan(_phone.width / 2));
+    expect(dawn.dy, sunset.dy);
+    expect(dawn.dy + scene.moonRadius * 2.1, lessThanOrEqualTo(roof));
+    expect(dawn.dy, greaterThanOrEqualTo(scene.moon.dy));
+  });
 }

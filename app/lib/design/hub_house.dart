@@ -19,9 +19,12 @@ enum HubHouseLabels {
   text,
 }
 
-/// The house of the hub (B1, `docs/spec/hub.md`): a doll's house at night,
-/// in the light theme too, with the studio lit for Finance and the other
-/// rooms dark and empty. Still: no animation.
+/// The house of the hub (B1, `docs/spec/hub.md`): a doll's house under the
+/// sky of [time], in the light theme too, with the studio lit for Finance
+/// and the other rooms dark and empty. Still: no animation.
+///
+/// The sky follows the real hour, not the theme of the app
+/// (`docs/spec/stile.md`, section 9.4).
 ///
 /// It fills the box it is given, which must be bounded; under [minHeight] it
 /// draws nothing.
@@ -31,8 +34,12 @@ class HubHouse extends StatelessWidget {
     this.labels = HubHouseLabels.icons,
     this.largeLabel = false,
     this.onOpenFinance,
+    this.time = CasaTime.night,
     super.key,
   });
+
+  /// The time of the day of the sky.
+  final CasaTime time;
 
   /// Transactions to classify, on the badge; hidden at 0.
   final int unclassified;
@@ -87,7 +94,7 @@ class HubHouse extends StatelessWidget {
             label: imageLabel,
             child: RepaintBoundary(
               child: CustomPaint(
-                painter: HubHousePainter(scene, context.casaColors),
+                painter: HubHousePainter(scene, context.casaColors.at(time)),
               ),
             ),
           ),
@@ -132,7 +139,11 @@ class HubHouse extends StatelessWidget {
                     widthFactor: 1,
                     heightFactor: 1,
                     child: icons
-                        ? _Placeholder(large: largeLabel, count: unclassified)
+                        ? _Placeholder(
+                            large: largeLabel,
+                            count: unclassified,
+                            ring: context.casaColors.at(time).sky.top,
+                          )
                         : _Pill(count: unclassified),
                   ),
                 ),
@@ -203,10 +214,13 @@ class _LabelLayout extends SingleChildLayoutDelegate {
 
 /// The round label, with its badge on a corner.
 class _Placeholder extends StatelessWidget {
-  const new({required this.large, required this.count});
+  const new({required this.large, required this.count, required this.ring});
 
   final bool large;
   final int count;
+
+  /// The colour of the ring that detaches it from the sky.
+  final Color ring;
 
   /// Its size does not follow the text.
   static double diameter({required bool large}) => large ? 40 : 36;
@@ -217,7 +231,7 @@ class _Placeholder extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final colors = context.appColors;
-    final side = BorderSide(color: context.casaColors.nightSky, width: _border);
+    final side = BorderSide(color: ring, width: _border);
     return Stack(
       clipBehavior: Clip.none,
       children: [
