@@ -24,6 +24,9 @@ List<Color> _tokenColors() => [
   onCounterBadgeDark,
   casaSunset,
   casaSunsetSky,
+  casaSnowDay,
+  casaSnowDusk,
+  casaSnowNight,
 ];
 
 /// Opaque sRGB colours spread over the whole cube, greys included.
@@ -324,6 +327,53 @@ void main() {
       expect(recoloured.litBack, Colors.red);
       expect(recoloured.litSide, Colors.green);
       expect(recoloured.litFloor, Colors.blue);
+    });
+  });
+
+  group('weather', () {
+    test('bad weather keeps 40% of the chroma of the sky and half of the '
+        'bands', () {
+      for (final palette in AppPalette.values) {
+        for (final time in CasaTime.values) {
+          final clear = CasaSky.of(palette, time);
+          for (final weather in CasaWeather.values.where((w) => w.isBad)) {
+            final bad = CasaSky.of(palette, time, weather);
+            for (final (a, b) in [
+              (clear.top, bad.top),
+              (clear.bottom, bad.bottom),
+              (clear.band1, bad.band1),
+            ]) {
+              final before = Oklab.fromColor(a);
+              final after = Oklab.fromColor(b);
+              expect(after.l, closeTo(before.l, 0.01));
+              expect(after.chroma, closeTo(before.chroma * 0.4, 0.01));
+            }
+            expect(bad.bandOpacity, clear.bandOpacity * 0.5);
+          }
+        }
+      }
+    });
+
+    test('clouds are lighter than the sky, snow has its own colour', () {
+      for (final time in CasaTime.values) {
+        final casa = CasaColors.of(AppPalette.teal, time, CasaWeather.snow);
+        final top = Oklab.fromColor(casa.sky.top);
+        expect(Oklab.fromColor(casa.weatherColors.cloud).l, greaterThan(top.l));
+        expect(casa.weatherColors.snow, switch (time) {
+          CasaTime.day => casaSnowDay,
+          CasaTime.dawn || CasaTime.sunset => casaSnowDusk,
+          CasaTime.night => casaSnowNight,
+        });
+      }
+    });
+
+    test('each weather is computed once, the theme stays clear', () {
+      final night = CasaColors.of(AppPalette.teal);
+      expect(night.weather, CasaWeather.clear);
+      final rain = night.at(CasaTime.day, CasaWeather.rain);
+      expect(rain.weather, CasaWeather.rain);
+      expect(night.at(CasaTime.day, CasaWeather.rain), same(rain));
+      expect(night.at(CasaTime.night), same(night));
     });
   });
 
