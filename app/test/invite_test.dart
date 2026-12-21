@@ -107,7 +107,7 @@ Future<_Pumped> _pumpFromSettings(
   );
   await pumpApp(
     tester,
-    location: '/settings',
+    location: '/settings/household',
     households: repository,
     now: _now,
     window: const Size(390, 844),

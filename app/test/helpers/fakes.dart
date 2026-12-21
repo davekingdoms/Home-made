@@ -14,6 +14,7 @@ import 'package:homemade/features/hub/hub_repository.dart';
 import 'package:homemade/features/location/city_list.dart';
 import 'package:homemade/features/location/location_access.dart';
 import 'package:homemade/features/location/location_choice.dart';
+import 'package:homemade/features/settings/account_settings_repository.dart';
 import 'package:homemade/features/settings/paypal_repository.dart';
 import 'package:homemade/features/settings/preferences_repository.dart';
 import 'package:homemade/features/startup/account_status.dart';
@@ -803,10 +804,31 @@ class FakeDeviceLock implements DeviceLock {
 
 /// [SystemSettings] that counts what it opened.
 class FakeSystemSettings implements SystemSettings {
+  new({this.version = '1.0.0', this.recentsSupported = true});
+
   int opened = 0;
+
+  /// What [appVersion] answers.
+  String? version;
+
+  /// What [canHideRecents] answers.
+  bool recentsSupported;
+
+  /// The choices sent with [setHideRecents], in order.
+  final hideRecents = <bool>[];
 
   @override
   Future<void> openSecuritySettings() async => opened++;
+
+  @override
+  Future<String?> appVersion() async => version;
+
+  @override
+  Future<bool> canHideRecents() async => recentsSupported;
+
+  @override
+  Future<void> setHideRecents({required bool hide}) async =>
+      hideRecents.add(hide);
 }
 
 /// [PreferencesRepository] in memory: one account and one device.
@@ -1001,5 +1023,30 @@ class FakePaypalRepository implements PaypalRepository {
   Future<void> removeEmail(String id) async {
     _check();
     emails.removeWhere((email) => email.id == id && !email.linked);
+  }
+}
+
+/// [AccountSettingsRepository] in memory.
+class FakeAccountSettingsRepository implements AccountSettingsRepository {
+  new({this.notice});
+
+  NoticeRead? notice;
+
+  /// When set, every call throws it.
+  Exception? error;
+
+  /// The names saved, in order.
+  final savedNames = <String>[];
+
+  @override
+  Future<NoticeRead?> readNotice() async {
+    if (error case final error?) throw error;
+    return notice;
+  }
+
+  @override
+  Future<void> setDisplayName(String name) async {
+    if (error case final error?) throw error;
+    savedNames.add(name);
   }
 }

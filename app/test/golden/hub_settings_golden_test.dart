@@ -11,8 +11,8 @@ import '../helpers/design_harness.dart';
 import '../helpers/fakes.dart';
 import '../helpers/pump_app.dart';
 
-/// The sheet of the notices (B2) and the appearance (I3) on a phone, in
-/// Teal, one pixel per dp.
+/// The sheet of the notices (B2) and the settings (I1, I2, I3, I9, I12) on
+/// a phone, in Teal, one pixel per dp.
 ///
 /// The reference pictures are drawn on Linux, by the CI: to regenerate them,
 /// add the `update-goldens` label to the pull request or run the "Update
@@ -26,6 +26,7 @@ void main() {
     String theme = 'dark',
     String labels = 'icons',
     double textScale = 1,
+    bool secure = false,
     Future<void> Function(WidgetTester tester)? then,
   }) {
     testWidgets(name, (tester) async {
@@ -42,7 +43,11 @@ void main() {
         hub: FakeHubRepository(
           hubData(bankProblems: const [syncFailed, consentExpiring]),
         ),
-        lock: FakeDeviceLock(unlocks: true),
+        lock: FakeDeviceLock(secure: secure, unlocks: true),
+        paypal: FakePaypalRepository(paypalMe: 'AnnaEsempio'),
+        accountSettings: FakeAccountSettingsRepository(
+          notice: (version: 'p1', readAt: DateTime(2031, 11, 23, 10)),
+        ),
         preferences: FakePreferencesRepository(
           account: {'appearance.theme': theme, 'hub.labels': labels},
         ),
@@ -68,4 +73,11 @@ void main() {
   screen('i3_light', location: '/settings/appearance', theme: 'light');
   screen('i3_labels_text', location: '/settings/appearance', labels: 'text');
   screen('i3_text_200', location: '/settings/appearance', textScale: 2);
+  screen('i1_dark', location: '/settings', secure: true);
+  screen('i1_light', location: '/settings', theme: 'light', secure: true);
+  screen('i1_text_200', location: '/settings', textScale: 2, secure: true);
+  screen('i2_dark', location: '/settings/account', secure: true);
+  screen('i9_dark', location: '/settings/security', secure: true);
+  screen('i9_no_lock', location: '/settings/security');
+  screen('i12_dark', location: '/settings/info', secure: true);
 }

@@ -126,7 +126,8 @@ class SupabaseAuthRepository implements AuthRepository {
 }
 
 /// The [SessionUser] of [user]: the name and the photo come from the Google
-/// ID token, which Supabase copies into the metadata of the user.
+/// ID token, which Supabase copies into the metadata of the user; the email
+/// is the one of the account.
 SessionUser sessionUserFrom(User user) {
   final metadata = user.userMetadata ?? const <String, dynamic>{};
   String? text(String key) {
@@ -138,6 +139,10 @@ SessionUser sessionUserFrom(User user) {
     id: user.id,
     name: text('full_name') ?? text('name'),
     avatarUrl: text('avatar_url') ?? text('picture'),
+    email: switch (user.email) {
+      final String email when email.trim().isNotEmpty => email,
+      _ => null,
+    },
   );
 }
 

@@ -64,7 +64,7 @@ class _PaypalSettingsScreenState extends ConsumerState<PaypalSettingsScreen> {
         if (account.kind == 'paypal' && !account.archived) account,
     ]..sort((a, b) => name(a).compareTo(name(b)));
     return SettingsPage(
-      title: screenByCode('I13').label,
+      title: screenByCode('I13').title,
       children: [
         PaypalIdentitySection(offline: offline),
         if (snapshot == null)
