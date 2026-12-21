@@ -125,7 +125,7 @@ Una sola pagina per l'aspetto dell'app e dell'hub; non c'è una pagina delle imp
 
 ### 9.1 Principi
 - L'hub mostra **solo le sezioni disponibili**: oggi Finanze.
-- La casa è **notturna e ferma**: notte anche nel tema chiaro, nei colori della palette dell'utente; nessuna animazione oltre lo stato premuto, quindi con "riduci animazioni" non cambia nulla.
+- La casa è **ferma**, sotto il **cielo dell'ora reale** ([`stile.md`](stile.md), sezione 9.4): notte, alba, giorno o tramonto, anche nel tema chiaro, nei colori della palette dell'utente; nessuna animazione oltre lo stato premuto, quindi con "riduci animazioni" non cambia nulla. L'ora si controlla solo quando l'hub torna in vista.
 - La casa occupa tutta la card che riceve (raggio 32). **Sotto 180 dp di altezza** non si disegna nulla e il lettore di schermo non la trova.
 
 ### 9.2 Stanze e luce
@@ -137,12 +137,12 @@ Una sola pagina per l'aspetto dell'app e dell'hub; non c'è una pagina delle imp
 | `cucina` | in basso a sinistra | nessuna | buia e vuota |
 | `ingresso` | in basso a destra, con la porta | nessuna | buia e vuota |
 
-- La luce dice che la sezione **esiste**, non che c'è qualcosa da fare: i movimenti da classificare si vedono nel badge, non nella luce. La cuccia in giardino non ha stato.
+- La luce dice che la sezione **esiste**, non che c'è qualcosa da fare: i movimenti da classificare si vedono nel badge, non nella luce. La cuccia in giardino non ha stato; davanti ha il nastro del cantiere finché la sezione Animali è in lavorazione.
 
 ### 9.3 Etichetta
 - Solo sullo studio, **fuori dalla stanza**, a sinistra della casa, centrata sull'altezza della stanza.
 - Due forme, a scelta dell'utente (Aspetto, sezione 8; predefinita: icone):
-  - **Icone:** segnaposto tondo da 36 dp (icona 18), 40 dp (icona 20) nella classe di larghezza estesa; fondo `tertiary`, icona `onTertiary`, bordo 2 dp nel colore del cielo notturno. Badge in alto a destra.
+  - **Icone:** segnaposto tondo da 36 dp (icona 18), 40 dp (icona 20) nella classe di larghezza estesa; fondo `tertiary`, icona `onTertiary`, bordo 2 dp nel colore del cielo in alto (di notte il cielo notturno). Badge in alto a destra.
   - **Testo:** pillola "Finanze" alta 20 dp, `onTertiary` su `tertiary`, con il badge dopo il testo.
 - **Badge:** il numero di movimenti da classificare, piani compresi. Nascosto con 0; da 100 in su "99+". Colori del badge del contatore (`stile.md`, sezione 2.1).
 - **Testo di sistema** limitato al 130%: pillola e badge crescono col testo, il segnaposto tondo no. La pillola ha 8 dp a sinistra; a destra 3 dp con il badge, 8 senza.

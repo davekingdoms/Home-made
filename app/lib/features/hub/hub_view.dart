@@ -4,6 +4,7 @@ import 'package:homemade/design/hub_header.dart';
 import 'package:homemade/design/hub_house.dart';
 import 'package:homemade/design/hub_notice.dart';
 import 'package:homemade/design/hub_sections.dart';
+import 'package:homemade/theme/casa_colors.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:homemade/theme/text_scale.dart';
 import 'package:homemade/theme/window_class.dart';
@@ -22,6 +23,7 @@ class HubView extends StatelessWidget {
     this.onShowNotices,
     this.unclassified = 0,
     this.houseLabels = HubHouseLabels.icons,
+    this.skyTime = CasaTime.night,
     this.onOpenFinance,
     super.key,
   });
@@ -40,6 +42,9 @@ class HubView extends StatelessWidget {
   final int unclassified;
 
   final HubHouseLabels houseLabels;
+
+  /// The time of the day of the sky of the house.
+  final CasaTime skyTime;
 
   /// What the house opens.
   final VoidCallback? onOpenFinance;
@@ -239,6 +244,7 @@ class HubView extends StatelessWidget {
   Widget _house({required bool large}) => HubHouse(
     unclassified: unclassified,
     labels: houseLabels,
+    time: skyTime,
     largeLabel: large,
     onOpenFinance: onOpenFinance,
   );

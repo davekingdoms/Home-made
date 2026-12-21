@@ -557,5 +557,12 @@ const double casaLitBackAmount = 0.50;
 const double casaLitSideAmount = 0.40;
 const double casaLitFloorAmount = 0.58;
 
-/// Opacity of the glow of [casaLight] in a lit room.
+/// Opacity of the glow of [casaLight] in a lit room, at night.
 const double casaGlowOpacity = 0.18;
+
+/// Opacity of the glow at dawn and sunset, and by day (section 9.4).
+const double casaGlowOpacityDawn = 0.12;
+const double casaGlowOpacityDay = 0.08;
+
+/// Orange of the sky at dawn and sunset (section 9.4).
+const casaSunsetSky = Color(0xFFE8804A);
