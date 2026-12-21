@@ -143,11 +143,13 @@ syncNotes({
 }
 
 /// The name of a type of balance (section 0): Disponibile, Atteso,
-/// Contabile, Altro.
-String balanceTypeName(String type) => switch (type) {
+/// Contabile, Altro. On a credit [card], `OTHR` is what is left of the
+/// credit limit: "Disponibilità residua".
+String balanceTypeName(String type, {bool card = false}) => switch (type) {
   'ITAV' || 'CLAV' => 'Disponibile',
   'XPCD' => 'Atteso',
   'ITBD' || 'CLBD' => 'Contabile',
+  'OTHR' when card => 'Disponibilità residua',
   _ => 'Altro',
 };
 

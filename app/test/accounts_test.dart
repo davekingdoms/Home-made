@@ -259,6 +259,8 @@ void main() {
       expect(defaultBalanceType([]), isNull);
       expect(balanceTypeName('CLAV'), 'Disponibile');
       expect(balanceTypeName('OTHR'), 'Altro');
+      expect(balanceTypeName('OTHR', card: true), 'Disponibilità residua');
+      expect(balanceTypeName('CLBD', card: true), 'Contabile');
     });
 
     test('show only the last digits of the identifier', () {
