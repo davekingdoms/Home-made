@@ -486,6 +486,84 @@ void main() {
     expect(tester.hasRunningAnimations, isFalse);
   });
 
+  testWidgets('the weather moves at 24 frames a second, and stops with the '
+      'ticker mode', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    Widget app({
+      required bool ticking,
+      CasaWeather weather = CasaWeather.rain,
+    }) => MaterialApp(
+      theme: buildAppTheme(AppPalette.teal, Brightness.dark),
+      home: TickerMode(
+        enabled: ticking,
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox.fromSize(
+            size: _phone,
+            child: HubHouse(time: CasaTime.day, weather: weather),
+          ),
+        ),
+      ),
+    );
+    HubHousePainter painter() =>
+        tester.widget<CustomPaint>(_painting).painter! as HubHousePainter;
+
+    await tester.pumpWidget(app(ticking: true));
+    await tester.pump();
+    final frames = painter().frames!;
+    await tester.pump(const Duration(seconds: 1));
+    expect(frames.value, HubHousePainter.framesPerSecond);
+    expect(painter().colors.weather, CasaWeather.rain);
+
+    // Covered by another screen: the ticker stops.
+    await tester.pumpWidget(app(ticking: false));
+    final stopped = frames.value;
+    await tester.pump(const Duration(seconds: 2));
+    expect(frames.value, stopped);
+    expect(tester.binding.transientCallbackCount, 0);
+
+    // A clear sky does not tick at all.
+    await tester.pumpWidget(app(ticking: true, weather: CasaWeather.clear));
+    await tester.pumpAndSettle();
+    expect(painter().frames, isNull);
+    expect(tester.binding.transientCallbackCount, 0);
+  });
+
+  test('snow settles on the house only when it snows, and the house keeps '
+      'its size', () {
+    final snowy = CasaColors.of(
+      AppPalette.teal,
+      CasaTime.day,
+      CasaWeather.snow,
+    );
+    final clear = CasaColors.of(AppPalette.teal, CasaTime.day);
+    final snowFills = HubHouseModel.shapes
+        .map((shape) => shape.fill?.call(snowy))
+        .where((color) => color == snowy.weatherColors.snow);
+    expect(snowFills, isNotEmpty);
+    for (final shape in HubHouseModel.shapes) {
+      final fill = shape.fill?.call(clear);
+      expect(fill == clear.weatherColors.snow, isFalse);
+    }
+    // Snow shapes have no vertices: they never widen the box of the house.
+    final snowShapes = HubHouseModel.shapes.where(
+      (shape) => shape.fill?.call(clear).a == 0,
+    );
+    expect(snowShapes, isNotEmpty);
+    expect(snowShapes.every((shape) => shape.vertices.isEmpty), isTrue);
+  });
+
+  test('drops and flakes: about two hundred on a phone card, the same for '
+      'the same card', () {
+    final scene = HubHouseScene.of(_phone);
+    expect(scene.drops.length, inInclusiveRange(150, 250));
+    expect(scene.flakes.length, inInclusiveRange(150, 250));
+    expect(HubHouseScene.of(_phone).drops, scene.drops);
+    // The weather does not move the stars of the night.
+    expect(scene.stars, isNotEmpty);
+  });
+
   testWidgets('in the light theme it is the same night house', (tester) async {
     late List<int> dark;
     await _pump(tester, const HubHouse(unclassified: 8));

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:homemade/design/hub_house_model.dart';
 import 'package:homemade/theme/casa_colors.dart';
 import 'package:homemade/theme/tokens.dart';
@@ -25,7 +26,12 @@ class HubHouseScene {
     final moon = Offset(size.width * 0.74, math.max(40, size.height * 0.11));
     double x(double model) => origin.dx + model * scale;
     double y(double model) => origin.dy + model * scale;
-    final random = _Mulberry32(size.width.round() * 7919 + size.height.round());
+    final seed = size.width.round() * 7919 + size.height.round();
+    final random = _Mulberry32(seed);
+    // The weather has a generator of its own: the rest of the scene stays
+    // where it was before the weather.
+    final weather = _Mulberry32(seed ^ 0x5EED);
+    final unit = math.max(1, size.shortestSide / 406).toDouble();
     return HubHouseScene._(
       size: size,
       scale: scale,
@@ -51,6 +57,9 @@ class HubHouseScene {
         left: x(HubHouseModel.bodyLeft - 30),
         right: x(HubHouseModel.bodyRight + 40),
       ),
+      weatherUnit: unit,
+      drops: _placeDrops(weather, size),
+      flakes: _placeFlakes(weather, size, unit),
     );
   }
 
@@ -63,6 +72,9 @@ class HubHouseScene {
     required this.stars,
     required this.tufts,
     required this.farTrees,
+    required this.weatherUnit,
+    required this.drops,
+    required this.flakes,
   });
 
   /// Size of the card.
@@ -79,6 +91,21 @@ class HubHouseScene {
   final List<HubStar> stars;
   final List<Offset> tufts;
   final List<HubFarTree> farTrees;
+
+  /// Size of clouds, drops and flakes: 1 up to a phone card, then larger.
+  final double weatherUnit;
+
+  /// Where each drop of rain starts, in a pattern that repeats every
+  /// [_dropPeriod] down the card.
+  final List<Offset> drops;
+
+  /// The snowflakes, in a pattern that repeats every [_flakePeriod].
+  final List<HubStar> flakes;
+
+  static const double _dropStep = 18;
+  static const double _dropPeriod = 48;
+  static const double _flakeStep = 24;
+  static const double _flakePeriod = 36;
 
   /// Heights of the model where the hill, the lawn and the front strip of
   /// the ground start, and where the tufts do.
@@ -201,6 +228,40 @@ class HubHouseScene {
     return trees;
   }
 
+  /// Columns of drops, each starting at its own height.
+  static List<Offset> _placeDrops(_Mulberry32 random, Size size) {
+    final drops = <Offset>[];
+    for (var i = 0; i <= (size.width / _dropStep).floor(); i++) {
+      final x = 6 + i * _dropStep + random.between(-5, 5);
+      final offset = random.between(0, _dropPeriod);
+      for (var j = -1; j <= (size.height / _dropPeriod).floor(); j++) {
+        drops.add(Offset(x, j * _dropPeriod + offset));
+      }
+    }
+    return drops;
+  }
+
+  /// Columns of flakes, a little scattered, of three sizes.
+  static List<HubStar> _placeFlakes(
+    _Mulberry32 random,
+    Size size,
+    double unit,
+  ) {
+    const radii = [1.1, 1.4, 1.7];
+    final flakes = <HubStar>[];
+    for (var i = 0; i <= (size.width / _flakeStep).floor(); i++) {
+      final x = 8 + i * _flakeStep + random.between(-8, 8);
+      final offset = random.between(0, _flakePeriod);
+      for (var j = -1; j <= (size.height / _flakePeriod).floor(); j++) {
+        flakes.add((
+          center: Offset(x + random.between(-6, 6), j * _flakePeriod + offset),
+          radius: random.oneOf(radii) * unit,
+        ));
+      }
+    }
+    return flakes;
+  }
+
   /// Where the sun is at [time] (section 9.4): by day where the moon is at
   /// night; at dawn on the left and at sunset on the right, lower, and above
   /// the roof.
@@ -213,14 +274,22 @@ class HubHouseScene {
     );
   }
 
-  void paint(Canvas canvas, CasaColors colors) {
+  /// Paints the scene [seconds] into the motion of the weather.
+  void paint(Canvas canvas, CasaColors colors, {double seconds = 0}) {
+    final weather = colors.weather;
     _paintSky(canvas, colors);
-    if (colors.time == CasaTime.night) {
-      _paintStarsAndMoon(canvas, colors);
-    } else {
-      _paintSun(canvas, colors);
+    if (weather.showsSky) {
+      if (colors.time == CasaTime.night) {
+        _paintStarsAndMoon(canvas, colors);
+      } else {
+        _paintSun(canvas, colors);
+      }
     }
+    if (weather.hasClouds) _paintClouds(canvas, colors, seconds);
     _paintGround(canvas, colors);
+    if (weather == CasaWeather.fog) _paintFog(canvas, colors, seconds);
+    if (weather == CasaWeather.rain) _paintRain(canvas, colors, seconds);
+    if (weather == CasaWeather.snow) _paintSnow(canvas, colors, seconds);
     canvas
       ..save()
       ..translate(origin.dx, origin.dy)
@@ -282,16 +351,23 @@ class HubHouseScene {
 
   void _paintStarsAndMoon(Canvas canvas, CasaColors colors) {
     final starPaint = Paint()..color = colors[CasaRole.stelle];
-    for (final star in stars) {
+    // Behind the clouds a third of the stars shows.
+    final shown = colors.weather == CasaWeather.cloudy
+        ? (stars.length / 3).floor()
+        : stars.length;
+    for (final star in stars.take(shown)) {
       canvas.drawCircle(star.center, star.radius, starPaint);
     }
-    // A disc cut by a second one in the colour of the band behind it.
+    // A disc cut by a second one in the colour of the sky behind it.
     canvas
       ..drawCircle(moon, moonRadius, Paint()..color = colors[CasaRole.accento])
       ..drawCircle(
         moon.translate(moonRadius * 0.46, -moonRadius * 0.38),
         moonRadius * 0.85,
-        Paint()..color = colors.sky.band1,
+        Paint()
+          ..color = colors.weather == CasaWeather.clear
+              ? colors.sky.band1
+              : colors.sky.top,
       );
   }
 
@@ -305,7 +381,11 @@ class HubHouseScene {
         Offset.zero & size,
         Paint()
           ..shader = ui.Gradient.radial(horizon, size.longestSide * 0.9, [
-            casaSunsetSky.withValues(alpha: _horizonGlow),
+            casaSunsetSky.withValues(
+              alpha: colors.weather == CasaWeather.clear
+                  ? _horizonGlow
+                  : _horizonGlowCloudy,
+            ),
             casaSunsetSky.withValues(alpha: 0),
           ]),
       );
@@ -326,10 +406,13 @@ class HubHouseScene {
 
   /// Opacity of the orange glow on the horizon at dawn and sunset.
   static const double _horizonGlow = 0.34;
+  static const double _horizonGlowCloudy = 0.2;
 
   void _paintGround(Canvas canvas, CasaColors colors) {
     double y(double model) => origin.dy + model * scale;
     final width = size.width;
+    final snowy = colors.weather == CasaWeather.snow;
+    final snow = colors.weatherColors;
 
     _paintWave(
       canvas,
@@ -358,6 +441,25 @@ class HubHouseScene {
           r,
           Paint()..color = colors[CasaRole.pianta],
         );
+      if (snowy) {
+        final top = base - r * 1.9;
+        canvas.drawPath(
+          Path()
+            ..moveTo(tree.x - r * 0.95, top - r * 0.2)
+            ..arcToPoint(
+              Offset(tree.x + r * 0.95, top - r * 0.2),
+              radius: Radius.circular(r),
+            )
+            ..quadraticBezierTo(
+              tree.x,
+              top - r * 0.55,
+              tree.x - r * 0.95,
+              top - r * 0.2,
+            )
+            ..close(),
+          Paint()..color = snow.snowShade,
+        );
+      }
     }
     _paintWave(
       canvas,
@@ -367,9 +469,27 @@ class HubHouseScene {
       phase: 1.7,
       period: width * 1.1,
     );
+    if (snowy) {
+      _paintWave(
+        canvas,
+        snow.snowSide.withValues(alpha: 0.7),
+        y: y(_hill),
+        amplitude: 4 * scale,
+        phase: 0.3,
+        period: width * 0.9,
+      );
+      _paintWave(
+        canvas,
+        snow.snowShade.withValues(alpha: 0.9),
+        y: y(_meadow),
+        amplitude: 3 * scale,
+        phase: 1.7,
+        period: width * 1.1,
+      );
+    }
     _paintWave(
       canvas,
-      colors[CasaRole.terraFronte].withValues(alpha: 0.6),
+      colors[CasaRole.terraFronte].withValues(alpha: snowy ? 0.2 : 0.6),
       y: y(_frontStrip),
       amplitude: 2 * scale,
       phase: 0.9,
@@ -379,7 +499,7 @@ class HubHouseScene {
     final ts = tuftScale;
     final grass = Paint()
       ..style = PaintingStyle.stroke
-      ..color = colors[CasaRole.verdeLuce]
+      ..color = colors[CasaRole.verdeLuce].withValues(alpha: snowy ? 0.25 : 1)
       ..strokeWidth = 1.6 * ts
       ..strokeCap = StrokeCap.round;
     for (final tuft in tufts) {
@@ -391,6 +511,190 @@ class HubHouseScene {
         grass,
       );
     }
+  }
+
+  /// The clouds: a far row, lighter and slower, and a near one. With
+  /// clouds only, one more passes under the moon or the sun.
+  void _paintClouds(Canvas canvas, CasaColors colors, double seconds) {
+    final w = size.width;
+    final h = size.height;
+    final unit = weatherUnit;
+    final cloudy = colors.weather == CasaWeather.cloudy;
+    final far = Path();
+    for (final (x, y, k) in _farClouds) {
+      _addCloud(far, Offset(w * x, h * y), 12 * unit * k);
+    }
+    final near = Path();
+    for (final (x, y, k) in cloudy ? _nearClouds : _nearStormClouds) {
+      _addCloud(near, Offset(w * x, h * y), 16 * unit * k);
+    }
+    if (cloudy) {
+      final astro = colors.time == CasaTime.night ? moon : sunAt(colors.time);
+      _addCloud(
+        near,
+        Offset(astro.dx - w * 0.02, astro.dy + h * 0.045),
+        16 * unit * 0.8,
+      );
+    }
+    canvas
+      ..save()
+      ..translate(_swing(seconds, 90, 18, -18), 0)
+      ..drawPath(
+        far,
+        Paint()..color = colors.weatherColors.cloudFar.withValues(alpha: 0.7),
+      )
+      ..restore()
+      ..save()
+      ..translate(_swing(seconds, 60, -24, 24), 0)
+      ..drawPath(
+        near,
+        Paint()..color = colors.weatherColors.cloud.withValues(alpha: 0.95),
+      )
+      ..restore();
+  }
+
+  /// Where the clouds are, as fractions of the card, and how large.
+  static const List<(double, double, double)> _farClouds = [
+    (0.08, 0.20, 1.0),
+    (0.42, 0.15, 0.9),
+    (0.80, 0.24, 1.1),
+    (1.12, 0.18, 0.9),
+  ];
+  static const List<(double, double, double)> _nearClouds = [
+    (0.18, 0.10, 1.0),
+    (0.66, 0.07, 1.3),
+    (0.98, 0.15, 0.95),
+  ];
+  static const List<(double, double, double)> _nearStormClouds = [
+    (0.10, 0.08, 1.2),
+    (0.45, 0.05, 1.4),
+    (0.80, 0.09, 1.3),
+    (1.10, 0.06, 1.2),
+  ];
+
+  /// A cloud of three puffs on a flat bottom; one path, so that the puffs
+  /// do not darken where they overlap.
+  static void _addCloud(Path path, Offset c, double r) {
+    path
+      ..addOval(Rect.fromCircle(center: c, radius: r))
+      ..addOval(
+        Rect.fromCircle(
+          center: c.translate(r * 1.1, r * 0.25),
+          radius: r * 0.8,
+        ),
+      )
+      ..addOval(
+        Rect.fromCircle(
+          center: c.translate(-r * 1.05, r * 0.3),
+          radius: r * 0.72,
+        ),
+      )
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(c.dx - r * 1.75, c.dy + r * 0.25, r * 3.6, r * 0.75),
+          Radius.circular(r * 0.37),
+        ),
+      );
+  }
+
+  /// Fog over the meadow: a veil from the hill down and four banks that
+  /// drift.
+  void _paintFog(Canvas canvas, CasaColors colors, double seconds) {
+    double y(double model) => origin.dy + model * scale;
+    final fog = colors.weatherColors.fog;
+    final veil = Rect.fromLTRB(0, y(-120), size.width, size.height);
+    canvas
+      ..drawRect(
+        veil,
+        Paint()
+          ..shader = ui.Gradient.linear(
+            veil.topLeft,
+            veil.bottomLeft,
+            [
+              fog.withValues(alpha: 0),
+              fog.withValues(alpha: 0.55),
+              fog.withValues(alpha: 0.15),
+            ],
+            [0, 0.45, 1],
+          ),
+      )
+      ..save()
+      ..translate(_swing(seconds, 30, -30, 30), 0);
+    final w = size.width;
+    for (final (model, height, opacity, shift) in _fogBanks) {
+      final h = height * scale;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(w * shift - w * 0.3, y(model) - h / 2, w * 1.6, h),
+          Radius.circular(h / 2),
+        ),
+        Paint()..color = fog.withValues(alpha: opacity),
+      );
+    }
+    canvas.restore();
+  }
+
+  /// The banks of fog: height of the model, thickness, opacity and shift
+  /// on the width.
+  static const List<(double, double, double, double)> _fogBanks = [
+    (-74, 26, 0.7, -0.1),
+    (-52, 22, 0.75, 0.15),
+    (-30, 30, 0.65, -0.05),
+    (-8, 20, 0.45, 0.2),
+  ];
+
+  /// Rain falling a little slanted, a whole period every half second.
+  void _paintRain(Canvas canvas, CasaColors colors, double seconds) {
+    final progress = (seconds % _rainSeconds) / _rainSeconds;
+    final path = Path();
+    for (final drop in drops) {
+      path
+        ..moveTo(drop.dx, drop.dy)
+        ..relativeLineTo(-2, 9);
+    }
+    canvas
+      ..save()
+      ..translate(-10 * progress, -_dropPeriod * (1 - progress))
+      ..drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = colors.weatherColors.drop.withValues(alpha: 0.75)
+          ..strokeWidth = 1.2 * weatherUnit
+          ..strokeCap = StrokeCap.round,
+      )
+      ..restore();
+  }
+
+  /// Snow falling slowly, a whole period every three seconds, and swaying.
+  void _paintSnow(Canvas canvas, CasaColors colors, double seconds) {
+    final progress = (seconds % _snowSeconds) / _snowSeconds;
+    final path = Path();
+    for (final flake in flakes) {
+      path.addOval(Rect.fromCircle(center: flake.center, radius: flake.radius));
+    }
+    canvas
+      ..save()
+      ..translate(
+        _swing(seconds, _swaySeconds / 2, -3, 3),
+        -_flakePeriod * (1 - progress),
+      )
+      ..drawPath(
+        path,
+        Paint()..color = colors.weatherColors.snow.withValues(alpha: 0.9),
+      )
+      ..restore();
+  }
+
+  static const double _rainSeconds = 0.5;
+  static const double _snowSeconds = 3;
+  static const double _swaySeconds = 4;
+
+  /// Back and forth from [from] to [to] in [seconds] each way.
+  static double _swing(double time, double seconds, double from, double to) {
+    final phase = (time % (2 * seconds)) / seconds;
+    final along = phase <= 1 ? phase : 2 - phase;
+    return from + (to - from) * along;
   }
 
   /// The ground from a wave of 49 points down to the bottom of the card.
@@ -412,19 +716,32 @@ class HubHouseScene {
   }
 }
 
-/// Paints a [HubHouseScene].
+/// Paints a [HubHouseScene], again at each frame of [frames] when the
+/// weather moves.
 class HubHousePainter extends CustomPainter {
-  new(this.scene, this.colors);
+  new(this.scene, this.colors, {this.frames}) : super(repaint: frames);
 
   final HubHouseScene scene;
   final CasaColors colors;
 
+  /// The frame of the motion of the weather, at [framesPerSecond].
+  final ValueListenable<int>? frames;
+
+  /// The weather moves by steps of 1/24 of a second (section 9.4).
+  static const int framesPerSecond = 24;
+
   @override
-  void paint(Canvas canvas, Size size) => scene.paint(canvas, colors);
+  void paint(Canvas canvas, Size size) => scene.paint(
+    canvas,
+    colors,
+    seconds: (frames?.value ?? 0) / framesPerSecond,
+  );
 
   @override
   bool shouldRepaint(HubHousePainter oldDelegate) =>
-      oldDelegate.scene.size != scene.size || oldDelegate.colors != colors;
+      oldDelegate.scene.size != scene.size ||
+      oldDelegate.colors != colors ||
+      oldDelegate.frames != frames;
 }
 
 /// A small generator of pseudo-random numbers (mulberry32), which gives the

@@ -78,10 +78,13 @@ class HouseShape {
   void paint(Canvas canvas, CasaColors colors) {
     if (fill case final fill?) {
       final color = fill(colors);
-      canvas.drawPath(
-        path,
-        Paint()..color = color.withValues(alpha: color.a * opacity),
-      );
+      // The snow, when it does not snow.
+      if (color.a > 0) {
+        canvas.drawPath(
+          path,
+          Paint()..color = color.withValues(alpha: color.a * opacity),
+        );
+      }
     }
     if (stroke case final stroke?) {
       canvas.drawPath(
@@ -211,6 +214,17 @@ Color _litGlass(CasaColors colors) => casaLitGlass;
 Color _glow(CasaColors colors) =>
     casaLight.withValues(alpha: colors.glowOpacity);
 Color _lampShade(CasaColors colors) => casaLampShade;
+
+// Snow settled on the house, only when it snows (section 9.4).
+const Color _noSnow = Color(0x00000000);
+Color _snowTop(CasaColors colors) =>
+    colors.weather == CasaWeather.snow ? colors.weatherColors.snow : _noSnow;
+Color _snowShade(CasaColors colors) => colors.weather == CasaWeather.snow
+    ? colors.weatherColors.snowShade
+    : _noSnow;
+Color _snowSide(CasaColors colors) => colors.weather == CasaWeather.snow
+    ? colors.weatherColors.snowSide
+    : _noSnow;
 
 // The construction-site tape, the same in every palette.
 Color _tapeYellow(CasaColors colors) => nastroGiallo;
@@ -409,8 +423,44 @@ class _HouseBuilder {
     );
   }
 
+  /// A shape of the snow: never counted in the box of the house, so that
+  /// the house keeps its size under any weather.
+  void _snow(List<Offset> points, HouseInk fill) =>
+      _shapes.add(HouseShape(Path()..addPolygon(points, true), fill: fill));
+
+  /// The snow on the crown of a tree of [_tree].
+  void _treeSnow(double x, double z, double height, double r) {
+    final base = _p(x, _ground, z);
+    final c = base.translate(0, -height);
+    _shapes.add(
+      HouseShape(
+        Path()
+          ..moveTo(c.dx - r * 0.98, c.dy - r * 0.12)
+          ..arcToPoint(
+            Offset(c.dx + r * 0.98, c.dy - r * 0.12),
+            radius: Radius.circular(r),
+          )
+          ..quadraticBezierTo(
+            c.dx + r * 0.55,
+            c.dy - r * 0.32,
+            c.dx + r * 0.2,
+            c.dy - r * 0.18,
+          )
+          ..quadraticBezierTo(
+            c.dx - r * 0.3,
+            c.dy - r * 0.42,
+            c.dx - r * 0.98,
+            c.dy - r * 0.12,
+          )
+          ..close(),
+        fill: _snowTop,
+      ),
+    );
+  }
+
   List<HouseShape> build() {
     _tree(_w + 44, -34, 46, 17);
+    _treeSnow(_w + 44, -34, 46, 17);
     _groundShadow();
     _groundFloor();
     _studio();
@@ -420,7 +470,9 @@ class _HouseBuilder {
     _roof();
     _kennel();
     _tape();
+    _chimneyAndKennelSnow();
     _tree(-26, _d + 44, 40, 16);
+    _treeSnow(-26, _d + 44, 40, 16);
     return _shapes;
   }
 
@@ -696,6 +748,28 @@ class _HouseBuilder {
       ], ink);
     }
 
+    // Snow on the right slope, thick on the front edges and on the eaves.
+    _snow([
+      _p(xr, yr + 0.5, back),
+      _p(xr, yr + 0.5, front),
+      _p(right, eaves + 0.5, front),
+      _p(right, eaves + 0.5, back),
+    ], _snowTop);
+    for (final x in const [right, left]) {
+      _snow([
+        _p(x, eaves + 0.5, front),
+        _p(xr, yr + 0.5, front),
+        _p(xr, yr - 2.5, front),
+        _p(x, eaves - 2, front),
+      ], _snowShade);
+    }
+    _snow([
+      _p(right, eaves + 0.5, back),
+      _p(right, eaves + 0.5, front),
+      _p(right, eaves - 2, front),
+      _p(right, eaves - 2, back),
+    ], _snowSide);
+
     // Chimney on the right slope.
     double roofAt(double x) => yr - (x - xr) * slope;
     const x0 = xr + 28;
@@ -781,6 +855,46 @@ class _HouseBuilder {
         _p(x, wallTop - 3.5, z1 + 3),
       ], _verdeLuce);
     }
+  }
+
+  /// The snow on the chimney and on the roof of the kennel.
+  void _chimneyAndKennelSnow() {
+    const x0 = HubHouseModel.ridgeX + 28;
+    const x1 = HubHouseModel.ridgeX + 44;
+    const z0 = 14.0;
+    const z1 = 28.0;
+    final y = HubHouseModel.ridgeY + 4;
+    _snow([
+      _p(x0 - 1, y + 0.2, z0 - 1),
+      _p(x1 + 1, y + 0.2, z0 - 1),
+      _p(x1 + 1, y + 0.2, z1 + 1),
+      _p(x0 - 1, y + 0.2, z1 + 1),
+      _p(x0 - 1, y + 3, z1 + 1),
+      _p(x1 + 1, y + 3, z1 + 1),
+      _p(x1 + 1, y + 3, z0 - 1),
+    ], _snowTop);
+
+    const kx0 = _w + 34;
+    const kx1 = _w + 56;
+    const kz0 = _d - 6;
+    const kz1 = _d + 14;
+    const wallTop = _ground + 18;
+    const middle = (kx0 + kx1) / 2;
+    const ridge = wallTop + 14;
+    _snow([
+      _p(middle, ridge + 1, kz0 - 3),
+      _p(middle, ridge + 1, kz1 + 3),
+      _p(kx1 + 3, wallTop, kz1 + 3),
+      _p(kx1 + 3, wallTop, kz0 - 3),
+    ], _snowTop);
+    _snow([
+      _p(kx0 - 3, wallTop, kz1 + 3),
+      _p(middle, ridge + 1, kz1 + 3),
+      _p(kx1 + 3, wallTop, kz1 + 3),
+      _p(kx1 + 3, wallTop - 2.2, kz1 + 3),
+      _p(middle, ridge - 1.6, kz1 + 3),
+      _p(kx0 - 3, wallTop - 2.2, kz1 + 3),
+    ], _snowShade);
   }
 
   /// The construction-site tape in front of the kennel, while the section

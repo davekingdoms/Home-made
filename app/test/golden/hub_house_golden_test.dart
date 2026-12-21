@@ -36,6 +36,7 @@ void main() {
     HubHouseLabels labels = HubHouseLabels.icons,
     bool largeLabel = false,
     CasaTime time = CasaTime.night,
+    CasaWeather weather = CasaWeather.clear,
   }) {
     testWidgets(name, (tester) async {
       tester.view.devicePixelRatio = 1;
@@ -61,12 +62,19 @@ void main() {
                 largeLabel: largeLabel,
                 onOpenFinance: _noop,
                 time: time,
+                weather: weather,
               ),
             ),
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      if (weather.moves) {
+        // The weather never settles: a fixed moment of its motion.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 1250));
+      } else {
+        await tester.pumpAndSettle();
+      }
 
       await expectLater(
         find.byKey(goldenKey),
@@ -99,5 +107,32 @@ void main() {
     card: _expanded,
     largeLabel: true,
     time: CasaTime.dawn,
+  );
+
+  // The weather (section 9.4).
+  golden(
+    'hub_house_cloudy_day_teal',
+    time: CasaTime.day,
+    weather: CasaWeather.cloudy,
+  );
+  golden('hub_house_cloudy_night_teal', weather: CasaWeather.cloudy);
+  golden(
+    'hub_house_rain_day_teal',
+    time: CasaTime.day,
+    weather: CasaWeather.rain,
+  );
+  golden('hub_house_fog_night_teal', weather: CasaWeather.fog);
+  golden(
+    'hub_house_snow_dawn_mauriziani',
+    time: CasaTime.dawn,
+    weather: CasaWeather.snow,
+    palette: AppPalette.mauriziani,
+  );
+  golden(
+    'hub_house_rain_expanded_teal',
+    card: _expanded,
+    largeLabel: true,
+    time: CasaTime.sunset,
+    weather: CasaWeather.rain,
   );
 }

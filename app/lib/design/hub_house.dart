@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/scheduler.dart';
 import 'package:homemade/design/hub_house_scene.dart';
 import 'package:homemade/design/pressable.dart';
 import 'package:homemade/theme/app_colors.dart';
@@ -20,8 +21,9 @@ enum HubHouseLabels {
 }
 
 /// The house of the hub (B1, `docs/spec/hub.md`): a doll's house under the
-/// sky of [time], in the light theme too, with the studio lit for Finance
-/// and the other rooms dark and empty. Still: no animation.
+/// sky of [time] and [weather], in the light theme too, with the studio lit
+/// for Finance and the other rooms dark and empty. The house is still; only
+/// the weather moves, at 24 frames a second, and never stops while it shows.
 ///
 /// The sky follows the real hour, not the theme of the app
 /// (`docs/spec/stile.md`, section 9.4).
@@ -35,11 +37,15 @@ class HubHouse extends StatelessWidget {
     this.largeLabel = false,
     this.onOpenFinance,
     this.time = CasaTime.night,
+    this.weather = CasaWeather.clear,
     super.key,
   });
 
   /// The time of the day of the sky.
   final CasaTime time;
+
+  /// The weather of the sky.
+  final CasaWeather weather;
 
   /// Transactions to classify, on the badge; hidden at 0.
   final int unclassified;
@@ -93,8 +99,9 @@ class HubHouse extends StatelessWidget {
             image: true,
             label: imageLabel,
             child: RepaintBoundary(
-              child: CustomPaint(
-                painter: HubHousePainter(scene, context.casaColors.at(time)),
+              child: _HouseCanvas(
+                scene: scene,
+                colors: context.casaColors.at(time, weather),
               ),
             ),
           ),
@@ -142,7 +149,7 @@ class HubHouse extends StatelessWidget {
                         ? _Placeholder(
                             large: largeLabel,
                             count: unclassified,
-                            ring: context.casaColors.at(time).sky.top,
+                            ring: context.casaColors.at(time, weather).sky.top,
                           )
                         : _Pill(count: unclassified),
                   ),
@@ -154,6 +161,69 @@ class HubHouse extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The painting of the house, with a ticker while the weather moves. The
+/// ticker follows [TickerMode]: it stops when the hub is covered by another
+/// screen, and the system stops it when the app is in the background.
+class _HouseCanvas extends StatefulWidget {
+  const new({required this.scene, required this.colors});
+
+  final HubHouseScene scene;
+  final CasaColors colors;
+
+  @override
+  State<_HouseCanvas> createState() => _HouseCanvasState();
+}
+
+class _HouseCanvasState extends State<_HouseCanvas>
+    with SingleTickerProviderStateMixin {
+  /// The frame of the motion: it changes 24 times a second.
+  final ValueNotifier<int> _frames = ValueNotifier(0);
+  Ticker? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _update();
+  }
+
+  @override
+  void didUpdateWidget(_HouseCanvas oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _update();
+  }
+
+  void _update() {
+    final moves = widget.colors.weather.moves;
+    if (moves && _ticker == null) {
+      _ticker = createTicker((elapsed) {
+        _frames.value =
+            elapsed.inMicroseconds *
+            HubHousePainter.framesPerSecond ~/
+            Duration.microsecondsPerSecond;
+      })..start();
+    } else if (!moves && _ticker != null) {
+      _ticker!.dispose();
+      _ticker = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker?.dispose();
+    _frames.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: HubHousePainter(
+      widget.scene,
+      widget.colors,
+      frames: widget.colors.weather.moves ? _frames : null,
+    ),
+  );
 }
 
 /// The states of what can be tapped on the house, which is always dark: the

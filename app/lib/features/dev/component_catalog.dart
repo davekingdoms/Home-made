@@ -114,6 +114,12 @@ const componentCatalog = <CatalogEntry>[
   // With its own golden images, also with large text.
   CatalogEntry('hub_house', "Casa dell'hub", _hubHouse, hasText: false),
   CatalogEntry(
+    'hub_house_weather',
+    "Casa dell'hub con il meteo",
+    _hubHouseWeather,
+    hasText: false,
+  ),
+  CatalogEntry(
     'hub_house_sky',
     "Casa dell'hub con il cielo dell'ora",
     _hubHouseSky,
@@ -1315,6 +1321,30 @@ Widget _hubHouseSky(BuildContext context) => _Variants([
       ),
     ),
 ]);
+
+/// The house under each weather (section 9.4), still: on the hub the
+/// weather moves, here its ticker is off.
+Widget _hubHouseWeather(BuildContext context) => TickerMode(
+  enabled: false,
+  child: _Variants([
+    for (final (time, weather) in const [
+      (CasaTime.day, CasaWeather.cloudy),
+      (CasaTime.day, CasaWeather.rain),
+      (CasaTime.night, CasaWeather.fog),
+      (CasaTime.dawn, CasaWeather.snow),
+    ])
+      SizedBox(
+        width: 358,
+        height: 406,
+        child: HubHouse(
+          unclassified: _toClassify,
+          onOpenFinance: _noop,
+          time: time,
+          weather: weather,
+        ),
+      ),
+  ]),
+);
 
 /// The scene of A11, as wide as the column of a phone.
 Widget _locationScene(BuildContext context) =>
