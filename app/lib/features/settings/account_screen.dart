@@ -57,7 +57,14 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final name = await showDialog<String>(
       context: context,
-      builder: (context) => _NameDialog(initial: current),
+      builder: (context) => SettingsTextDialog(
+        title: 'Nome',
+        initial: current,
+        help: nameHelp,
+        maxLength: maxDisplayNameLength,
+        emptyError: emptyNameError,
+        capitalization: TextCapitalization.words,
+      ),
     );
     if (name == null || name == current) return;
     String message;
@@ -178,64 +185,4 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       ],
     );
   }
-}
-
-/// "Nome": the field with the current name, then "Salva". The name is
-/// trimmed, 1 to 80 characters.
-class _NameDialog extends StatefulWidget {
-  const new({required this.initial});
-
-  final String initial;
-
-  @override
-  State<_NameDialog> createState() => _NameDialogState();
-}
-
-class _NameDialogState extends State<_NameDialog> {
-  late final _controller = TextEditingController(text: widget.initial);
-  String? _error;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    final name = _controller.text.trim();
-    if (name.isEmpty) {
-      setState(() => _error = emptyNameError);
-      return;
-    }
-    Navigator.of(context).pop(name);
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text('Nome', style: Theme.of(context).textTheme.headlineSmall),
-    content: TextField(
-      controller: _controller,
-      autofocus: true,
-      maxLength: maxDisplayNameLength,
-      textCapitalization: TextCapitalization.words,
-      textInputAction: TextInputAction.done,
-      onSubmitted: (_) => _save(),
-      onChanged: (_) {
-        if (_error != null) setState(() => _error = null);
-      },
-      decoration: InputDecoration(
-        labelText: 'Nome',
-        helperText: nameHelp,
-        helperMaxLines: 2,
-        errorText: _error,
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Annulla'),
-      ),
-      TextButton(onPressed: _save, child: const Text('Salva')),
-    ],
-  );
 }

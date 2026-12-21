@@ -195,12 +195,19 @@ class SettingsSegments<T extends Object> extends StatelessWidget {
 /// A card of settings rows, as in the lists of I1, I2, I9 and I12: the rows
 /// one under the other, with a line between them.
 class SettingsCard extends StatelessWidget {
-  const new({required this.children, super.key});
+  const new({required this.children, this.indent = dividerIndent, super.key});
 
   final List<Widget> children;
 
+  /// Start of the line between two rows, past the icon: [dividerIndent],
+  /// or [avatarDividerIndent] past the photos of the members.
+  final double indent;
+
   /// Start of the line between two rows, past the icon.
   static const dividerIndent = 40.0;
+
+  /// Start of the line between two rows, past a photo of 40.
+  static const avatarDividerIndent = 56.0;
 
   @override
   Widget build(BuildContext context) {
@@ -221,7 +228,7 @@ class SettingsCard extends StatelessWidget {
                 Divider(
                   height: 1,
                   thickness: 1,
-                  indent: AppSpacing.md + dividerIndent,
+                  indent: AppSpacing.md + indent,
                   endIndent: AppSpacing.md,
                   color: scheme.outlineVariant,
                 ),
@@ -243,6 +250,7 @@ class SettingsTile extends StatelessWidget {
     this.icon,
     this.leading,
     this.subtitle,
+    this.note,
     this.trailing,
     this.onTap,
     this.strongTitle = false,
@@ -257,6 +265,10 @@ class SettingsTile extends StatelessWidget {
 
   final String title;
   final String? subtitle;
+
+  /// A third line, smaller and fainter: "La data di inizio non si può
+  /// cambiare.".
+  final String? note;
 
   /// On the right: the arrow without it, when the row opens something.
   final Widget? trailing;
@@ -288,6 +300,7 @@ class SettingsTile extends StatelessWidget {
                 color: context.appColors.testoTerziario,
               ));
     final subtitle = this.subtitle;
+    final note = this.note;
     return InkWell(
       onTap: onTap,
       child: ConstrainedBox(
@@ -318,6 +331,14 @@ class SettingsTile extends StatelessWidget {
                         subtitle,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    if (note != null)
+                      Text(
+                        note,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w400,
+                          color: context.appColors.testoTerziario,
                         ),
                       ),
                   ],
@@ -365,4 +386,79 @@ class SettingsSwitchTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A dialog with one text field, as "Nome" of I2 and "Nome della casa" of
+/// I4: the field with [initial], then "Annulla" and "Salva". It pops the
+/// text without the spaces around it, 1 to [maxLength] characters; empty,
+/// it says [emptyError] and stays.
+class SettingsTextDialog extends StatefulWidget {
+  const new({
+    required this.title,
+    required this.initial,
+    required this.help,
+    required this.maxLength,
+    required this.emptyError,
+    this.capitalization = TextCapitalization.sentences,
+    super.key,
+  });
+
+  final String title;
+  final String initial;
+  final String help;
+  final int maxLength;
+  final String emptyError;
+  final TextCapitalization capitalization;
+
+  @override
+  State<SettingsTextDialog> createState() => _SettingsTextDialogState();
+}
+
+class _SettingsTextDialogState extends State<SettingsTextDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final text = _controller.text.trim();
+    if (text.isEmpty) {
+      setState(() => _error = widget.emptyError);
+      return;
+    }
+    Navigator.of(context).pop(text);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title, style: Theme.of(context).textTheme.headlineSmall),
+    content: TextField(
+      controller: _controller,
+      autofocus: true,
+      maxLength: widget.maxLength,
+      textCapitalization: widget.capitalization,
+      textInputAction: TextInputAction.done,
+      onSubmitted: (_) => _save(),
+      onChanged: (_) {
+        if (_error != null) setState(() => _error = null);
+      },
+      decoration: InputDecoration(
+        labelText: widget.title,
+        helperText: widget.help,
+        helperMaxLines: 2,
+        errorText: _error,
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Annulla'),
+      ),
+      TextButton(onPressed: _save, child: const Text('Salva')),
+    ],
+  );
 }
