@@ -209,6 +209,6 @@ List<ShareHistoryEntry> shareHistory(FinanceSnapshot snapshot) {
   ];
 }
 
-/// "1° gen", with the year when it is not the one of [today]: "1° gen 2027".
+/// "1° gen", with the year when it is not the one of [today]: "1° gen 2032".
 String shortDay(DateTime date, DateTime today) =>
     date.year == today.year ? dayMonth(date) : dayMonthYear(date);

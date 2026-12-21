@@ -34,7 +34,7 @@ const sharesNotStartedHelp =
 String sharesSumError(int tenths) =>
     'La somma deve fare 100%: ora ${formatTenths(tenths)}%.';
 
-/// The help of "Valide dal": "Da oggi indietro fino al 1° novembre.".
+/// The help of "Valide dal": "Da oggi indietro fino al 1° marzo.".
 String validFromHelp(
   ValidFromRange range,
   DateTime householdStart,
@@ -418,7 +418,7 @@ class _ShareRow extends StatelessWidget {
   }
 }
 
-/// A version in "Storico": "Dal 1° nov · 50% · 50%", then its members.
+/// A version in "Storico": "Dal 1° mar · 50% · 50%", then its members.
 class _HistoryRow extends StatelessWidget {
   const new({required this.entry, required this.snapshot, required this.today});
 
