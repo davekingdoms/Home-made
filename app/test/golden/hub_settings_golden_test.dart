@@ -107,17 +107,17 @@ void main() {
     location: '/settings/household',
     theme: 'light',
     secure: true,
-    householdSettings: FakeHouseholdSettingsRepository(
-      members: exampleMembers(count: 3),
-    )..openInvites = [
-        for (var i = 0; i < 5; i++)
-          OpenInvite(
-            id: 'invite-$i',
-            label: i.isEven ? null : 'Ospite $i',
-            expiresAt: DateTime(2031, 12, 12, 10),
-            createdAt: DateTime(2031, 12, 5, 10 + i),
-          ),
-      ],
+    householdSettings:
+        FakeHouseholdSettingsRepository(members: exampleMembers(count: 3))
+          ..openInvites = [
+            for (var i = 0; i < 5; i++)
+              OpenInvite(
+                id: 'invite-$i',
+                label: i.isEven ? null : 'Ospite $i',
+                expiresAt: DateTime(2031, 12, 12, 10),
+                createdAt: DateTime(2031, 12, 5, 10 + i),
+              ),
+          ],
   );
   screen('i4_text_200', location: '/settings/household', textScale: 2);
   screen('i5_dark', location: '/settings/shares', secure: true);
@@ -139,10 +139,7 @@ void main() {
     location: '/settings/shares',
     secure: true,
     then: (tester) async {
-      await tester.enterText(
-        find.byKey(const ValueKey('share-$annaId')),
-        '55',
-      );
+      await tester.enterText(find.byKey(const ValueKey('share-$annaId')), '55');
       await tester.pumpAndSettle();
     },
   );
