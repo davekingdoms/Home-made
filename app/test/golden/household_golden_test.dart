@@ -10,7 +10,7 @@ import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/household/invite_actions.dart';
 import 'package:homemade/features/household/invite_screen.dart';
 import 'package:homemade/features/household/join_household_screen.dart';
-import 'package:homemade/features/settings/settings_routes.dart';
+import 'package:homemade/features/settings/household_screen.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -83,7 +83,7 @@ Future<void> _pumpInvite(WidgetTester tester) async {
 Future<void> _pumpInviteFromSettings(WidgetTester tester) async {
   await pumpApp(
     tester,
-    location: '/settings',
+    location: '/settings/household',
     households: FakeHouseholdRepository()
       ..openInvites = [
         OpenInvite(

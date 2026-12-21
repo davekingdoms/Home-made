@@ -9,7 +9,7 @@ import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/household/invite_actions.dart';
 import 'package:homemade/features/household/invite_screen.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
-import 'package:homemade/features/settings/settings_routes.dart';
+import 'package:homemade/features/settings/household_screen.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:homemade/theme/text_scale.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -107,7 +107,7 @@ Future<_Pumped> _pumpFromSettings(
   );
   await pumpApp(
     tester,
-    location: '/settings',
+    location: '/settings/household',
     households: repository,
     now: _now,
     window: const Size(390, 844),

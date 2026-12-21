@@ -14,6 +14,8 @@ import 'package:homemade/features/hub/hub_repository.dart';
 import 'package:homemade/features/location/city_list.dart';
 import 'package:homemade/features/location/location_access.dart';
 import 'package:homemade/features/location/location_choice.dart';
+import 'package:homemade/features/settings/account_settings_repository.dart';
+import 'package:homemade/features/settings/household_settings_repository.dart';
 import 'package:homemade/features/settings/paypal_repository.dart';
 import 'package:homemade/features/settings/preferences_repository.dart';
 import 'package:homemade/features/startup/account_status.dart';
@@ -803,10 +805,31 @@ class FakeDeviceLock implements DeviceLock {
 
 /// [SystemSettings] that counts what it opened.
 class FakeSystemSettings implements SystemSettings {
+  new({this.version = '1.0.0', this.recentsSupported = true});
+
   int opened = 0;
+
+  /// What [appVersion] answers.
+  String? version;
+
+  /// What [canHideRecents] answers.
+  bool recentsSupported;
+
+  /// The choices sent with [setHideRecents], in order.
+  final hideRecents = <bool>[];
 
   @override
   Future<void> openSecuritySettings() async => opened++;
+
+  @override
+  Future<String?> appVersion() async => version;
+
+  @override
+  Future<bool> canHideRecents() async => recentsSupported;
+
+  @override
+  Future<void> setHideRecents({required bool hide}) async =>
+      hideRecents.add(hide);
 }
 
 /// [PreferencesRepository] in memory: one account and one device.
@@ -1001,5 +1024,116 @@ class FakePaypalRepository implements PaypalRepository {
   Future<void> removeEmail(String id) async {
     _check();
     emails.removeWhere((email) => email.id == id && !email.linked);
+  }
+}
+
+/// [AccountSettingsRepository] in memory.
+class FakeAccountSettingsRepository implements AccountSettingsRepository {
+  new({this.notice});
+
+  NoticeRead? notice;
+
+  /// When set, every call throws it.
+  Exception? error;
+
+  /// The names saved, in order.
+  final savedNames = <String>[];
+
+  @override
+  Future<NoticeRead?> readNotice() async {
+    if (error case final error?) throw error;
+    return notice;
+  }
+
+  @override
+  Future<void> setDisplayName(String name) async {
+    if (error case final error?) throw error;
+    savedNames.add(name);
+  }
+}
+
+/// Invented members of "Casa Esempio": Anna, the own one, and Bruno.
+List<HouseholdMember> exampleMembers({int count = 2}) => [
+  HouseholdMember(
+    id: 'member-anna',
+    name: 'Anna',
+    startDate: DateTime(2031, 3),
+    joinedAt: DateTime(2031, 2, 20),
+    own: true,
+  ),
+  HouseholdMember(
+    id: 'member-bruno',
+    name: 'Bruno',
+    startDate: DateTime(2031, 3),
+    joinedAt: DateTime(2031, 2, 21),
+    own: false,
+  ),
+  HouseholdMember(
+    id: 'member-carla',
+    name: 'Carla',
+    startDate: DateTime(2031, 3, 10),
+    joinedAt: DateTime(2031, 3, 10),
+    own: false,
+  ),
+].take(count).toList();
+
+/// [HouseholdSettingsRepository] in memory: "Casa Esempio" from 1 March
+/// 2031 with [members]; the open invites are those of [invites], when
+/// given, so that A9 and I4 agree.
+class FakeHouseholdSettingsRepository implements HouseholdSettingsRepository {
+  new({
+    List<HouseholdMember>? members,
+    this.invites,
+    this.name = 'Casa Esempio',
+  }) : members = members ?? exampleMembers();
+
+  String name;
+  List<HouseholdMember> members;
+  final FakeHouseholdRepository? invites;
+
+  /// The open invites without [invites].
+  List<OpenInvite> openInvites = const [];
+
+  /// When set, [read] throws it.
+  Exception? readError;
+
+  /// When set, [rename] and [setDefaultShares] throw it.
+  Exception? error;
+
+  int reads = 0;
+
+  /// The names saved, in order.
+  final renames = <String>[];
+
+  /// The versions saved, in order.
+  final savedShares = <({DateTime validFrom, Map<String, String> weights})>[];
+
+  @override
+  Future<HouseholdSettings> read() async {
+    reads++;
+    if (readError case final error?) throw error;
+    return HouseholdSettings(
+      householdId: 'household-test',
+      name: name,
+      startDate: DateTime(2031, 3),
+      members: [...members]..sort(compareMembers),
+      openInvites: invites?.openInvites ?? openInvites,
+    );
+  }
+
+  @override
+  Future<void> rename(String householdId, String name) async {
+    if (error case final error?) throw error;
+    renames.add(name);
+    this.name = name;
+  }
+
+  @override
+  Future<void> setDefaultShares({
+    required DateTime validFrom,
+    required Map<String, String> weights,
+  }) async {
+    if (error case final error?) throw error;
+    savedShares.add((validFrom: validFrom, weights: weights));
   }
 }

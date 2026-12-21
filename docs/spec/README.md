@@ -14,6 +14,7 @@ Una specifica per modulo, da leggere prima di scrivere codice. Descrivono compor
 | [`conti.md`](conti.md) | Conti (H1–H6): conti e banche, saldi, Collega banca con il ritorno dalla pagina di Pages, conto manuale, la propria applicazione Enable Banking, sincronizzazione manuale | Pronta; nel codice H4, H6 e parte di H1 dalla 7.2 |
 | [`inserimento.md`](inserimento.md) | Inserimento manuale (F2, con la scelta del tipo F1): spesa, entrata, giroconto e prelievo, "Pagato da", scorciatoie, movimenti non inviati, unione con i movimenti importati | Pronta; nel codice dalla 7.4, per parti |
 | [`sincronizzazione.md`](sincronizzazione.md) | Sincronizzazione bancaria lato server con Enable Banking: credenziali, collegamento, grezzo e deduplicazione, normalizzazione, abbinamenti, programmazione, test | Pronta |
+| [`impostazioni.md`](impostazioni.md) | Impostazioni (I1–I13): elenco, account, sicurezza, info; casa e membri, quote, categorie, tag, rubrica e notifiche in arrivo | In corso; nel codice I1, I2, I9, I12, I3 e I13 |
 | [`riepilogo-saldi.md`](riepilogo-saldi.md) | Riepilogo (C1), Saldi (C2), Dettaglio persona (C3), Salvadanai (C4), fogli Pagamento (C5) e Saldo iniziale tra i membri (C6): saldi netti, piano dei pagamenti, conguagli | Pronta; nel codice dall'iterazione 6, per parti |
 
-In arrivo: dettaglio della transazione, analisi, impostazioni.
+In arrivo: dettaglio della transazione, analisi.

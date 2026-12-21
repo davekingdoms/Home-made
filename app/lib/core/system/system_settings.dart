@@ -5,11 +5,23 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'system_settings.g.dart';
 
-/// The settings of the system.
+/// The settings of the system, and what the app asks Android about itself.
 abstract interface class SystemSettings {
   /// Opens the security settings of Android, or its settings when there are
   /// none. It never throws: a failure does nothing.
   Future<void> openSecuritySettings();
+
+  /// The version name of the installed app ("1.0.0"); null when it cannot
+  /// be read. It never throws.
+  Future<String?> appVersion();
+
+  /// Whether the system can cover the app in the recent apps without
+  /// blocking screenshots: Android 13 and later. It never throws.
+  Future<bool> canHideRecents();
+
+  /// Covers the app in the recent apps, or shows it again. Below Android 13
+  /// it does nothing. It never throws.
+  Future<void> setHideRecents({required bool hide});
 }
 
 /// [SystemSettings] on a channel of the app (`MainActivity.kt`).
@@ -21,18 +33,33 @@ class ChannelSystemSettings implements SystemSettings {
   );
 
   @override
-  Future<void> openSecuritySettings() async {
+  Future<void> openSecuritySettings() =>
+      _call<void>('openSecuritySettings', null);
+
+  @override
+  Future<String?> appVersion() => _call<String>('appVersion', null);
+
+  @override
+  Future<bool> canHideRecents() async =>
+      await _call<bool>('canHideRecents', null) ?? false;
+
+  @override
+  Future<void> setHideRecents({required bool hide}) =>
+      _call<void>('setHideRecents', hide);
+
+  static Future<T?> _call<T>(String method, Object? argument) async {
     try {
-      await channel.invokeMethod<void>('openSecuritySettings');
+      return await channel.invokeMethod<T>(method, argument);
     } on PlatformException catch (error) {
-      _log(error.code);
+      _log(method, error.code);
     } on MissingPluginException {
-      _log('missing');
+      _log(method, 'missing');
     }
+    return null;
   }
 
-  static void _log(String code) =>
-      developer.log('open settings failed: $code', name: 'system');
+  static void _log(String method, String code) =>
+      developer.log('$method failed: $code', name: 'system');
 }
 
 /// The settings of the system. Tests override it with a fake.

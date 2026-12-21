@@ -4,6 +4,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homemade/design/hub_house.dart';
 import 'package:homemade/theme/app_theme.dart';
+import 'package:homemade/theme/casa_colors.dart';
 import 'package:homemade/theme/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -34,6 +35,7 @@ void main() {
     int unclassified = 8,
     HubHouseLabels labels = HubHouseLabels.icons,
     bool largeLabel = false,
+    CasaTime time = CasaTime.night,
   }) {
     testWidgets(name, (tester) async {
       tester.view.devicePixelRatio = 1;
@@ -58,6 +60,7 @@ void main() {
                 labels: labels,
                 largeLabel: largeLabel,
                 onOpenFinance: _noop,
+                time: time,
               ),
             ),
           ),
@@ -81,4 +84,20 @@ void main() {
   golden('hub_house_expanded_teal', card: _expanded, largeLabel: true);
   golden('hub_house_small_teal', card: _small);
   golden('hub_house_text_200_teal', labels: HubHouseLabels.text, textScale: 2);
+
+  // The sky of the real hour (section 9.4).
+  golden('hub_house_dawn_teal', time: CasaTime.dawn);
+  golden('hub_house_day_teal', time: CasaTime.day);
+  golden('hub_house_sunset_teal', time: CasaTime.sunset);
+  golden(
+    'hub_house_day_mauriziani',
+    palette: AppPalette.mauriziani,
+    time: CasaTime.day,
+  );
+  golden(
+    'hub_house_dawn_expanded_teal',
+    card: _expanded,
+    largeLabel: true,
+    time: CasaTime.dawn,
+  );
 }

@@ -254,46 +254,26 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
   /// ⋮ of the open [invite]: its sheet, then the confirmation, which
   /// revokes it. Then the open invites are read again, and the row goes.
   Future<void> _openActions(OpenInvite invite) async {
-    final chosen = await showInviteActionsSheet(
+    final revoked = await cancelOpenInvite(
       context,
-      title: invite.label ?? unnamedInvite,
-      expiry: inviteExpiryText(invite.expiresAt, dateOnly(_now())),
+      ref.read(householdRepositoryProvider),
+      invite,
+      today: dateOnly(_now()),
     );
-    if (!chosen || !mounted) return;
-    final repository = ref.read(householdRepositoryProvider);
-    final outcome = await showDialog<CancelInviteOutcome>(
-      context: context,
-      builder: (context) =>
-          CancelInviteDialog(revoke: () => repository.revokeInvite(invite.id)),
-    );
-    if (outcome == null || !mounted) return;
-    final error = outcome.error;
-    // Revoked already by another member: the same outcome.
-    if (error == null || isInviteRevokedAlready(error)) {
-      try {
-        await _readContext();
-      } on Object {
-        // Without the read, the row goes all the same.
-        if (mounted) {
-          setState(() {
-            _openInvites = [
-              for (final open in _openInvites)
-                if (open.id != invite.id) open,
-            ];
-          });
-        }
+    if (!revoked || !mounted) return;
+    try {
+      await _readContext();
+    } on Object {
+      // Without the read, the row goes all the same.
+      if (mounted) {
+        setState(() {
+          _openInvites = [
+            for (final open in _openInvites)
+              if (open.id != invite.id) open,
+          ];
+        });
       }
-      if (mounted) _tell(inviteCancelledMessage);
-      return;
     }
-    developer.log(
-      'revoke invite failed: ${remoteErrorCode(error)}',
-      name: 'household',
-    );
-    _tell(switch (RemoteFailure.of(error)) {
-      RemoteFailure.connection => noConnectionMessage,
-      _ => cancelInviteFailedMessage,
-    });
   }
 
   void _close() => ref.read(startupGateProvider).inviteDone();
@@ -331,7 +311,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
               ),
             ),
             if (_openInvites.isNotEmpty)
-              _OpenInvites(
+              OpenInvitesList(
                 invites: _openInvites,
                 today: today,
                 onActions: (invite) => unawaited(_openActions(invite)),
@@ -506,9 +486,11 @@ class _MainButton extends StatelessWidget {
 
 /// "Inviti aperti": one row for each invite, the latest first, with the
 /// label (or "Invito senza nome"), the expiry and ⋮ on the right, which
-/// opens the actions of the invite ([onActions]).
-class _OpenInvites extends StatelessWidget {
+/// opens the actions of the invite ([onActions]). In A9 and in Casa e
+/// membri (I4).
+class OpenInvitesList extends StatelessWidget {
   const new({
+    super.key,
     required this.invites,
     required this.today,
     required this.onActions,
@@ -725,4 +707,47 @@ class _InviteCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// ⋮ of the open [invite], in A9 and in I4: its sheet, then the
+/// confirmation, which revokes it with [repository]. True when the invite
+/// is revoked, also by another member first: then "Invito annullato." A
+/// failure is a snackbar.
+Future<bool> cancelOpenInvite(
+  BuildContext context,
+  HouseholdRepository repository,
+  OpenInvite invite, {
+  required DateTime today,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  void tell(String message) => messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+  final chosen = await showInviteActionsSheet(
+    context,
+    title: invite.label ?? unnamedInvite,
+    expiry: inviteExpiryText(invite.expiresAt, today),
+  );
+  if (!chosen || !context.mounted) return false;
+  final outcome = await showDialog<CancelInviteOutcome>(
+    context: context,
+    builder: (context) =>
+        CancelInviteDialog(revoke: () => repository.revokeInvite(invite.id)),
+  );
+  if (outcome == null) return false;
+  final error = outcome.error;
+  // Revoked already by another member: the same outcome.
+  if (error == null || isInviteRevokedAlready(error)) {
+    tell(inviteCancelledMessage);
+    return true;
+  }
+  developer.log(
+    'revoke invite failed: ${remoteErrorCode(error)}',
+    name: 'household',
+  );
+  tell(switch (RemoteFailure.of(error)) {
+    RemoteFailure.connection => noConnectionMessage,
+    _ => cancelInviteFailedMessage,
+  });
+  return false;
 }

@@ -1,0 +1,94 @@
+# Impostazioni (I1–I13)
+
+Specifica delle Impostazioni, aperte dall'avatar dell'hub. Rotte e tasto indietro in [`navigazione.md`](navigazione.md); stile in [`stile.md`](stile.md). Esempi inventati: membri Anna, Bruno e Carla, "Casa Esempio".
+
+Stato: nel codice I1, I2 (senza foto e senza "Elimina account"), I3, I4 (senza "Lascia la casa"), I5, I9, I12 e I13. Le altre sezioni sono riassunte in fondo e si specificano con le loro pull request.
+
+## 0. Regole comuni
+
+- **Struttura:** I1 è un elenco in tre gruppi, **App**, **Casa** e **Finanze**. Ogni pagina è un elenco di card con righe a due livelli (titolo e sottotitolo); le scelte si fanno con un dialogo o un foglio dal basso. Le azioni frequenti restano dove servono (classificazione, conti, saldi).
+- **Una riga compare quando la sua pagina esiste:** I1 non apre segnaposto. Notifiche (I11), Categorie (I6), Tag (I7), Rubrica (I8) e l'interruttore delle entrate arrivano con le loro iterazioni.
+- **Membri:** nessun ruolo; ogni azione della casa la può fare qualunque membro. Con un membro le pagine sono le stesse, tranne Quote predefinite, che non c'è.
+- **Tablet:** layout del telefono centrato, larghezza massima 640 dp (`ContentColumn`).
+- **Offline:** le pagine si leggono; le modifiche che vanno al server falliscono con "Serve la connessione"; quelle del dispositivo (I9) funzionano.
+- **Preferenze:** sull'account (`user_settings.preferences`) palette, tema, sezioni ed etichette dell'hub; sul dispositivo (`shared_preferences`, mai sul server) il tempo del blocco automatico e la scelta delle app recenti. "Esci" non cancella i valori del dispositivo; "Elimina account demo" sì.
+
+## I1 — Impostazioni
+
+Barra "Impostazioni" con l'indietro (torna all'hub). Tre gruppi con un titolo e una card ciascuno; ogni riga ha icona, titolo, sottotitolo e freccia, e apre la sua pagina sopra I1 (l'indietro torna a I1).
+
+| Gruppo | Riga | Sottotitolo | Apre |
+|---|---|---|---|
+| App | foto e nome dell'account | email dell'account Google | I2 |
+| App | Aspetto | "Teal · Automatico · Icone" (palette, tema, etichette della casa) | I3 |
+| App | Sicurezza | "Blocco dopo 15 minuti", "Blocco dopo 1 minuto", "Blocco subito"; "Nessun blocco schermo" sul dispositivo senza blocco | I9 |
+| App | Info | "Versione 1.0.0" | I12 |
+| Casa | Casa e membri | "Casa Esempio · 2 membri" ("1 membro") | I4 |
+| Finanze | Quote predefinite (solo con due membri o più) | "50% · 50%": l'ultima versione, per i membri attivi, il proprio per primo | I5 |
+| Finanze | Conti collegati | le banche collegate, separate da virgole, o "Nessuna banca collegata" | H1, con la sua sezione |
+| Finanze | PayPal | "paypal.me/AnnaEsempio" o "Nessun PayPal.Me" | I13 |
+
+- Nome, foto, nome della casa e numero dei membri sono quelli che legge l'hub; le quote quelle della cache delle Finanze; se I1 si apre prima che l'hub li abbia mai letti, li legge I1. Banche e PayPal.Me si leggono a ogni apertura; senza risposta la riga resta senza sottotitolo.
+- Nella build `dev` in fondo c'è il link all'indice delle schermate.
+
+## I2 — Account
+
+- **Foto** grande al centro (foto di Google o iniziale sul biscotto). La scelta della foto ("Cambia") arriva con l'avatar.
+- Card con **Nome** e **Email**:
+  - **Nome:** sottotitolo il nome attuale, icona della matita; apre il dialogo "Nome" con il campo (1–80 caratteri, spazi ai lati tolti, aiuto "Gli altri membri della casa ti vedono con questo nome."), "Annulla" e "Salva". Vuoto: "Scrivi un nome.". Il nome va in `profiles.display_name` (policy del proprietario); poi l'hub lo rilegge. Esito: "Nome salvato"; senza rete "Serve la connessione"; altro errore "Nome non salvato. Riprova.".
+  - **Email:** sola lettura, "anna@esempio.test · Accesso con Google". Nessun cambio di password: l'accesso è solo con Google.
+- Nota sotto la card: "Gli altri membri della casa ti vedono con questo nome e questa foto."
+- **"Esci"**, tasto contornato rosso con l'icona, con la conferma di [`accesso.md`](accesso.md) (sezione 1). Un account demo ha anche "Elimina account demo" (sezione 12).
+- Il cambio del nome non manda notifiche agli altri membri finché le notifiche non esistono.
+- **In arrivo:** "Elimina account" in fondo, tasto di testo rosso (con l'uscita dalla casa); scelta della foto (Google, foto propria ritagliata, iniziale).
+
+## I4 — Casa e membri
+
+Si legge dal server a ogni apertura (casa, membri attivi con il profilo, inviti aperti); intanto resta l'ultima lettura. Senza nessuna lettura: "Serve la connessione" (o "Non è stato possibile leggere la casa.") con "Riprova". Con l'ultima lettura fallita per la rete, "Nome della casa" e "Invita un membro" sono disattivati con "Serve la connessione".
+
+- **Card della casa:**
+  - **Nome della casa:** sottotitolo il nome, icona della matita; dialogo "Nome della casa" (1–80 caratteri, spazi ai lati tolti, aiuto "Lo vedono tutti i membri della casa.", vuoto "Scrivi un nome.", "Annulla" e "Salva"). Qualunque membro attivo lo cambia (`households.name`, permesso sulla colonna); poi l'hub lo rilegge. Esito "Nome della casa salvato"; senza rete "Serve la connessione"; altro errore "Nome non salvato. Riprova.". Nessuna notifica agli altri membri finché le notifiche non esistono.
+  - **Data di inizio:** "1° marzo 2031", sola lettura, con la nota "La data di inizio non si può cambiare.".
+- **Membri** (titolo del gruppo): i membri attivi, il proprio per primo e poi in ordine d'ingresso, con la foto (o l'iniziale), il nome ("Anna (tu)") e "Nella casa dal 1° mar" (data di inizio del membro; con l'anno se non è quello corrente). Nessun ruolo, nessuna azione sugli altri membri.
+- **"Invita un membro"**, ultima riga della card dei membri, nel colore primario: apre A9 sopra I4; al ritorno I4 si rilegge. Con membri attivi e inviti aperti a 8 è disattivato con "La casa è piena: 8 posti, inviti compresi.".
+- **Inviti aperti** (solo se ce ne sono): le stesse righe di A9 (etichetta o "Invito senza nome", "Scade il …", ⋮ con il foglio e la conferma di "Annulla invito", [`accesso.md`](accesso.md), sezione 7); dopo l'annullamento I4 si rilegge.
+- **In arrivo:** "Lascia la casa" (con l'eliminazione dell'account).
+
+## I5 — Quote predefinite
+
+Solo con due membri o più (con uno la riga di I1 non c'è). Si legge dalla cache delle Finanze (membri, versioni delle quote predefinite, data di inizio della casa), quindi si apre anche senza rete; il salvataggio serve la connessione.
+
+- **"Quota di ciascuno"** con il tasto tonale **"Uguali"**; card con i membri attivi (il proprio per primo, "Anna (tu)") e un campo per la quota in percentuale, con una cifra decimale ("50,0", virgola o punto), da 0 a 100. All'apertura i campi hanno l'ultima versione, convertita in percentuali con i resti più grandi; pesi tutti uguali si mostrano come "Uguali" ("33,3" ciascuno con tre membri).
+- **Somma:** "Salva" è attivo solo con la somma a 100,0 (o dopo "Uguali"); altrimenti sotto la card "La somma deve fare 100%: ora 105,0%." (con un campo non valido: "Scrivi una percentuale da 0 a 100.").
+- **"Valide dal":** predefinito oggi; il calendario va da oggi indietro fino all'inizio dell'ultima versione, mai prima della data di inizio della casa e mai nel futuro; aiuto "Da oggi indietro fino al 1° marzo.". Se quel primo giorno è dopo oggi (la casa non è iniziata) la data è fissa su di esso, con il lucchetto e "Prima dell'inizio della casa valgono dalla data di inizio.". L'intervallo lo controlla l'app: `set_default_shares` accetta qualunque data.
+- Nota: "Valgono per le spese da classificare con data da quel giorno; quelle già classificate non cambiano."
+- **Salvataggio** con `set_default_shares(valid_from, weights)`: le percentuali sono i pesi ("60.5"), senza i membri a 0; dopo "Uguali" peso 1 per ciascuno. Una versione nello stesso giorno sostituisce quella che c'era. Esito "Quote salvate" e ritorno a I1; senza rete "Serve la connessione"; altro errore "Quote non salvate. Riprova.". Nessuna notifica agli altri membri finché le notifiche non esistono.
+- **Storico**, sola lettura: le versioni dalla più recente, "Dal 1° mar · 50% · 50%" con i membri ("Tu, Bruno"; chi è uscito "Ex membro").
+
+## I9 — Sicurezza
+
+Valori del dispositivo. Card con tre righe e una nota.
+
+- **Sblocco:** "Con l'impronta o il blocco schermo del dispositivo. Sempre attivo." Sola lettura: lo sblocco non si disattiva.
+- **Blocco automatico:** sottotitolo la scelta; apre il dialogo "Blocco automatico" con "Quanto tempo dopo aver lasciato l'app chiedere lo sblocco.", le scelte **Subito**, **Dopo 1 minuto**, **Dopo 5 minuti**, **Dopo 15 minuti** (predefinito), "Annulla" e "OK". Vale subito e si salva sul dispositivo (`security.lockAfter`, in secondi; un valore che non è una scelta vale come il predefinito). Il tempo conta solo con l'app nascosta e il dispositivo acceso (orologio monotono), come in [`accesso.md`](accesso.md), sezione 2.
+- **Nascondi il contenuto tra le app recenti** (interruttore, acceso all'inizio): "La miniatura resta coperta. Gli screenshot si possono fare." Con `setRecentsScreenshotEnabled(false)` di Android 13 e successivi; l'app si copre già all'avvio dell'attività e Dart applica la scelta "spento" salvata (`security.hideRecents`). Sotto Android 13 la riga non c'è (`FLAG_SECURE` bloccherebbe gli screenshot).
+- **Dispositivo senza blocco schermo:** in cima la card "Il dispositivo non ha un blocco schermo" con **"Attiva"** (impostazioni di sicurezza di Android); "Blocco automatico" disattivato con "Serve un blocco schermo". Al ritorno nell'app lo stato si rilegge.
+- Nota: "Queste scelte valgono solo su questo dispositivo. Il tempo del blocco conta solo mentre il dispositivo è acceso."
+
+## I12 — Info
+
+- **Versione:** il nome della versione dell'app installata ("1.0.0"; nella build `dev` "1.0.0 · dev"), letto da Android.
+- **Informativa privacy:** "Letta il 2 mar 2031 · versione p1" (da `user_settings`); apre la pagina dell'informativa su Pages nel browser.
+- **Licenze:** "Carattere, nomi delle città e librerie"; apre la pagina delle licenze di Flutter (`LicenseRegistry`): SIL Open Font License di Google Sans Flex, GeoNames (CC BY 4.0) e le librerie; dalla fase 1b anche MET Norway (CC BY 4.0).
+- Nota: "Licenze: SIL Open Font License (Google Sans Flex), GeoNames (CC BY 4.0) e le librerie dell'app."
+
+## I3 — Aspetto e I13 — PayPal
+
+Già nel codice: I3 in [`hub.md`](hub.md) (Aspetto: anteprima, palette, tema, etichette della casa); I13 in [`riepilogo-saldi.md`](riepilogo-saldi.md) e [`conti.md`](conti.md) (PayPal.Me, email PayPal, "Addebiti su").
+
+## In arrivo
+
+- **"Lascia la casa"** in I4, con l'eliminazione dell'account.
+- **I6 Categorie, I7 Tag, I8 Rubrica:** rinomina, sposta, unisci, archivia e ripristina, rendi condivisa; "Detraibile 730" sulle categorie di spesa condivise.
+- **I11 Notifiche:** cinque gruppi sull'account, canali Android, invio dal server.
+- **Interruttore "Mostra le mie entrate agli altri membri"** in I1, con Analisi.

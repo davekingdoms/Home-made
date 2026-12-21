@@ -32,9 +32,8 @@ const exampleId = 'example';
 /// Code of the component catalog, a development screen.
 const componentCatalogCode = 'DEV';
 
-/// Path of invite (A9) opened from the settings (I1, and I4 with the
-/// iteration 11), on top of them; `/household/invite` stays the step after
-/// "Crea" of A8.
+/// Path of invite (A9) opened from the settings (I4), on top of them;
+/// `/household/invite` stays the step after "Crea" of A8.
 const settingsInvitePath = '/settings/household/invite';
 
 /// Values of `:kind` in the New entry route (F2), with their Italian names:
@@ -162,7 +161,7 @@ const screenCatalog = <ScreenEntry>[
     'Impostazioni',
     ScreenLevel.global,
     path: '/settings',
-    opens: ['I2', 'I3', 'I4', 'I5', 'I9'],
+    opens: ['I2', 'I3', 'I9', 'I12', 'I4', 'I5', 'H1', 'I13'],
   ),
   ScreenEntry(
     'I2',
@@ -179,17 +178,16 @@ const screenCatalog = <ScreenEntry>[
   ),
   ScreenEntry(
     'I4',
-    'Casa',
+    'Casa e membri',
     ScreenLevel.global,
     path: '/settings/household',
     opens: ['A9'],
   ),
   ScreenEntry(
     'I5',
-    'Impostazioni Finanze',
+    'Quote predefinite',
     ScreenLevel.global,
-    path: '/settings/finance',
-    opens: ['I6', 'I7', 'I8', 'I13'],
+    path: '/settings/shares',
   ),
   ScreenEntry(
     'I13',
@@ -212,10 +210,11 @@ const screenCatalog = <ScreenEntry>[
   ),
   ScreenEntry(
     'I9',
-    'Sicurezza, notifiche, info',
+    'Sicurezza',
     ScreenLevel.global,
     path: '/settings/security',
   ),
+  ScreenEntry('I12', 'Info', ScreenLevel.global, path: '/settings/info'),
 
   // Level 1: Finance tabs. The "+" button of C1 and D1 opens F2 on Spesa:
   // its segmented button stands for F1.
