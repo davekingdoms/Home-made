@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Background of the launch screen: surface of the Teal palette, dark theme
+     (docs/spec/stile.md, section 13), the colour of the first screen of
+     the app. -->
+<resources>
+    <color name="launch_background">#161A1A</color>
+</resources>

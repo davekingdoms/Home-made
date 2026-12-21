@@ -465,14 +465,17 @@ void main() {
         final fill = (box.decoration as ShapeDecoration).color;
         expect(fill, scheme.tertiary);
         expect(fill, isNot(scheme.primaryContainer));
-        expect(
-          tester
-              .widget<Icon>(
-                find.descendant(of: logo, matching: find.byType(Icon)),
-              )
-              .color,
-          scheme.onTertiary,
-        );
+        final painter =
+            tester
+                    .widget<CustomPaint>(
+                      find.descendant(
+                        of: logo,
+                        matching: find.byType(CustomPaint),
+                      ),
+                    )
+                    .painter!
+                as LogoHousePainter;
+        expect(painter.house, scheme.onTertiary);
       });
     }
   });

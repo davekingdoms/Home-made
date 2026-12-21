@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Background of the launcher icon: primaryContainer of the Teal
+     palette (docs/spec/stile.md, section 13). Written by
+     tools/logo/logo.py: do not edit. -->
+<resources>
+    <color name="ic_launcher_background">#00666F</color>
+</resources>
