@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:homemade/app.dart';
@@ -24,9 +26,14 @@ import 'package:homemade/features/household/supabase_household_repository.dart';
 import 'package:homemade/features/hub/hub_repository.dart';
 import 'package:homemade/features/hub/supabase_hub_repository.dart';
 import 'package:homemade/features/location/city_license.dart';
+import 'package:homemade/features/settings/account_settings_repository.dart';
+import 'package:homemade/features/settings/household_settings_repository.dart';
 import 'package:homemade/features/settings/paypal_repository.dart';
 import 'package:homemade/features/settings/preferences_repository.dart';
 import 'package:homemade/features/settings/preferences_store.dart';
+import 'package:homemade/features/settings/recents_preference.dart';
+import 'package:homemade/features/settings/supabase_account_settings_repository.dart';
+import 'package:homemade/features/settings/supabase_household_settings_repository.dart';
 import 'package:homemade/features/settings/supabase_paypal_repository.dart';
 import 'package:homemade/features/settings/supabase_preferences_repository.dart';
 import 'package:homemade/features/startup/account_status.dart';
@@ -104,9 +111,17 @@ Future<void> main() async {
       paypalRepositoryProvider.overrideWithValue(
         SupabasePaypalRepository(supabase.client),
       ),
+      accountSettingsRepositoryProvider.overrideWithValue(
+        SupabaseAccountSettingsRepository(supabase.client),
+      ),
+      householdSettingsRepositoryProvider.overrideWithValue(
+        SupabaseHouseholdSettingsRepository(supabase.client),
+      ),
       localStoreProvider.overrideWithValue(SharedPreferencesLocalStore()),
     ],
   );
+  // The choice of the recent apps (I9) goes to the system at once.
+  unawaited(container.read(recentsControllerProvider.future));
   // Before the first frame, so that it has the colours the user chose.
   final userId = auth.currentUser?.id;
   if (userId != null) {

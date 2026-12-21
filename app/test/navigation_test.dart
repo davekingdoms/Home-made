@@ -23,9 +23,14 @@ import 'package:homemade/features/household/invite_screen.dart';
 import 'package:homemade/features/household/join_household_screen.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
 import 'package:homemade/features/location/location_screen.dart';
+import 'package:homemade/features/settings/account_screen.dart';
 import 'package:homemade/features/settings/appearance_screen.dart';
+import 'package:homemade/features/settings/household_screen.dart';
+import 'package:homemade/features/settings/info_screen.dart';
 import 'package:homemade/features/settings/paypal_settings_screen.dart';
-import 'package:homemade/features/settings/settings_routes.dart';
+import 'package:homemade/features/settings/security_screen.dart';
+import 'package:homemade/features/settings/settings_screen.dart';
+import 'package:homemade/features/settings/shares_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers/fake_auth_repository.dart';
@@ -51,8 +56,8 @@ void main() {
   final sheets = inventory.where((entry) => entry.isSheet).toList();
 
   group('catalog', () {
-    test('has the 34 screens and 9 sheets of the specification', () {
-      expect(screens, hasLength(34));
+    test('has the 35 screens and 9 sheets of the specification', () {
+      expect(screens, hasLength(35));
       expect(sheets, hasLength(9));
     });
 
@@ -219,7 +224,32 @@ void main() {
               return;
             case 'I13':
               expect(find.byType(PaypalSettingsScreen), findsOneWidget);
-              expect(find.text('PayPal'), findsOneWidget);
+              expect(
+                find.descendant(
+                  of: find.byType(AppBar),
+                  matching: find.text('PayPal'),
+                ),
+                findsOneWidget,
+              );
+              return;
+            case 'I1':
+              expect(find.byType(SettingsScreen), findsOneWidget);
+              return;
+            case 'I2':
+              expect(find.byType(AccountScreen), findsOneWidget);
+              return;
+            case 'I9':
+              expect(find.byType(SecurityScreen), findsOneWidget);
+              return;
+            case 'I12':
+              expect(find.byType(InfoScreen), findsOneWidget);
+              return;
+            case 'I4':
+              expect(find.byType(HouseholdScreen), findsOneWidget);
+              expect(find.text('Casa Esempio'), findsOneWidget);
+              return;
+            case 'I5':
+              expect(find.byType(SharesScreen), findsOneWidget);
               return;
           }
           expect(find.text(entry.label), findsOneWidget);
@@ -302,13 +332,13 @@ void main() {
       expect(find.text('Indice delle schermate'), findsNothing);
     });
 
-    testWidgets('"Invita un membro" opens A9 on top of the settings, and '
+    testWidgets('"Invita un membro" opens A9 on top of I4, and '
         'the back returns there', (tester) async {
-      final router = await pumpApp(tester, location: '/settings');
+      final router = await pumpApp(tester, location: '/settings/household');
 
       await tester.tap(find.text(inviteMemberLabel));
       await tester.pumpAndSettle();
-      // Pushed on top of I1, at its own path.
+      // Pushed on top of I4, at its own path.
       expect(
         router.routerDelegate.currentConfiguration.last.matchedLocation,
         settingsInvitePath,
@@ -319,36 +349,27 @@ void main() {
 
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
-      expect(router.location, '/settings');
+      expect(router.location, '/settings/household');
 
       await tester.tap(find.text(inviteMemberLabel));
       await tester.pumpAndSettle();
       await systemBack(tester);
-      expect(router.location, '/settings');
-      expect(find.text('I1 · Impostazioni'), findsOneWidget);
+      expect(router.location, '/settings/household');
+      expect(find.byType(HouseholdScreen), findsOneWidget);
     });
 
-    testWidgets('"Invita un membro" comes before the screen index link', (
-      tester,
-    ) async {
-      await pumpApp(tester, location: '/settings', flavor: 'dev');
-
-      final invite = tester.getRect(find.text(inviteMemberLabel));
-      final index = tester.getRect(find.text('Indice delle schermate'));
-      final lastLink = tester.getRect(
-        find.text('I9 · Sicurezza, notifiche, info'),
-      );
-      expect(invite.top, greaterThan(lastLink.bottom));
-      expect(index.top, greaterThan(invite.bottom));
-    });
-
-    testWidgets('the placeholder of I4 is unchanged: only its link to A9', (
-      tester,
-    ) async {
-      await pumpApp(tester, location: '/settings/household');
+    testWidgets('I1 opens I4, which has "Invita un membro"', (tester) async {
+      final router = await pumpApp(tester, location: '/settings');
 
       expect(find.text(inviteMemberLabel), findsNothing);
-      expect(find.text('A9 · Invita'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Casa e membri'), 200);
+      await tester.tap(find.text('Casa e membri'));
+      await tester.pumpAndSettle();
+      expect(
+        router.routerDelegate.currentConfiguration.last.matchedLocation,
+        '/settings/household',
+      );
+      expect(find.text(inviteMemberLabel), findsOneWidget);
     });
 
     testWidgets('the settings of the dev flavor open the screen index', (

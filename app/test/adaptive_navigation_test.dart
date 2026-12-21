@@ -363,8 +363,12 @@ void main() {
     }
 
     testWidgets('a placeholder screen', (tester) async {
-      await pumpApp(tester, location: '/settings/security', window: _wide);
-      expect(find.text(screenByCode('I9').label), findsOneWidget);
+      await pumpApp(
+        tester,
+        location: '/settings/finance/categories',
+        window: _wide,
+      );
+      expect(find.text(screenByCode('I6').label), findsOneWidget);
       expectCentred(tester, Offset.zero & _wide);
     });
 
@@ -375,7 +379,7 @@ void main() {
 
     testWidgets('the account screen', (tester) async {
       await pumpApp(tester, location: '/settings/account', window: _wide);
-      expect(find.text('I2 · Account'), findsOneWidget);
+      expect(find.text('Account'), findsOneWidget);
       expectCentred(tester, Offset.zero & _wide);
     });
 

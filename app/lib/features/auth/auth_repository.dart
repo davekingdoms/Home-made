@@ -31,7 +31,7 @@ enum SignInResult {
 /// The signed-in user, as Google describes the account.
 @immutable
 class SessionUser {
-  const new({required this.id, this.name, this.avatarUrl});
+  const new({required this.id, this.name, this.avatarUrl, this.email});
 
   /// Id of the account on Supabase.
   final String id;
@@ -41,6 +41,9 @@ class SessionUser {
 
   /// Address of the photo of the Google account, if any.
   final String? avatarUrl;
+
+  /// Email of the Google account, if any: I2 shows it.
+  final String? email;
 }
 
 /// Session of the signed-in user: sign-in with Google, sign-out and whether

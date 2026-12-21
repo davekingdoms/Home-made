@@ -32,7 +32,7 @@ part 'startup_gate.g.dart';
 /// of [value]; the app covers itself with A1 while [StartupState.locked].
 ///
 /// The lock comes at a cold start with a saved session and when the app
-/// returns to the hub after [lockAfter] hidden; never with the sign-in
+/// returns to the hub after [lockAfter] hidden (I9); never with the sign-in
 /// itself, during a request to unlock, or on a device without a secure
 /// screen lock. The clock is monotonic, never the time of the system.
 class StartupGate extends ChangeNotifier
@@ -51,15 +51,28 @@ class StartupGate extends ChangeNotifier
        _clock = clock ?? _stopwatch() {
     _inviteRead = _readPendingInvite();
     _locationRead = _readLocationChoice();
+    unawaited(_readLockAfter());
     _auth.hasSession.addListener(_onSessionChanged);
     _starting = true;
     _onSessionChanged();
     _starting = false;
   }
 
-  /// Time hidden after which the app locks again on its return: 15 minutes,
-  /// with no setting.
-  static const lockAfter = Duration(minutes: 15);
+  /// The choices of "Blocco automatico" (I9): time hidden after which the
+  /// app locks again on its return.
+  static const List<Duration> lockChoices = [
+    Duration.zero,
+    Duration(minutes: 1),
+    Duration(minutes: 5),
+    Duration(minutes: 15),
+  ];
+
+  /// "Blocco automatico" before any choice: 15 minutes.
+  static const defaultLockAfter = Duration(minutes: 15);
+
+  /// Key of the choice of "Blocco automatico" in the [LocalStore], in
+  /// seconds: a value of the device, not of the account, so "Esci" keeps it.
+  static const lockAfterKey = 'security.lockAfter';
 
   /// Longest wait for the state of the account: then the start goes on with
   /// the state saved on the device.
@@ -110,6 +123,15 @@ class StartupGate extends ChangeNotifier
   bool _starting = false;
 
   final _unlocking = ValueNotifier<bool>(false);
+
+  /// Time hidden after which the app locks again on its return, as chosen
+  /// in I9 on this device.
+  Duration get lockAfter => _lockAfter;
+  Duration _lockAfter = defaultLockAfter;
+
+  /// Whether [lockAfter] was chosen in this run: a late read of the saved
+  /// choice does not undo it.
+  bool _lockAfterChanged = false;
 
   /// Whether the app is hidden: between [handleHide] and [handleResume].
   bool _hidden = false;
@@ -350,6 +372,20 @@ class StartupGate extends ChangeNotifier
     if (status != null) _set(_stepFor(status));
   }
 
+  /// "Blocco automatico" (I9) is now [after], one of [lockChoices]: it holds
+  /// at once and is saved on the device; a failed save holds for this run.
+  /// It never throws.
+  Future<void> chooseLockAfter(Duration after) async {
+    _lockAfter = after;
+    _lockAfterChanged = true;
+    notifyListeners();
+    try {
+      await _store.write(lockAfterKey, '${after.inSeconds}');
+    } on Object catch (error) {
+      _log('save lock', error);
+    }
+  }
+
   /// "Esci": deletes the row of the device (without waiting long for the
   /// network), forgets the device id, the state of the account and the
   /// cache of its finances on this installation, then closes the session.
@@ -395,6 +431,8 @@ class StartupGate extends ChangeNotifier
       _inviteChanged = true;
       _locationChoice = null;
       _locationChanged = true;
+      _lockAfter = defaultLockAfter;
+      _lockAfterChanged = true;
       await _auth.signOut();
     } finally {
       _signingOut = false;
@@ -611,6 +649,21 @@ class StartupGate extends ChangeNotifier
   /// The choice of A11 saved on the device, read once with the gate. A read
   /// that fails leaves the step missing: A11 shows again, with no harm. One
   /// that changed in the meantime stays.
+  Future<void> _readLockAfter() async {
+    Duration? saved;
+    try {
+      final seconds = int.tryParse(await _store.read(lockAfterKey) ?? '');
+      for (final choice in lockChoices) {
+        if (choice.inSeconds == seconds) saved = choice;
+      }
+    } on Object catch (error) {
+      _log('read lock', error);
+    }
+    if (saved == null || _lockAfterChanged || _disposed) return;
+    _lockAfter = saved;
+    notifyListeners();
+  }
+
   Future<void> _readLocationChoice() async {
     LocationChoice? saved;
     try {

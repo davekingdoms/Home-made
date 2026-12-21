@@ -4,7 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:homemade/features/auth/auth_repository.dart';
 
 /// Invented account of the tests.
-const anna = SessionUser(id: 'user-anna', name: 'Anna');
+const anna = SessionUser(
+  id: 'user-anna',
+  name: 'Anna',
+  email: 'anna@esempio.test',
+);
 
 /// In-memory [AuthRepository]: no network and no Google account picker.
 class FakeAuthRepository implements AuthRepository {
