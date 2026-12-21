@@ -77,12 +77,12 @@ Ogni commit segue [Conventional Commits](https://www.conventionalcommits.org/) e
 | `app/lib/features/device/` | Registrazione del dispositivo in `devices` e suo id locale |
 | `app/lib/features/household/` | Crea o entra in una casa, inviti (A7–A10) |
 | `app/lib/features/location/` | Posizione (A11) |
-| `app/lib/features/hub/` | Hub (B1); in `sky/` l'ora del cielo della casa: posizione del sole, luogo del cielo dalla scelta di A11 (mai sul server) |
+| `app/lib/features/hub/` | Hub (B1); in `sky/` l'ora e il meteo del cielo della casa: posizione del sole, luogo del cielo dalla scelta di A11 (sul server solo arrotondato, per il meteo), meteo dalla Edge Function `weather` |
 | `app/lib/features/finance/` | Sezione Finanze: `cache` (cache drift delle finanze, un database per account, cancellato all'uscita), `summary`, `transactions` (D1 e doppio pannello), `manual_entry`, `analytics`, `accounts` |
 | `app/lib/features/settings/` | Impostazioni (I1–I13): elenco (I1), Account (I2, nome), Aspetto (I3, anche le etichette della casa dell'hub), Casa e membri (I4), Quote predefinite (I5), Sicurezza (I9: blocco automatico, app recenti), Info (I12), PayPal (I13: PayPal.Me, email PayPal, conto di addebito), preferenze dell'account (`PreferencesStore`) |
 | `app/lib/features/dev/` | Indice delle schermate e catalogo dei componenti (`/dev/components`), temporanei |
 | `app/test/` | Test dell'app; in `test/golden/` i golden test dei componenti (tag `golden`), con le immagini in `test/golden/goldens/` |
-| `supabase/` | Configurazione locale di Supabase; migrazioni, test pgTAP ed Edge Functions in arrivo |
+| `supabase/` | Configurazione locale di Supabase; migrazioni, test pgTAP ed Edge Functions (`eb-*` per le banche, `weather` per il meteo del cielo) |
 | `.github/` | Workflow (`ci.yml` per le pull request, `goldens.yml` per le immagini dei golden test, `distribute.yml` per le build di prova, `deploy-dev.yml` per migrazioni ed Edge Functions su `dev`), azione comune `actions/flutter-setup`, template della pull request, Dependabot |
 
 Rotte, livelli e tasto indietro: `docs/spec/navigazione.md`. Ogni schermata nuova si aggiunge prima al catalogo (`app/lib/core/router/screen_catalog.dart`).

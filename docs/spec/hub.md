@@ -125,7 +125,7 @@ Una sola pagina per l'aspetto dell'app e dell'hub; non c'è una pagina delle imp
 
 ### 9.1 Principi
 - L'hub mostra **solo le sezioni disponibili**: oggi Finanze.
-- La casa è **ferma**, sotto il **cielo dell'ora reale** ([`stile.md`](stile.md), sezione 9.4): notte, alba, giorno o tramonto, anche nel tema chiaro, nei colori della palette dell'utente; nessuna animazione oltre lo stato premuto, quindi con "riduci animazioni" non cambia nulla. L'ora si controlla solo quando l'hub torna in vista.
+- La casa è **ferma**, sotto il **cielo dell'ora reale e del meteo** ([`stile.md`](stile.md), sezione 9.4; [`meteo.md`](meteo.md)): notte, alba, giorno o tramonto, sereno, nuvoloso, pioggia, nebbia o neve, anche nel tema chiaro, nei colori della palette dell'utente. Si muove solo il meteo (nuvole, pioggia, neve, nebbia), a 24 fotogrammi al secondo e anche con "riduci animazioni"; con il sereno nessuna animazione oltre lo stato premuto. Ora e meteo si controllano solo quando l'hub torna in vista.
 - La casa occupa tutta la card che riceve (raggio 32). **Sotto 180 dp di altezza** non si disegna nulla e il lettore di schermo non la trova.
 
 ### 9.2 Stanze e luce
