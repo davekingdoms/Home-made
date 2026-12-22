@@ -138,7 +138,8 @@ Una sola pagina per l'aspetto dell'app e dell'hub; non c'è una pagina delle imp
 
 ### 9.1 Principi
 - L'hub mostra **solo le sezioni disponibili**: oggi Finanze.
-- La casa è **ferma**, sotto il **cielo dell'ora reale e del meteo** ([`stile.md`](stile.md), sezione 9.4; [`meteo.md`](meteo.md)): notte, alba, giorno o tramonto, sereno, nuvoloso, pioggia, nebbia o neve, anche nel tema chiaro, nei colori della palette dell'utente. Si muove solo il meteo (nuvole, pioggia, neve, nebbia), a 24 fotogrammi al secondo e anche con "riduci animazioni"; con il sereno nessuna animazione oltre lo stato premuto. Ora e meteo si controllano solo quando l'hub torna in vista.
+- La casa è **ferma**, sotto il **cielo dell'ora reale e del meteo** ([`stile.md`](stile.md), sezione 9.4; [`meteo.md`](meteo.md)): notte, alba, giorno o tramonto, sereno, nuvoloso, pioggia, nebbia o neve, anche nel tema chiaro, nei colori della palette dell'utente. Si muovono solo il meteo (nuvole, pioggia, neve, nebbia) e il cane della casa, a 24 fotogrammi al secondo e anche con "riduci animazioni"; con il sereno e senza il cane in scena nessuna animazione oltre lo stato premuto. Ora e meteo si controllano solo quando l'hub torna in vista.
+- **Il cane della casa** cammina sul prato davanti alla casa, dietro la cuccia ([`animali.md`](animali.md), sezione 3; disegno in [`stile.md`](stile.md), sezione 9.1): di giorno, all'alba e al tramonto, con il sereno o il nuvoloso. Gli animali si rileggono dal server quando l'hub torna in vista; senza una lettura riuscita il cane non c'è.
 - La casa occupa tutta la card che riceve (raggio 32). **Sotto 180 dp di altezza** non si disegna nulla e il lettore di schermo non la trova.
 
 ### 9.2 Stanze e luce
@@ -163,7 +164,7 @@ Una sola pagina per l'aspetto dell'app e dell'hub; non c'è una pagina delle imp
 
 ### 9.4 Tocco
 - Lo studio e la sua etichetta aprono Finanze: stato premuto, anello del fuoco, area di almeno 48 × 48 ciascuno. Se lo studio disegnato è più piccolo, la sua area si allarga attorno al centro.
-- Le altre stanze, la cuccia, il giardino e il cielo non reagiscono.
+- Le altre stanze, la cuccia, il cane, il giardino e il cielo non reagiscono.
 
 ### 9.5 Lettore di schermo
 - La casa è un'immagine: "Casa: lo studio acceso è Finanze, le altre stanze sono vuote".
