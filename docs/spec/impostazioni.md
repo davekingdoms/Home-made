@@ -2,7 +2,7 @@
 
 Specifica delle Impostazioni, aperte dall'avatar dell'hub. Rotte e tasto indietro in [`navigazione.md`](navigazione.md); stile in [`stile.md`](stile.md). Esempi inventati: membri Anna, Bruno e Carla, "Casa Esempio".
 
-Stato: nel codice I1, I2 (senza foto e senza "Elimina account"), I3 con I3.1, I4 (senza "Lascia la casa"), I5, I9, I12 e I13. Le altre sezioni sono riassunte in fondo e si specificano con le loro pull request.
+Stato: nel codice I1, I2 (senza foto e senza "Elimina account"), I3 con I3.1, I4 (senza "Lascia la casa") con I4.1, I5, I9, I12 e I13. Le altre sezioni sono riassunte in fondo e si specificano con le loro pull request.
 
 ## 0. Regole comuni
 
@@ -49,6 +49,7 @@ Si legge dal server a ogni apertura (casa, membri attivi con il profilo, inviti 
 - **Card della casa:**
   - **Nome della casa:** sottotitolo il nome, icona della matita; dialogo "Nome della casa" (1–80 caratteri, spazi ai lati tolti, aiuto "Lo vedono tutti i membri della casa.", vuoto "Scrivi un nome.", "Annulla" e "Salva"). Qualunque membro attivo lo cambia (`households.name`, permesso sulla colonna); poi l'hub lo rilegge. Esito "Nome della casa salvato"; senza rete "Serve la connessione"; altro errore "Nome non salvato. Riprova.". Nessuna notifica agli altri membri finché le notifiche non esistono.
   - **Data di inizio:** "1° marzo 2031", sola lettura, con la nota "La data di inizio non si può cambiare.".
+  - **Animali di casa** (dalla 12.4a): "Nessuno", "1 animale" o "N animali"; apre I4.1 ([`animali.md`](animali.md), sezione 2).
 - **Membri** (titolo del gruppo): i membri attivi, il proprio per primo e poi in ordine d'ingresso, con la foto (o l'iniziale), il nome ("Anna (tu)") e "Nella casa dal 1° mar" (data di inizio del membro; con l'anno se non è quello corrente). Nessun ruolo, nessuna azione sugli altri membri.
 - **"Invita un membro"**, ultima riga della card dei membri, nel colore primario: apre A9 sopra I4; al ritorno I4 si rilegge. Con membri attivi e inviti aperti a 8 è disattivato con "La casa è piena: 8 posti, inviti compresi.".
 - **Inviti aperti** (solo se ce ne sono): le stesse righe di A9 (etichetta o "Invito senza nome", "Scade il …", ⋮ con il foglio e la conferma di "Annulla invito", [`accesso.md`](accesso.md), sezione 7); dopo l'annullamento I4 si rilegge.

@@ -150,7 +150,7 @@ Una sola pagina per l'aspetto dell'app e dell'hub; non c'è una pagina delle imp
 | `cucina` | in basso a sinistra | nessuna | buia e vuota |
 | `ingresso` | in basso a destra, con la porta | nessuna | buia e vuota |
 
-- La luce dice che la sezione **esiste**, non che c'è qualcosa da fare: i movimenti da classificare si vedono nel badge, non nella luce. La cuccia in giardino non ha stato; davanti ha il nastro del cantiere finché la sezione Animali è in lavorazione.
+- La luce dice che la sezione **esiste**, non che c'è qualcosa da fare: i movimenti da classificare si vedono nel badge, non nella luce. La cuccia in giardino non ha stato; davanti ha il nastro del cantiere finché il modulo Animali è in lavorazione ([`animali.md`](animali.md)), in tutte le case.
 
 ### 9.3 Etichetta
 - Solo sullo studio, **fuori dalla stanza**, a sinistra della casa, centrata sull'altezza della stanza.

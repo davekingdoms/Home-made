@@ -84,6 +84,22 @@ RLS: **select** i membri attivi; **update** del solo `name` i membri attivi (per
 Vincoli: indice unico su `user_id` dove `left_at is null` (**un account in una sola casa**). Nella fase 1 ogni membro ha un account: lo garantiscono le funzioni di creazione, non lo schema (`user_id` resta nullable).
 RLS: **select** i membri attivi della stessa casa (compresi i membri usciti, per mostrare "Ex membro"); nessuna scrittura diretta.
 
+### `pets` — animali della casa ([`animali.md`](animali.md))
+| Colonna | Tipo | Note |
+|---|---|---|
+| `id` | uuid PK | |
+| `household_id` | uuid | → `households`; predefinito `current_household_id()`, l'app non lo sceglie |
+| `name` | text | 1–40 caratteri |
+| `species` | text | `dog`, `cat`, `other` |
+| `breed` | text null | solo per `dog`: `labrador` (disegnata) o `other`; null per le altre specie |
+| `coat` | text null | solo con una razza disegnata, tra i suoi colori: per `labrador` `yellow` (Miele), `black` (Nero), `chocolate` (Marrone); altrimenti null |
+| `created_by` | uuid null | → `profiles.id` (`on delete set null`), predefinito `auth.uid()`; solo informazione |
+| `deleted_at` | timestamptz null | eliminazione logica |
+| comuni | | |
+
+Vincoli: indice unico su `household_id` dove `species = 'dog'` e `deleted_at is null` (**un cane per casa**). Ogni razza nuova arriva con una migrazione che aggiunge i suoi colori.
+RLS: **select**, **insert** (`name`, `species`, `breed`, `coat`) e **update** (le stesse colonne e `deleted_at`) i membri attivi della casa; nessun delete.
+
 ### `invites`
 | Colonna | Tipo | Note |
 |---|---|---|
