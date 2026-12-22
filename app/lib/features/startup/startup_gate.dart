@@ -93,6 +93,10 @@ class StartupGate extends ChangeNotifier
   /// the device, not of the account, so "Esci" keeps it.
   static const locationChoiceKey = 'location.choice';
 
+  /// Key of the switch "Cielo e meteo" of I3 on this device: `off` when it
+  /// was turned off, nothing otherwise.
+  static const skyKey = 'sky.enabled';
+
   final AuthRepository _auth;
   final AccountRepository _accounts;
   final LocalStore _store;
@@ -177,6 +181,21 @@ class StartupGate extends ChangeNotifier
   /// The choice of A11 on this device; null while the location step is
   /// missing.
   LocationChoice? _locationChoice;
+
+  /// The choice of A11, or of "Posizione" in I3, on this device.
+  LocationChoice? get locationChoice => _locationChoice;
+
+  /// Whether the switch "Cielo e meteo" of I3 was turned off on this device.
+  bool _skyOff = false;
+
+  /// Whether the hub shows the sky of the real hour and the weather
+  /// (`docs/spec/stile.md`, section 9.4): on with a position or a city,
+  /// unless the switch of I3 was turned off; off after "Salta" or "Nessuna".
+  bool get skyOn {
+    final kind = _locationChoice?.kind;
+    return !_skyOff &&
+        (kind == LocationChoiceKind.device || kind == LocationChoiceKind.city);
+  }
 
   /// The read of the choice saved on the device, started with the gate: the
   /// first step waits for it.
@@ -363,13 +382,41 @@ class StartupGate extends ChangeNotifier
   Future<void> chooseLocation(LocationChoice choice) async {
     _locationChoice = choice;
     _locationChanged = true;
+    // A place chosen again turns the sky on.
+    final skyChanged = _skyOff && choice.kind != LocationChoiceKind.skipped;
+    if (skyChanged) _skyOff = false;
     try {
       await _store.write(locationChoiceKey, jsonEncode(choice.toJson()));
+      if (skyChanged) await _store.remove(skyKey);
     } on Object catch (error) {
       _log('save location', error);
     }
     final status = _status;
     if (status != null) _set(_stepFor(status));
+    notifyListeners();
+  }
+
+  /// Turns the switch "Cielo e meteo" of I3 on or off on this device. On
+  /// needs a position or a city: without one it changes nothing. It never
+  /// throws.
+  Future<void> chooseSky({required bool on}) async {
+    final kind = _locationChoice?.kind;
+    if (on &&
+        kind != LocationChoiceKind.device &&
+        kind != LocationChoiceKind.city) {
+      return;
+    }
+    _skyOff = !on;
+    notifyListeners();
+    try {
+      if (on) {
+        await _store.remove(skyKey);
+      } else {
+        await _store.write(skyKey, 'off');
+      }
+    } on Object catch (error) {
+      _log('save sky', error);
+    }
   }
 
   /// "Blocco automatico" (I9) is now [after], one of [lockChoices]: it holds
@@ -431,6 +478,7 @@ class StartupGate extends ChangeNotifier
       _inviteChanged = true;
       _locationChoice = null;
       _locationChanged = true;
+      _skyOff = false;
       _lockAfter = defaultLockAfter;
       _lockAfterChanged = true;
       await _auth.signOut();
@@ -673,6 +721,13 @@ class StartupGate extends ChangeNotifier
       _log('read location', error);
     }
     if (!_locationChanged) _locationChoice = saved;
+    try {
+      if (!_locationChanged && await _store.read(skyKey) == 'off') {
+        _skyOff = true;
+      }
+    } on Object catch (error) {
+      _log('read sky', error);
+    }
   }
 
   Future<AccountStatus?> _saved(String userId) async {
