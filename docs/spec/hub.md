@@ -116,10 +116,23 @@ Solo errori e avvisi, **uno per tipo**, in quest'ordine:
 
 ## 8. Aspetto (I3)
 Una sola pagina per l'aspetto dell'app e dell'hub; non c'è una pagina delle impostazioni dell'hub a parte.
-- **Anteprima** dell'hub, alta 230 dp, non toccabile e nascosta al lettore: la casa vera rimpicciolita, la barra al posto dell'avviso, le sezioni, nella palette, nel tema e con le etichette scelti.
+- **Anteprima** dell'hub, alta 230 dp, non toccabile e nascosta al lettore: la casa vera rimpicciolita, la barra al posto dell'avviso, le sezioni, nella palette, nel tema e con le etichette scelti, con l'ora e il meteo che ha ora l'hub (la notte serena con "Cielo e meteo" spento).
 - **"Palette"** e **"Tema"**, con la nota di [`stile.md`](stile.md), sezione 1.
 - **"Etichette nella casa":** "Icone" (predefinita) o "Testo". Vale subito nell'anteprima e nell'hub; preferenza `hub.labels` dell'account ([`schema.md`](schema.md), sezione 3).
 - Nota: "Le sezioni da mostrare in basso si sceglieranno qui quando ce ne sarà più di una. Ogni stanza si accende quando arriva la sua sezione."
+- **"Cielo"** (dalla 12.3), valori di questo dispositivo, non dell'account:
+  - **"Cielo e meteo"**, interruttore (`partly_cloudy_day`): acceso, il cielo della casa segue l'ora vera e il meteo del luogo ([`stile.md`](stile.md), sezione 9.4); spento, la notte serena della fase 1, senza ora vera, senza meteo e senza leggere la posizione. È acceso se A11 ha scelto la posizione o una città, spento se A11 è stata saltata. Acceso senza un luogo apre Posizione, e lo accende la scelta di un luogo; spento si salva sul dispositivo (chiave `sky.enabled`, valore `off`) e un luogo scelto dopo lo riaccende.
+  - **"Posizione"** (`location_on`): "Questo dispositivo", il nome della città o "Nessuna"; apre I3.1.
+  - Nota: "Il cielo della casa segue l'ora e il meteo del luogo scelto. Il luogo resta su questo dispositivo: per il meteo arriva al server solo approssimato (circa 10 km), senza essere salvato."
+- La nota del tema dice: "Palette e tema valgono in tutta l'app. Ognuno sceglie i propri: gli altri membri possono usarne altri. Automatico segue il tema del dispositivo. La casa dell'hub non segue il tema: ha il cielo dell'ora e del meteo, o la notte senza Cielo e meteo."
+
+### 8.1 Posizione (I3.1)
+`/settings/appearance/location`, figlia di I3, con l'indietro. Tre scelte con il pallino, come A11 ([`accesso.md`](accesso.md), sezione 9), valore del dispositivo:
+- **"Posizione di questo dispositivo"** (`my_location`, "Approssimativa, circa 10 km"): chiede il permesso come A11. Concesso, la scelta diventa `device`. Negato (anche per sempre, o con un errore) la scelta non cambia e sotto compare "Il permesso della posizione è negato. Puoi darlo dalle impostazioni di Android, oppure scegliere una città." con "Apri impostazioni", che apre le impostazioni dell'app in Android.
+- **"Scegli una città"** (`location_city`; scelta, sotto la città con "Regione · Paese"): apre sulla stessa rotta la ricerca delle città di A11, senza "Salta" e con la nota "La città resta sul dispositivo."; l'indietro torna alle scelte senza salvare. Già scelta, riapre la ricerca per cambiarla.
+- **"Nessuna"** (`location_off`, "Senza Cielo e meteo: la casa resta di notte"): la scelta diventa `skipped` e il cielo si spegne.
+- Nota: "La posizione e la città restano su questo dispositivo e non sono mostrate agli altri membri."
+- Cielo e meteo si aggiornano al ritorno su I3 e sull'hub. Nel log solo il passo e l'esito, mai la città o la posizione.
 
 ## 9. Casa
 

@@ -79,7 +79,7 @@ Ogni commit segue [Conventional Commits](https://www.conventionalcommits.org/) e
 | `app/lib/features/location/` | Posizione (A11) |
 | `app/lib/features/hub/` | Hub (B1); in `sky/` l'ora e il meteo del cielo della casa: posizione del sole, luogo del cielo dalla scelta di A11 (sul server solo arrotondato, per il meteo), meteo dalla Edge Function `weather` |
 | `app/lib/features/finance/` | Sezione Finanze: `cache` (cache drift delle finanze, un database per account, cancellato all'uscita), `summary`, `transactions` (D1 e doppio pannello), `manual_entry`, `analytics`, `accounts` |
-| `app/lib/features/settings/` | Impostazioni (I1–I13): elenco (I1), Account (I2, nome), Aspetto (I3, anche le etichette della casa dell'hub), Casa e membri (I4), Quote predefinite (I5), Sicurezza (I9: blocco automatico, app recenti), Info (I12), PayPal (I13: PayPal.Me, email PayPal, conto di addebito), preferenze dell'account (`PreferencesStore`) |
+| `app/lib/features/settings/` | Impostazioni (I1–I13): elenco (I1), Account (I2, nome), Aspetto (I3, anche le etichette e il cielo della casa dell'hub, con Posizione I3.1), Casa e membri (I4), Quote predefinite (I5), Sicurezza (I9: blocco automatico, app recenti), Info (I12), PayPal (I13: PayPal.Me, email PayPal, conto di addebito), preferenze dell'account (`PreferencesStore`) |
 | `app/lib/features/dev/` | Indice delle schermate e catalogo dei componenti (`/dev/components`), temporanei |
 | `app/test/` | Test dell'app; in `test/golden/` i golden test dei componenti (tag `golden`), con le immagini in `test/golden/goldens/` |
 | `supabase/` | Configurazione locale di Supabase; migrazioni, test pgTAP ed Edge Functions (`eb-*` per le banche, `weather` per il meteo del cielo) |

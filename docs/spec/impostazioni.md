@@ -2,7 +2,7 @@
 
 Specifica delle Impostazioni, aperte dall'avatar dell'hub. Rotte e tasto indietro in [`navigazione.md`](navigazione.md); stile in [`stile.md`](stile.md). Esempi inventati: membri Anna, Bruno e Carla, "Casa Esempio".
 
-Stato: nel codice I1, I2 (senza foto e senza "Elimina account"), I3, I4 (senza "Lascia la casa"), I5, I9, I12 e I13. Le altre sezioni sono riassunte in fondo e si specificano con le loro pull request.
+Stato: nel codice I1, I2 (senza foto e senza "Elimina account"), I3 con I3.1, I4 (senza "Lascia la casa"), I5, I9, I12 e I13. Le altre sezioni sono riassunte in fondo e si specificano con le loro pull request.
 
 ## 0. Regole comuni
 
@@ -20,7 +20,7 @@ Barra "Impostazioni" con l'indietro (torna all'hub). Tre gruppi con un titolo e 
 | Gruppo | Riga | Sottotitolo | Apre |
 |---|---|---|---|
 | App | foto e nome dell'account | email dell'account Google | I2 |
-| App | Aspetto | "Teal · Automatico · Icone" (palette, tema, etichette della casa) | I3 |
+| App | Aspetto | "Teal · Automatico · Icone" (palette, tema, etichette della casa, cielo) | I3 |
 | App | Sicurezza | "Blocco dopo 15 minuti", "Blocco dopo 1 minuto", "Blocco subito"; "Nessun blocco schermo" sul dispositivo senza blocco | I9 |
 | App | Info | "Versione 1.0.0" | I12 |
 | Casa | Casa e membri | "Casa Esempio · 2 membri" ("1 membro") | I4 |
@@ -79,12 +79,12 @@ Valori del dispositivo. Card con tre righe e una nota.
 
 - **Versione:** il nome della versione dell'app installata ("1.0.0"; nella build `dev` "1.0.0 · dev"), letto da Android.
 - **Informativa privacy:** "Letta il 2 mar 2031 · versione p1" (da `user_settings`); apre la pagina dell'informativa su Pages nel browser.
-- **Licenze:** "Carattere, nomi delle città e librerie"; apre la pagina delle licenze di Flutter (`LicenseRegistry`): SIL Open Font License di Google Sans Flex, GeoNames (CC BY 4.0) e le librerie; dalla fase 1b anche MET Norway (CC BY 4.0).
-- Nota: "Licenze: SIL Open Font License (Google Sans Flex), GeoNames (CC BY 4.0) e le librerie dell'app."
+- **Licenze:** "Carattere, nomi delle città, meteo e librerie"; apre la pagina delle licenze di Flutter (`LicenseRegistry`): SIL Open Font License di Google Sans Flex, GeoNames (CC BY 4.0), MET Norway (CC BY 4.0: "Dati meteo: MET Norway (api.met.no), Locationforecast 2.0.", con il link alla licenza) e le librerie.
+- Nota: "Licenze: SIL Open Font License (Google Sans Flex), GeoNames (CC BY 4.0), MET Norway (CC BY 4.0) e le librerie dell'app."
 
 ## I3 — Aspetto e I13 — PayPal
 
-Già nel codice: I3 in [`hub.md`](hub.md) (Aspetto: anteprima, palette, tema, etichette della casa); I13 in [`riepilogo-saldi.md`](riepilogo-saldi.md) e [`conti.md`](conti.md) (PayPal.Me, email PayPal, "Addebiti su").
+Già nel codice: I3 in [`hub.md`](hub.md) (Aspetto: anteprima, palette, tema, etichette della casa, cielo; Posizione I3.1); I13 in [`riepilogo-saldi.md`](riepilogo-saldi.md) e [`conti.md`](conti.md) (PayPal.Me, email PayPal, "Addebiti su").
 
 ## In arrivo
 
