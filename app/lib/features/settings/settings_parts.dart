@@ -462,3 +462,85 @@ class _SettingsTextDialogState extends State<SettingsTextDialog> {
     ],
   );
 }
+
+/// The row that adds something, last in its card ("Invita un membro" of
+/// I4, "Aggiungi un animale" of I4.1): the icon on a round tint, the label
+/// in the primary colour. With a [reason] it is off and says why under the
+/// label.
+class SettingsActionRow extends StatelessWidget {
+  const new({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.reason,
+    super.key,
+  });
+
+  final IconData icon;
+  final String label;
+  final String? reason;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final reason = this.reason;
+    final off = reason != null;
+    final color = off ? scheme.onSurface : scheme.primary;
+    return Opacity(
+      opacity: off ? 0.38 : 1,
+      child: InkWell(
+        onTap: off ? null : onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: AppSizes.listRowMinHeight,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.xs,
+            ),
+            child: Row(
+              spacing: AppSpacing.md,
+              children: [
+                Container(
+                  width: AppSizes.listAvatar,
+                  height: AppSizes.listAvatar,
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, size: AppSizes.iconSmall + 2, color: color),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 2,
+                    children: [
+                      Text(
+                        label,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: color,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (reason != null)
+                        Text(
+                          reason,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: color,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

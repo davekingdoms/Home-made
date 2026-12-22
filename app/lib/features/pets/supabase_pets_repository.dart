@@ -1,0 +1,71 @@
+import 'package:homemade/features/pets/pet.dart';
+import 'package:homemade/features/pets/pets_repository.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// [PetsRepository] on `pets`: the household and the author come from the
+/// session (column defaults), a delete sets `deleted_at`.
+class SupabasePetsRepository implements PetsRepository {
+  const new(this._client);
+
+  final SupabaseClient _client;
+
+  /// The code of a unique violation, here `pets_one_dog_per_household`.
+  static const _uniqueViolation = '23505';
+
+  @override
+  Future<List<Pet>> read() async {
+    final rows = await _client
+        .from('pets')
+        .select('id, name, species, breed, coat')
+        .isFilter('deleted_at', null)
+        .order('created_at')
+        .order('id')
+        .retry(enabled: false);
+    return [
+      for (final row in rows)
+        if (PetSpecies.fromCode(row['species'] as String?) case final species?)
+          Pet(
+            id: row['id'] as String,
+            draft: PetDraft(
+              name: row['name'] as String,
+              species: species,
+              breed: PetBreed.fromCode(row['breed'] as String?),
+              coat: PetCoat.fromCode(row['coat'] as String?),
+            ),
+          ),
+    ];
+  }
+
+  @override
+  Future<void> add(PetDraft draft) =>
+      _write(() => _client.from('pets').insert(_row(draft)));
+
+  @override
+  Future<void> update(String id, PetDraft draft) =>
+      _write(() => _client.from('pets').update(_row(draft)).eq('id', id));
+
+  @override
+  Future<void> delete(String id) => _client
+      .from('pets')
+      .update({'deleted_at': DateTime.now().toUtc().toIso8601String()})
+      .eq('id', id)
+      .retry(enabled: false);
+
+  static Map<String, Object?> _row(PetDraft draft) => {
+    'name': draft.name.trim(),
+    'species': draft.species.code,
+    'breed': draft.breed?.code,
+    'coat': draft.coat?.code,
+  };
+
+  static Future<void> _write(
+    PostgrestFilterBuilder<dynamic> Function() write,
+  ) async {
+    try {
+      await write().retry(enabled: false);
+    } on PostgrestException catch (error) {
+      if (error.code == _uniqueViolation) throw const SecondDogException();
+      rethrow;
+    }
+  }
+}

@@ -16,6 +16,8 @@ import 'package:homemade/features/hub/sky/sun.dart';
 import 'package:homemade/features/location/city_list.dart';
 import 'package:homemade/features/location/location_access.dart';
 import 'package:homemade/features/location/location_choice.dart';
+import 'package:homemade/features/pets/pet.dart';
+import 'package:homemade/features/pets/pets_repository.dart';
 import 'package:homemade/features/settings/account_settings_repository.dart';
 import 'package:homemade/features/settings/household_settings_repository.dart';
 import 'package:homemade/features/settings/paypal_repository.dart';
@@ -1175,5 +1177,57 @@ class FakeWeatherRepository implements WeatherRepository {
     asked.add(place);
     if (fails) throw StateError('no weather');
     return weather;
+  }
+}
+
+/// [PetsRepository] in memory, with the rule of one dog per household of
+/// the database: a second dog throws [SecondDogException].
+class FakePetsRepository implements PetsRepository {
+  new({List<Pet>? pets}) : pets = [...?pets];
+
+  final List<Pet> pets;
+
+  /// When set, [read] throws it.
+  Exception? readError;
+
+  /// When set, [add], [update] and [delete] throw it.
+  Exception? error;
+
+  int reads = 0;
+  int _next = 1;
+
+  @override
+  Future<List<Pet>> read() async {
+    reads++;
+    if (readError case final error?) throw error;
+    return [...pets];
+  }
+
+  void _checkDog(String? id, PetDraft draft) {
+    if (draft.species == PetSpecies.dog &&
+        pets.any((pet) => pet.species == PetSpecies.dog && pet.id != id)) {
+      throw const SecondDogException();
+    }
+  }
+
+  @override
+  Future<void> add(PetDraft draft) async {
+    if (error case final error?) throw error;
+    _checkDog(null, draft);
+    pets.add(Pet(id: 'pet-${_next++}', draft: draft));
+  }
+
+  @override
+  Future<void> update(String id, PetDraft draft) async {
+    if (error case final error?) throw error;
+    _checkDog(id, draft);
+    final index = pets.indexWhere((pet) => pet.id == id);
+    pets[index] = Pet(id: id, draft: draft);
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    if (error case final error?) throw error;
+    pets.removeWhere((pet) => pet.id == id);
   }
 }

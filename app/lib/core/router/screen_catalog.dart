@@ -36,6 +36,9 @@ const componentCatalogCode = 'DEV';
 /// `/household/invite` stays the step after "Crea" of A8.
 const settingsInvitePath = '/settings/household/invite';
 
+/// Path of Animali di casa (I4.1), on top of Casa e membri (I4).
+const settingsPetsPath = '/settings/household/pets';
+
 /// Values of `:kind` in the New entry route (F2), with their Italian names:
 /// the segments of F2, which stand for F1 (`docs/spec/inserimento.md`).
 const newEntryKinds = <String, String>{
@@ -188,7 +191,13 @@ const screenCatalog = <ScreenEntry>[
     'Casa e membri',
     ScreenLevel.global,
     path: '/settings/household',
-    opens: ['A9'],
+    opens: ['A9', 'I4.1'],
+  ),
+  ScreenEntry(
+    'I4.1',
+    'Animali di casa',
+    ScreenLevel.global,
+    path: settingsPetsPath,
   ),
   ScreenEntry(
     'I5',
