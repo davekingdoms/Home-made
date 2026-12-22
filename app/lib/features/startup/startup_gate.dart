@@ -188,6 +188,9 @@ class StartupGate extends ChangeNotifier
   /// Whether the switch "Cielo e meteo" of I3 was turned off on this device.
   bool _skyOff = false;
 
+  /// Whether the switch changed before the read of the device ended.
+  bool _skyChanged = false;
+
   /// Whether the hub shows the sky of the real hour and the weather
   /// (`docs/spec/stile.md`, section 9.4): on with a position or a city,
   /// unless the switch of I3 was turned off; off after "Salta" or "Nessuna".
@@ -384,7 +387,10 @@ class StartupGate extends ChangeNotifier
     _locationChanged = true;
     // A place chosen again turns the sky on.
     final skyChanged = _skyOff && choice.kind != LocationChoiceKind.skipped;
-    if (skyChanged) _skyOff = false;
+    if (skyChanged) {
+      _skyOff = false;
+      _skyChanged = true;
+    }
     try {
       await _store.write(locationChoiceKey, jsonEncode(choice.toJson()));
       if (skyChanged) await _store.remove(skyKey);
@@ -407,6 +413,7 @@ class StartupGate extends ChangeNotifier
       return;
     }
     _skyOff = !on;
+    _skyChanged = true;
     notifyListeners();
     try {
       if (on) {
@@ -479,6 +486,7 @@ class StartupGate extends ChangeNotifier
       _locationChoice = null;
       _locationChanged = true;
       _skyOff = false;
+      _skyChanged = true;
       _lockAfter = defaultLockAfter;
       _lockAfterChanged = true;
       await _auth.signOut();
@@ -722,7 +730,8 @@ class StartupGate extends ChangeNotifier
     }
     if (!_locationChanged) _locationChoice = saved;
     try {
-      if (!_locationChanged && await _store.read(skyKey) == 'off') {
+      final off = await _store.read(skyKey) == 'off';
+      if (!_locationChanged && !_skyChanged && off) {
         _skyOff = true;
       }
     } on Object catch (error) {

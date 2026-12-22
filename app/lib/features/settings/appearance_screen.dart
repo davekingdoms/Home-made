@@ -128,6 +128,7 @@ class AppearanceScreen extends ConsumerWidget {
     required bool on,
   }) async {
     final gate = ref.read(startupGateProvider);
+    final sky = ref.read(hubSkyProvider.notifier);
     final kind = gate.locationChoice?.kind;
     if (on &&
         kind != LocationChoiceKind.device &&
@@ -136,13 +137,14 @@ class AppearanceScreen extends ConsumerWidget {
       return;
     }
     await gate.chooseSky(on: on);
-    await ref.read(hubSkyProvider.notifier).refresh();
+    await sky.refresh();
   }
 
   Future<void> _openLocation(BuildContext context, WidgetRef ref) async {
+    final sky = ref.read(hubSkyProvider.notifier);
     await context.push(locationSettingsPath);
     // The preview shows the sky of the new choice.
-    await ref.read(hubSkyProvider.notifier).refresh();
+    await sky.refresh();
   }
 }
 

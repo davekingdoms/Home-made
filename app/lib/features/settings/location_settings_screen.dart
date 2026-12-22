@@ -70,18 +70,19 @@ class _LocationSettingsScreenState
   Future<void> _chooseDevice() async {
     if (_asking) return;
     setState(() => _asking = true);
+    final gate = _gate;
+    final device = LocationChoice.device(savedAt: _now());
     final result = await ref
         .read(locationAccessProvider)
         .request(onError: (code) => _log('permission failed: $code'));
     _log('permission ${result.logCode}');
+    // Saved also if the page closed meanwhile: the gate outlives it.
+    if (result.isGranted) await gate.chooseLocation(device);
     if (!mounted) return;
     setState(() {
       _asking = false;
       _denied = !result.isGranted;
     });
-    if (result.isGranted) {
-      await _gate.chooseLocation(LocationChoice.device(savedAt: _now()));
-    }
   }
 
   Future<void> _chooseCity(City city) async {

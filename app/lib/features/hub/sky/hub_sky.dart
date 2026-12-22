@@ -35,7 +35,8 @@ class HubSky extends _$HubSky {
       return;
     }
     final (:place, :known) = await ref.read(skyPlacesProvider).readKnown(now);
-    if (!ref.mounted) return;
+    // Turned off meanwhile: that refresh has set the night.
+    if (!ref.mounted || !ref.read(skyEnabledProvider)()) return;
     state = casaTimeAt(now, place);
     await ref
         .read(hubWeatherProvider.notifier)
