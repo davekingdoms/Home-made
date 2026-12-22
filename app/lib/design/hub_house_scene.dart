@@ -327,7 +327,7 @@ class HubHouseScene {
       size.width + dogHeight * PetSprite.aspectOf(image);
 
   /// At dawn and sunset the dog gets this much of the orange of the sky
-  /// (section 9.4).
+  /// (section 9.1).
   static const double dogWarmth = 0.12;
 
   /// Saturation of the dog under a cloudy sky.

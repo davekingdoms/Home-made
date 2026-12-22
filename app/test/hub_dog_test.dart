@@ -25,19 +25,30 @@ Pet _pet(String id, PetSpecies species, [PetBreed? breed, PetCoat? coat]) =>
       draft: PetDraft(name: 'Fido', species: species, breed: breed, coat: coat),
     );
 
+Widget _app(HubHouse house, {bool ticking = true}) => MaterialApp(
+  theme: buildAppTheme(AppPalette.teal, Brightness.dark),
+  home: TickerMode(
+    enabled: ticking,
+    child: Align(
+      alignment: Alignment.topLeft,
+      child: SizedBox.fromSize(size: _phone, child: house),
+    ),
+  ),
+);
+
 Future<void> _pump(WidgetTester tester, HubHouse house) async {
   await tester.binding.setSurfaceSize(const Size(800, 800));
   addTearDown(() => tester.binding.setSurfaceSize(null));
-  await tester.pumpWidget(
-    MaterialApp(
-      theme: buildAppTheme(AppPalette.teal, Brightness.dark),
-      home: Align(
-        alignment: Alignment.topLeft,
-        child: SizedBox.fromSize(size: _phone, child: house),
-      ),
-    ),
-  );
+  await tester.pumpWidget(_app(house));
   await tester.pump();
+}
+
+/// Lets [time] go by in frames of 50 ms, as on a phone.
+Future<void> _walk(WidgetTester tester, Duration time) async {
+  const frame = Duration(milliseconds: 50);
+  for (var gone = Duration.zero; gone < time; gone += frame) {
+    await tester.pump(frame);
+  }
 }
 
 HubHousePainter _painter(WidgetTester tester) =>
@@ -137,7 +148,7 @@ void main() {
     final scene = HubHouseScene.of(_phone);
     final perSecond = scene.dogSpeed / scene.dogWalk(image);
 
-    await tester.pump(const Duration(seconds: 1));
+    await _walk(tester, const Duration(seconds: 1));
     final first = _step(tester)!;
     expect(first.leftToRight, isTrue);
     expect(first.position, closeTo(perSecond, 1e-9));
@@ -146,7 +157,7 @@ void main() {
 
     // Out of the card on the right: no ticker during the pause.
     final crossing = Duration(milliseconds: (1000 / perSecond).ceil());
-    await tester.pump(crossing);
+    await _walk(tester, crossing);
     expect(_step(tester), isNull);
     expect(tester.binding.transientCallbackCount, 0);
     await tester.pump(const Duration(seconds: 19));
@@ -154,10 +165,28 @@ void main() {
 
     // Back within 40 seconds, from the right.
     await tester.pump(const Duration(seconds: 21));
-    await tester.pump(const Duration(seconds: 1));
+    await _walk(tester, const Duration(seconds: 1));
     final back = _step(tester)!;
     expect(back.leftToRight, isFalse);
     expect(back.position, closeTo(perSecond, 1e-9));
+  });
+
+  testWidgets('covered by another screen it stops, and then goes on from '
+      'where it was', (tester) async {
+    await _pump(tester, _dog);
+    final image = PetSprite.labradorYellow.image!;
+    final scene = HubHouseScene.of(_phone);
+    final perSecond = scene.dogSpeed / scene.dogWalk(image);
+    await _walk(tester, const Duration(seconds: 1));
+
+    await tester.pumpWidget(_app(_dog, ticking: false));
+    await tester.pump(const Duration(minutes: 1));
+    expect(_step(tester)!.position, closeTo(perSecond, 1e-9));
+
+    await tester.pumpWidget(_app(_dog));
+    await _walk(tester, const Duration(seconds: 1));
+    // The first frame after the gap does not move it.
+    expect(_step(tester)!.position, closeTo(2 * perSecond, perSecond / 8));
   });
 
   testWidgets('no dog at night or in the rain', (tester) async {

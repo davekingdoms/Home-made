@@ -222,10 +222,17 @@ class _HouseCanvasState extends State<_HouseCanvas>
   /// The time of the last tick.
   Duration _elapsed = Duration.zero;
 
-  /// When the dog started crossing the card, on the time of the ticker; null
-  /// while it is off the card.
-  Duration? _walkStart;
+  /// How long the dog has walked in this crossing; null while it is off the
+  /// card.
+  Duration? _walked;
   bool _leftToRight = true;
+
+  /// A longer step between two ticks is a gap (the hub was covered, the app
+  /// was in the background): the dog goes on from where it stopped.
+  static const Duration _maxStep = Duration(milliseconds: 100);
+
+  /// Whether the image of the dog is being read.
+  bool _loading = false;
 
   /// The wait off the card before the dog comes back.
   Timer? _pause;
@@ -250,11 +257,13 @@ class _HouseCanvasState extends State<_HouseCanvas>
     final dog = widget.dog;
     final image = dog?.image;
     final still = widget.stillDog;
-    if (dog != null && image == null) {
+    if (dog != null && image == null && !_loading) {
+      _loading = true;
       unawaited(
         dog.load().then((_) {
+          _loading = false;
           if (mounted) setState(_update);
-        }, onError: (Object _) {}),
+        }, onError: (Object _) => _loading = false),
       );
     }
     if (image == null) {
@@ -267,14 +276,14 @@ class _HouseCanvasState extends State<_HouseCanvas>
         position: still,
         leftToRight: true,
       );
-    } else if (_walkStart == null && _pause == null) {
+    } else if (_walked == null && _pause == null) {
       _startWalk();
     }
     _updateTicker();
   }
 
   void _updateTicker() {
-    final needed = widget.colors.weather.moves || _walkStart != null;
+    final needed = widget.colors.weather.moves || _walked != null;
     if (needed && !_ticker.isActive) {
       _elapsed = Duration.zero;
       _ticker.start();
@@ -284,20 +293,20 @@ class _HouseCanvasState extends State<_HouseCanvas>
   }
 
   void _tick(Duration elapsed) {
+    final step = elapsed - _elapsed;
     _elapsed = elapsed;
     const fps = HubHousePainter.framesPerSecond;
     if (widget.colors.weather.moves) {
       _frames.value =
           elapsed.inMicroseconds * fps ~/ Duration.microsecondsPerSecond;
     }
-    final start = _walkStart;
+    final walked = _walked;
     final image = widget.dog?.image;
-    if (start == null || image == null) return;
+    if (walked == null || image == null) return;
+    final now = walked + (step > _maxStep ? Duration.zero : step);
+    _walked = now;
     // The dog moves at the steps of the weather, its frames at half of them.
-    final steps =
-        (elapsed - start).inMicroseconds *
-        fps ~/
-        Duration.microsecondsPerSecond;
+    final steps = now.inMicroseconds * fps ~/ Duration.microsecondsPerSecond;
     final position =
         steps / fps * widget.scene.dogSpeed / widget.scene.dogWalk(image);
     if (position >= 1) {
@@ -312,14 +321,13 @@ class _HouseCanvasState extends State<_HouseCanvas>
     );
   }
 
-  /// The dog starts crossing the card: the ticker starts from zero if it
-  /// was off.
-  void _startWalk() => _walkStart = _ticker.isActive ? _elapsed : Duration.zero;
+  /// The dog starts crossing the card.
+  void _startWalk() => _walked = Duration.zero;
 
   /// The dog has gone out of the card: it comes back from the other side
   /// after a pause.
   void _endWalk() {
-    _walkStart = null;
+    _walked = null;
     _dog.value = null;
     _leftToRight = !_leftToRight;
     final pause = minPause + (maxPause - minPause) * _random.nextDouble();
@@ -334,7 +342,7 @@ class _HouseCanvasState extends State<_HouseCanvas>
   void _stopDog() {
     _pause?.cancel();
     _pause = null;
-    _walkStart = null;
+    _walked = null;
     _leftToRight = true;
     _dog.value = null;
   }
