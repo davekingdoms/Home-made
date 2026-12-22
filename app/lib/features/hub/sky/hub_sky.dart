@@ -1,4 +1,5 @@
 import 'package:homemade/features/household/household_dates.dart';
+import 'package:homemade/features/hub/sky/hub_weather.dart';
 import 'package:homemade/features/hub/sky/sky_place.dart';
 import 'package:homemade/features/hub/sky/sun.dart';
 import 'package:homemade/theme/casa_colors.dart';
@@ -21,11 +22,14 @@ class HubSky extends _$HubSky {
     return casaTimeAt(now, SkyPlaces.fallback(now));
   }
 
-  /// Reads the place and the hour again.
+  /// Reads the place and the hour again, then the weather of the place.
   Future<void> refresh() async {
     final now = ref.read(wallClockProvider)();
-    final place = await ref.read(skyPlacesProvider).read(now);
+    final (:place, :known) = await ref.read(skyPlacesProvider).readKnown(now);
     if (!ref.mounted) return;
     state = casaTimeAt(now, place);
+    await ref
+        .read(hubWeatherProvider.notifier)
+        .refresh(known ? place : null, now);
   }
 }

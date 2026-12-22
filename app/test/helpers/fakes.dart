@@ -11,6 +11,8 @@ import 'package:homemade/features/finance/summary/summary_repository.dart';
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/hub/bank_problems.dart';
 import 'package:homemade/features/hub/hub_repository.dart';
+import 'package:homemade/features/hub/sky/hub_weather.dart';
+import 'package:homemade/features/hub/sky/sun.dart';
 import 'package:homemade/features/location/city_list.dart';
 import 'package:homemade/features/location/location_access.dart';
 import 'package:homemade/features/location/location_choice.dart';
@@ -20,6 +22,7 @@ import 'package:homemade/features/settings/paypal_repository.dart';
 import 'package:homemade/features/settings/preferences_repository.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
+import 'package:homemade/theme/casa_colors.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// An account that has done every step.
@@ -1135,5 +1138,22 @@ class FakeHouseholdSettingsRepository implements HouseholdSettingsRepository {
   }) async {
     if (error case final error?) throw error;
     savedShares.add((validFrom: validFrom, weights: weights));
+  }
+}
+
+/// The weather of the sky of the hub: [weather] everywhere, or an error
+/// when [fails]. Records the places asked.
+class FakeWeatherRepository implements WeatherRepository {
+  new({this.weather = CasaWeather.clear, this.fails = false});
+
+  CasaWeather weather;
+  bool fails;
+  final List<SkyPlace> asked = [];
+
+  @override
+  Future<CasaWeather> read(SkyPlace place) async {
+    asked.add(place);
+    if (fails) throw StateError('no weather');
+    return weather;
   }
 }

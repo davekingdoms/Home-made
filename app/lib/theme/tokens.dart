@@ -566,3 +566,9 @@ const double casaGlowOpacityDay = 0.08;
 
 /// Orange of the sky at dawn and sunset (section 9.4).
 const casaSunsetSky = Color(0xFFE8804A);
+
+/// Snow by day, at dawn and sunset, and at night (section 9.4): settled on
+/// the house and the ground, and falling.
+const casaSnowDay = Color(0xFFF2F5F5);
+const casaSnowDusk = Color(0xFFE6E2DE);
+const casaSnowNight = Color(0xFFC9CFCF);

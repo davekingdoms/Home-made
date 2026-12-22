@@ -15,7 +15,8 @@ export type FunctionName =
   | "eb-credentials"
   | "eb-link-start"
   | "eb-callback"
-  | "eb-sync";
+  | "eb-sync"
+  | "weather";
 
 export interface LogEntry {
   fn: FunctionName;

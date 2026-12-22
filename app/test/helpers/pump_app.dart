@@ -28,6 +28,7 @@ import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/household/invite_link.dart';
 import 'package:homemade/features/hub/hub_repository.dart';
+import 'package:homemade/features/hub/sky/hub_weather.dart';
 import 'package:homemade/features/location/city_list.dart';
 import 'package:homemade/features/location/location_access.dart';
 import 'package:homemade/features/settings/account_settings_repository.dart';
@@ -93,7 +94,7 @@ void usePhoneWindow() {
 /// [classification] to writes that change [finance] as Supabase would;
 /// [financeDatabases] to caches in memory. [banks] defaults to invented
 /// banks with no own connection nor application, [keyPicker] to a picker
-/// that gives an invented key.
+/// that gives an invented key. [weather] defaults to a clear sky.
 Future<GoRouter> pumpApp(
   WidgetTester tester, {
   String location = '/',
@@ -127,6 +128,7 @@ Future<GoRouter> pumpApp(
   KeyFilePicker? keyPicker,
   FakeAppShortcuts? shortcuts,
   TransferSuggestionRepository? transferSuggestions,
+  WeatherRepository? weather,
 }) async {
   if (window != null) setWindow(tester, window);
   final hubRepository = hub ?? FakeHubRepository();
@@ -173,6 +175,9 @@ Future<GoRouter> pumpApp(
         wallClockProvider.overrideWithValue(wallClock)
       else if (now != null)
         wallClockProvider.overrideWithValue(() => now),
+      weatherRepositoryProvider.overrideWithValue(
+        weather ?? FakeWeatherRepository(),
+      ),
       localStoreProvider.overrideWithValue(store ?? MemoryLocalStore()),
       deviceLockProvider.overrideWithValue(
         lock ?? FakeDeviceLock(secure: true, unlocks: true),

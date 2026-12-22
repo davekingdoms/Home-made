@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:homemade/theme/oklab.dart';
 import 'package:homemade/theme/tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,6 +21,27 @@ enum CasaTime {
   bool get isTwilight => this == dawn || this == sunset;
 }
 
+/// Weather of the sky of the hub house (`docs/spec/stile.md`, section 9.4).
+enum CasaWeather {
+  clear,
+  cloudy,
+  rain,
+  fog,
+  snow;
+
+  /// Any weather but [clear] greys the sky.
+  bool get isBad => this != clear;
+
+  /// The moon, the sun and the stars show only with [clear] and [cloudy].
+  bool get showsSky => this == clear || this == cloudy;
+
+  /// Clouds pass with [cloudy], [rain] and [snow].
+  bool get hasClouds => this == cloudy || this == rain || this == snow;
+
+  /// Whether something moves in the sky: anything but [clear].
+  bool get moves => this != clear;
+}
+
 /// Colours of the hub house, computed with the rule of section 9.2 of
 /// `docs/spec/stile.md` from the Teal roles at night.
 ///
@@ -38,10 +61,17 @@ class CasaColors extends ThemeExtension<CasaColors> {
     required this.litFloor,
     required this.glowOpacity,
     required this.sun,
+    required this.weatherColors,
+    this.weather = CasaWeather.clear,
   });
 
-  /// The house colours of [palette] at [time].
-  factory of(AppPalette palette, [CasaTime time = CasaTime.night]) {
+  /// The house colours of [palette] at [time], under [weather].
+  factory of(
+    AppPalette palette, [
+    CasaTime time = CasaTime.night,
+    CasaWeather weather = CasaWeather.clear,
+  ]) {
+    final sky = CasaSky.of(palette, time, weather);
     final colors = {
       for (final role in CasaRole.values)
         role: compute(role, palette, time).toColor(),
@@ -52,7 +82,7 @@ class CasaColors extends ThemeExtension<CasaColors> {
       time: time,
       nightSky: casaNightSky[palette]!,
       nightSkyLow: casaNightSkyLow[palette]!,
-      sky: CasaSky.of(palette, time),
+      sky: sky,
       litBack: lit(colors[CasaRole.buioFondo]!, casaLitBackAmount),
       litSide: lit(colors[CasaRole.buioLato]!, casaLitSideAmount),
       litFloor: lit(colors[CasaRole.buioPav]!, casaLitFloorAmount),
@@ -62,6 +92,8 @@ class CasaColors extends ThemeExtension<CasaColors> {
         CasaTime.day => casaGlowOpacityDay,
       },
       sun: sunOf(palette, time),
+      weather: weather,
+      weatherColors: CasaWeatherColors.of(sky, time),
     );
   }
 
@@ -80,12 +112,24 @@ class CasaColors extends ThemeExtension<CasaColors> {
   /// towards white, and towards orange when it is low.
   final Color sun;
 
-  static final Map<(AppPalette, CasaTime), CasaColors> _cache = {};
+  /// The weather the sky is drawn with.
+  final CasaWeather weather;
 
-  /// The colours of the same palette at [time], computed once.
-  CasaColors at(CasaTime time) => time == this.time
+  /// Clouds, rain, snow and fog of [weather] at [time].
+  final CasaWeatherColors weatherColors;
+
+  static final Map<(AppPalette, CasaTime, CasaWeather), CasaColors> _cache = {};
+
+  /// The colours of the same palette at [time] under [weather], computed
+  /// once.
+  CasaColors at(CasaTime time, [CasaWeather weather = CasaWeather.clear]) =>
+      time == this.time && weather == this.weather
       ? this
-      : _cache.putIfAbsent((palette, time), () => CasaColors.of(palette, time));
+      : _cache.putIfAbsent((
+          palette,
+          time,
+          weather,
+        ), () => CasaColors.of(palette, time, weather));
 
   /// How far the sun leans towards white, and then towards
   /// [casaSunsetSky] when it is low.
@@ -196,6 +240,8 @@ class CasaColors extends ThemeExtension<CasaColors> {
     litFloor: litFloor ?? this.litFloor,
     glowOpacity: glowOpacity ?? this.glowOpacity,
     sun: sun ?? this.sun,
+    weather: weather,
+    weatherColors: weatherColors,
   );
 
   @override
@@ -216,6 +262,12 @@ class CasaColors extends ThemeExtension<CasaColors> {
       litFloor: Color.lerp(litFloor, other.litFloor, t)!,
       glowOpacity: glowOpacity + (other.glowOpacity - glowOpacity) * t,
       sun: Color.lerp(sun, other.sun, t)!,
+      weather: t < 0.5 ? weather : other.weather,
+      weatherColors: CasaWeatherColors.lerp(
+        weatherColors,
+        other.weatherColors,
+        t,
+      ),
     );
   }
 }
@@ -234,8 +286,12 @@ class CasaSky {
 
   /// The sky of [palette] at [time]. The night is the one of section 9.2;
   /// the day has the hue of the bands, lighter; dawn and sunset are halfway,
-  /// with some orange.
-  factory of(AppPalette palette, CasaTime time) {
+  /// with some orange. Under bad [weather] it loses most of its chroma.
+  factory of(
+    AppPalette palette,
+    CasaTime time, [
+    CasaWeather weather = CasaWeather.clear,
+  ]) {
     final hue = CasaColors.compute(
       CasaRole.banda1,
       palette,
@@ -263,16 +319,20 @@ class CasaSky {
         orange[i],
       ).fittedToSrgb().toColor(),
     };
+    Color greyed(int i) => weather.isBad
+        ? Oklab.fromColor(color(i)).scaledChroma(badWeatherChroma).toColor()
+        : color(i);
+    final bands = switch (time) {
+      CasaTime.night => 1.0,
+      CasaTime.day => dayBandOpacity,
+      CasaTime.dawn || CasaTime.sunset => dawnBandOpacity,
+    };
     return CasaSky(
-      top: color(0),
-      bottom: color(1),
-      band1: color(2),
-      band2: color(3),
-      bandOpacity: switch (time) {
-        CasaTime.night => 1,
-        CasaTime.day => dayBandOpacity,
-        CasaTime.dawn || CasaTime.sunset => dawnBandOpacity,
-      },
+      top: greyed(0),
+      bottom: greyed(1),
+      band1: greyed(2),
+      band2: greyed(3),
+      bandOpacity: weather.isBad ? bands * badWeatherBands : bands,
     );
   }
 
@@ -284,6 +344,11 @@ class CasaSky {
     band2: Color.lerp(a.band2, b.band2, t)!,
     bandOpacity: a.bandOpacity + (b.bandOpacity - a.bandOpacity) * t,
   );
+
+  /// With bad weather the sky keeps this much of its chroma, and the bands
+  /// this much of their opacity.
+  static const double badWeatherChroma = 0.4;
+  static const double badWeatherBands = 0.5;
 
   /// Lightness and chroma by day of the top, the bottom and the two bands.
   static const List<(double, double)> dayLightnessChroma = [
@@ -318,6 +383,90 @@ class CasaSky {
 
   @override
   int get hashCode => Object.hash(top, bottom, band1, band2, bandOpacity);
+}
+
+/// Colours of the weather in the sky of the hub house (`docs/spec/stile.md`,
+/// section 9.4), from the sky they are drawn on.
+@immutable
+class CasaWeatherColors {
+  const new({
+    required this.cloudFar,
+    required this.cloud,
+    required this.drop,
+    required this.snow,
+    required this.snowShade,
+    required this.snowSide,
+    required this.fog,
+  });
+
+  /// The colours on [sky] at [time]: clouds a tone lighter than the sky,
+  /// drops greyer and lighter than its bottom, snow of its own, a little of
+  /// the sky in its shade, fog lighter than the bottom.
+  factory of(CasaSky sky, CasaTime time) {
+    final top = Oklab.fromColor(sky.top);
+    final bottom = Oklab.fromColor(sky.bottom);
+    final day = time == CasaTime.day;
+    final night = time == CasaTime.night;
+    final snow = switch (time) {
+      CasaTime.day => casaSnowDay,
+      CasaTime.dawn || CasaTime.sunset => casaSnowDusk,
+      CasaTime.night => casaSnowNight,
+    };
+    Color towardsSky(double amount) =>
+        Oklab.lerp(Oklab.fromColor(snow), top, amount).fittedToSrgb().toColor();
+    return CasaWeatherColors(
+      cloudFar: _lighter(Oklab.lerp(top, bottom, 0.5), 0.05),
+      cloud: _lighter(top, night ? 0.08 : 0.10),
+      drop: _lighter(bottom.scaledChroma(dropChroma), day ? 0.14 : 0.22),
+      snow: snow,
+      snowShade: towardsSky(snowShadeSky),
+      snowSide: towardsSky(snowSideSky),
+      fog: _lighter(bottom, day ? 0.07 : 0.12),
+    );
+  }
+
+  /// The colour between [a] and [b] at [t].
+  factory lerp(CasaWeatherColors a, CasaWeatherColors b, double t) =>
+      CasaWeatherColors(
+        cloudFar: Color.lerp(a.cloudFar, b.cloudFar, t)!,
+        cloud: Color.lerp(a.cloud, b.cloud, t)!,
+        drop: Color.lerp(a.drop, b.drop, t)!,
+        snow: Color.lerp(a.snow, b.snow, t)!,
+        snowShade: Color.lerp(a.snowShade, b.snowShade, t)!,
+        snowSide: Color.lerp(a.snowSide, b.snowSide, t)!,
+        fog: Color.lerp(a.fog, b.fog, t)!,
+      );
+
+  /// How much of the top of the sky the snow takes in its shade and on its
+  /// sides.
+  static const double snowShadeSky = 0.35;
+  static const double snowSideSky = 0.55;
+
+  /// The drops keep this much of the chroma of the bottom of the sky.
+  static const double dropChroma = 0.5;
+
+  /// Lightness is not raised past this.
+  static const double maxLightness = 0.97;
+
+  static Color _lighter(Oklab color, double amount) => color
+      .withLightness(math.min(maxLightness, color.l + amount))
+      .fittedToSrgb()
+      .toColor();
+
+  /// The far clouds, at 70%, and the near ones, at 95%.
+  final Color cloudFar;
+  final Color cloud;
+
+  /// The rain, at 75%.
+  final Color drop;
+
+  /// Snow where the light falls, in the shade and on the sides.
+  final Color snow;
+  final Color snowShade;
+  final Color snowSide;
+
+  /// The banks of fog.
+  final Color fog;
 }
 
 extension CasaColorsContext on BuildContext {

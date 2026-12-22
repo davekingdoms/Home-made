@@ -24,6 +24,7 @@ class HubView extends StatelessWidget {
     this.unclassified = 0,
     this.houseLabels = HubHouseLabels.icons,
     this.skyTime = CasaTime.night,
+    this.skyWeather = CasaWeather.clear,
     this.onOpenFinance,
     super.key,
   });
@@ -45,6 +46,9 @@ class HubView extends StatelessWidget {
 
   /// The time of the day of the sky of the house.
   final CasaTime skyTime;
+
+  /// The weather of the sky of the house.
+  final CasaWeather skyWeather;
 
   /// What the house opens.
   final VoidCallback? onOpenFinance;
@@ -245,6 +249,7 @@ class HubView extends StatelessWidget {
     unclassified: unclassified,
     labels: houseLabels,
     time: skyTime,
+    weather: skyWeather,
     largeLabel: large,
     onOpenFinance: onOpenFinance,
   );

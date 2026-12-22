@@ -54,6 +54,10 @@ class Oklab {
   /// This colour with another lightness.
   Oklab withLightness(double lightness) => Oklab(lightness, a, b);
 
+  /// This colour with its chroma times [factor]; lightness and hue stay the
+  /// same.
+  Oklab scaledChroma(double factor) => Oklab(l, a * factor, b * factor);
+
   /// This colour with the hue turned by [radians]; lightness and chroma stay
   /// the same.
   Oklab rotated(double radians) => Oklab.fromLch(l, chroma, hue + radians);

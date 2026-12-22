@@ -16,6 +16,7 @@ import 'package:homemade/features/hub/hub_notices.dart';
 import 'package:homemade/features/hub/hub_notices_sheet.dart';
 import 'package:homemade/features/hub/hub_view.dart';
 import 'package:homemade/features/hub/sky/hub_sky.dart';
+import 'package:homemade/features/hub/sky/hub_weather.dart';
 import 'package:homemade/features/settings/preferences_store.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:homemade/features/startup/startup_state.dart';
@@ -170,6 +171,7 @@ class _HubScreenState extends ConsumerState<HubScreen> {
           onShowNotices: () => unawaited(showHubNoticesSheet(context)),
           houseLabels: ref.watch(hubLabelsProvider),
           skyTime: ref.watch(hubSkyProvider),
+          skyWeather: ref.watch(hubWeatherProvider),
           unclassified: data == null || data.beforeStart
               ? 0
               : data.unclassified,
