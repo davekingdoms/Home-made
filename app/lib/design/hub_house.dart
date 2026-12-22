@@ -27,8 +27,8 @@ enum HubHouseLabels {
 /// for Finance and the other rooms dark and empty. The house is still; the
 /// weather moves, at 24 frames a second, and never stops while it shows.
 ///
-/// The [dog] of the household walks on the lawn by day, at dawn and at
-/// sunset, under a clear or cloudy sky ([showsDog]): across the card from
+/// The [dog] of the household walks on the lawn at every hour, under a
+/// clear or cloudy sky or in the fog ([showsDog]): across the card from
 /// left to right, then off the card for 20 to 40 seconds, then back from
 /// right to left, and so on.
 ///
@@ -57,10 +57,12 @@ class HubHouse extends StatelessWidget {
   /// point of its walk, from 0 to 1, in its first frame.
   final double? stillDog;
 
-  /// Whether the dog walks in the house at [time] under [weather]: only by
-  /// day, at dawn and at sunset, with a clear or cloudy sky.
+  /// Whether the dog walks in the house at [time] under [weather]: at every
+  /// hour, with a clear or cloudy sky or in the fog, which stays behind the
+  /// house; not in the rain or the snow. At night too, until it has a pose
+  /// that sleeps.
   static bool showsDog(CasaTime time, CasaWeather weather) =>
-      time != CasaTime.night && weather.showsSky;
+      weather.showsSky || weather == CasaWeather.fog;
 
   /// The time of the day of the sky.
   final CasaTime time;

@@ -330,8 +330,14 @@ class HubHouseScene {
   /// (section 9.1).
   static const double dogWarmth = 0.12;
 
-  /// Saturation of the dog under a cloudy sky.
+  /// Saturation of the dog under a cloudy sky or in the fog.
   static const double dogCloudySaturation = 0.75;
+
+  /// At night the dog is darker, greyer and gets this much of the low night
+  /// sky of the palette.
+  static const double dogNightBrightness = 0.55;
+  static const double dogNightSaturation = 0.6;
+  static const double dogNightTint = 0.25;
 
   /// Paints the scene [seconds] into the motion of the weather, with [dog]
   /// on the lawn.
@@ -410,21 +416,36 @@ class HubHouseScene {
   }
 
   /// The colours of the dog are its own: the same by day, a little warmer
-  /// at dawn and sunset, a little greyer under the clouds.
+  /// at dawn and sunset, darker at night, a little greyer under the clouds
+  /// and in the fog.
   static ColorFilter? _dogFilter(CasaColors colors) {
-    final warm = colors.time.isTwilight;
+    final night = colors.time == CasaTime.night;
     final cloudy = colors.weather != CasaWeather.clear;
-    if (!warm && !cloudy) return null;
-    final s = cloudy ? dogCloudySaturation : 1.0;
+    final (tint, amount) = switch (colors.time) {
+      CasaTime.night => (colors.nightSkyLow, dogNightTint),
+      CasaTime.dawn || CasaTime.sunset => (casaSunsetSky, dogWarmth),
+      CasaTime.day => (null, 0.0),
+    };
+    if (tint == null && !cloudy) return null;
+    final s = night
+        ? dogNightSaturation
+        : cloudy
+        ? dogCloudySaturation
+        : 1.0;
+    final brightness = night ? dogNightBrightness : 1.0;
     // Luminance of the sRGB channels.
     const luma = [0.2126, 0.7152, 0.0722];
-    final orange = [casaSunsetSky.r, casaSunsetSky.g, casaSunsetSky.b];
-    final brightest = orange.reduce(math.max);
+    final channels = tint == null ? null : [tint.r, tint.g, tint.b];
+    final brightest = channels?.reduce(math.max) ?? 1;
+    double tinted(int row) => channels == null || brightest == 0
+        ? 1
+        : 1 - amount * (1 - channels[row] / brightest);
     return ColorFilter.matrix([
       for (var row = 0; row < 3; row++) ...[
         for (var column = 0; column < 3; column++)
           ((row == column ? s : 0) + (1 - s) * luma[column]) *
-              (warm ? 1 - dogWarmth * (1 - orange[row] / brightest) : 1),
+              tinted(row) *
+              brightness,
         0,
         0,
       ],

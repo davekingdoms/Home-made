@@ -118,21 +118,17 @@ void main() {
     expect(await dogOf([]), isNull);
   });
 
-  test(
-    'it walks by day, at dawn and at sunset, with a clear or cloudy sky',
-    () {
-      for (final time in CasaTime.values) {
-        for (final weather in CasaWeather.values) {
-          expect(
-            HubHouse.showsDog(time, weather),
-            time != CasaTime.night &&
-                (weather == CasaWeather.clear || weather == CasaWeather.cloudy),
-            reason: '$time $weather',
-          );
-        }
+  test('it walks at every hour, with a clear or cloudy sky or in the fog', () {
+    for (final time in CasaTime.values) {
+      for (final weather in CasaWeather.values) {
+        expect(
+          HubHouse.showsDog(time, weather),
+          weather != CasaWeather.rain && weather != CasaWeather.snow,
+          reason: '$time $weather',
+        );
       }
-    },
-  );
+    }
+  });
 
   test('it walks in front of the house and behind the kennel', () {
     expect(HubHouseModel.dogLayer, greaterThan(0));
@@ -189,21 +185,30 @@ void main() {
     expect(_step(tester)!.position, closeTo(2 * perSecond, perSecond / 8));
   });
 
-  testWidgets('no dog at night or in the rain', (tester) async {
-    for (final house in const [
-      HubHouse(
-        time: CasaTime.day,
-        weather: CasaWeather.rain,
-        dog: PetSprite.labradorYellow,
-      ),
-      HubHouse(dog: PetSprite.labradorYellow),
-    ]) {
-      await _pump(tester, house);
+  testWidgets('no dog in the rain or in the snow', (tester) async {
+    for (final weather in const [CasaWeather.rain, CasaWeather.snow]) {
+      await _pump(
+        tester,
+        HubHouse(
+          time: CasaTime.day,
+          weather: weather,
+          dog: PetSprite.labradorYellow,
+        ),
+      );
       await tester.pump(const Duration(seconds: 1));
-      expect(_painter(tester).dog, isNull);
+      expect(_painter(tester).dog, isNull, reason: '$weather');
     }
-    // At night the house is still.
-    expect(tester.binding.transientCallbackCount, 0);
+  });
+
+  testWidgets('at night it walks too, also in the fog', (tester) async {
+    for (final weather in const [CasaWeather.clear, CasaWeather.fog]) {
+      await _pump(
+        tester,
+        HubHouse(weather: weather, dog: PetSprite.labradorYellow),
+      );
+      await _walk(tester, const Duration(seconds: 1));
+      expect(_step(tester), isNotNull, reason: '$weather');
+    }
   });
 
   testWidgets('it goes away with the dog of the household', (tester) async {
