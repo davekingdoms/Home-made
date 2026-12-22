@@ -330,7 +330,7 @@ class HubHouseScene {
   /// (section 9.1).
   static const double dogWarmth = 0.12;
 
-  /// Saturation of the dog under a cloudy sky.
+  /// Saturation of the dog under a cloudy sky or in the fog.
   static const double dogCloudySaturation = 0.75;
 
   /// At night the dog is darker, greyer and gets this much of the low night
@@ -416,7 +416,8 @@ class HubHouseScene {
   }
 
   /// The colours of the dog are its own: the same by day, a little warmer
-  /// at dawn and sunset, darker at night, a little greyer under the clouds.
+  /// at dawn and sunset, darker at night, a little greyer under the clouds
+  /// and in the fog.
   static ColorFilter? _dogFilter(CasaColors colors) {
     final night = colors.time == CasaTime.night;
     final cloudy = colors.weather != CasaWeather.clear;

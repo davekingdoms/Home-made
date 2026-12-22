@@ -1355,7 +1355,7 @@ Widget _hubHouseWeather(BuildContext context) => TickerMode(
 
 /// The yellow Labrador on the lawn (section 9.1), still: on the hub it
 /// walks. By day, at sunset, a little warmer, under the clouds, a little
-/// greyer, behind the kennel, and at night, darker.
+/// greyer, behind the kennel, and at night, darker, also in the fog.
 Widget _hubHouseDog(BuildContext context) => TickerMode(
   enabled: false,
   child: _Variants([
@@ -1364,6 +1364,7 @@ Widget _hubHouseDog(BuildContext context) => TickerMode(
       (CasaTime.sunset, CasaWeather.clear, 0.55),
       (CasaTime.day, CasaWeather.cloudy, 0.72),
       (CasaTime.night, CasaWeather.clear, 0.35),
+      (CasaTime.night, CasaWeather.fog, 0.5),
     ])
       SizedBox(
         width: 358,

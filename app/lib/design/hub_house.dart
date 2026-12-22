@@ -28,7 +28,7 @@ enum HubHouseLabels {
 /// weather moves, at 24 frames a second, and never stops while it shows.
 ///
 /// The [dog] of the household walks on the lawn at every hour, under a
-/// clear or cloudy sky ([showsDog]): across the card from
+/// clear or cloudy sky or in the fog ([showsDog]): across the card from
 /// left to right, then off the card for 20 to 40 seconds, then back from
 /// right to left, and so on.
 ///
@@ -58,9 +58,11 @@ class HubHouse extends StatelessWidget {
   final double? stillDog;
 
   /// Whether the dog walks in the house at [time] under [weather]: at every
-  /// hour, with a clear or cloudy sky. At night too, until it has a pose
+  /// hour, with a clear or cloudy sky or in the fog, which stays behind the
+  /// house; not in the rain or the snow. At night too, until it has a pose
   /// that sleeps.
-  static bool showsDog(CasaTime time, CasaWeather weather) => weather.showsSky;
+  static bool showsDog(CasaTime time, CasaWeather weather) =>
+      weather.showsSky || weather == CasaWeather.fog;
 
   /// The time of the day of the sky.
   final CasaTime time;
