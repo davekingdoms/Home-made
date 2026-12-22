@@ -36,6 +36,10 @@ abstract interface class LocationAccess {
   /// Asks for the permission, unless it is granted already. [onError] gets
   /// the code of a failure of the plugin, for the log.
   Future<LocationAccessResult> request({void Function(String code)? onError});
+
+  /// Opens the page of the app in the settings of Android, where a
+  /// permission denied for good can be granted.
+  Future<void> openSettings();
 }
 
 /// [LocationAccess] with `geolocator`, which asks only for the permissions of
@@ -63,6 +67,15 @@ class GeolocatorLocationAccess implements LocationAccess {
       return _failed(onError, error.code);
     } on Object catch (error) {
       return _failed(onError, error.runtimeType.toString());
+    }
+  }
+
+  @override
+  Future<void> openSettings() async {
+    try {
+      await Geolocator.openAppSettings();
+    } on Object {
+      // Nothing to do: the page stays as it is.
     }
   }
 

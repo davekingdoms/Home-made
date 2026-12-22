@@ -74,6 +74,8 @@ void main() {
           status: readyAccount.copyWith(displayName: 'Anna'),
         ),
         now: _now,
+        // A city: the sky of the morning.
+        store: MemoryLocalStore(location: testCityChoice),
         lock: FakeDeviceLock(secure: secure, unlocks: true),
         preferences: FakePreferencesRepository(account: preferences),
       );

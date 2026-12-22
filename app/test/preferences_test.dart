@@ -323,6 +323,7 @@ void main() {
         ),
       );
 
+      await tester.ensureVisible(find.text('Testo'));
       await tester.tap(find.text('Testo'));
       await tester.pumpAndSettle();
       expect(preview(), HubHouseLabels.text);

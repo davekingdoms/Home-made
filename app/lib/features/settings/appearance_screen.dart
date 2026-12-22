@@ -1,25 +1,41 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:homemade/core/router/screen_catalog.dart';
 import 'package:homemade/design/hub_house.dart';
 import 'package:homemade/design/palette_radio_tile.dart';
+import 'package:homemade/features/hub/sky/hub_sky.dart';
+import 'package:homemade/features/hub/sky/hub_weather.dart';
+import 'package:homemade/features/location/location_choice.dart';
+import 'package:homemade/features/settings/location_settings_screen.dart';
 import 'package:homemade/features/settings/preferences_store.dart';
 import 'package:homemade/features/settings/settings_parts.dart';
+import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:homemade/theme/app_text_theme.dart';
 import 'package:homemade/theme/appearance.dart';
+import 'package:homemade/theme/casa_colors.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:homemade/theme/tokens.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Appearance (I3, `docs/spec/stile.md` and `docs/spec/hub.md`): the
 /// palette and the theme of the whole app, and the labels of the house of
-/// the hub, for this user only.
+/// the hub, for this user only; the sky of the house, for this device.
 class AppearanceScreen extends ConsumerWidget {
   const new({super.key});
 
   static const String themeNote =
       "Palette e tema valgono in tutta l'app. Ognuno sceglie i propri: gli "
       'altri membri possono usarne altri. Automatico segue il tema del '
-      "dispositivo. La casa dell'hub resta notturna anche nel tema chiaro.";
+      "dispositivo. La casa dell'hub non segue il tema: ha il cielo dell'ora "
+      'e del meteo, o la notte senza Cielo e meteo.';
+
+  static const String skyNote =
+      "Il cielo della casa segue l'ora e il meteo del luogo scelto. Il luogo "
+      'resta su questo dispositivo: per il meteo arriva al server solo '
+      'approssimato (circa 10 km), senza essere salvato.';
 
   static const String labelsNote =
       'Le sezioni da mostrare in basso si sceglieranno qui quando ce ne sarà '
@@ -30,10 +46,15 @@ class AppearanceScreen extends ConsumerWidget {
     final appearance = ref.watch(appearanceControllerProvider);
     final controller = ref.read(appearanceControllerProvider.notifier);
     final labels = ref.watch(hubLabelsProvider);
+    final gate = ref.watch(startupGateProvider);
     return SettingsPage(
       title: screenByCode('I3').title,
       children: [
-        _Preview(labels: labels),
+        _Preview(
+          labels: labels,
+          time: ref.watch(hubSkyProvider),
+          weather: ref.watch(hubWeatherProvider),
+        ),
         const SettingsGroupTitle('Palette'),
         RadioGroup<AppPalette>(
           groupValue: appearance.palette,
@@ -75,17 +96,64 @@ class AppearanceScreen extends ConsumerWidget {
           onSelected: ref.read(hubLabelsProvider.notifier).choose,
         ),
         const SettingsNote(labelsNote),
+        const SettingsGroupTitle('Cielo'),
+        ListenableBuilder(
+          listenable: gate,
+          builder: (context, _) => SettingsCard(
+            children: [
+              SettingsSwitchTile(
+                icon: Symbols.partly_cloudy_day_rounded,
+                title: skySwitchLabel,
+                value: gate.skyOn,
+                onChanged: (on) => unawaited(_switchSky(context, ref, on: on)),
+              ),
+              SettingsTile(
+                icon: Symbols.location_on_rounded,
+                title: screenByCode(locationSettingsCode).title,
+                subtitle: locationChoiceLabel(gate.locationChoice),
+                onTap: () => unawaited(_openLocation(context, ref)),
+              ),
+            ],
+          ),
+        ),
+        const SettingsNote(skyNote),
       ],
     );
   }
+
+  /// On without a place opens Posizione, where a choice turns it on.
+  Future<void> _switchSky(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool on,
+  }) async {
+    final gate = ref.read(startupGateProvider);
+    final kind = gate.locationChoice?.kind;
+    if (on &&
+        kind != LocationChoiceKind.device &&
+        kind != LocationChoiceKind.city) {
+      await _openLocation(context, ref);
+      return;
+    }
+    await gate.chooseSky(on: on);
+    await ref.read(hubSkyProvider.notifier).refresh();
+  }
+
+  Future<void> _openLocation(BuildContext context, WidgetRef ref) async {
+    await context.push(locationSettingsPath);
+    // The preview shows the sky of the new choice.
+    await ref.read(hubSkyProvider.notifier).refresh();
+  }
 }
 
-/// The hub in small, in the chosen palette, theme and labels: the house, a
-/// bar for the notice, the sections.
+/// The hub in small, in the chosen palette, theme and labels: the house
+/// under the sky of the hub, a bar for the notice, the sections.
 class _Preview extends StatelessWidget {
-  const new({required this.labels});
+  const new({required this.labels, required this.time, required this.weather});
 
   final HubHouseLabels labels;
+  final CasaTime time;
+  final CasaWeather weather;
 
   static const double _height = 230;
   static const double _gap = 6;
@@ -115,7 +183,12 @@ class _Preview extends StatelessWidget {
             child: FittedBox(
               child: SizedBox.fromSize(
                 size: _houseSize,
-                child: HubHouse(unclassified: 8, labels: labels),
+                child: HubHouse(
+                  unclassified: 8,
+                  labels: labels,
+                  time: time,
+                  weather: weather,
+                ),
               ),
             ),
           ),

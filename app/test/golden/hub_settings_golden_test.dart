@@ -6,6 +6,7 @@ import 'package:homemade/design/hub_notice.dart';
 import 'package:homemade/features/auth/unlock_shield.dart';
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/hub/hub_notices_sheet.dart';
+import 'package:homemade/features/settings/appearance_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/design_harness.dart';
@@ -60,6 +61,8 @@ void main() {
         householdSettings: householdSettings,
         finance: finance,
         now: DateTime(2031, 12, 6, 9, 40),
+        // A city: the sky of the morning.
+        store: MemoryLocalStore(location: testCityChoice),
       );
       await then?.call(tester);
       await expectLater(
@@ -81,6 +84,19 @@ void main() {
   screen('i3_light', location: '/settings/appearance', theme: 'light');
   screen('i3_labels_text', location: '/settings/appearance', labels: 'text');
   screen('i3_text_200', location: '/settings/appearance', textScale: 2);
+  screen(
+    'i3_sky',
+    location: '/settings/appearance',
+    then: (tester) async {
+      await tester.scrollUntilVisible(
+        find.text(AppearanceScreen.skyNote),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+    },
+  );
+  screen('i3_1_dark', location: '/settings/appearance/location');
   screen('i1_dark', location: '/settings', secure: true);
   screen('i1_light', location: '/settings', theme: 'light', secure: true);
   screen('i1_text_200', location: '/settings', textScale: 2, secure: true);

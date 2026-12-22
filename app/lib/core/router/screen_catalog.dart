@@ -175,6 +175,13 @@ const screenCatalog = <ScreenEntry>[
     'Aspetto',
     ScreenLevel.global,
     path: '/settings/appearance',
+    opens: ['I3.1'],
+  ),
+  ScreenEntry(
+    'I3.1',
+    'Posizione',
+    ScreenLevel.global,
+    path: '/settings/appearance/location',
   ),
   ScreenEntry(
     'I4',

@@ -131,10 +131,11 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
       }
     },
     child: _choosingCity
-        ? _CityPhase(
+        ? CitySearchPhase(
             enabled: !_done,
             onBack: () => setState(() => _choosingCity = false),
             onChoose: (city) => unawaited(_choose(city)),
+            note: cityLaterText,
             onSkip: () =>
                 unawaited(_finish(LocationChoice.skipped(savedAt: _now()))),
           )
@@ -251,25 +252,33 @@ class _AskPhase extends StatelessWidget {
   }
 }
 
-/// The second phase: the search among the cities of the list.
-class _CityPhase extends ConsumerStatefulWidget {
+/// The search among the cities of the list: the second phase of A11, and
+/// "Scegli una città" of Posizione (I3.1).
+class CitySearchPhase extends ConsumerStatefulWidget {
   const new({
     required this.enabled,
     required this.onBack,
     required this.onChoose,
-    required this.onSkip,
+    required this.note,
+    this.onSkip,
+    super.key,
   });
 
   final bool enabled;
   final VoidCallback onBack;
   final ValueChanged<City> onChoose;
-  final VoidCallback onSkip;
+
+  /// The text at the bottom.
+  final String note;
+
+  /// "Salta", only in A11.
+  final VoidCallback? onSkip;
 
   @override
-  ConsumerState<_CityPhase> createState() => _CityPhaseState();
+  ConsumerState<CitySearchPhase> createState() => _CitySearchPhaseState();
 }
 
-class _CityPhaseState extends ConsumerState<_CityPhase> {
+class _CitySearchPhaseState extends ConsumerState<CitySearchPhase> {
   final _search = TextEditingController();
 
   CityList? _cities;
@@ -338,30 +347,32 @@ class _CityPhaseState extends ConsumerState<_CityPhase> {
                       const Spacer(),
                       const SizedBox(height: AppSpacing.md),
                       Text(
-                        cityLaterText,
+                        widget.note,
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: context.appColors.testoTerziario,
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.xxs),
-                      Center(
-                        child: TextButton(
-                          style: const ButtonStyle(
-                            minimumSize: WidgetStatePropertyAll(
-                              Size(
-                                AppSizes.minTouchTarget,
-                                AppSizes.minTouchTarget,
+                      if (widget.onSkip case final onSkip?) ...[
+                        const SizedBox(height: AppSpacing.xxs),
+                        Center(
+                          child: TextButton(
+                            style: const ButtonStyle(
+                              minimumSize: WidgetStatePropertyAll(
+                                Size(
+                                  AppSizes.minTouchTarget,
+                                  AppSizes.minTouchTarget,
+                                ),
+                              ),
+                              padding: WidgetStatePropertyAll(
+                                EdgeInsets.symmetric(horizontal: AppSpacing.md),
                               ),
                             ),
-                            padding: WidgetStatePropertyAll(
-                              EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                            ),
+                            onPressed: widget.enabled ? onSkip : null,
+                            child: const Text(skipLabel),
                           ),
-                          onPressed: widget.enabled ? widget.onSkip : null,
-                          child: const Text(skipLabel),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),

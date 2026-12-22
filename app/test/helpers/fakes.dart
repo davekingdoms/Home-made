@@ -73,14 +73,28 @@ final skippedLocation = LocationChoice.skipped(
   savedAt: DateTime.utc(2031, 3, 1, 9),
 );
 
+/// A choice of A11 saved on a device: a city of [testCities], on an
+/// invented day. With it "Cielo e meteo" is on.
+final testCityChoice = LocationChoice.city(
+  const ChosenCity(
+    id: 1001,
+    name: 'Cittaprova',
+    detail: 'Regione di prova · Italia',
+    latitude: 45.46,
+    longitude: 9.19,
+  ),
+  savedAt: DateTime.utc(2031, 3, 1, 9),
+);
+
 /// [LocalStore] in memory. Like [readyAccount] for the account, by default
-/// it is a device past A11, with [skippedLocation] saved; `locationChosen`
-/// false gives a device that never went through A11.
+/// it is a device past A11, with `location` saved, or else
+/// [skippedLocation] (the sky of the hub is the clear night);
+/// `locationChosen` false gives a device that never went through A11.
 class MemoryLocalStore implements LocalStore {
-  new({bool locationChosen = true}) {
+  new({bool locationChosen = true, LocationChoice? location}) {
     if (locationChosen) {
       values[StartupGate.locationChoiceKey] = jsonEncode(
-        skippedLocation.toJson(),
+        (location ?? skippedLocation).toJson(),
       );
     }
   }
@@ -973,6 +987,12 @@ class FakeLocationAccess implements LocationAccess {
     if (result == LocationAccessResult.failed) onError?.call('test_error');
     return result;
   }
+
+  /// How many times the settings of Android were opened.
+  int settingsOpened = 0;
+
+  @override
+  Future<void> openSettings() async => settingsOpened++;
 }
 
 /// [PaypalRepository] in memory: the PayPal.Me name and the emails.
