@@ -11,6 +11,8 @@ import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/household/invite_screen.dart';
 import 'package:homemade/features/hub/hub_controller.dart';
+import 'package:homemade/features/pets/pet.dart';
+import 'package:homemade/features/pets/pets_repository.dart';
 import 'package:homemade/features/settings/default_shares.dart';
 import 'package:homemade/features/settings/household_settings_repository.dart';
 import 'package:homemade/features/settings/settings_parts.dart';
@@ -59,6 +61,10 @@ class _HouseholdScreenState extends ConsumerState<HouseholdScreen> {
   void initState() {
     super.initState();
     ref.invalidate(householdSettingsProvider);
+    // After the first frame: I4.1, on top of I4 from a link, reads them too.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.invalidate(petsProvider);
+    });
   }
 
   DateTime _today() => dateOnly(ref.read(wallClockProvider)());
@@ -120,6 +126,12 @@ class _HouseholdScreenState extends ConsumerState<HouseholdScreen> {
     if (mounted) ref.invalidate(householdSettingsProvider);
   }
 
+  Future<void> _pets() async {
+    await context.push<void>(settingsPetsPath);
+    // Animals added or deleted there change the count.
+    if (mounted) ref.invalidate(petsProvider);
+  }
+
   @override
   Widget build(BuildContext context) {
     final reading = ref.watch(householdSettingsProvider);
@@ -176,6 +188,16 @@ class _HouseholdScreenState extends ConsumerState<HouseholdScreen> {
               subtitle: formatItalianDate(household.startDate),
               note: startDateFixedNote,
             ),
+            SettingsTile(
+              key: const ValueKey('household-pets'),
+              icon: Symbols.pets_rounded,
+              title: screenByCode('I4.1').title,
+              subtitle: switch (ref.watch(petsProvider).value) {
+                final pets? => petsCountLabel(pets.length),
+                null => null,
+              },
+              onTap: () => unawaited(_pets()),
+            ),
           ],
         ),
         const SettingsGroupTitle('Membri'),
@@ -192,7 +214,10 @@ class _HouseholdScreenState extends ConsumerState<HouseholdScreen> {
                 title: memberTitle(member),
                 subtitle: 'Nella casa dal ${shortDay(member.startDate, today)}',
               ),
-            _InviteRow(
+            SettingsActionRow(
+              key: const ValueKey('household-invite'),
+              icon: Symbols.person_add_rounded,
+              label: inviteMemberLabel,
               reason: household.full
                   ? householdFullReason
                   : offline
@@ -219,84 +244,6 @@ class _HouseholdScreenState extends ConsumerState<HouseholdScreen> {
 String memberTitle(HouseholdMember member) {
   final name = member.name ?? 'Membro';
   return member.own ? '$name (tu)' : name;
-}
-
-/// "Invita un membro", the last row of the card of the members: the icon on
-/// a round tint, the label in the primary colour. With a [reason] it is off
-/// and says why under the label.
-class _InviteRow extends StatelessWidget {
-  const new({required this.reason, required this.onTap});
-
-  final String? reason;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final reason = this.reason;
-    final off = reason != null;
-    final color = off ? scheme.onSurface : scheme.primary;
-    return Opacity(
-      opacity: off ? 0.38 : 1,
-      child: InkWell(
-        key: const ValueKey('household-invite'),
-        onTap: off ? null : onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: AppSizes.listRowMinHeight,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.xs,
-            ),
-            child: Row(
-              spacing: AppSpacing.md,
-              children: [
-                Container(
-                  width: AppSizes.listAvatar,
-                  height: AppSizes.listAvatar,
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Symbols.person_add_rounded,
-                    size: AppSizes.iconSmall + 2,
-                    color: color,
-                  ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 2,
-                    children: [
-                      Text(
-                        inviteMemberLabel,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: color,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      if (reason != null)
-                        Text(
-                          reason,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: color,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// The household could not be read: why, and "Riprova".

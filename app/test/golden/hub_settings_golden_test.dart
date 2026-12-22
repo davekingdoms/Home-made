@@ -6,7 +6,9 @@ import 'package:homemade/design/hub_notice.dart';
 import 'package:homemade/features/auth/unlock_shield.dart';
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/hub/hub_notices_sheet.dart';
+import 'package:homemade/features/pets/pet.dart';
 import 'package:homemade/features/settings/appearance_screen.dart';
+import 'package:homemade/features/settings/pets_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/design_harness.dart';
@@ -32,6 +34,7 @@ void main() {
     bool secure = false,
     FakeHouseholdRepository? households,
     FakeHouseholdSettingsRepository? householdSettings,
+    FakePetsRepository? pets,
     FakeFinanceRemote? finance,
     Future<void> Function(WidgetTester tester)? then,
   }) {
@@ -59,6 +62,7 @@ void main() {
         ),
         households: households,
         householdSettings: householdSettings,
+        pets: pets,
         finance: finance,
         now: DateTime(2031, 12, 6, 9, 40),
         // A city: the sky of the morning.
@@ -136,6 +140,36 @@ void main() {
           ],
   );
   screen('i4_text_200', location: '/settings/household', textScale: 2);
+  screen(
+    'i4_1_dark',
+    location: '/settings/household/pets',
+    secure: true,
+    pets: _examplePets(),
+  );
+  screen(
+    'i4_1_empty_light',
+    location: '/settings/household/pets',
+    theme: 'light',
+  );
+  screen(
+    'i4_1_sheet_light',
+    location: '/settings/household/pets',
+    theme: 'light',
+    pets: _examplePets(),
+    then: (tester) async {
+      await tester.tap(find.text('Fido'));
+      await tester.pumpAndSettle();
+    },
+  );
+  screen(
+    'i4_1_new_dark',
+    location: '/settings/household/pets',
+    pets: _examplePets(),
+    then: (tester) async {
+      await tester.tap(find.text(addPetLabel));
+      await tester.pumpAndSettle();
+    },
+  );
   screen('i5_dark', location: '/settings/shares', secure: true);
   screen(
     'i5_three_light',
@@ -160,3 +194,22 @@ void main() {
     },
   );
 }
+
+/// A Labrador and a cat, invented.
+FakePetsRepository _examplePets() => FakePetsRepository(
+  pets: const [
+    Pet(
+      id: 'pet-a',
+      draft: PetDraft(
+        name: 'Fido',
+        species: PetSpecies.dog,
+        breed: PetBreed.labrador,
+        coat: PetCoat.chocolate,
+      ),
+    ),
+    Pet(
+      id: 'pet-b',
+      draft: PetDraft(name: 'Micia', species: PetSpecies.cat),
+    ),
+  ],
+);

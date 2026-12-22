@@ -28,6 +28,8 @@ import 'package:homemade/features/hub/sky/hub_weather.dart';
 import 'package:homemade/features/hub/sky/weather_license.dart';
 import 'package:homemade/features/hub/supabase_hub_repository.dart';
 import 'package:homemade/features/location/city_license.dart';
+import 'package:homemade/features/pets/pets_repository.dart';
+import 'package:homemade/features/pets/supabase_pets_repository.dart';
 import 'package:homemade/features/settings/account_settings_repository.dart';
 import 'package:homemade/features/settings/household_settings_repository.dart';
 import 'package:homemade/features/settings/paypal_repository.dart';
@@ -119,6 +121,9 @@ Future<void> main() async {
       ),
       householdSettingsRepositoryProvider.overrideWithValue(
         SupabaseHouseholdSettingsRepository(supabase.client),
+      ),
+      petsRepositoryProvider.overrideWithValue(
+        SupabasePetsRepository(supabase.client),
       ),
       weatherRepositoryProvider.overrideWithValue(
         SupabaseWeatherRepository(supabase.client),

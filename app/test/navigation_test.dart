@@ -29,6 +29,7 @@ import 'package:homemade/features/settings/household_screen.dart';
 import 'package:homemade/features/settings/info_screen.dart';
 import 'package:homemade/features/settings/location_settings_screen.dart';
 import 'package:homemade/features/settings/paypal_settings_screen.dart';
+import 'package:homemade/features/settings/pets_screen.dart';
 import 'package:homemade/features/settings/security_screen.dart';
 import 'package:homemade/features/settings/settings_screen.dart';
 import 'package:homemade/features/settings/shares_screen.dart';
@@ -57,8 +58,8 @@ void main() {
   final sheets = inventory.where((entry) => entry.isSheet).toList();
 
   group('catalog', () {
-    test('has the 36 screens and 9 sheets of the specification', () {
-      expect(screens, hasLength(36));
+    test('has the 37 screens and 9 sheets of the specification', () {
+      expect(screens, hasLength(37));
       expect(sheets, hasLength(9));
     });
 
@@ -251,6 +252,9 @@ void main() {
             case 'I4':
               expect(find.byType(HouseholdScreen), findsOneWidget);
               expect(find.text('Casa Esempio'), findsOneWidget);
+              return;
+            case 'I4.1':
+              expect(find.byType(PetsScreen), findsOneWidget);
               return;
             case 'I5':
               expect(find.byType(SharesScreen), findsOneWidget);

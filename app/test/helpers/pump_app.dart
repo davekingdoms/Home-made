@@ -31,6 +31,7 @@ import 'package:homemade/features/hub/hub_repository.dart';
 import 'package:homemade/features/hub/sky/hub_weather.dart';
 import 'package:homemade/features/location/city_list.dart';
 import 'package:homemade/features/location/location_access.dart';
+import 'package:homemade/features/pets/pets_repository.dart';
 import 'package:homemade/features/settings/account_settings_repository.dart';
 import 'package:homemade/features/settings/household_settings_repository.dart';
 import 'package:homemade/features/settings/paypal_repository.dart';
@@ -120,6 +121,7 @@ Future<GoRouter> pumpApp(
   PaypalRepository? paypal,
   AccountSettingsRepository? accountSettings,
   HouseholdSettingsRepository? householdSettings,
+  PetsRepository? pets,
   SystemSettings? systemSettings,
   FakeFinanceRemote? finance,
   FakeClassificationRemote? classification,
@@ -209,6 +211,7 @@ Future<GoRouter> pumpApp(
                   : null,
             ),
       ),
+      petsRepositoryProvider.overrideWithValue(pets ?? FakePetsRepository()),
       systemSettingsProvider.overrideWithValue(
         systemSettings ?? FakeSystemSettings(),
       ),

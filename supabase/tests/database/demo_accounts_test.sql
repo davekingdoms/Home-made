@@ -397,6 +397,8 @@ insert into public.advances (id, line_id, contact_id, expected_cents) values
    '00000000-0000-4000-8000-000000000601', 2000);
 insert into public.advance_repayments (advance_id, line_id, amount_cents) values
   ('00000000-0000-4000-8000-000000000602', pg_temp.line('00000000-0000-4000-8000-000000000107'), 1000);
+-- An animal of Casa demo: the household comes from the session.
+insert into public.pets (name, species) values ('Micia', 'cat');
 
 reset role;
 select lives_ok('select pg_temp.check_deferred()', 'the data of Casa demo hold');
@@ -466,6 +468,7 @@ as $$
   union all select 'piggy_bank_entries', count(*) from public.piggy_bank_entries
     where piggy_bank_id in (select id from pg_temp.demo_ids where kind = 'piggy_bank')
   union all select 'contacts', count(*) from public.contacts where household_id = (select id from h)
+  union all select 'pets', count(*) from public.pets where household_id = (select id from h)
   union all select 'advances', count(*) from public.advances
     where contact_id in (select id from pg_temp.demo_ids where kind = 'contact')
   union all select 'advance_repayments', count(*) from public.advance_repayments
@@ -510,7 +513,7 @@ select set_eq(
     'installment_plans', 'installment_plan_shares', 'transactions', 'transaction_lines',
     'line_shares', 'line_tags', 'transfers', 'default_share_sets', 'default_share_weights',
     'settlements', 'initial_balances', 'piggy_banks', 'piggy_bank_members',
-    'piggy_bank_entries', 'contacts', 'advances', 'advance_repayments'
+    'piggy_bank_entries', 'contacts', 'advances', 'advance_repayments', 'pets'
   ],
   'the tables that point to a household, directly or not, are the ones delete_my_demo_account empties'
 );

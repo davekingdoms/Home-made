@@ -8,12 +8,13 @@ import 'package:homemade/features/settings/household_screen.dart';
 import 'package:homemade/features/settings/info_screen.dart';
 import 'package:homemade/features/settings/location_settings_screen.dart';
 import 'package:homemade/features/settings/paypal_settings_screen.dart';
+import 'package:homemade/features/settings/pets_screen.dart';
 import 'package:homemade/features/settings/security_screen.dart';
 import 'package:homemade/features/settings/settings_screen.dart';
 import 'package:homemade/features/settings/shares_screen.dart';
 
 /// Settings (I1), opened from the avatar of the hub, with its pages. A9
-/// opens on top of Casa e membri (I4). `/settings/finance` is no screen:
+/// and Animali di casa (I4.1) open on top of Casa e membri (I4). `/settings/finance` is no screen:
 /// it holds the paths of I6–I8, still placeholders, and of I13, and sends
 /// back to I1.
 RouteBase settingsRoute({String? flavor = AppFlavor.current}) => GoRoute(
@@ -43,6 +44,7 @@ RouteBase settingsRoute({String? flavor = AppFlavor.current}) => GoRoute(
           path: 'invite',
           builder: (context, state) => const InviteScreen(fromSettings: true),
         ),
+        GoRoute(path: 'pets', builder: (context, state) => const PetsScreen()),
       ],
     ),
     GoRoute(path: 'shares', builder: (context, state) => const SharesScreen()),
