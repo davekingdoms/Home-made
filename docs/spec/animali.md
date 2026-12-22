@@ -37,7 +37,7 @@ Foglio dal basso, titolo "Nuovo animale" o il nome dell'animale.
 ## 3. Il cane nella casa dell'hub
 
 - **Quale:** il cane della casa con una camminata, dall'ultima lettura degli animali; si rileggono quando l'hub torna in vista. Oggi la camminata c'è solo per il **Labrador Miele**; Nero e Marrone arrivano con le loro immagini, nella stessa forma.
-- **Quando:** di giorno, all'alba e al tramonto, con il sereno o il nuvoloso. Di notte (anche con "Cielo e meteo" spento, che tiene la casa di notte) e con pioggia, nebbia o neve non c'è.
+- **Quando:** a ogni ora, con il sereno o il nuvoloso; anche di notte, e quindi anche con "Cielo e meteo" spento, finché non c'è la posa che dorme (Alessandro, 22 dicembre 2026). Con pioggia, nebbia o neve non c'è.
 - **Cosa fa:** c'è sempre, se impostato. Attraversa il prato davanti alla casa da sinistra a destra, passando davanti alla casa e dietro la cuccia con il nastro, ed esce; dopo una pausa da 20 a 40 secondi fuori scena torna da destra a sinistra, e così via. Misure, passo e colori in `stile.md`, sezione 9.1.
 - **Immagini:** disegnate con un generatore di immagini, in stile piatto vettoriale, partendo dall'immagine di riferimento della razza nel suo mantello; per la camminata un foglio di 12 fotogrammi in 4 colonne e 3 righe, di profilo verso destra, su fondo blu pieno (#0000FF), con l'animale sempre nello stesso posto. `tools/animali/sprite.py` toglie il fondo, allinea i fotogrammi e scrive il WebP dell'app. Le immagini sono inventate: nessuna foto di un animale vero.
 
