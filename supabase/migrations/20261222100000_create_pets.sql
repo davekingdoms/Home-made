@@ -82,3 +82,160 @@ create policy pets_update_household on public.pets
   for update to authenticated
   using (household_id = (select public.current_household_id()))
   with check (household_id = (select public.current_household_id()));
+
+-- The demo accounts (20261123100000_add_demo_accounts.sql) empty the
+-- households left without members: their animals go too. Same function,
+-- with the delete of pets before the invites.
+create or replace function public.delete_my_demo_account()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_is_demo boolean;
+  v_member record;
+  v_household_id uuid;
+begin
+  if not public.demo_accounts_enabled() then
+    raise exception 'demo_disabled';
+  end if;
+
+  -- A second call after a lost answer: the account is already gone.
+  if v_user_id is not null
+    and not exists (select 1 from auth.users u where u.id = v_user_id)
+  then
+    return;
+  end if;
+
+  select p.is_demo into v_is_demo
+  from public.profiles p
+  where p.id = v_user_id
+  for update;
+
+  if not coalesce(v_is_demo, false) then
+    raise exception 'not_demo';
+  end if;
+
+  for v_member in
+    select m.id, m.household_id
+    from public.members m
+    where m.user_id = v_user_id
+      and m.left_at is null
+  loop
+    v_household_id := v_member.household_id;
+
+    -- Locked as redeem_invite and create_invite lock it: nobody joins while
+    -- the other members are counted.
+    perform 1 from public.households h where h.id = v_household_id for update;
+
+    if exists (
+      select 1
+      from public.members m
+      where m.household_id = v_household_id
+        and m.left_at is null
+        and m.id <> v_member.id
+    ) then
+      update public.members m
+      set left_at = now()
+      where m.id = v_member.id;
+      continue;
+    end if;
+
+    -- Movements and raw rows point to each other: the raw rows let go first.
+    update public.bank_raw_transactions r
+    set transaction_id = null
+    where r.account_id in (
+      select a.id from public.accounts a where a.household_id = v_household_id
+    );
+
+    delete from public.advance_repayments ar
+    where ar.line_id in (
+        select l.id from public.transaction_lines l where l.household_id = v_household_id
+      )
+      or ar.advance_id in (
+        select ad.id
+        from public.advances ad
+        join public.contacts c on c.id = ad.contact_id
+        where c.household_id = v_household_id
+      );
+
+    delete from public.advances ad
+    where ad.line_id in (
+        select l.id from public.transaction_lines l where l.household_id = v_household_id
+      )
+      or ad.contact_id in (
+        select c.id from public.contacts c where c.household_id = v_household_id
+      );
+
+    delete from public.line_tags lt
+    where lt.line_id in (
+      select l.id from public.transaction_lines l where l.household_id = v_household_id
+    );
+
+    delete from public.line_shares s where s.household_id = v_household_id;
+    delete from public.transaction_lines l where l.household_id = v_household_id;
+    delete from public.transfers t where t.household_id = v_household_id;
+    delete from public.settlements s where s.household_id = v_household_id;
+
+    delete from public.piggy_bank_entries e
+    where e.piggy_bank_id in (
+      select pb.id from public.piggy_banks pb where pb.household_id = v_household_id
+    );
+    delete from public.piggy_bank_members pm
+    where pm.piggy_bank_id in (
+      select pb.id from public.piggy_banks pb where pb.household_id = v_household_id
+    );
+    delete from public.piggy_banks pb where pb.household_id = v_household_id;
+
+    delete from public.transactions t where t.household_id = v_household_id;
+
+    delete from public.installment_plan_shares ps
+    where ps.plan_id in (
+      select ip.id from public.installment_plans ip where ip.household_id = v_household_id
+    );
+    delete from public.installment_plans ip where ip.household_id = v_household_id;
+
+    delete from public.bank_raw_transactions r
+    where r.account_id in (
+      select a.id from public.accounts a where a.household_id = v_household_id
+    );
+    delete from public.account_balances b
+    where b.account_id in (
+      select a.id from public.accounts a where a.household_id = v_household_id
+    );
+    -- The rows of the accounts in sync_runs go in cascade.
+    delete from public.accounts a where a.household_id = v_household_id;
+
+    -- The rows of the connections in sync_runs go in cascade.
+    delete from public.bank_connections c
+    where c.member_id in (
+      select m.id from public.members m where m.household_id = v_household_id
+    );
+    delete from public.bank_link_requests r
+    where r.member_id in (
+      select m.id from public.members m where m.household_id = v_household_id
+    );
+
+    delete from public.contacts c where c.household_id = v_household_id;
+    delete from public.initial_balances b where b.household_id = v_household_id;
+    -- The weights go in cascade.
+    delete from public.default_share_sets s where s.household_id = v_household_id;
+    delete from public.tags t where t.household_id = v_household_id;
+    delete from public.categories c where c.household_id = v_household_id;
+    delete from public.pets p where p.household_id = v_household_id;
+    delete from public.invites i where i.household_id = v_household_id;
+    delete from public.members m where m.household_id = v_household_id;
+    delete from public.households h where h.id = v_household_id;
+  end loop;
+
+  delete from auth.users u where u.id = v_user_id;
+end;
+$$;
+
+comment on function public.delete_my_demo_account() is
+  'Deletes the demo account of the caller and the households left without members, with all their data. Errors: demo_disabled, not_demo.';
+
+revoke all on function public.delete_my_demo_account() from public, anon;
+grant execute on function public.delete_my_demo_account() to authenticated;
