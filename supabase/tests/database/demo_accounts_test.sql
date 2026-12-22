@@ -397,8 +397,8 @@ insert into public.advances (id, line_id, contact_id, expected_cents) values
    '00000000-0000-4000-8000-000000000601', 2000);
 insert into public.advance_repayments (advance_id, line_id, amount_cents) values
   ('00000000-0000-4000-8000-000000000602', pg_temp.line('00000000-0000-4000-8000-000000000107'), 1000);
-insert into public.pets (household_id, name, species) values
-  ('00000000-0000-4000-8000-0000000000f1', 'Micia', 'cat');
+-- An animal of Casa demo: the household comes from the session.
+insert into public.pets (name, species) values ('Micia', 'cat');
 
 reset role;
 select lives_ok('select pg_temp.check_deferred()', 'the data of Casa demo hold');
