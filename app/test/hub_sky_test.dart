@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:homemade/core/storage/local_store.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/hub/sky/hub_sky.dart';
+import 'package:homemade/features/hub/sky/hub_weather.dart';
 import 'package:homemade/features/hub/sky/sky_place.dart';
 import 'package:homemade/features/hub/sky/sun.dart';
 import 'package:homemade/features/location/location_choice.dart';
@@ -181,6 +182,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           wallClockProvider.overrideWithValue(() => clock),
+          skyEnabledProvider.overrideWithValue(() => true),
           localStoreProvider.overrideWithValue(_deviceChoice()),
           devicePositionProvider.overrideWithValue(_FakePosition(_equator)),
         ],
@@ -194,6 +196,35 @@ void main() {
       expect(container.read(hubSkyProvider), CasaTime.day);
       await container.read(hubSkyProvider.notifier).refresh();
       expect(container.read(hubSkyProvider), CasaTime.night);
+    });
+
+    test('off: the clear night, without the place nor the weather', () async {
+      var on = true;
+      final device = _FakePosition(_equator);
+      final weather = FakeWeatherRepository(weather: CasaWeather.rain);
+      final container = ProviderContainer(
+        overrides: [
+          wallClockProvider.overrideWithValue(
+            () => DateTime.utc(2027, 3, 20, 12),
+          ),
+          skyEnabledProvider.overrideWithValue(() => on),
+          localStoreProvider.overrideWithValue(_deviceChoice()),
+          devicePositionProvider.overrideWithValue(device),
+          weatherRepositoryProvider.overrideWithValue(weather),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(hubSkyProvider.notifier).refresh();
+      expect(container.read(hubSkyProvider), CasaTime.day);
+      expect(container.read(hubWeatherProvider), CasaWeather.rain);
+      final reads = device.reads;
+
+      on = false;
+      await container.read(hubSkyProvider.notifier).refresh();
+      expect(container.read(hubSkyProvider), CasaTime.night);
+      expect(container.read(hubWeatherProvider), CasaWeather.clear);
+      expect(device.reads, reads);
+      expect(weather.asked, hasLength(1));
     });
   });
 }

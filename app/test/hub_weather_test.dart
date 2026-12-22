@@ -37,6 +37,7 @@ void main() {
     container = ProviderContainer(
       overrides: [
         weatherRepositoryProvider.overrideWithValue(weather),
+        skyEnabledProvider.overrideWithValue(() => true),
         localStoreProvider.overrideWithValue(store),
         devicePositionProvider.overrideWithValue(_NoPosition()),
         if (clock != null) wallClockProvider.overrideWithValue(clock),

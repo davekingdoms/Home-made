@@ -1405,4 +1405,94 @@ void main() {
       },
     );
   });
+
+  group('the switch "Cielo e meteo"', () {
+    final at = DateTime(2031, 3, 15);
+    const city = ChosenCity(
+      id: 1001,
+      name: 'Cittaprova',
+      detail: 'Regione di prova · Italia',
+      latitude: 45.46,
+      longitude: 9.19,
+    );
+
+    test('is on with a position or a city, off after "Salta"', () async {
+      for (final (choice, on) in [
+        (LocationChoice.device(savedAt: at), true),
+        (LocationChoice.city(city, savedAt: at), true),
+        (LocationChoice.skipped(savedAt: at), false),
+      ]) {
+        final harness = _Harness(locationChosen: false);
+        harness.store.values[StartupGate.locationChoiceKey] = jsonEncode(
+          choice.toJson(),
+        );
+        final gate = harness.start();
+        await flush();
+
+        expect(gate.skyOn, on, reason: '$choice');
+        expect(gate.locationChoice, choice);
+      }
+    });
+
+    test('off is saved on the device and read again', () async {
+      final harness = _Harness(locationChosen: false);
+      harness.store.values[StartupGate.locationChoiceKey] = jsonEncode(
+        LocationChoice.device(savedAt: at).toJson(),
+      );
+      final gate = harness.start();
+      await flush();
+      var changes = 0;
+      gate.addListener(() => changes++);
+
+      await gate.chooseSky(on: false);
+      expect(gate.skyOn, isFalse);
+      expect(changes, 1);
+      expect(harness.store.values[StartupGate.skyKey], 'off');
+
+      final again = harness.start();
+      await flush();
+      expect(again.skyOn, isFalse);
+
+      await again.chooseSky(on: true);
+      expect(again.skyOn, isTrue);
+      expect(harness.store.values, isNot(contains(StartupGate.skyKey)));
+    });
+
+    test('on without a place changes nothing', () async {
+      final gate = _Harness().start();
+      await flush();
+      var changes = 0;
+      gate.addListener(() => changes++);
+
+      await gate.chooseSky(on: true);
+      expect(gate.skyOn, isFalse);
+      expect(changes, 0);
+    });
+
+    test('a place chosen again turns it on', () async {
+      final harness = _Harness(locationChosen: false);
+      harness.store.values[StartupGate.locationChoiceKey] = jsonEncode(
+        LocationChoice.device(savedAt: at).toJson(),
+      );
+      final gate = harness.start();
+      await flush();
+      await gate.chooseSky(on: false);
+
+      await gate.chooseLocation(LocationChoice.city(city, savedAt: at));
+      expect(gate.skyOn, isTrue);
+      expect(harness.store.values, isNot(contains(StartupGate.skyKey)));
+    });
+
+    test('"Nessuna" turns it off', () async {
+      final harness = _Harness(locationChosen: false);
+      harness.store.values[StartupGate.locationChoiceKey] = jsonEncode(
+        LocationChoice.device(savedAt: at).toJson(),
+      );
+      final gate = harness.start();
+      await flush();
+
+      await gate.chooseLocation(LocationChoice.skipped(savedAt: at));
+      expect(gate.skyOn, isFalse);
+    });
+  });
 }

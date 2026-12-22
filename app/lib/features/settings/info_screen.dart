@@ -38,7 +38,10 @@ String noticeReadLabel(NoticeRead notice) =>
 /// The note under the rows of I12.
 const licensesNote =
     'Licenze: SIL Open Font License (Google Sans Flex), GeoNames '
-    "(CC BY 4.0) e le librerie dell'app.";
+    "(CC BY 4.0), MET Norway (CC BY 4.0) e le librerie dell'app.";
+
+/// The subtitle of "Licenze".
+const licensesSubtitle = 'Carattere, nomi delle città, meteo e librerie';
 
 /// Info (I12): the version of the app, the privacy notice on Pages with
 /// when it was read, and the licenses (`LicenseRegistry`).
@@ -83,7 +86,7 @@ class InfoScreen extends ConsumerWidget {
             SettingsTile(
               icon: Symbols.description_rounded,
               title: 'Licenze',
-              subtitle: 'Carattere, nomi delle città e librerie',
+              subtitle: licensesSubtitle,
               onTap: () => showLicensePage(
                 context: context,
                 applicationName: AppFlavor.appName(flavor),

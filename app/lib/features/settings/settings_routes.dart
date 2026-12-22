@@ -6,6 +6,7 @@ import 'package:homemade/features/settings/account_screen.dart';
 import 'package:homemade/features/settings/appearance_screen.dart';
 import 'package:homemade/features/settings/household_screen.dart';
 import 'package:homemade/features/settings/info_screen.dart';
+import 'package:homemade/features/settings/location_settings_screen.dart';
 import 'package:homemade/features/settings/paypal_settings_screen.dart';
 import 'package:homemade/features/settings/security_screen.dart';
 import 'package:homemade/features/settings/settings_screen.dart';
@@ -26,6 +27,12 @@ RouteBase settingsRoute({String? flavor = AppFlavor.current}) => GoRoute(
     GoRoute(
       path: 'appearance',
       builder: (context, state) => const AppearanceScreen(),
+      routes: [
+        GoRoute(
+          path: 'location',
+          builder: (context, state) => const LocationSettingsScreen(),
+        ),
+      ],
     ),
     GoRoute(
       path: 'household',

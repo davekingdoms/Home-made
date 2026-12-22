@@ -30,5 +30,7 @@ Il cielo della casa dell'hub mostra il meteo del luogo del cielo (`stile.md`, se
 - Il meteo si chiede **quando l'hub torna in vista**, subito dopo l'ora del cielo e con lo stesso luogo (`stile.md` 9.4): nessun timer.
 - **Al massimo una volta l'ora** per la stessa cella: nel frattempo vale l'ultimo meteo salvato sul dispositivo (chiave `sky.weather`, con la cella e l'ora). Una cella diversa si chiede subito.
 - **Errore** (senza rete, funzione che risponde con un errore): cielo sereno; si richiede dopo 10 minuti.
-- **Senza un luogo vero** (A11 saltata e nessuna posizione salvata: il punto fisso del fuso orario) il meteo non si chiede e il cielo è sereno.
+- **Senza un luogo vero** (nessuna posizione ancora letta: il punto fisso del fuso orario) il meteo non si chiede e il cielo è sereno.
+- **Con "Cielo e meteo" spento** (Aspetto, I3; anche con A11 saltata o "Nessuna" in Posizione) il meteo non si chiede e il cielo è la notte serena.
+- **Attribuzione:** in Info › Licenze, la voce "MET Norway" con la licenza CC BY 4.0.
 - Nessun log, né dell'errore né della posizione.
