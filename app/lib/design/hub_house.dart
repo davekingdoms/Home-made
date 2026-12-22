@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/scheduler.dart';
 import 'package:homemade/design/hub_house_scene.dart';
+import 'package:homemade/design/pet_sprite.dart';
 import 'package:homemade/design/pressable.dart';
 import 'package:homemade/theme/app_colors.dart';
 import 'package:homemade/theme/app_text_theme.dart';
@@ -22,8 +24,13 @@ enum HubHouseLabels {
 
 /// The house of the hub (B1, `docs/spec/hub.md`): a doll's house under the
 /// sky of [time] and [weather], in the light theme too, with the studio lit
-/// for Finance and the other rooms dark and empty. The house is still; only
-/// the weather moves, at 24 frames a second, and never stops while it shows.
+/// for Finance and the other rooms dark and empty. The house is still; the
+/// weather moves, at 24 frames a second, and never stops while it shows.
+///
+/// The [dog] of the household walks on the lawn by day, at dawn and at
+/// sunset, under a clear or cloudy sky ([showsDog]): across the card from
+/// left to right, then off the card for 20 to 40 seconds, then back from
+/// right to left, and so on.
 ///
 /// The sky follows the real hour, not the theme of the app
 /// (`docs/spec/stile.md`, section 9.4).
@@ -38,8 +45,22 @@ class HubHouse extends StatelessWidget {
     this.onOpenFinance,
     this.time = CasaTime.night,
     this.weather = CasaWeather.clear,
+    this.dog,
+    this.stillDog,
     super.key,
   });
+
+  /// The walk of the dog of the household, if it has a drawn one.
+  final PetSprite? dog;
+
+  /// For the catalog of the components: the [dog] stands still at this
+  /// point of its walk, from 0 to 1, in its first frame.
+  final double? stillDog;
+
+  /// Whether the dog walks in the house at [time] under [weather]: only by
+  /// day, at dawn and at sunset, with a clear or cloudy sky.
+  static bool showsDog(CasaTime time, CasaWeather weather) =>
+      time != CasaTime.night && weather.showsSky;
 
   /// The time of the day of the sky.
   final CasaTime time;
@@ -102,6 +123,8 @@ class HubHouse extends StatelessWidget {
               child: _HouseCanvas(
                 scene: scene,
                 colors: context.casaColors.at(time, weather),
+                dog: showsDog(time, weather) ? dog : null,
+                stillDog: stillDog,
               ),
             ),
           ),
@@ -163,14 +186,23 @@ class HubHouse extends StatelessWidget {
   }
 }
 
-/// The painting of the house, with a ticker while the weather moves. The
-/// ticker follows [TickerMode]: it stops when the hub is covered by another
-/// screen, and the system stops it when the app is in the background.
+/// The painting of the house, with a ticker while the weather moves or the
+/// dog walks. The ticker follows [TickerMode]: it stops when the hub is
+/// covered by another screen, and the system stops it when the app is in the
+/// background. While the dog is off the card and the weather is still, there
+/// is no ticker.
 class _HouseCanvas extends StatefulWidget {
-  const new({required this.scene, required this.colors});
+  const new({
+    required this.scene,
+    required this.colors,
+    this.dog,
+    this.stillDog,
+  });
 
   final HubHouseScene scene;
   final CasaColors colors;
+  final PetSprite? dog;
+  final double? stillDog;
 
   @override
   State<_HouseCanvas> createState() => _HouseCanvasState();
@@ -178,9 +210,35 @@ class _HouseCanvas extends StatefulWidget {
 
 class _HouseCanvasState extends State<_HouseCanvas>
     with SingleTickerProviderStateMixin {
-  /// The frame of the motion: it changes 24 times a second.
+  /// The frame of the motion of the weather.
   final ValueNotifier<int> _frames = ValueNotifier(0);
-  Ticker? _ticker;
+
+  /// The dog, while it is on the lawn.
+  final ValueNotifier<HubDogStep?> _dog = ValueNotifier(null);
+
+  late final Ticker _ticker = createTicker(_tick);
+  final math.Random _random = math.Random();
+
+  /// The time of the last tick.
+  Duration _elapsed = Duration.zero;
+
+  /// How long the dog has walked in this crossing; null while it is off the
+  /// card.
+  Duration? _walked;
+  bool _leftToRight = true;
+
+  /// A longer step between two ticks is a gap (the hub was covered, the app
+  /// was in the background): the dog goes on from where it stopped.
+  static const Duration _maxStep = Duration(milliseconds: 100);
+
+  /// Whether the image of the dog is being read.
+  bool _loading = false;
+
+  /// The wait off the card before the dog comes back.
+  Timer? _pause;
+
+  static const Duration minPause = Duration(seconds: 20);
+  static const Duration maxPause = Duration(seconds: 40);
 
   @override
   void initState() {
@@ -191,28 +249,110 @@ class _HouseCanvasState extends State<_HouseCanvas>
   @override
   void didUpdateWidget(_HouseCanvas oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.dog != widget.dog) _stopDog();
     _update();
   }
 
   void _update() {
-    final moves = widget.colors.weather.moves;
-    if (moves && _ticker == null) {
-      _ticker = createTicker((elapsed) {
-        _frames.value =
-            elapsed.inMicroseconds *
-            HubHousePainter.framesPerSecond ~/
-            Duration.microsecondsPerSecond;
-      })..start();
-    } else if (!moves && _ticker != null) {
-      _ticker!.dispose();
-      _ticker = null;
+    final dog = widget.dog;
+    final image = dog?.image;
+    final still = widget.stillDog;
+    if (dog != null && image == null && !_loading) {
+      _loading = true;
+      unawaited(
+        dog.load().then((_) {
+          _loading = false;
+          if (mounted) setState(_update);
+        }, onError: (Object _) => _loading = false),
+      );
     }
+    if (image == null) {
+      _stopDog();
+    } else if (still != null) {
+      _stopDog();
+      _dog.value = HubDogStep(
+        image: image,
+        frame: 0,
+        position: still,
+        leftToRight: true,
+      );
+    } else if (_walked == null && _pause == null) {
+      _startWalk();
+    }
+    _updateTicker();
+  }
+
+  void _updateTicker() {
+    final needed = widget.colors.weather.moves || _walked != null;
+    if (needed && !_ticker.isActive) {
+      _elapsed = Duration.zero;
+      _ticker.start();
+    } else if (!needed && _ticker.isActive) {
+      _ticker.stop();
+    }
+  }
+
+  void _tick(Duration elapsed) {
+    final step = elapsed - _elapsed;
+    _elapsed = elapsed;
+    const fps = HubHousePainter.framesPerSecond;
+    if (widget.colors.weather.moves) {
+      _frames.value =
+          elapsed.inMicroseconds * fps ~/ Duration.microsecondsPerSecond;
+    }
+    final walked = _walked;
+    final image = widget.dog?.image;
+    if (walked == null || image == null) return;
+    final now = walked + (step > _maxStep ? Duration.zero : step);
+    _walked = now;
+    // The dog moves at the steps of the weather, its frames at half of them.
+    final steps = now.inMicroseconds * fps ~/ Duration.microsecondsPerSecond;
+    final position =
+        steps / fps * widget.scene.dogSpeed / widget.scene.dogWalk(image);
+    if (position >= 1) {
+      _endWalk();
+      return;
+    }
+    _dog.value = HubDogStep(
+      image: image,
+      frame: steps * PetSprite.framesPerSecond ~/ fps,
+      position: position,
+      leftToRight: _leftToRight,
+    );
+  }
+
+  /// The dog starts crossing the card.
+  void _startWalk() => _walked = Duration.zero;
+
+  /// The dog has gone out of the card: it comes back from the other side
+  /// after a pause.
+  void _endWalk() {
+    _walked = null;
+    _dog.value = null;
+    _leftToRight = !_leftToRight;
+    final pause = minPause + (maxPause - minPause) * _random.nextDouble();
+    _pause = Timer(pause, () {
+      _pause = null;
+      _startWalk();
+      _updateTicker();
+    });
+    _updateTicker();
+  }
+
+  void _stopDog() {
+    _pause?.cancel();
+    _pause = null;
+    _walked = null;
+    _leftToRight = true;
+    _dog.value = null;
   }
 
   @override
   void dispose() {
-    _ticker?.dispose();
+    _pause?.cancel();
+    _ticker.dispose();
     _frames.dispose();
+    _dog.dispose();
     super.dispose();
   }
 
@@ -222,6 +362,7 @@ class _HouseCanvasState extends State<_HouseCanvas>
       widget.scene,
       widget.colors,
       frames: widget.colors.weather.moves ? _frames : null,
+      dog: widget.dog == null ? null : _dog,
     ),
   );
 }

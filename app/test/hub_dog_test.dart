@@ -1,0 +1,234 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:homemade/design/hub_house.dart';
+import 'package:homemade/design/hub_house_model.dart';
+import 'package:homemade/design/hub_house_scene.dart';
+import 'package:homemade/design/pet_sprite.dart';
+import 'package:homemade/features/hub/hub_dog.dart';
+import 'package:homemade/features/pets/pet.dart';
+import 'package:homemade/features/pets/pets_repository.dart';
+import 'package:homemade/theme/app_theme.dart';
+import 'package:homemade/theme/casa_colors.dart';
+import 'package:homemade/theme/tokens.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'helpers/design_harness.dart';
+import 'helpers/fakes.dart';
+
+const _phone = Size(358, 406);
+
+const _dog = HubHouse(time: CasaTime.day, dog: PetSprite.labradorYellow);
+
+Pet _pet(String id, PetSpecies species, [PetBreed? breed, PetCoat? coat]) =>
+    Pet(
+      id: id,
+      draft: PetDraft(name: 'Fido', species: species, breed: breed, coat: coat),
+    );
+
+Widget _app(HubHouse house, {bool ticking = true}) => MaterialApp(
+  theme: buildAppTheme(AppPalette.teal, Brightness.dark),
+  home: TickerMode(
+    enabled: ticking,
+    child: Align(
+      alignment: Alignment.topLeft,
+      child: SizedBox.fromSize(size: _phone, child: house),
+    ),
+  ),
+);
+
+Future<void> _pump(WidgetTester tester, HubHouse house) async {
+  await tester.binding.setSurfaceSize(const Size(800, 800));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  await tester.pumpWidget(_app(house));
+  await tester.pump();
+}
+
+/// Lets [time] go by in frames of 50 ms, as on a phone.
+Future<void> _walk(WidgetTester tester, Duration time) async {
+  const frame = Duration(milliseconds: 50);
+  for (var gone = Duration.zero; gone < time; gone += frame) {
+    await tester.pump(frame);
+  }
+}
+
+HubHousePainter _painter(WidgetTester tester) =>
+    tester
+            .widget<CustomPaint>(
+              find.byWidgetPredicate(
+                (widget) =>
+                    widget is CustomPaint && widget.painter is HubHousePainter,
+              ),
+            )
+            .painter!
+        as HubHousePainter;
+
+HubDogStep? _step(WidgetTester tester) => _painter(tester).dog?.value;
+
+void main() {
+  setUpAll(() async {
+    await loadAppFonts();
+    // The image is decoded outside the fake time of the tests.
+    await PetSprite.labradorYellow.load();
+  });
+
+  test('only the yellow Labrador has a walk, for now', () {
+    expect(
+      petSpriteOf(_pet('1', PetSpecies.dog, PetBreed.labrador, PetCoat.yellow)),
+      PetSprite.labradorYellow,
+    );
+    for (final coat in [PetCoat.black, PetCoat.chocolate]) {
+      expect(
+        petSpriteOf(_pet('1', PetSpecies.dog, PetBreed.labrador, coat)),
+        isNull,
+      );
+    }
+    expect(petSpriteOf(_pet('1', PetSpecies.dog, PetBreed.other)), isNull);
+    expect(petSpriteOf(_pet('1', PetSpecies.cat)), isNull);
+    expect(petSpriteOf(_pet('1', PetSpecies.other)), isNull);
+  });
+
+  test('the dog of the hub is the one of the household with a walk', () async {
+    Future<PetSprite?> dogOf(List<Pet> pets) async {
+      final container = ProviderContainer(
+        overrides: [
+          petsRepositoryProvider.overrideWithValue(
+            FakePetsRepository(pets: pets),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(petsProvider.future);
+      final dog = container.read(hubDogProvider);
+      return dog;
+    }
+
+    expect(
+      await dogOf([
+        _pet('1', PetSpecies.cat),
+        _pet('2', PetSpecies.dog, PetBreed.labrador, PetCoat.yellow),
+      ]),
+      PetSprite.labradorYellow,
+    );
+    expect(
+      await dogOf([
+        _pet('1', PetSpecies.dog, PetBreed.labrador, PetCoat.black),
+      ]),
+      isNull,
+    );
+    expect(await dogOf([]), isNull);
+  });
+
+  test(
+    'it walks by day, at dawn and at sunset, with a clear or cloudy sky',
+    () {
+      for (final time in CasaTime.values) {
+        for (final weather in CasaWeather.values) {
+          expect(
+            HubHouse.showsDog(time, weather),
+            time != CasaTime.night &&
+                (weather == CasaWeather.clear || weather == CasaWeather.cloudy),
+            reason: '$time $weather',
+          );
+        }
+      }
+    },
+  );
+
+  test('it walks in front of the house and behind the kennel', () {
+    expect(HubHouseModel.dogLayer, greaterThan(0));
+    expect(HubHouseModel.dogLayer, lessThan(HubHouseModel.shapes.length));
+    expect(HubHouseModel.dogDepth, greaterThan(HubHouseModel.depth));
+  });
+
+  testWidgets('it crosses the card, waits off it and comes back mirrored', (
+    tester,
+  ) async {
+    await _pump(tester, _dog);
+    final image = PetSprite.labradorYellow.image!;
+    final scene = HubHouseScene.of(_phone);
+    final perSecond = scene.dogSpeed / scene.dogWalk(image);
+
+    await _walk(tester, const Duration(seconds: 1));
+    final first = _step(tester)!;
+    expect(first.leftToRight, isTrue);
+    expect(first.position, closeTo(perSecond, 1e-9));
+    // One walk cycle a second.
+    expect(first.frame, PetSprite.framesPerSecond);
+
+    // Out of the card on the right: no ticker during the pause.
+    final crossing = Duration(milliseconds: (1000 / perSecond).ceil());
+    await _walk(tester, crossing);
+    expect(_step(tester), isNull);
+    expect(tester.binding.transientCallbackCount, 0);
+    await tester.pump(const Duration(seconds: 19));
+    expect(_step(tester), isNull);
+
+    // Back within 40 seconds, from the right.
+    await tester.pump(const Duration(seconds: 21));
+    await _walk(tester, const Duration(seconds: 1));
+    final back = _step(tester)!;
+    expect(back.leftToRight, isFalse);
+    expect(back.position, closeTo(perSecond, 1e-9));
+  });
+
+  testWidgets('covered by another screen it stops, and then goes on from '
+      'where it was', (tester) async {
+    await _pump(tester, _dog);
+    final image = PetSprite.labradorYellow.image!;
+    final scene = HubHouseScene.of(_phone);
+    final perSecond = scene.dogSpeed / scene.dogWalk(image);
+    await _walk(tester, const Duration(seconds: 1));
+
+    await tester.pumpWidget(_app(_dog, ticking: false));
+    await tester.pump(const Duration(minutes: 1));
+    expect(_step(tester)!.position, closeTo(perSecond, 1e-9));
+
+    await tester.pumpWidget(_app(_dog));
+    await _walk(tester, const Duration(seconds: 1));
+    // The first frame after the gap does not move it.
+    expect(_step(tester)!.position, closeTo(2 * perSecond, perSecond / 8));
+  });
+
+  testWidgets('no dog at night or in the rain', (tester) async {
+    for (final house in const [
+      HubHouse(
+        time: CasaTime.day,
+        weather: CasaWeather.rain,
+        dog: PetSprite.labradorYellow,
+      ),
+      HubHouse(dog: PetSprite.labradorYellow),
+    ]) {
+      await _pump(tester, house);
+      await tester.pump(const Duration(seconds: 1));
+      expect(_painter(tester).dog, isNull);
+    }
+    // At night the house is still.
+    expect(tester.binding.transientCallbackCount, 0);
+  });
+
+  testWidgets('it goes away with the dog of the household', (tester) async {
+    await _pump(tester, _dog);
+    await tester.pump(const Duration(seconds: 1));
+    expect(_step(tester), isNotNull);
+
+    await _pump(tester, const HubHouse(time: CasaTime.day));
+    expect(_painter(tester).dog, isNull);
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.binding.transientCallbackCount, 0);
+  });
+
+  testWidgets('the catalog can show it still', (tester) async {
+    await _pump(
+      tester,
+      const HubHouse(
+        time: CasaTime.day,
+        dog: PetSprite.labradorYellow,
+        stillDog: 0.5,
+      ),
+    );
+    final step = _step(tester)!;
+    expect(step.position, 0.5);
+    expect(step.frame, 0);
+    expect(tester.binding.transientCallbackCount, 0);
+  });
+}

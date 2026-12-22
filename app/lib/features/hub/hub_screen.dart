@@ -12,11 +12,13 @@ import 'package:homemade/features/finance/transactions/transactions_view.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/hub/finance_section.dart';
 import 'package:homemade/features/hub/hub_controller.dart';
+import 'package:homemade/features/hub/hub_dog.dart';
 import 'package:homemade/features/hub/hub_notices.dart';
 import 'package:homemade/features/hub/hub_notices_sheet.dart';
 import 'package:homemade/features/hub/hub_view.dart';
 import 'package:homemade/features/hub/sky/hub_sky.dart';
 import 'package:homemade/features/hub/sky/hub_weather.dart';
+import 'package:homemade/features/pets/pets_repository.dart';
 import 'package:homemade/features/settings/preferences_store.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:homemade/features/startup/startup_state.dart';
@@ -83,6 +85,8 @@ class _HubScreenState extends ConsumerState<HubScreen> {
         unawaited(ref.read(financeControllerProvider.notifier).refresh());
         // The sky is checked only when the hub comes into view.
         unawaited(ref.read(hubSkyProvider.notifier).refresh());
+        // The dog too: someone else in the household may have changed it.
+        ref.invalidate(petsProvider);
       }
     });
   }
@@ -172,6 +176,7 @@ class _HubScreenState extends ConsumerState<HubScreen> {
           houseLabels: ref.watch(hubLabelsProvider),
           skyTime: ref.watch(hubSkyProvider),
           skyWeather: ref.watch(hubWeatherProvider),
+          dog: ref.watch(hubDogProvider),
           unclassified: data == null || data.beforeStart
               ? 0
               : data.unclassified,

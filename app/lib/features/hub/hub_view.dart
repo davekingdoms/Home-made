@@ -4,6 +4,7 @@ import 'package:homemade/design/hub_header.dart';
 import 'package:homemade/design/hub_house.dart';
 import 'package:homemade/design/hub_notice.dart';
 import 'package:homemade/design/hub_sections.dart';
+import 'package:homemade/design/pet_sprite.dart';
 import 'package:homemade/theme/casa_colors.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:homemade/theme/text_scale.dart';
@@ -25,6 +26,7 @@ class HubView extends StatelessWidget {
     this.houseLabels = HubHouseLabels.icons,
     this.skyTime = CasaTime.night,
     this.skyWeather = CasaWeather.clear,
+    this.dog,
     this.onOpenFinance,
     super.key,
   });
@@ -49,6 +51,9 @@ class HubView extends StatelessWidget {
 
   /// The weather of the sky of the house.
   final CasaWeather skyWeather;
+
+  /// The dog that walks on the lawn of the house.
+  final PetSprite? dog;
 
   /// What the house opens.
   final VoidCallback? onOpenFinance;
@@ -250,6 +255,7 @@ class HubView extends StatelessWidget {
     labels: houseLabels,
     time: skyTime,
     weather: skyWeather,
+    dog: dog,
     largeLabel: large,
     onOpenFinance: onOpenFinance,
   );

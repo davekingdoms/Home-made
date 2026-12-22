@@ -1,6 +1,6 @@
 # Animali di casa
 
-Il modulo degli animali della casa, nella sua parte di base (dalla PR 12.4a): l'elenco degli animali in Impostazioni › Casa e membri. Non ha una sezione nell'hub; il cane nella casa dell'hub arriva con le sue PR (`stile.md`, sezione 9). Il modulo è **in lavorazione**: davanti alla cuccia c'è il nastro del cantiere in tutte le case (`hub.md`, sezione 9). Esempi inventati.
+Il modulo degli animali della casa, nella sua parte di base (dalla PR 12.4a): l'elenco degli animali in Impostazioni › Casa e membri. Non ha una sezione nell'hub; il cane cammina nella casa dell'hub (dalla PR 12.4b, sezione 3). Il modulo è **in lavorazione**: davanti alla cuccia c'è il nastro del cantiere in tutte le case (`hub.md`, sezione 9). Esempi inventati.
 
 ## 1. Regole
 
@@ -9,7 +9,7 @@ Il modulo degli animali della casa, nella sua parte di base (dalla PR 12.4a): l'
 - **Razza, solo per i cani:** ogni razza ha **un disegno suo e solo i suoi colori**, fedeli alla razza; mai un cane generico ricolorato. Per ora c'è solo il **Labrador**; un cane di un'altra razza è "Altra razza". Gatti e "Altro" non hanno razza per ora.
 - **Mantello:** solo con una razza disegnata, tra i colori di quella razza. Labrador: **Miele**, **Nero**, **Marrone** (giallo, nero e fegato dello standard FCI n. 122).
 - **Un solo cane per casa**, tra quelli non eliminati. Gatti e "Altro" senza limite.
-- **Nella casa dell'hub** si disegna il cane con una razza disegnata, nel suo mantello. "Altra razza", gatti e "Altro" restano nell'elenco e non si disegnano.
+- **Nella casa dell'hub** si disegna il cane con una razza disegnata, nel suo mantello, quando c'è la sua immagine (sezione 3): oggi solo il Labrador Miele. "Altra razza", gatti e "Altro" restano nell'elenco e non si disegnano.
 - **Eliminazione logica:** l'animale eliminato sparisce dall'elenco e dalla casa ma resta nel database (`deleted_at`); con il cane eliminato se ne può aggiungere un altro.
 - Le regole stanno nel database (vincoli e RLS di `pets`, `schema.md`, sezione 3): l'app le mostra, non le decide.
 
@@ -21,7 +21,7 @@ Riga **"Animali di casa"** nella card della casa di I4 (icona `pets`), sotto "Da
 - **Elenco:** una riga per animale, in ordine di inserimento: il nome e, sotto, "Cane · Labrador · Miele", "Cane · Altra razza", "Gatto" o "Altro"; icona `pets`. Il tocco apre il foglio dell'animale.
 - Senza animali: "Nessun animale in casa.".
 - Ultima riga **"Aggiungi un animale"** (icona `add`, colore primario): apre il foglio vuoto.
-- Nota: "Gli animali li vedono e li modificano tutti i membri della casa. Per ora nella casa dell'hub si disegna solo il Labrador."
+- Nota: "Gli animali li vedono e li modificano tutti i membri della casa. Per ora nella casa dell'hub cammina solo il Labrador miele."
 
 ### Foglio dell'animale
 
@@ -34,8 +34,15 @@ Foglio dal basso, titolo "Nuovo animale" o il nome dell'animale.
 - **"Salva"** (tasto pieno): il foglio si chiude, I4.1 si rilegge e dice "Animale salvato". Se non riesce il foglio resta aperto, con il messaggio in rosso sopra "Salva": senza rete "Serve la connessione"; un secondo cane rifiutato dal database "C'è già un cane in casa."; altro errore "Animale non salvato. Riprova.".
 - **"Elimina"** (solo per un animale già salvato, tasto di testo nel colore d'errore): conferma con il tasto rosso, "Eliminare Fido?", testo "Sparisce dall'elenco e dalla casa dell'hub.", "Annulla" ed "Elimina". Poi il foglio si chiude e I4.1 dice "Animale eliminato"; se non riesce resta aperto con "Serve la connessione" o "Animale non eliminato. Riprova.".
 
-## 3. In arrivo
+## 3. Il cane nella casa dell'hub
 
-- Il cane nella casa dell'hub (PR del cane), con le scene della tavola "Animali della casa · Labrador".
+- **Quale:** il cane della casa con una camminata, dall'ultima lettura degli animali; si rileggono quando l'hub torna in vista. Oggi la camminata c'è solo per il **Labrador Miele**; Nero e Marrone arrivano con le loro immagini, nella stessa forma.
+- **Quando:** di giorno, all'alba e al tramonto, con il sereno o il nuvoloso. Di notte (anche con "Cielo e meteo" spento, che tiene la casa di notte) e con pioggia, nebbia o neve non c'è.
+- **Cosa fa:** c'è sempre, se impostato. Attraversa il prato davanti alla casa da sinistra a destra, passando davanti alla casa e dietro la cuccia con il nastro, ed esce; dopo una pausa da 20 a 40 secondi fuori scena torna da destra a sinistra, e così via. Misure, passo e colori in `stile.md`, sezione 9.1.
+- **Immagini:** disegnate con un generatore di immagini, in stile piatto vettoriale, partendo dall'immagine di riferimento della razza nel suo mantello; per la camminata un foglio di 12 fotogrammi in 4 colonne e 3 righe, di profilo verso destra, su fondo blu pieno (#0000FF), con l'animale sempre nello stesso posto. `tools/animali/sprite.py` toglie il fondo, allinea i fotogrammi e scrive il WebP dell'app. Le immagini sono inventate: nessuna foto di un animale vero.
+
+## 4. In arrivo
+
+- Il Labrador Nero e Marrone; altre pose del cane (fermo, seduto, sdraiato) e il cambio di posizione ogni 2 ore, con le scene della tavola "Animali della casa · Labrador".
 - Altre razze di cani e i gatti, ciascuno con il suo disegno e i suoi colori.
 - La sezione Animali (fasi successive).
