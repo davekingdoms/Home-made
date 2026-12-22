@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:homemade/design/pet_sprite.dart';
 import 'package:homemade/features/dev/component_catalog.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,7 +21,13 @@ const _surface = Size(phoneWidth * 6, 3000);
 /// add the `update-goldens` label to the pull request or run the "Update
 /// goldens" workflow on the branch (see CLAUDE.md, section CI).
 void main() {
-  setUpAll(loadAppFonts);
+  setUpAll(() async {
+    await loadAppFonts();
+    // The images are decoded outside the fake time of the tests.
+    for (final sprite in PetSprite.values) {
+      await sprite.load();
+    }
+  });
 
   test('the pictures show the six combinations of section 2.1', () {
     expect(combinations, hasLength(6));

@@ -42,7 +42,7 @@ void main() {
       final titles = componentCatalog.map((entry) => entry.title).toSet();
       expect(ids, hasLength(componentCatalog.length));
       expect(titles, hasLength(componentCatalog.length));
-      expect(componentCatalog, hasLength(41));
+      expect(componentCatalog, hasLength(42));
     });
 
     for (final entry in componentCatalog) {

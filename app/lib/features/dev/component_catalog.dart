@@ -17,6 +17,7 @@ import 'package:homemade/design/number_tile.dart';
 import 'package:homemade/design/numeric_keypad.dart';
 import 'package:homemade/design/palette_radio_tile.dart';
 import 'package:homemade/design/payment_row.dart';
+import 'package:homemade/design/pet_sprite.dart';
 import 'package:homemade/design/qr_code_box.dart';
 import 'package:homemade/design/quick_tiles.dart';
 import 'package:homemade/design/section_rail.dart';
@@ -123,6 +124,12 @@ const componentCatalog = <CatalogEntry>[
     'hub_house_sky',
     "Casa dell'hub con il cielo dell'ora",
     _hubHouseSky,
+    hasText: false,
+  ),
+  CatalogEntry(
+    'hub_house_dog',
+    "Casa dell'hub con il cane",
+    _hubHouseDog,
     hasText: false,
   ),
   CatalogEntry(
@@ -1341,6 +1348,32 @@ Widget _hubHouseWeather(BuildContext context) => TickerMode(
           onOpenFinance: _noop,
           time: time,
           weather: weather,
+        ),
+      ),
+  ]),
+);
+
+/// The yellow Labrador on the lawn (section 9.1), still: on the hub it
+/// walks. By day, at sunset, a little warmer, and under the clouds, a little
+/// greyer, behind the kennel.
+Widget _hubHouseDog(BuildContext context) => TickerMode(
+  enabled: false,
+  child: _Variants([
+    for (final (time, weather, at) in const [
+      (CasaTime.day, CasaWeather.clear, 0.35),
+      (CasaTime.sunset, CasaWeather.clear, 0.55),
+      (CasaTime.day, CasaWeather.cloudy, 0.72),
+    ])
+      SizedBox(
+        width: 358,
+        height: 406,
+        child: HubHouse(
+          unclassified: _toClassify,
+          onOpenFinance: _noop,
+          time: time,
+          weather: weather,
+          dog: PetSprite.labradorYellow,
+          stillDog: at,
         ),
       ),
   ]),

@@ -151,8 +151,22 @@ abstract final class HubHouseModel {
     depth,
   );
 
+  static final _HouseBuilder _house = _HouseBuilder()..build();
+
   /// The shapes, from the back to the front.
-  static final List<HouseShape> shapes = _HouseBuilder().build();
+  static final List<HouseShape> shapes = _house._shapes;
+
+  /// How many of [shapes] are behind the dog: it walks in front of the house
+  /// and behind the kennel, its tape and the tree in front (section 9.1).
+  static final int dogLayer = _house.dogLayer;
+
+  /// The dog walks with its feet on the ground at this depth: a little in
+  /// front of the house, behind the front of the kennel.
+  static const double dogDepth = depth + 4;
+
+  /// Height of a frame of the walk of the dog (`PetSprite`): about
+  /// as tall as the kennel, as a Labrador next to its kennel.
+  static const double dogHeight = 30;
 
   /// The box around the polygons of the house, its garden included.
   static final Rect bounds = _boundsOf(
@@ -246,6 +260,9 @@ class _HouseBuilder {
   static const double _xm = HubHouseModel.partition;
 
   final List<HouseShape> _shapes = [];
+
+  /// How many shapes come before the kennel.
+  int dogLayer = 0;
 
   Offset _p(double x, double y, double z) => HubHouseModel.project(x, y, z);
 
@@ -468,6 +485,7 @@ class _HouseBuilder {
     _front();
     _rightWall();
     _roof();
+    dogLayer = _shapes.length;
     _kennel();
     _tape();
     _chimneyAndKennelSnow();

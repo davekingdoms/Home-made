@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:homemade/design/hub_house_model.dart';
+import 'package:homemade/design/pet_sprite.dart';
 import 'package:homemade/theme/casa_colors.dart';
 import 'package:homemade/theme/tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +13,40 @@ typedef HubStar = ({Offset center, double radius});
 
 /// A tree on the hill: where it is on the width and the radius of its crown.
 typedef HubFarTree = ({double x, double radius});
+
+/// The dog of the house at a moment of its walk (section 9.1).
+@immutable
+class HubDogStep {
+  const new({
+    required this.image,
+    required this.frame,
+    required this.position,
+    required this.leftToRight,
+  });
+
+  /// The frames of the walk ([PetSprite]).
+  final ui.Image image;
+
+  /// The frame shown, from 0.
+  final int frame;
+
+  /// How far along the lawn: 0 just out of the card on the side it comes
+  /// from, 1 just out on the other side.
+  final double position;
+
+  final bool leftToRight;
+
+  @override
+  bool operator ==(Object other) =>
+      other is HubDogStep &&
+      other.image == image &&
+      other.frame == frame &&
+      other.position == position &&
+      other.leftToRight == leftToRight;
+
+  @override
+  int get hashCode => Object.hash(image, frame, position, leftToRight);
+}
 
 /// Where everything of the hub house goes on a card, in dp
 /// (`docs/spec/stile.md`, section 9.1): the house scaled to fit, the moon,
@@ -274,8 +309,38 @@ class HubHouseScene {
     );
   }
 
-  /// Paints the scene [seconds] into the motion of the weather.
-  void paint(Canvas canvas, CasaColors colors, {double seconds = 0}) {
+  /// Height of a frame of the dog, in dp.
+  double get dogHeight => HubHouseModel.dogHeight * scale;
+
+  /// Where the feet of the dog are, from the top of the card.
+  double get dogFeet => place(
+    HubHouseModel.project(0, -HubHouseModel.foundation, HubHouseModel.dogDepth),
+  ).dy;
+
+  /// How fast the dog walks, in dp a second.
+  double get dogSpeed =>
+      dogHeight * PetSprite.stride * PetSprite.framesPerSecond;
+
+  /// How far the dog walks to cross the card and go out of it, in dp: from
+  /// just out of one side to just out of the other.
+  double dogWalk(ui.Image image) =>
+      size.width + dogHeight * PetSprite.aspectOf(image);
+
+  /// At dawn and sunset the dog gets this much of the orange of the sky
+  /// (section 9.4).
+  static const double dogWarmth = 0.12;
+
+  /// Saturation of the dog under a cloudy sky.
+  static const double dogCloudySaturation = 0.75;
+
+  /// Paints the scene [seconds] into the motion of the weather, with [dog]
+  /// on the lawn.
+  void paint(
+    Canvas canvas,
+    CasaColors colors, {
+    double seconds = 0,
+    HubDogStep? dog,
+  }) {
     final weather = colors.weather;
     _paintSky(canvas, colors);
     if (weather.showsSky) {
@@ -290,14 +355,81 @@ class HubHouseScene {
     if (weather == CasaWeather.fog) _paintFog(canvas, colors, seconds);
     if (weather == CasaWeather.rain) _paintRain(canvas, colors, seconds);
     if (weather == CasaWeather.snow) _paintSnow(canvas, colors, seconds);
+    final shapes = HubHouseModel.shapes;
+    final behind = dog == null ? shapes.length : HubHouseModel.dogLayer;
+    _paintShapes(canvas, colors, shapes.take(behind));
+    if (dog != null) {
+      _paintDog(canvas, colors, dog);
+      _paintShapes(canvas, colors, shapes.skip(behind));
+    }
+  }
+
+  void _paintShapes(
+    Canvas canvas,
+    CasaColors colors,
+    Iterable<HouseShape> shapes,
+  ) {
     canvas
       ..save()
       ..translate(origin.dx, origin.dy)
       ..scale(scale);
-    for (final shape in HubHouseModel.shapes) {
+    for (final shape in shapes) {
       shape.paint(canvas, colors);
     }
     canvas.restore();
+  }
+
+  void _paintDog(Canvas canvas, CasaColors colors, HubDogStep dog) {
+    final height = dogHeight;
+    final width = height * PetSprite.aspectOf(dog.image);
+    final travelled = (size.width + width) * dog.position;
+    final rect = Rect.fromLTWH(
+      dog.leftToRight ? travelled - width : size.width - travelled,
+      dogFeet - height,
+      width,
+      height,
+    );
+    canvas.save();
+    // The frames face right: going left, the dog is mirrored.
+    if (!dog.leftToRight) {
+      canvas
+        ..translate(rect.center.dx, 0)
+        ..scale(-1, 1)
+        ..translate(-rect.center.dx, 0);
+    }
+    canvas
+      ..drawImageRect(
+        dog.image,
+        PetSprite.frameRect(dog.image, dog.frame),
+        rect,
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..colorFilter = _dogFilter(colors),
+      )
+      ..restore();
+  }
+
+  /// The colours of the dog are its own: the same by day, a little warmer
+  /// at dawn and sunset, a little greyer under the clouds.
+  static ColorFilter? _dogFilter(CasaColors colors) {
+    final warm = colors.time.isTwilight;
+    final cloudy = colors.weather != CasaWeather.clear;
+    if (!warm && !cloudy) return null;
+    final s = cloudy ? dogCloudySaturation : 1.0;
+    // Luminance of the sRGB channels.
+    const luma = [0.2126, 0.7152, 0.0722];
+    final orange = [casaSunsetSky.r, casaSunsetSky.g, casaSunsetSky.b];
+    final brightest = orange.reduce(math.max);
+    return ColorFilter.matrix([
+      for (var row = 0; row < 3; row++) ...[
+        for (var column = 0; column < 3; column++)
+          ((row == column ? s : 0) + (1 - s) * luma[column]) *
+              (warm ? 1 - dogWarmth * (1 - orange[row] / brightest) : 1),
+        0,
+        0,
+      ],
+      ...[0, 0, 0, 1, 0],
+    ]);
   }
 
   /// The sky is drawn 358 × 300 and covers the card, centred.
@@ -717,15 +849,19 @@ class HubHouseScene {
 }
 
 /// Paints a [HubHouseScene], again at each frame of [frames] when the
-/// weather moves.
+/// weather moves and at each step of [dog] while it walks.
 class HubHousePainter extends CustomPainter {
-  new(this.scene, this.colors, {this.frames}) : super(repaint: frames);
+  new(this.scene, this.colors, {this.frames, this.dog})
+    : super(repaint: Listenable.merge([frames, dog]));
 
   final HubHouseScene scene;
   final CasaColors colors;
 
   /// The frame of the motion of the weather, at [framesPerSecond].
   final ValueListenable<int>? frames;
+
+  /// The dog, while it is on the lawn.
+  final ValueListenable<HubDogStep?>? dog;
 
   /// The weather moves by steps of 1/24 of a second (section 9.4).
   static const int framesPerSecond = 24;
@@ -735,13 +871,15 @@ class HubHousePainter extends CustomPainter {
     canvas,
     colors,
     seconds: (frames?.value ?? 0) / framesPerSecond,
+    dog: dog?.value,
   );
 
   @override
   bool shouldRepaint(HubHousePainter oldDelegate) =>
       oldDelegate.scene.size != scene.size ||
       oldDelegate.colors != colors ||
-      oldDelegate.frames != frames;
+      oldDelegate.frames != frames ||
+      oldDelegate.dog != dog;
 }
 
 /// A small generator of pseudo-random numbers (mulberry32), which gives the
