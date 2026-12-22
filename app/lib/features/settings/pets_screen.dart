@@ -25,7 +25,7 @@ const petsReadFailed = 'Non è stato possibile leggere gli animali.';
 /// The note under the list of I4.1.
 const petsNote =
     'Gli animali li vedono e li modificano tutti i membri della casa. '
-    "Per ora nella casa dell'hub si disegna solo il Labrador.";
+    "Per ora nella casa dell'hub cammina solo il Labrador miele.";
 
 /// Animali di casa (I4.1, `docs/spec/animali.md`, section 2): the animals
 /// of the household, each opening its sheet, then "Aggiungi un animale".
