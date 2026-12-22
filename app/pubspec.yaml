@@ -53,6 +53,8 @@ flutter:
     - assets/fonts/OFL.txt
     # Cities of A11, from GeoNames (tools/geonames/README.md).
     - assets/geo/cities.tsv
+    # The walks of the animals in the hub house (tools/animali/sprite.py).
+    - assets/pets/
   fonts:
     # Google Sans Flex 5.000, from the variable file of the google/fonts
     # repository (ofl/googlesansflex), under the licence in OFL.txt: an
