@@ -106,7 +106,9 @@ select lives_ok(
   'a member adds a person to her address book'
 );
 select lives_ok(
-  $$insert into public.advances (id, line_id, contact_id, expected_cents)
+  $$update public.transaction_lines set kind = 'advance'
+    where id = pg_temp.line('00000000-0000-4000-8000-000000000105');
+    insert into public.advances (id, line_id, contact_id, expected_cents)
     values ('00000000-0000-4000-8000-000000000602', pg_temp.line('00000000-0000-4000-8000-000000000105'),
             '00000000-0000-4000-8000-000000000601', 5000)$$,
   'she marks her line as an advance for that person'
@@ -122,7 +124,9 @@ select throws_ok(
   'the expected amount is positive'
 );
 select lives_ok(
-  $$insert into public.advance_repayments (advance_id, line_id, amount_cents)
+  $$update public.transaction_lines set kind = 'refund'
+    where id = pg_temp.line('00000000-0000-4000-8000-000000000106');
+    insert into public.advance_repayments (advance_id, line_id, amount_cents)
     values ('00000000-0000-4000-8000-000000000602', pg_temp.line('00000000-0000-4000-8000-000000000106'), 3000);
     select pg_temp.check_deferred()$$,
   'she links the refund to the advance'
@@ -160,9 +164,11 @@ select throws_ok(
 );
 
 select pg_temp.login('00000000-0000-4000-8000-00000000000c');
-select lives_ok(
-  $$update public.advances set written_off_at = now() where id = '00000000-0000-4000-8000-000000000602'$$,
-  'the rest of the advance becomes a normal expense'
+select throws_ok(
+  $$update public.advances set written_off_at = now() where id = '00000000-0000-4000-8000-000000000602';
+    select pg_temp.check_deferred()$$,
+  'P0001', 'invalid_advance',
+  'an advance is not closed without changing its line (write_off_advance)'
 );
 
 reset role;
@@ -195,6 +201,8 @@ select pg_temp.login('00000000-0000-4000-8000-00000000000c');
 select public.set_line_shares(pg_temp.line('00000000-0000-4000-8000-000000000107'),
   '[{"member_id": "00000000-0000-4000-8000-0000000000b1", "weight": 1},
     {"member_id": "00000000-0000-4000-8000-0000000000c1", "weight": 1}]');
+update public.transaction_lines set kind = 'advance'
+where id = pg_temp.line('00000000-0000-4000-8000-000000000107');
 insert into public.advances (id, line_id, contact_id, expected_cents)
 values ('00000000-0000-4000-8000-000000000603', pg_temp.line('00000000-0000-4000-8000-000000000107'),
         '00000000-0000-4000-8000-000000000601', 2000);
