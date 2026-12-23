@@ -12,6 +12,7 @@ import 'package:homemade/features/finance/detail/detail_actions.dart'
     show capitalized;
 import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
+import 'package:homemade/features/finance/detail/refund_step.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,6 +36,16 @@ class TransferMade extends KindChoice {
 
 /// A settlement by hand was made or linked: the line is a settlement now.
 class SettlementMade extends KindChoice {
+  const new();
+}
+
+/// "Anticipo": E4 asks for the person and the amount.
+class AdvanceAsked extends KindChoice {
+  const new();
+}
+
+/// The line, or a part of it, is the refund of an advance now.
+class RefundLinked extends KindChoice {
   const new();
 }
 
@@ -120,6 +131,7 @@ class _KindSheet extends ConsumerStatefulWidget {
 class _KindSheetState extends ConsumerState<_KindSheet> {
   bool _transfer = false;
   bool _settlement = false;
+  bool _refund = false;
 
   @override
   Widget build(BuildContext context) {
@@ -136,6 +148,14 @@ class _KindSheetState extends ConsumerState<_KindSheet> {
         snapshot: widget.snapshot,
         line: widget.line,
         onBack: () => setState(() => _settlement = false),
+      );
+    }
+    if (_refund) {
+      return RefundStep(
+        snapshot: widget.snapshot,
+        detail: widget.detail,
+        line: widget.line,
+        onBack: () => setState(() => _refund = false),
       );
     }
     final line = widget.line.line;
@@ -164,7 +184,12 @@ class _KindSheetState extends ConsumerState<_KindSheet> {
             _Kind.returned,
           ];
     String? reason(_Kind kind) => switch (kind) {
-      _Kind.advance || _Kind.refund => _notYet,
+      _Kind.advance
+          when (widget.detail.transaction?.currency ?? Money.euro) !=
+              Money.euro =>
+        _euroOnly,
+      _Kind.advance when !reachable => _needsNetwork,
+      _Kind.refund when !owner => _payerOnly,
       _Kind.settlement when !owner => _payerOnly,
       _Kind.settlement
           when (widget.detail.transaction?.currency ?? Money.euro) !=
@@ -192,6 +217,7 @@ class _KindSheetState extends ConsumerState<_KindSheet> {
       'saving' => _Kind.saving,
       'transfer' => _Kind.transfer,
       'settlement' => _Kind.settlement,
+      'refund' => _Kind.refund,
       _ => null,
     };
     final amount = Money(line.amountCents).format(sign: MoneySign.always);
@@ -242,8 +268,10 @@ class _KindSheetState extends ConsumerState<_KindSheet> {
         Navigator.of(context).pop(const KindPicked('saving'));
       case _Kind.settlement:
         setState(() => _settlement = true);
-      case _Kind.refund || _Kind.advance:
-        break;
+      case _Kind.refund:
+        setState(() => _refund = true);
+      case _Kind.advance:
+        Navigator.of(context).pop(const AdvanceAsked());
     }
   }
 }
@@ -515,13 +543,13 @@ class _TransferStepState extends ConsumerState<_TransferStep> {
         ),
         EntryGroup(
           children: [
-            _RadioRow(
+            RadioRow(
               title: 'Nessuno',
               selected: value == null,
               onTap: () => onChanged(null),
             ),
             for (final candidate in candidates)
-              _RadioRow(
+              RadioRow(
                 title: describe(candidate),
                 selected: value == candidate.id,
                 onTap: () => onChanged(candidate.id),
@@ -571,7 +599,7 @@ class _TransferStepState extends ConsumerState<_TransferStep> {
           EntryGroup(
             children: [
               for (final account in accounts)
-                _RadioRow(
+                RadioRow(
                   title: accountLabel(widget.snapshot.accounts.values, account),
                   subtitle: _allowed.contains(account.kind) ? null : _notYet,
                   selected: _account == account.id,
@@ -799,7 +827,7 @@ class _SettlementStepState extends ConsumerState<_SettlementStep> {
           EntryGroup(
             children: [
               for (final member in members)
-                _RadioRow(
+                RadioRow(
                   title: memberName(widget.snapshot, member.id),
                   selected: _member == member.id,
                   enabled: !_saving,
@@ -815,7 +843,7 @@ class _SettlementStepState extends ConsumerState<_SettlementStep> {
               EntryGroup(
                 children: [
                   for (final settlement in open)
-                    _RadioRow(
+                    RadioRow(
                       title: [
                         formatShortDate(DateTime.parse(settlement.settledOn)),
                         amount,
@@ -830,7 +858,7 @@ class _SettlementStepState extends ConsumerState<_SettlementStep> {
             ],
             EntryGroup(
               children: [
-                _RadioRow(
+                RadioRow(
                   title: 'Crea un conguaglio',
                   subtitle: 'Con la data del movimento',
                   selected: _linked == null,
@@ -915,13 +943,14 @@ String formatShortDate(DateTime date) {
 }
 
 /// A row with a radio on the left: an account, a movement to link.
-class _RadioRow extends StatelessWidget {
+class RadioRow extends StatelessWidget {
   const new({
     required this.title,
     required this.selected,
     required this.onTap,
     this.subtitle,
     this.enabled = true,
+    super.key,
   });
 
   final String title;

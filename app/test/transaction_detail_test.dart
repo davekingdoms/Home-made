@@ -187,7 +187,11 @@ void main() {
 
     await _tap(tester, 'Tipo');
     expect(find.text('Solo chi ha pagato'), findsNWidgets(3));
-    expect(find.text('Non ancora disponibile'), findsOneWidget);
+    expect(find.text('Non ancora disponibile'), findsNothing);
+    expect(
+      find.text('Pagato per una persona esterna, che ti rimborserà'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a change refused: "Non salvato", then "Scarta"', (tester) async {

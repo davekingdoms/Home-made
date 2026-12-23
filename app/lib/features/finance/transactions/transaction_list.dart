@@ -388,6 +388,7 @@ const Map<String, IconData> _kindIcons = {
   'transfer': Symbols.swap_horiz_rounded,
   'settlement': Symbols.handshake_rounded,
   'saving': Symbols.savings_rounded,
+  'refund': Symbols.undo_rounded,
 };
 
 /// What the queue says of a line, as a small label of its row.
@@ -958,6 +959,9 @@ class _Rows {
                 ? Symbols.north_east_rounded
                 : Symbols.south_west_rounded)
           : _kindIcons[kind] ??
+                (kind == 'advance' && category == null
+                    ? Symbols.person_add_rounded
+                    : null) ??
                 macroIcons[macro?.name.toLowerCase()] ??
                 defaultCategoryIcon,
       classified: kind != null,

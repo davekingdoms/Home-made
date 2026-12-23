@@ -11,6 +11,7 @@ import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/finance/classification/line_state.dart';
 import 'package:homemade/features/finance/classification/refusal_texts.dart';
+import 'package:homemade/features/finance/detail/advance_model.dart';
 import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/detail/refused_notices.dart'
@@ -19,6 +20,7 @@ import 'package:homemade/features/finance/detail/split_sheet.dart';
 import 'package:homemade/features/finance/manual_entry/movement_texts.dart'
     show
         deleteLabel,
+        deleteRefundText,
         deleteText,
         deleteTitle,
         deleteTransferText,
@@ -60,6 +62,9 @@ enum DetailAction {
 
   /// "Non è un conguaglio" (E1.11).
   cancelSettlement,
+
+  /// "Annulla il rimborso" (E1.11).
+  cancelRefund,
 
   /// "Non è la stessa spesa": a movement of the bank merged with a manual
   /// one (`docs/spec/inserimento.md`).
@@ -123,6 +128,14 @@ const settlementCancelAction = 'Annulla conguaglio';
 const settlementCancelledSnack = 'Conguaglio annullato';
 const settlementGone = "il conguaglio non c'è più";
 
+/// Texts of "Annulla il rimborso" (E1.11).
+const refundCancelLabel = 'Annulla il rimborso';
+const refundCancelText =
+    'Il movimento torna da classificare e l’anticipo si riapre per questo '
+    'importo.';
+const refundCancelAction = 'Annulla rimborso';
+const refundCancelledSnack = 'Rimborso annullato';
+
 /// The items of the menu ⋮ of [detail]; empty for who is only involved, and
 /// then the menu is not there.
 List<DetailMenuItem> detailMenuItems(
@@ -167,6 +180,12 @@ List<DetailMenuItem> detailMenuItems(
         settlementCancelLabel,
         note: online,
       ),
+    if (detail.lines.any((line) => line.refund != null))
+      DetailMenuItem(
+        DetailAction.cancelRefund,
+        refundCancelLabel,
+        note: online,
+      ),
     if (transaction.source == 'bank' &&
         snapshot.merges.containsKey(transaction.id))
       DetailMenuItem(DetailAction.separate, separateLabel, note: online),
@@ -177,7 +196,13 @@ List<DetailMenuItem> detailMenuItems(
     if (manual &&
         (transaction.paidByMemberId == snapshot.memberId ||
             transaction.enteredByMemberId == snapshot.memberId))
-      DetailMenuItem(DetailAction.delete, deleteLabel, note: online),
+      DetailMenuItem(
+        DetailAction.delete,
+        deleteLabel,
+        note: detail.lines.any((line) => line.advance != null)
+            ? "Togli prima l'anticipo"
+            : online,
+      ),
   ];
 }
 
@@ -500,8 +525,7 @@ Future<void> editLine(
       number: index + 1,
       lineCents: line.line.amountCents,
       firstCents: first.amountCents,
-      linked:
-          line.linked || first.transferId != null || first.settlementId != null,
+      linked: line.linked || detail.lines.first.linked,
     ),
   );
   if (edit == null || !context.mounted) return;
@@ -1010,7 +1034,11 @@ Future<bool> deleteManualMovement(
   final confirmed = await confirmDanger(
     context,
     title: deleteTitle,
-    text: transfer ? deleteTransferText : deleteText,
+    text: transfer
+        ? deleteTransferText
+        : detail.lines.any((line) => line.refund != null)
+        ? deleteRefundText
+        : deleteText,
     action: deleteLabel,
   );
   if (!confirmed || !context.mounted) return false;
@@ -1059,6 +1087,58 @@ Future<void> cancelSettlement(
       done: settlementCancelledSnack,
       refusal: (key) => key == 'not_found' ? settlementGone : refusalText(key),
     ),
+  );
+}
+
+/// "Annulla il rimborso" (E1.11): `cancel_refund` of the line of [detail]
+/// that is a refund, after the confirmation with the red button; with more
+/// than one, the person chooses which.
+Future<void> cancelRefund(
+  BuildContext context,
+  WidgetRef ref,
+  TransactionDetail detail,
+  void Function(String text) snack,
+) async {
+  final refunds = [
+    for (final line in detail.lines)
+      if (line.refund != null) line,
+  ];
+  final line = refunds.length == 1
+      ? refunds.single
+      : await showDialog<DetailLine>(
+          context: context,
+          builder: (context) => SimpleDialog(
+            title: const Text(refundCancelLabel),
+            children: [
+              for (final (index, line) in detail.lines.indexed)
+                if (line.refund != null)
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.of(context).pop(line),
+                    child: Text(
+                      'Riga ${index + 1} · '
+                      '${Money(line.line.amountCents).format()}',
+                    ),
+                  ),
+            ],
+          ),
+        );
+  if (line == null || !context.mounted) return;
+  final confirmed = await confirmDanger(
+    context,
+    title: refundCancelLabel,
+    text: refundCancelText,
+    action: refundCancelAction,
+  );
+  if (!confirmed || !context.mounted) return;
+  final outcome = await ref
+      .read(financeControllerProvider.notifier)
+      .lineAction(
+        line.id,
+        (remote, version) =>
+            remote.cancelRefund(lineId: line.id, version: version),
+      );
+  snack(
+    directMessage(outcome, done: refundCancelledSnack, refusal: advanceRefusal),
   );
 }
 

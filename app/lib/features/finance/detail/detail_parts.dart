@@ -62,6 +62,34 @@ class SheetTitle extends StatelessWidget {
   }
 }
 
+/// Why a sheet did not save, in `error` with the icon.
+class SheetError extends StatelessWidget {
+  const new(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.error;
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        spacing: AppSpacing.xs,
+        children: [
+          Icon(Symbols.error_rounded, size: AppSizes.iconSmall, color: color),
+          Expanded(
+            child: Text(
+              text,
+              style: theme.textTheme.bodyMedium?.copyWith(color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Entries one under the other with 2 between them, in a group with radius
 /// 20 (the lists of E1 and of the sheets).
 class EntryGroup extends StatelessWidget {
