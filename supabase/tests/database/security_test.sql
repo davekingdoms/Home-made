@@ -50,7 +50,9 @@ select set_eq(
     'cancel_transfer', 'cancel_settlement', 'classify_plan', 'set_manual_transfer',
     'my_eb_credentials', 'save_manual_movement', 'delete_manual_movement',
     'move_manual_to_cash', 'separate_manual_movement', 'set_manual_settlement',
-    'paypal_transfer_suggestions', 'dismiss_transfer_suggestion'
+    'paypal_transfer_suggestions', 'dismiss_transfer_suggestion', 'advance_residual',
+    'save_advance', 'clear_advance', 'link_refund', 'cancel_refund', 'save_cash_refund',
+    'write_off_advance', 'expense_category_error'
   ],
   'the app calls only the support and RPC functions'
 );
