@@ -31,6 +31,7 @@ App Flutter per le finanze di una casa con uno o più membri: movimenti importat
 11. **Non leggere né copiare il contenuto di `private/`.** I file che contiene li legge solo la build; se serve sapere cosa c'è dentro, chiedi. Claude Code si avvia dalla radice del repository, dove vale `.claude/settings.json`, che nega lettura e modifica di `private/`.
 12. **Analisi con `very_good_analysis`:** `fvm flutter analyze` deve dare zero problemi prima di ogni commit, e il codice deve essere formattato (`fvm dart format .`). Nessuna regola si disattiva senza chiedere.
 13. **Il codice generato non si committa:** `*.g.dart` e `*.freezed.dart` sono in `.gitignore`. Dopo ogni checkout o pull si rigenerano con `build_runner`; la CI li genera da sola.
+14. **Novità:** ogni pull request che cambia qualcosa di visibile a chi usa l'app aggiunge la sua voce in cima a `app/lib/features/news/news.dart`, con il numero successivo e la versione di `pubspec.yaml` (regole in `docs/spec/novita.md`). Testi generici, senza dati personali (regola 2).
 
 ## Branch e pull request
 
@@ -80,6 +81,7 @@ Ogni commit segue [Conventional Commits](https://www.conventionalcommits.org/) e
 | `app/lib/features/location/` | Posizione (A11) |
 | `app/lib/features/hub/` | Hub (B1), con il cane della casa che cammina (`hub_dog.dart`); in `sky/` l'ora e il meteo del cielo della casa: posizione del sole, luogo del cielo dalla scelta di A11 (sul server solo arrotondato, per il meteo), meteo dalla Edge Function `weather` |
 | `app/lib/features/finance/` | Sezione Finanze: `cache` (cache drift delle finanze, un database per account, cancellato all'uscita), `summary`, `transactions` (D1 e doppio pannello), `manual_entry`, `analytics`, `accounts` |
+| `app/lib/features/news/` | Novità dopo un aggiornamento (`docs/spec/novita.md`): elenco delle voci (`news.dart`), pagina dopo lo sblocco e I12.1 |
 | `app/lib/features/pets/` | Animali della casa (`pets`): specie, razze con i loro mantelli, repository |
 | `app/lib/features/settings/` | Impostazioni (I1–I13): elenco (I1), Account (I2, nome), Aspetto (I3, anche le etichette e il cielo della casa dell'hub, con Posizione I3.1), Casa e membri (I4, con Animali di casa I4.1), Quote predefinite (I5), Sicurezza (I9: blocco automatico, app recenti), Info (I12), PayPal (I13: PayPal.Me, email PayPal, conto di addebito), preferenze dell'account (`PreferencesStore`) |
 | `app/lib/features/dev/` | Indice delle schermate e catalogo dei componenti (`/dev/components`), temporanei |
