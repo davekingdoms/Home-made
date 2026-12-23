@@ -23,9 +23,9 @@ String? startupStepPath(StartupState startup) => switch (startup.step) {
 
 /// Paths of the steps the gate checks: sign-in, first access, location
 /// (A11), the news of an update and the startup screen. Together with the
-/// household ([_householdPath] and its sub-screens) they are never a destination to
-/// return to, and once their step is done they give way to the screen asked
-/// for (or to the hub).
+/// household ([_householdPath] and its sub-screens) they are never a
+/// destination to return to, and once their step is done they give way to
+/// the screen asked for (or to the hub).
 ///
 /// The unlock (A1) is not a step: it covers the app from outside the router,
 /// and no redirect leads to `/unlock`, which shows A1 only as a preview.
