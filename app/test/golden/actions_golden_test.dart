@@ -179,6 +179,8 @@ void main() {
     await tester.ensureVisible(
       find.byKey(const ValueKey('line-amount-Riga 2')),
     );
+    await tester.pumpAndSettle();
+    expect(find.text('Riga 2').hitTestable(), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('line-amount-Riga 2')));
     await tester.pumpAndSettle();
     await expectLater(
