@@ -6,7 +6,7 @@ Specifica della scheda Movimenti (D1), del foglio dei filtri (D2) e del doppio p
 
 ## 1. Dati e cache
 - **Online prima, cache in lettura:** l'app legge da Supabase, salva sul dispositivo (drift) e mostra la cache quando la rete manca. Una cache per account; si cancella quando si esce dall'account o lo si elimina.
-- **Aggiornamento:** all'apertura di Movimenti o dell'hub e con "trascina per aggiornare". Si leggono le righe cambiate dall'ultimo aggiornamento (con un margine) e poi l'elenco degli id visibili dalla propria data di inizio: le righe che non sono più visibili (quota tolta da un altro membro, riga eliminata) **escono dalla cache**.
+- **Aggiornamento:** all'apertura di Movimenti o dell'hub e con "trascina per aggiornare". Si leggono le righe cambiate dall'ultimo aggiornamento (con un margine) e poi l'elenco degli id visibili dalla propria data di inizio: le righe che non sono più visibili (quota tolta da un altro membro, riga eliminata) **escono dalla cache**. La propria rubrica, gli anticipi delle righe visibili e i loro rimborsi si rileggono per intero a ogni aggiornamento.
 - **Da classificare:** il numero viene da `unclassified_count()` ed è salvato con la cache; l'elenco segue la stessa regola sui dati salvati.
 - **Ricerca:** sempre sulla cache, anche online.
 - **Scritture:** coda offline delle classificazioni: [`dettaglio.md`](dettaglio.md), sezione 1. I numeri di Da classificare (badge, biscotto dell'hub, segmento) sono quello salvato di `unclassified_count()` meno gli elementi che le operazioni in attesa classificano, mai sotto zero, fino all'aggiornamento successivo.
@@ -48,7 +48,7 @@ Dall'alto:
 
 ### D1.5 Riga movimento
 Componente "Riga movimento" (`ListTile` personalizzato), altezza minima 64, margini 16.
-- **A sinistra:** cerchio 40 con l'icona della **macrocategoria** su `secondaryContainer`/`onSecondaryContainer`. **Da classificare:** cerchio `surfaceContainerHighest` con `south_west` (entrata) o `north_east` (uscita) in `onSurfaceVariant` (le stesse icone nel cerchio 56 di E1). Giroconto `swap_horiz`, conguaglio `handshake`, piano a rate `calendar_month`.
+- **A sinistra:** cerchio 40 con l'icona della **macrocategoria** su `secondaryContainer`/`onSecondaryContainer`. **Da classificare:** cerchio `surfaceContainerHighest` con `south_west` (entrata) o `north_east` (uscita) in `onSurfaceVariant` (le stesse icone nel cerchio 56 di E1). Giroconto `swap_horiz`, conguaglio `handshake`, piano a rate `calendar_month`, rimborso `undo`, anticipo senza categoria `person_add`.
   - **Icone delle macro** dell'elenco iniziale ([`categorie.md`](categorie.md), sezioni 7 e 8), per nome: Casa `home`, Cibo `restaurant`, Trasporti `directions_car`, Salute `medication`, Persona `person`, Animali `pets`, Tempo libero `local_activity`, Viaggi `flight`, Regali e donazioni `redeem`, Formazione `school`, Finanza `account_balance`, Varie `more_horiz`; entrate: Stipendio `payments`, Rendimenti `trending_up`, Vendite usato `sell`, Regali ricevuti `card_giftcard`. Una macro rinominata o nuova, o un tipo senza categoria, ha `category` (Risparmio senza categoria `savings`).
 - **Al centro:** titolo = **controparte** (bodyLarge, una riga con puntini); senza controparte, nelle proprie transazioni la descrizione della banca, altrimenti "Movimento"; sottotitolo (bodySmall, `onSurfaceVariant`, una riga con puntini) costruito così:
   - tue righe: **"Categoria · conto"** (es. "Alimentari · Banca Uno"); da classificare: **"Da classificare · conto"**;

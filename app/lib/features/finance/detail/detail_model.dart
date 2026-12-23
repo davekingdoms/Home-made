@@ -3,6 +3,7 @@ import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/classification/classification_queue.dart';
 import 'package:homemade/features/finance/classification/line_state.dart';
+import 'package:homemade/features/finance/detail/advance_model.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -17,6 +18,8 @@ class DetailLine {
     required this.shares,
     required this.tagIds,
     this.op,
+    this.advance,
+    this.refund,
   });
 
   final CachedLine line;
@@ -29,14 +32,24 @@ class DetailLine {
   /// refused.
   final PendingOp? op;
 
+  /// The advance of the line, not made an expense (E4).
+  final CachedAdvance? advance;
+
+  /// The refund of an advance the line is.
+  final CachedRepayment? refund;
+
   String get id => line.id;
 
   /// A line without a kind: to classify.
   bool get toClassify => line.kind == null;
 
-  /// A line with a transfer or a settlement is not classified again: the
-  /// link goes first (E1.4).
-  bool get linked => line.transferId != null || line.settlementId != null;
+  /// A line with a transfer, a settlement, an advance or a refund is not
+  /// classified again: the link goes first (E1.4).
+  bool get linked =>
+      line.transferId != null ||
+      line.settlementId != null ||
+      advance != null ||
+      refund != null;
 
   /// The state shown, as the next operation starts from it.
   LineState? state(FinanceSnapshot snapshot) => stateFrom(line, shares, tagIds);
@@ -124,6 +137,8 @@ TransactionDetail? detailOf(
           ),
           tagIds: snapshot.lineTags[line.id] ?? const [],
           op: opOf(line.id),
+          advance: advanceOf(snapshot, line.id),
+          refund: refundOf(snapshot, line.id),
         ),
     ],
   );
@@ -272,6 +287,10 @@ IconData detailIcon(FinanceSnapshot snapshot, TransactionDetail detail) {
       return Symbols.handshake_rounded;
     case 'saving':
       return Symbols.savings_rounded;
+    case 'refund':
+      return Symbols.undo_rounded;
+    case 'advance' when first.categoryId == null:
+      return Symbols.person_add_rounded;
   }
   if (first.installmentPlanId != null) return Symbols.calendar_month_rounded;
   final category = snapshot.categories[first.categoryId];
@@ -315,6 +334,9 @@ LineState initialState(CachedLine line) => LineState(
   shares: const PayerOnlyShares(),
 );
 
-/// Whether [state] can be saved: a saving, or a kind with its category.
+/// Whether [state] can be saved: a saving, a refund without an advance, or
+/// a kind with its category.
 bool complete(LineState state) =>
-    state.kind == 'saving' || state.categoryId != null;
+    state.kind == 'saving' ||
+    state.kind == 'refund' ||
+    state.categoryId != null;

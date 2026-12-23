@@ -28,6 +28,9 @@ class FinanceSnapshot {
     required this.refreshedAt,
     this.queued = const {},
     this.merges = const {},
+    this.contacts = const {},
+    this.advances = const {},
+    this.repayments = const [],
   });
 
   /// The own member.
@@ -78,6 +81,16 @@ class FinanceSnapshot {
   /// the movement of the bank.
   final Map<String, CachedMerge> merges;
 
+  /// The own address book, archived people included, by id.
+  final Map<String, CachedContact> contacts;
+
+  /// The advances of the visible lines, by the id of the line; also the
+  /// ones made an expense.
+  final Map<String, CachedAdvance> advances;
+
+  /// The refunds of those advances.
+  final List<CachedRepayment> repayments;
+
   /// The same snapshot with other [lines], [shares], [lineTags],
   /// [transactions], [unclassified] and [queued]: the operations waiting to
   /// be sent, applied on top.
@@ -110,6 +123,9 @@ class FinanceSnapshot {
     refreshedAt: refreshedAt,
     queued: queued ?? this.queued,
     merges: merges,
+    contacts: contacts,
+    advances: advances,
+    repayments: repayments,
   );
 }
 
@@ -230,6 +246,9 @@ class FinanceCache {
       await _replace(_db.cachedShareSets, basics.shareSets);
       await _replace(_db.cachedShareWeights, basics.shareWeights);
       await _replace(_db.cachedMerges, basics.merges);
+      await _replace(_db.cachedContacts, basics.contacts);
+      await _replace(_db.cachedAdvances, basics.advances);
+      await _replace(_db.cachedRepayments, basics.repayments);
 
       await _merge(
         _db.cachedTransactions,
@@ -383,6 +402,15 @@ class FinanceCache {
         for (final row in await _db.select(_db.cachedMerges).get())
           row.bankTransactionId: row,
       },
+      contacts: {
+        for (final row in await _db.select(_db.cachedContacts).get())
+          row.id: row,
+      },
+      advances: {
+        for (final row in await _db.select(_db.cachedAdvances).get())
+          row.lineId: row,
+      },
+      repayments: await _db.select(_db.cachedRepayments).get(),
     );
   }
 

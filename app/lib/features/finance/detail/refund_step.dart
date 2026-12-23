@@ -1,0 +1,266 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:homemade/core/money/money.dart';
+import 'package:homemade/features/finance/cache/finance_cache.dart';
+import 'package:homemade/features/finance/cache/finance_controller.dart';
+import 'package:homemade/features/finance/cache/finance_database.dart';
+import 'package:homemade/features/finance/classification/line_state.dart';
+import 'package:homemade/features/finance/detail/advance_model.dart';
+import 'package:homemade/features/finance/detail/category_sheet.dart';
+import 'package:homemade/features/finance/detail/detail_actions.dart';
+import 'package:homemade/features/finance/detail/detail_model.dart';
+import 'package:homemade/features/finance/detail/detail_parts.dart';
+import 'package:homemade/features/finance/detail/kind_sheet.dart';
+import 'package:homemade/theme/dimens.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
+
+/// "Rimborso" of E5 (E5.3): "Abbina a un anticipo", among the open ones the
+/// own member has a share of or paid (only with the network, `link_refund`),
+/// or "Spesa prima dell'inizio", a refund without an advance. A line larger
+/// than what is left of the advance is split: the rest is an income with
+/// its category, or stays as it was.
+class RefundStep extends ConsumerStatefulWidget {
+  const new({
+    required this.snapshot,
+    required this.detail,
+    required this.line,
+    required this.onBack,
+    super.key,
+  });
+
+  final FinanceSnapshot snapshot;
+  final TransactionDetail detail;
+  final DetailLine line;
+  final VoidCallback onBack;
+
+  @override
+  ConsumerState<RefundStep> createState() => _RefundStepState();
+}
+
+class _RefundStepState extends ConsumerState<RefundStep> {
+  String? _advance;
+  bool _beforeStart = false;
+
+  /// The category of the income the rest becomes; null: it stays as it was.
+  String? _restCategory;
+
+  /// The new line of the refund when the line is split: the same id when
+  /// the call goes again.
+  String _refundLineId = const Uuid().v4();
+  bool _saving = false;
+  String? _error;
+
+  CachedLine get _line => widget.line.line;
+
+  Future<void> _chooseRestCategory(
+    FinanceSnapshot snapshot,
+    int restCents,
+  ) async {
+    final id = await showCategorySheet(
+      context,
+      snapshot: snapshot,
+      kind: 'income',
+      shared: false,
+      subtitle:
+          '${lineTitle(snapshot, _line)} · riga Entrata · '
+          '${Money(restCents).format()}',
+      selected: _restCategory,
+    );
+    if (id != null && mounted) setState(() => _restCategory = id);
+  }
+
+  Future<void> _link(OpenAdvance chosen) async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final split = _line.amountCents > chosen.residual;
+    final category = _restCategory;
+    final outcome = await ref
+        .read(financeControllerProvider.notifier)
+        .lineAction(
+          _line.id,
+          (remote, version) => remote.linkRefund(
+            lineId: _line.id,
+            version: version,
+            advanceId: chosen.advance.id,
+            amountCents: split ? chosen.residual : _line.amountCents,
+            refundLineId: split ? _refundLineId : null,
+            rest: split && category != null
+                ? {
+                    'category_id': category,
+                    'shares': const PayerOnlyShares().toJson(),
+                    'tag_ids': const <String>[],
+                  }
+                : null,
+          ),
+        );
+    if (!mounted) return;
+    if (outcome.status == DirectStatus.done) {
+      Navigator.of(context).pop(const RefundLinked());
+      return;
+    }
+    setState(() {
+      _saving = false;
+      _error = directMessage(outcome, done: '', refusal: advanceRefusal);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    // A refused link brings the advances as they are now.
+    final snapshot =
+        ref.watch(
+          financeControllerProvider.select((state) => state.snapshot),
+        ) ??
+        widget.snapshot;
+    final reachable = ref.watch(
+      financeControllerProvider.select((state) => state.reachable),
+    );
+    final euro =
+        (widget.detail.transaction?.currency ?? Money.euro) == Money.euro;
+    final open = openAdvances(snapshot);
+    final chosen = open.where((one) => one.advance.id == _advance).firstOrNull;
+    final rest = chosen == null ? 0 : _line.amountCents - chosen.residual;
+    final variant = theme.textTheme.bodyMedium?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    final canLink = reachable && euro && !_saving;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.xl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.md,
+        children: [
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Indietro',
+                onPressed: _saving ? null : widget.onBack,
+                icon: const Icon(Symbols.arrow_back_rounded),
+              ),
+              Expanded(
+                child: SheetTitle(
+                  'Rimborso',
+                  subtitle:
+                      'Da una persona esterna · '
+                      '${Money(_line.amountCents).format()}',
+                ),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+            child: Text(
+              'Abbina a un anticipo',
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          if (!euro)
+            Text('Solo in euro per ora', style: variant)
+          else if (!reachable)
+            Text(needsConnection, style: variant)
+          else if (open.isEmpty)
+            Text('Nessun anticipo aperto', style: variant),
+          if (open.isNotEmpty)
+            EntryGroup(
+              children: [
+                for (final one in open)
+                  RadioRow(
+                    title:
+                        '${one.advance.contactName} · '
+                        '${lineTitle(snapshot, one.line)}',
+                    subtitle:
+                        '${shortDayText(one.line.movementDate)} · restano '
+                        '${Money(one.residual).format()} di '
+                        '${Money(one.advance.expectedCents).format()}',
+                    selected: one.advance.id == _advance,
+                    enabled: canLink,
+                    onTap: () => setState(() {
+                      _advance = one.advance.id;
+                      _beforeStart = false;
+                      _refundLineId = const Uuid().v4();
+                      _error = null;
+                    }),
+                  ),
+              ],
+            ),
+          EntryGroup(
+            children: [
+              RadioRow(
+                title: "Spesa prima dell'inizio",
+                subtitle:
+                    'Il rimborso di una spesa fatta prima dell’inizio: '
+                    'fuori dal bilancio',
+                selected: _beforeStart,
+                enabled: !_saving,
+                onTap: () => setState(() {
+                  _beforeStart = true;
+                  _advance = null;
+                  _error = null;
+                }),
+              ),
+            ],
+          ),
+          if (chosen != null && rest < 0)
+            Text('Resta aperto per ${Money(-rest).format()}.', style: variant),
+          if (chosen != null && rest > 0) ...[
+            Text(
+              'La riga si divide: ${Money(chosen.residual).format()} sono il '
+              'rimborso, ${Money(rest).format()} ${_restText()}.',
+              style: variant,
+            ),
+            if (_line.kind == null)
+              EntryGroup(
+                children: [
+                  DetailEntry(
+                    icon: Symbols.category_rounded,
+                    title: 'Categoria del resto',
+                    value:
+                        categoryLabel(snapshot, _restCategory) ?? 'Facoltativa',
+                    strongValue: _restCategory != null,
+                    onTap: _saving
+                        ? null
+                        : () => unawaited(_chooseRestCategory(snapshot, rest)),
+                  ),
+                ],
+              ),
+          ],
+          if (_error case final error?) SheetError(error),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(AppSizes.fab),
+            ),
+            onPressed: _saving
+                ? null
+                : _beforeStart
+                ? () => Navigator.of(context).pop(const KindPicked('refund'))
+                : chosen != null && canLink
+                ? () => unawaited(_link(chosen))
+                : null,
+            child: Text(_beforeStart ? 'Conferma' : 'Abbina'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// What the rest of a split line is after the link.
+  String _restText() => switch (_line.kind) {
+    null when _restCategory == null => 'restano da classificare',
+    null => 'diventano Entrata',
+    final kind => 'restano ${kindLabel(kind, _line.amountCents)}',
+  };
+}

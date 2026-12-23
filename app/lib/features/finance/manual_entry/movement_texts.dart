@@ -29,6 +29,9 @@ const deleteText =
 const deleteTransferText =
     'Il movimento non conterà più nei conti, nel bilancio e nei saldi, e il '
     'giroconto si annulla.';
+const deleteRefundText =
+    'Il movimento non conterà più nei conti e nei saldi, e l’anticipo si '
+    'riapre per questo importo.';
 const deletedSnack = 'Movimento eliminato';
 const linkedAccountNote = 'Già collegato: si riconosce da solo';
 const moveToCashLabel = 'Sposta sui miei Contanti';

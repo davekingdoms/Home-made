@@ -238,6 +238,61 @@ class SupabaseClassificationRemote implements ClassificationRemote {
     return const OpResult(status: 'ok');
   });
 
+  @override
+  Future<OpResult> saveAdvance(Map<String, Object?> advance) =>
+      _keyed(() => _result('save_advance', {'advance': advance}));
+
+  @override
+  Future<OpResult> clearAdvance({
+    required String lineId,
+    required int version,
+  }) => _keyed(
+    () => _result('clear_advance', {'line_id': lineId, 'version': version}),
+  );
+
+  @override
+  Future<OpResult> linkRefund({
+    required String lineId,
+    required int version,
+    required String advanceId,
+    required int amountCents,
+    String? refundLineId,
+    Map<String, Object?>? rest,
+  }) => _keyed(
+    () => _result('link_refund', {
+      'line_id': lineId,
+      'version': version,
+      'advance_id': advanceId,
+      'amount_cents': amountCents,
+      'refund_line_id': refundLineId,
+      'rest': rest,
+    }),
+  );
+
+  @override
+  Future<OpResult> cancelRefund({
+    required String lineId,
+    required int version,
+  }) => _keyed(
+    () => _result('cancel_refund', {'line_id': lineId, 'version': version}),
+  );
+
+  @override
+  Future<void> insertContact({
+    required String id,
+    required String householdId,
+    required String ownerMemberId,
+    required String name,
+  }) => _client
+      .from('contacts')
+      .insert({
+        'id': id,
+        'household_id': householdId,
+        'owner_member_id': ownerMemberId,
+        'name': name,
+      })
+      .retry(enabled: false);
+
   /// A function with the common outcome `{status, error, version}`.
   Future<OpResult> _result(String function, Map<String, Object?> params) async {
     final row = await _client

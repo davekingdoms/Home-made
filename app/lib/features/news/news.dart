@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 7,
+    version: '0.6.0',
+    icon: Symbols.person_add_rounded,
+    title: 'Anticipi e rimborsi',
+    text:
+        'Segna una spesa come rimborsabile da una persona esterna e abbina i '
+        'rimborsi che arrivano.',
+  ),
+  NewsEntry(
     number: 6,
     version: '0.6.0',
     icon: Symbols.balance_rounded,

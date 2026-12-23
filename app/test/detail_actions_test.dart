@@ -170,6 +170,8 @@ void main() {
   group('lines', () {
     testWidgets('"Dividi in righe": what stays on the first line, one call '
         'with the ids of the device, two cards', (tester) async {
+      // Tall enough for the two cards.
+      setWindow(tester, const Size(390, 1200));
       final finance = _finances();
       final server = FakeClassificationRemote(finance);
       await _open(tester, finance, server);
@@ -221,6 +223,8 @@ void main() {
 
     testWidgets('the sheet of the second line: the amount, then "Elimina '
         'riga"', (tester) async {
+      // Tall enough for the two cards.
+      setWindow(tester, const Size(390, 1200));
       final finance = _finances();
       final server = FakeClassificationRemote(finance);
       await server.splitLine(

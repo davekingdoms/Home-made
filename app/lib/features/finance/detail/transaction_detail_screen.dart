@@ -15,6 +15,8 @@ import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/classification/classification_queue.dart';
 import 'package:homemade/features/finance/classification/line_state.dart';
 import 'package:homemade/features/finance/classification/refusal_texts.dart';
+import 'package:homemade/features/finance/detail/advance_model.dart';
+import 'package:homemade/features/finance/detail/advance_sheet.dart';
 import 'package:homemade/features/finance/detail/category_sheet.dart';
 import 'package:homemade/features/finance/detail/detail_actions.dart';
 import 'package:homemade/features/finance/detail/detail_links.dart';
@@ -154,6 +156,8 @@ class _TransactionDetailScreenState
         final settlement = detailSettlement(detail, snapshot);
         if (settlement == null) return;
         await cancelSettlement(context, ref, detail, settlement, _snack);
+      case DetailAction.cancelRefund:
+        await cancelRefund(context, ref, detail, _snack);
       case DetailAction.separate:
         await separateMerged(context, ref, detail, snapshot, _snack);
       case DetailAction.moveToCash:
@@ -314,6 +318,10 @@ class _TransactionDetailScreenState
     LineState next, {
     bool madePersonal = false,
   }) async {
+    if (line.advance case final advance?) {
+      await _saveAdvance(line, advance, next);
+      return;
+    }
     if (line.toClassify) {
       setState(() => _drafts[line.id] = next);
       return;
@@ -335,6 +343,58 @@ class _TransactionDetailScreenState
         onClosed: () => unawaited(controller.release(enqueued.op.id)),
       );
     }
+  }
+
+  /// The category, the tags or the shares of an open advance, at once with
+  /// `save_advance` (E4): only with the network. Whether it was saved.
+  Future<bool> _saveAdvance(
+    DetailLine line,
+    CachedAdvance advance,
+    LineState next,
+  ) async {
+    final outcome = await _controller.lineAction(
+      line.id,
+      (remote, version) => remote.saveAdvance(
+        advanceJson(
+          lineId: line.id,
+          version: version,
+          contactId: advance.contactId,
+          expectedCents: advance.expectedCents,
+          state: next,
+        ),
+      ),
+    );
+    final saved = outcome.status == DirectStatus.done;
+    if (mounted && !saved) {
+      _snack(directMessage(outcome, done: '', refusal: advanceRefusal));
+    }
+    return saved;
+  }
+
+  /// "Rimborsabile da terzi" (E4), also from "Anticipo" of E5.
+  Future<void> _openAdvance(
+    TransactionDetail detail,
+    DetailLine line,
+    FinanceSnapshot snapshot,
+  ) async {
+    final outcome = await showAdvanceSheet(
+      context,
+      snapshot: snapshot,
+      detail: detail,
+      line: line,
+      state: _stateFor(line, snapshot),
+      title: lineTitle(snapshot, line.line),
+    );
+    if (outcome == null || !mounted) return;
+    // The line that keeps the rest keeps its choices too.
+    if (outcome != AdvanceOutcome.split) {
+      setState(() => _drafts.remove(line.id));
+    }
+    _snack(
+      outcome == AdvanceOutcome.cleared
+          ? 'Non è più un anticipo'
+          : 'Anticipo salvato',
+    );
   }
 
   /// "Classifica": the lines to classify with their choices, in one call.
@@ -441,7 +501,17 @@ class _TransactionDetailScreenState
       line: line,
       kind: state.kind,
     );
-    if (choice is! KindPicked || !mounted) return;
+    if (!mounted) return;
+    if (choice is AdvanceAsked) {
+      await _openAdvance(detail, line, snapshot);
+      return;
+    }
+    if (choice is RefundLinked) {
+      setState(() => _drafts.remove(line.id));
+      _snack('Rimborso abbinato');
+      return;
+    }
+    if (choice is! KindPicked) return;
     final kind = choice.kind;
     if (kind == state.kind) return;
     final category = snapshot.categories[state.categoryId];
@@ -454,10 +524,21 @@ class _TransactionDetailScreenState
             deductible730: () => null,
             excludedFromBudget: false,
           )
+        : kind == 'refund'
+        // Without an advance: no category nor tag, always out of the budget.
+        ? state.copyWith(
+            kind: kind,
+            categoryId: () => null,
+            tagIds: const [],
+            deductible730: () => null,
+            excludedFromBudget: true,
+          )
         : state.copyWith(
             kind: kind,
             categoryId: () => category?.kind == kind ? category!.id : null,
             deductible730: () => null,
+            excludedFromBudget:
+                state.kind != 'refund' && state.excludedFromBudget,
           );
     await _apply(line, next);
   }
@@ -471,7 +552,7 @@ class _TransactionDetailScreenState
     final id = await showCategorySheet(
       context,
       snapshot: snapshot,
-      kind: state.kind,
+      kind: _categoryKind(state.kind),
       shared: _shared(state, line, snapshot),
       subtitle: subtitle,
       selected: state.categoryId,
@@ -482,6 +563,11 @@ class _TransactionDetailScreenState
       state.copyWith(categoryId: () => id, deductible730: () => null),
     );
   }
+
+  /// The categories a line of [kind] takes: an advance the ones of the
+  /// expenses.
+  static String _categoryKind(String kind) =>
+      kind == 'advance' ? 'expense' : kind;
 
   bool _shared(LineState state, DetailLine line, FinanceSnapshot snapshot) =>
       weightsOf(
@@ -524,9 +610,20 @@ class _TransactionDetailScreenState
         action: 'Togli la mia quota',
       );
       if (!confirmed || !mounted) return;
-      await _controller.classify(line.id, next);
-      if (!mounted) return;
-      _leaving = true;
+      if (line.advance case final advance?) {
+        // The update after the saving takes the line away before the answer.
+        _leaving = true;
+        final saved = await _saveAdvance(line, advance, next);
+        if (!mounted) return;
+        if (!saved) {
+          _leaving = false;
+          return;
+        }
+      } else {
+        await _controller.classify(line.id, next);
+        if (!mounted) return;
+        _leaving = true;
+      }
       ref.read(transactionsViewControllerProvider.notifier).select(null);
       GoRouter.of(context).go(transactionsPath);
       return;
@@ -573,7 +670,7 @@ class _TransactionDetailScreenState
       context,
       ref,
       category: category,
-      kind: next.kind,
+      kind: _categoryKind(next.kind),
       snapshot: snapshot,
       subtitle: subtitle,
       onMessage: (text) {
@@ -921,7 +1018,18 @@ class _TransactionDetailScreenState
     final scheme = theme.colorScheme;
     final state = _stateFor(line, snapshot);
     final pending = line.toClassify || _drafts.containsKey(line.id);
+    final advance = line.advance;
+    final refund = line.refund;
+    final offline =
+        !finance.reachable || finance.freshness == FinanceFreshness.offline;
     final editable = !line.linked;
+    // An open advance keeps its kind; category and tags change, the shares
+    // until the first refund (E4), with the network.
+    final refunds = advance == null
+        ? const <CachedRepayment>[]
+        : refundsOf(snapshot, advance.id);
+    final editableAdvance = advance != null && !offline;
+    final details = editable || editableAdvance;
     final kind = line.line.kind ?? state.kind;
     final amount = Money(line.line.amountCents).abs().format();
     final categoryText = categoryLabel(snapshot, state.categoryId);
@@ -930,7 +1038,11 @@ class _TransactionDetailScreenState
     final category = categoryText ?? kindText;
     final e3Subtitle = '$title · riga $category · $amount';
     final e2Subtitle = '$title · riga $kindText · $amount';
-    final withCategory = kind == 'expense' || kind == 'income';
+    final withCategory =
+        kind == 'expense' || kind == 'income' || kind == 'advance';
+    final reimbursable =
+        line.line.amountCents < 0 && (kind == 'expense' || advance != null);
+    final euro = (detail.transaction?.currency ?? Money.euro) == Money.euro;
 
     final weights = weightsOf(state.shares, line.line, snapshot);
     final shares = pending && weights.isNotEmpty
@@ -971,9 +1083,11 @@ class _TransactionDetailScreenState
         DetailEntry(
           icon: Symbols.category_rounded,
           title: 'Categoria',
-          value: categoryText ?? 'Da scegliere',
+          value:
+              categoryText ??
+              (kind == 'advance' ? 'Facoltativa' : 'Da scegliere'),
           strongValue: pending && categoryText != null,
-          onTap: editable
+          onTap: details
               ? () => unawaited(_chooseCategory(line, snapshot, e2Subtitle))
               : null,
         ),
@@ -985,7 +1099,7 @@ class _TransactionDetailScreenState
             for (final share in shares) share.memberId,
           }),
           strongValue: pending,
-          onTap: editable && kind != 'saving'
+          onTap: details && kind != 'saving' && refunds.isEmpty
               ? () =>
                     unawaited(_chooseShares(detail, line, snapshot, e3Subtitle))
               : null,
@@ -1015,10 +1129,28 @@ class _TransactionDetailScreenState
           icon: Symbols.sell_rounded,
           title: 'Tag',
           value: tagsLabel(snapshot, state.tagIds),
-          onTap: editable
+          onTap: details
               ? () => unawaited(_chooseTags(line, snapshot, e2Subtitle))
               : null,
         ),
+      if (reimbursable)
+        DetailEntry(
+          icon: Symbols.person_add_rounded,
+          title: 'Rimborsabile da terzi',
+          value: advance?.contactName ?? 'No',
+          disabledNote: !euro
+              ? 'Solo in euro per ora'
+              : offline
+              ? needsConnection
+              : advance == null
+              ? null
+              : _advanceText(snapshot, advance),
+          onTap: euro && !offline
+              ? () => unawaited(_openAdvance(detail, line, snapshot))
+              : null,
+        ),
+      for (final one in refunds) _refundEntry(snapshot, one),
+      if (refund != null) _refundedEntry(snapshot, refund),
       if (transfer != null)
         _LinkEntry(
           text: _transferText(snapshot, transfer),
@@ -1083,7 +1215,7 @@ class _TransactionDetailScreenState
                 )
               : null,
         ),
-      if (withCategory)
+      if (kind == 'expense' || kind == 'income')
         DetailSwitch(
           icon: Symbols.block_rounded,
           title: 'Fuori dal bilancio',
@@ -1148,13 +1280,72 @@ class _TransactionDetailScreenState
               0,
             ),
             child: Text(
-              'Annulla prima il collegamento',
+              advance == null
+                  ? 'Annulla prima il collegamento'
+                  : refunds.isEmpty
+                  ? 'Per cambiare il tipo: «Rimborsabile da terzi», poi '
+                        '«Non rimborsabile»'
+                  : 'Per cambiare il tipo o la ripartizione annulla prima i '
+                        'rimborsi',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
             ),
           ),
       ],
+    );
+  }
+
+  /// "80,00 €", "Restano 60,00 € di 80,00 €" or "Rimborsato".
+  static String _advanceText(FinanceSnapshot snapshot, CachedAdvance advance) {
+    final expected = Money(advance.expectedCents).format();
+    final residual = residualOf(snapshot, advance);
+    if (residual == 0) return 'Rimborsato: $expected';
+    return residual == advance.expectedCents
+        ? expected
+        : 'Restano ${Money(residual).format()} di $expected';
+  }
+
+  /// "Rimborso · 3 dic · 20,00 €" on an advance; a tap opens it.
+  Widget _refundEntry(FinanceSnapshot snapshot, CachedRepayment refund) {
+    final line = snapshot.lines
+        .where((line) => line.id == refund.lineId)
+        .firstOrNull;
+    return _LinkEntry(
+      text: [
+        'Rimborso',
+        if (line != null) shortDayText(line.movementDate),
+        Money(refund.amountCents).format(),
+      ].join(' · '),
+      onTap: line == null
+          ? null
+          : () => GoRouter.of(context).go(detailPath(line.transactionId)),
+    );
+  }
+
+  /// "Per l'anticipo a Marta · 12 nov · Pizzeria di prova" on a refund; a
+  /// tap opens it.
+  Widget _refundedEntry(FinanceSnapshot snapshot, CachedRepayment refund) {
+    final advance = snapshot.advances.values
+        .where((advance) => advance.id == refund.advanceId)
+        .firstOrNull;
+    final line = snapshot.lines
+        .where((line) => line.id == advance?.lineId)
+        .firstOrNull;
+    return _LinkEntry(
+      text: [
+        if (advance == null)
+          'Per un anticipo'
+        else
+          "Per l'anticipo a ${advance.contactName}",
+        if (line != null) ...[
+          shortDayText(line.movementDate),
+          lineTitle(snapshot, line),
+        ],
+      ].join(' · '),
+      onTap: line == null
+          ? null
+          : () => GoRouter.of(context).go(detailPath(line.transactionId)),
     );
   }
 

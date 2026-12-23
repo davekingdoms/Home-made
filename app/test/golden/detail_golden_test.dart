@@ -1,6 +1,7 @@
 @Tags(['golden'])
 library;
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
@@ -332,6 +333,131 @@ void main() {
     await expectLater(
       screen(),
       matchesGoldenFile('goldens/category_shared_phone_dark.png'),
+    );
+  });
+
+  /// An expense of 120,00 € shared with Bruno, and Marta in the address
+  /// book; with [advance] it is an advance of 80,00 € for her, with a
+  /// refund of 20,00 €.
+  FakeFinanceRemote pizzeria({bool advance = false, String payer = annaId}) {
+    final finance = _remote();
+    final cents = advance ? -8000 : -12000;
+    if (payer == annaId) {
+      finance.transactions['tp'] = transactionOf(
+        'tp',
+        cents: cents,
+        date: _date,
+        counterparty: 'Pizzeria di prova',
+      );
+    }
+    _line(
+      finance,
+      'lp',
+      transaction: 'tp',
+      cents: cents,
+      category: 'restaurants',
+      counterparty: 'Pizzeria di prova',
+      paidBy: payer,
+      shares: {annaId: cents ~/ 2, brunoId: cents ~/ 2},
+    );
+    finance.contacts.add(
+      const CachedContact(id: 'marta', name: 'Marta', archived: false),
+    );
+    if (!advance) return finance;
+    finance.lines['lp'] = finance.lines['lp']!.copyWith(
+      kind: const Value('advance'),
+    );
+    finance.advances.add(
+      const CachedAdvance(
+        id: 'ap',
+        lineId: 'lp',
+        contactId: 'marta',
+        contactName: 'Marta',
+        expectedCents: 8000,
+        writtenOff: false,
+        version: 1,
+      ),
+    );
+    finance
+      ..addMovement(
+        transactionOf(
+          'tr',
+          cents: 2000,
+          date: '2026-11-12',
+          counterparty: 'Marta Esempio',
+        ),
+        kind: 'refund',
+      )
+      ..repayments.add(
+        const CachedRepayment(
+          advanceId: 'ap',
+          lineId: 'line-tr',
+          amountCents: 2000,
+        ),
+      );
+    return finance;
+  }
+
+  testWidgets('E4, a part of the line', (tester) async {
+    await pump(tester, pizzeria(), '$transactionsPath/tp');
+    await tester.ensureVisible(find.text('Rimborsabile da terzi'));
+    await tapText(tester, 'Rimborsabile da terzi');
+    await tapText(tester, 'Persona');
+    await tapText(tester, 'Marta');
+    await tapText(tester, 'Importo atteso');
+    for (final digit in ['8', '0']) {
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(AlertDialog),
+              matching: find.text(digit),
+            )
+            .last,
+      );
+      await tester.pump();
+    }
+    await tapText(tester, 'Fatto');
+    await expectLater(
+      screen(),
+      matchesGoldenFile('goldens/advance_owner_phone_dark.png'),
+    );
+  });
+
+  testWidgets('E4, who is only involved', (tester) async {
+    await pump(tester, pizzeria(payer: brunoId), '$transactionsPath/tp');
+    await tester.ensureVisible(find.text('Rimborsabile da terzi'));
+    await tapText(tester, 'Rimborsabile da terzi');
+    await expectLater(
+      screen(),
+      matchesGoldenFile('goldens/advance_involved_phone_dark.png'),
+    );
+  });
+
+  testWidgets('E1 of an advance with a refund', (tester) async {
+    await pump(tester, pizzeria(advance: true), '$transactionsPath/tp');
+    await expectLater(
+      screen(),
+      matchesGoldenFile('goldens/detail_advance_phone_dark.png'),
+    );
+  });
+
+  testWidgets('E5, "Rimborso": the line is split', (tester) async {
+    final finance = pizzeria(advance: true)
+      ..addMovement(
+        transactionOf(
+          'ti',
+          cents: 7500,
+          date: '2026-11-15',
+          counterparty: 'Marta Esempio',
+        ),
+      );
+    await pump(tester, finance, '$transactionsPath/ti');
+    await tapText(tester, 'Tipo');
+    await tapText(tester, 'Rimborso');
+    await tapText(tester, 'Marta · Pizzeria di prova');
+    await expectLater(
+      screen(),
+      matchesGoldenFile('goldens/refund_split_phone_dark.png'),
     );
   });
 

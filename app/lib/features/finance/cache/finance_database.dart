@@ -10,8 +10,9 @@ part 'finance_database.g.dart';
 /// of the PayPal accounts. Version 4: who entered a manual movement.
 /// Version 5: the manual movements merged into a movement of the bank.
 /// Version 6: the `version` of the settlements ("Non è un conguaglio").
-/// Version 7: the expense a settlement refers to.
-const financeCacheVersion = 7;
+/// Version 7: the expense a settlement refers to. Version 8: the people of
+/// the address book, the advances and their refunds.
+const financeCacheVersion = 8;
 
 /// The first version that keeps [PendingOps] across a change of version.
 const _firstVersionWithPendingOps = 2;
@@ -289,6 +290,54 @@ class CachedMerges extends Table {
   Set<Column<Object>> get primaryKey => {bankTransactionId};
 }
 
+/// The own address book (`contacts`): the people outside the household,
+/// archived ones included.
+@DataClassName('CachedContact')
+class CachedContacts extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  BoolColumn get archived => boolean()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Lines a person outside the household gives back (`advances`), for the
+/// visible lines.
+@DataClassName('CachedAdvance')
+class CachedAdvances extends Table {
+  TextColumn get id => text()();
+  TextColumn get lineId => text()();
+  TextColumn get contactId => text()();
+
+  /// The name of the person, copied: the other members involved have not
+  /// the person in their address book.
+  TextColumn get contactName => text()();
+  IntColumn get expectedCents => integer()();
+
+  /// "Trasforma in spesa": the line is an expense again.
+  BoolColumn get writtenOff => boolean()();
+
+  /// `version`, which goes up at each refund.
+  IntColumn get version => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Refunds of the visible advances (`advance_repayments`).
+@DataClassName('CachedRepayment')
+class CachedRepayments extends Table {
+  TextColumn get advanceId => text()();
+
+  /// The line of the refund: of one advance only.
+  TextColumn get lineId => text()();
+  IntColumn get amountCents => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {lineId};
+}
+
 /// Versions of the default shares of the household (`default_share_sets`),
 /// for "Con tutti" also offline.
 @DataClassName('CachedShareSet')
@@ -396,6 +445,9 @@ class CacheEntries extends Table {
     CachedTransfers,
     CachedSettlements,
     CachedMerges,
+    CachedContacts,
+    CachedAdvances,
+    CachedRepayments,
     CachedShareSets,
     CachedShareWeights,
     CacheEntries,

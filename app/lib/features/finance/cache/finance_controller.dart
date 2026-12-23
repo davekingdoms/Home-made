@@ -932,6 +932,45 @@ class FinanceController extends _$FinanceController {
     (_, _) => ref.read(classificationRemoteProvider).shareCategory(id),
   );
 
+  /// A new person of the own address book, with an id made on the device
+  /// (E4).
+  Future<OnlineResult> createContact({
+    required String id,
+    required String name,
+  }) => _write(
+    (householdId, memberId) => ref
+        .read(classificationRemoteProvider)
+        .insertContact(
+          id: id,
+          householdId: householdId,
+          ownerMemberId: memberId,
+          name: name,
+        ),
+  );
+
+  /// A direct action on the line [lineId], with its version as Supabase
+  /// saved it: the advances and the refunds (E4, E5.3, E1.11).
+  Future<Direct<OpResult>> lineAction(
+    String lineId,
+    Future<OpResult> Function(ClassificationRemote remote, int version) call,
+  ) {
+    CachedLine? find(FinanceSnapshot? saved) =>
+        saved?.lines.where((line) => line.id == lineId).firstOrNull;
+    final transactionId = find(_raw)?.transactionId;
+    return direct<OpResult>(
+      lineIds: {
+        for (final line in _raw?.lines ?? const <CachedLine>[])
+          if (line.transactionId == transactionId) line.id,
+      },
+      call: (saved) => call(
+        ref.read(classificationRemoteProvider),
+        find(saved)?.version ?? 0,
+      ),
+      outcome: (answer) => answer,
+      stillValid: (saved) => find(saved) != null,
+    );
+  }
+
   /// A new tag, with an id made on the device.
   Future<OnlineResult> createTag({
     required String id,
