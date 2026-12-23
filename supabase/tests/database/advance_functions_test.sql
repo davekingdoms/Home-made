@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(119);
+select plan(130);
 
 create function pg_temp.login(user_id uuid)
 returns void
@@ -557,6 +557,74 @@ select is(
 select is(
   (pg_temp.advance_of(pg_temp.line(pg_temp.id('106')))).contact_name || ' ' || pg_temp.show(pg_temp.line(pg_temp.id('106'))),
   'Marta per Bruno advance -4000 a1:-4000', 'both are saved'
+);
+
+-- Cents: 40,00 among three, back in four times. The difference from the
+-- balances before is always zero when all is back.
+reset role;
+select pg_temp.movement('130', 'a1', -4000);
+set constraints all immediate;
+set constraints all deferred;
+create temporary table before_cents on commit drop as select '' as net;
+grant all on before_cents to authenticated;
+create function pg_temp.cash_back(movement text, cents bigint)
+returns text
+language sql
+as $$
+  select pg_temp.outcome(public.save_cash_refund(pg_temp.id(movement),
+    (pg_temp.advance_of(pg_temp.line(pg_temp.id('130')))).id, cents, current_date))
+$$;
+create function pg_temp.undo(movement text)
+returns text
+language sql
+as $$
+  select pg_temp.outcome(public.delete_manual_movement(t.id, t.version))
+  from public.transactions t where t.id = pg_temp.id(movement)
+$$;
+-- The shares of the refunds of the advance, added up for each member.
+create function pg_temp.refunded()
+returns text
+language sql
+security definer
+as $$
+  select string_agg(right(x.member_id::text, 2) || ':' || x.cents, ' ' order by x.member_id)
+  from (
+    select s.member_id, sum(s.amount_cents) as cents
+    from public.advance_repayments r
+    join public.line_shares s on s.line_id = r.line_id
+    where r.advance_id = (pg_temp.advance_of(pg_temp.line(pg_temp.id('130')))).id
+    group by s.member_id
+  ) x
+$$;
+set local role authenticated;
+select pg_temp.login(pg_temp.id('a'));
+update before_cents set net = pg_temp.net();
+select is(
+  pg_temp.save(pg_temp.line(pg_temp.id('130')), 4000, null, pg_temp.weights('a1', 'b1', 'c1')), 'ok', '40,00 among three'
+);
+select is(
+  pg_temp.show(pg_temp.line(pg_temp.id('130'))), 'advance -4000 a1:-1334 b1:-1333 c1:-1333', 'one pays a cent more'
+);
+select is(
+  array[pg_temp.cash_back('131', 1000), pg_temp.cash_back('132', 1000), pg_temp.cash_back('133', 1000)],
+  array['ok', 'ok', 'ok'], 'three refunds of 10,00'
+);
+select is(pg_temp.undo('132'), 'ok', 'the second undone');
+select is(pg_temp.refunded(), 'a1:667 b1:667 c1:666', 'the others add up to the shares of 20,00');
+select is(
+  array[pg_temp.cash_back('134', 1000), pg_temp.cash_back('135', 1000)], array['ok', 'ok'], 'and the last two'
+);
+select is(pg_temp.refunded(), 'a1:1334 b1:1333 c1:1333', 'all back: the same cents as the advance');
+select is(pg_temp.net(), (select net from before_cents), 'and no cent stays in the balances');
+select is(pg_temp.undo('135'), 'ok', 'one undone again');
+select is(
+  pg_temp.outcome(public.write_off_advance((pg_temp.advance_of(pg_temp.line(pg_temp.id('130')))).id,
+    (pg_temp.advance_of(pg_temp.line(pg_temp.id('130')))).version, pg_temp.category('expense'), pg_temp.id('205'))),
+  'ok', 'the rest becomes an expense'
+);
+select is(
+  pg_temp.refunded() || ' ' || pg_temp.show(pg_temp.line(pg_temp.id('130'))),
+  'a1:1000 b1:1000 c1:1000 advance -3000 a1:-1000 b1:-1000 c1:-1000', 'the closed part cancels out too'
 );
 
 -- Dario, of another household

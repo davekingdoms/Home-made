@@ -121,6 +121,130 @@ create trigger advance_repayments_touch_advance
   after insert or update or delete on public.advance_repayments
   for each row execute function public.touch_refunded_advance();
 
+-- The refunds of an advance have together, for each member, the cents that
+-- the line of the advance would have for that amount (split_cents, ties to
+-- who paid it): once all is back the shares cancel out and no cent stays in
+-- the balances, whatever the number of refunds. The cents that do not
+-- divide go to one or more members, as for every line. The refund line_id
+-- gets the difference from the other refunds.
+create function public.settle_refund_shares(advance_id uuid, line_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_advance_line public.transaction_lines%rowtype;
+  v_household_id uuid;
+  v_weights jsonb;
+  v_refunded bigint;
+begin
+  select l.* into v_advance_line
+  from public.advances a
+  join public.transaction_lines l on l.id = a.line_id
+  where a.id = settle_refund_shares.advance_id
+  for update of a;
+
+  select l.household_id into v_household_id
+  from public.transaction_lines l
+  where l.id = settle_refund_shares.line_id;
+
+  select jsonb_agg(jsonb_build_object('member_id', s.member_id, 'weight', s.weight))
+  into v_weights
+  from public.line_shares s
+  where s.line_id = v_advance_line.id;
+
+  select sum(r.amount_cents) into v_refunded
+  from public.advance_repayments r
+  where r.advance_id = settle_refund_shares.advance_id;
+
+  delete from public.line_shares s where s.line_id = settle_refund_shares.line_id;
+
+  insert into public.line_shares (line_id, member_id, household_id, weight, amount_cents)
+  select settle_refund_shares.line_id, c.member_id, v_household_id, (w ->> 'weight')::numeric,
+         c.amount_cents - coalesce((
+           select sum(s.amount_cents)
+           from public.advance_repayments r
+           join public.line_shares s on s.line_id = r.line_id
+           where r.advance_id = settle_refund_shares.advance_id
+             and r.line_id <> settle_refund_shares.line_id
+             and s.member_id = c.member_id
+         ), 0)
+  from public.split_cents(v_refunded, v_weights, v_advance_line.paid_by_member_id) c
+  join jsonb_array_elements(v_weights) as w on (w ->> 'member_id')::uuid = c.member_id;
+end;
+$$;
+
+revoke all on function public.settle_refund_shares(uuid, uuid) from public, anon, authenticated;
+
+-- As before, but the cents come from settle_refund_shares.
+create or replace function public.copy_advance_shares()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_household_id uuid;
+  v_member_id uuid;
+begin
+  select l.household_id into v_household_id
+  from public.transaction_lines l
+  where l.id = new.line_id;
+
+  if v_household_id is distinct from (
+    select l.household_id
+    from public.advances a
+    join public.transaction_lines l on l.id = a.line_id
+    where a.id = new.advance_id
+  ) then
+    raise exception 'the refund is of the household of the advance'
+      using errcode = 'check_violation';
+  end if;
+
+  for v_member_id in
+    select s.member_id
+    from public.advances a
+    join public.line_shares s on s.line_id = a.line_id
+    where a.id = new.advance_id
+  loop
+    perform public.check_active_member(v_member_id, v_household_id);
+  end loop;
+
+  perform public.settle_refund_shares(new.advance_id, new.line_id);
+  return null;
+end;
+$$;
+
+-- A refund undone: the largest of the others takes the difference, so they
+-- still add up to the shares of their total.
+create function public.settle_remaining_refunds()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_line_id uuid;
+begin
+  select r.line_id into v_line_id
+  from public.advance_repayments r
+  where r.advance_id = old.advance_id
+  order by r.amount_cents desc, r.line_id
+  limit 1;
+  if v_line_id is not null then
+    perform public.settle_refund_shares(old.advance_id, v_line_id);
+  end if;
+  return null;
+end;
+$$;
+
+revoke all on function public.settle_remaining_refunds() from public, anon, authenticated;
+
+create trigger advance_repayments_settle_remaining
+  after delete on public.advance_repayments
+  for each row execute function public.settle_remaining_refunds();
+
 -- At the end of the transaction, for a line not deleted of a movement not
 -- deleted:
 --   - kind advance if and only if it has an open advance, of the whole
