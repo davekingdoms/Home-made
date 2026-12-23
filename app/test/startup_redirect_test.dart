@@ -189,6 +189,7 @@ void main() {
     );
     expect(startupStepPath(const StartupState.invite()), '/household/invite');
     expect(startupStepPath(const StartupState.location()), '/location');
+    expect(startupStepPath(const StartupState.news()), '/news');
     expect(startupStepPath(const StartupState.hub()), isNull);
   });
 
@@ -202,6 +203,7 @@ void main() {
       const StartupState.household(joining: true),
       const StartupState.invite(),
       const StartupState.location(),
+      const StartupState.news(),
       const StartupState.hub(),
     ]) {
       expect(startupStepPath(state), isNot('/unlock'), reason: '$state');
@@ -275,6 +277,25 @@ void main() {
     test('A11 is never a destination', () {
       expect(_redirect(state, '/start?from=%2Flocation'), '/location');
       expect(_redirect(const StartupState.hub(), '/location'), '/');
+    });
+  });
+
+  group('with the news of an update', () {
+    const state = StartupState.news();
+
+    test('the step is the news, and the screen asked for travels along', () {
+      expect(_redirect(state, '/'), '/news');
+      expect(_redirect(state, '/news'), isNull);
+      expect(_redirect(state, '/settings'), '/news?from=%2Fsettings');
+      expect(
+        _redirect(const StartupState.hub(), '/news?from=%2Fsettings'),
+        '/settings',
+      );
+    });
+
+    test('the news are never a destination', () {
+      expect(_redirect(const StartupState.hub(), '/news'), '/');
+      expect(_redirect(const StartupState.hub(), '/start?from=%2Fnews'), '/');
     });
   });
 

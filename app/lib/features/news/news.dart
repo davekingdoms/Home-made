@@ -1,0 +1,99 @@
+import 'package:flutter/widgets.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'news.g.dart';
+
+/// Something new for the users of the app, told once after the update that
+/// brings it (`docs/spec/novita.md`).
+@immutable
+class NewsEntry {
+  const new({
+    required this.number,
+    required this.version,
+    required this.icon,
+    required this.title,
+    required this.text,
+  });
+
+  /// Grows by one at each entry and never changes: the device keeps the
+  /// highest one seen.
+  final int number;
+
+  /// The version of the app that brings it, as in `pubspec.yaml`.
+  final String version;
+
+  final IconData icon;
+  final String title;
+
+  /// One or two lines, for who uses the app.
+  final String text;
+}
+
+/// Every news of the app, the newest first.
+///
+/// A pull request that changes something the users notice adds its entry on
+/// top, with the next number and the version of `pubspec.yaml`. The
+/// repository is public: generic texts, no personal data.
+const newsEntries = <NewsEntry>[
+  NewsEntry(
+    number: 6,
+    version: '0.6.0',
+    icon: Symbols.balance_rounded,
+    title: 'Riepilogo e Saldi',
+    text:
+        'Chi deve quanto a chi, con i pagamenti proposti e il collegamento a '
+        'PayPal.Me.',
+  ),
+  NewsEntry(
+    number: 5,
+    version: '0.6.0',
+    icon: Symbols.add_circle_rounded,
+    title: 'Movimenti a mano',
+    text: 'Aggiungi un movimento dal tasto "+", anche senza connessione.',
+  ),
+  NewsEntry(
+    number: 4,
+    version: '0.6.0',
+    icon: Symbols.account_balance_rounded,
+    title: 'Conti',
+    text:
+        'Il dettaglio di ogni conto, i conti manuali e la sincronizzazione '
+        'quando vuoi tu.',
+  ),
+  NewsEntry(
+    number: 3,
+    version: '0.6.0',
+    icon: Symbols.settings_rounded,
+    title: 'Impostazioni',
+    text: 'Casa e membri, quote predefinite, blocco automatico e PayPal.',
+  ),
+  NewsEntry(
+    number: 2,
+    version: '0.6.0',
+    icon: Symbols.partly_cloudy_day_rounded,
+    title: 'Il cielo della casa',
+    text:
+        "Segue l'ora e il meteo del luogo che scegli in Impostazioni, "
+        'Aspetto.',
+  ),
+  NewsEntry(
+    number: 1,
+    version: '0.6.0',
+    icon: Symbols.pets_rounded,
+    title: 'Animali di casa',
+    text:
+        'Aggiungi i tuoi in Casa e membri. Il Labrador miele passeggia nella '
+        "casa dell'hub.",
+  ),
+];
+
+/// The news of the app, the newest first. Tests override it.
+@Riverpod(keepAlive: true)
+List<NewsEntry> news(Ref ref) => newsEntries;
+
+/// The entries of [news] with a number above [seen].
+List<NewsEntry> unseenNews(List<NewsEntry> news, {required int seen}) => [
+  for (final entry in news)
+    if (entry.number > seen) entry,
+];

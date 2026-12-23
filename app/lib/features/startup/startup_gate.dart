@@ -13,6 +13,7 @@ import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/household/invite_link.dart';
 import 'package:homemade/features/household/pending_invite.dart';
 import 'package:homemade/features/location/location_choice.dart';
+import 'package:homemade/features/news/news.dart';
 import 'package:homemade/features/settings/preferences_store.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/startup_state.dart';
@@ -23,8 +24,8 @@ part 'startup_gate.g.dart';
 /// The one place that decides the first step missing at startup
 /// (`docs/spec/accesso.md`, section 1): session (A2), privacy notice (A3),
 /// household (A7, or A10 with a pending invite), A9 right after "Crea",
-/// location (A11), then the hub; and whether the unlock (A1) covers the
-/// app, above the steps (section 2).
+/// location (A11), the news of an update, then the hub; and whether the
+/// unlock (A1) covers the app, above the steps (section 2).
 ///
 /// It follows the session of [AuthRepository]; with a session it reads the
 /// account from Supabase and saves it on the device for that account, so an
@@ -45,12 +46,14 @@ class StartupGate extends ChangeNotifier
     required this._lock,
     this._preferences,
     this._eraseFinances,
+    this._latestNews = 0,
     DateTime Function()? now,
     Duration Function()? clock,
   }) : _now = now ?? DateTime.now,
        _clock = clock ?? _stopwatch() {
     _inviteRead = _readPendingInvite();
     _locationRead = _readLocationChoice();
+    _newsStoreRead = _readNewsSeen(updated: _auth.hasSession.value);
     unawaited(_readLockAfter());
     _auth.hasSession.addListener(_onSessionChanged);
     _starting = true;
@@ -97,6 +100,10 @@ class StartupGate extends ChangeNotifier
   /// was turned off, nothing otherwise.
   static const skyKey = 'sky.enabled';
 
+  /// Key of the number of the last news seen in the [LocalStore]: a value
+  /// of the device, not of the account, so "Esci" keeps it.
+  static const newsSeenKey = 'news.seen';
+
   final AuthRepository _auth;
   final AccountRepository _accounts;
   final LocalStore _store;
@@ -109,6 +116,9 @@ class StartupGate extends ChangeNotifier
   /// Erases the cache of the finances of an account, by its id: "Esci" and
   /// the deletion of the account. It never throws.
   final Future<void> Function(String userId)? _eraseFinances;
+
+  /// Number of the newest news of this version of the app; 0 without any.
+  final int _latestNews;
 
   final DateTime Function() _now;
 
@@ -207,6 +217,15 @@ class StartupGate extends ChangeNotifier
   /// Whether the choice changed in this run: the saved one, read late, does
   /// not replace it.
   bool _locationChanged = false;
+
+  /// Number of the last news seen on this device; the news above it are the
+  /// step after the location.
+  int get newsSeen => _newsSeen;
+  late int _newsSeen = _latestNews;
+
+  /// The read of the last news seen, started with the gate: the first step
+  /// waits for it.
+  late final Future<void> _newsStoreRead;
 
   final _notice = ValueNotifier<StartupNotice?>(null);
 
@@ -402,6 +421,16 @@ class StartupGate extends ChangeNotifier
     notifyListeners();
   }
 
+  /// The news of the update were read ("Continua" or back): they do not come
+  /// back, and the gate moves on to the hub, or to the screen asked for. If
+  /// the save fails they show again at the next start. It never throws.
+  Future<void> newsRead() async {
+    _newsSeen = _latestNews;
+    final status = _status;
+    if (status != null) _set(_stepFor(status));
+    await _saveNewsSeen();
+  }
+
   /// Turns the switch "Cielo e meteo" of I3 on or off on this device. On
   /// needs a position or a city: without one it changes nothing. It never
   /// throws.
@@ -480,6 +509,8 @@ class StartupGate extends ChangeNotifier
       } on Object catch (error) {
         _log('clear', error);
       }
+      // Without it the next start would look like an update.
+      await _saveNewsSeen();
       _demoChosen = false;
       _pendingInvite = null;
       _inviteChanged = true;
@@ -531,7 +562,8 @@ class StartupGate extends ChangeNotifier
     _hiddenSince = _clock();
   }
 
-  /// The app is back in the foreground. After [lockAfter] hidden on the hub,
+  /// The app is back in the foreground. After [lockAfter] hidden on the hub
+  /// (or on the news before it),
   /// on a device with a secure screen lock, A1 covers it; with A1 already
   /// on screen, the request of the system starts again.
   void handleResume() {
@@ -548,7 +580,7 @@ class StartupGate extends ChangeNotifier
       return;
     }
     if (hiddenSince == null || userId == null) return;
-    if (_step.step != StartupStep.hub) return;
+    if (_step.step != StartupStep.hub && _step.step != StartupStep.news) return;
     if (_clock() - hiddenSince < lockAfter) return;
     unawaited(_lockIfSecure(_generation));
   }
@@ -643,6 +675,7 @@ class StartupGate extends ChangeNotifier
     final demo = await _demoFor(status);
     await _inviteRead;
     await _locationRead;
+    await _newsStoreRead;
     await lockCheck;
     await preferences;
     if (generation != _generation) return;
@@ -691,6 +724,7 @@ class StartupGate extends ChangeNotifier
     }
     if (_inviting) return const StartupState.invite();
     if (!_locationDone) return const StartupState.location();
+    if (_newsSeen < _latestNews) return const StartupState.news();
     return const StartupState.hub();
   }
 
@@ -770,6 +804,40 @@ class StartupGate extends ChangeNotifier
     if (!_inviteChanged) _pendingInvite = saved;
   }
 
+  /// The number of the last news seen on this device, read once with the
+  /// gate. Never saved, the app is [updated] from a version without news if
+  /// it starts with a session: every news shows. Otherwise it is a new
+  /// installation, which has nothing to be told. A read that fails shows
+  /// nothing.
+  Future<void> _readNewsSeen({required bool updated}) async {
+    if (_latestNews == 0) return;
+    try {
+      final saved = await _store.read(newsSeenKey);
+      if (saved == null && updated) {
+        _newsSeen = 0;
+        return;
+      }
+      final seen = saved == null ? null : int.tryParse(saved);
+      if (seen != null) {
+        _newsSeen = seen;
+        return;
+      }
+    } on Object catch (error) {
+      _log('read news', error);
+      return;
+    }
+    await _saveNewsSeen();
+  }
+
+  Future<void> _saveNewsSeen() async {
+    if (_latestNews == 0) return;
+    try {
+      await _store.write(newsSeenKey, '$_newsSeen');
+    } on Object catch (error) {
+      _log('save news', error);
+    }
+  }
+
   Future<void> _savePendingInvite() async {
     final invite = _pendingInvite;
     if (invite == null) return;
@@ -837,6 +905,7 @@ class StartupGate extends ChangeNotifier
 /// back to the foreground: the lock and the device registry need it.
 @Riverpod(keepAlive: true)
 StartupGate startupGate(Ref ref) {
+  final news = ref.watch(newsProvider);
   final gate = StartupGate(
     auth: ref.watch(authRepositoryProvider),
     accounts: ref.watch(accountRepositoryProvider),
@@ -846,6 +915,7 @@ StartupGate startupGate(Ref ref) {
     preferences: ref.watch(preferencesStoreProvider),
     eraseFinances: (userId) =>
         ref.read(financeControllerProvider.notifier).erase(userId),
+    latestNews: news.isEmpty ? 0 : news.first.number,
     clock: ref.watch(monotonicClockProvider),
   );
   final lifecycle = AppLifecycleListener(

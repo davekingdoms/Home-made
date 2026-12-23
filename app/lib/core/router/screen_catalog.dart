@@ -230,7 +230,19 @@ const screenCatalog = <ScreenEntry>[
     ScreenLevel.global,
     path: '/settings/security',
   ),
-  ScreenEntry('I12', 'Info', ScreenLevel.global, path: '/settings/info'),
+  ScreenEntry(
+    'I12',
+    'Info',
+    ScreenLevel.global,
+    path: '/settings/info',
+    opens: ['I12.1'],
+  ),
+  ScreenEntry(
+    'I12.1',
+    'Novità',
+    ScreenLevel.global,
+    path: '/settings/info/news',
+  ),
 
   // Level 1: Finance tabs. The "+" button of C1 and D1 opens F2 on Spesa:
   // its segmented button stands for F1.

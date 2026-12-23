@@ -15,6 +15,7 @@ import 'package:homemade/features/household/household_routes.dart';
 import 'package:homemade/features/household/invite_link.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
 import 'package:homemade/features/location/location_routes.dart';
+import 'package:homemade/features/news/news_screen.dart';
 import 'package:homemade/features/settings/settings_routes.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:homemade/features/startup/startup_screen.dart';
@@ -84,6 +85,7 @@ GoRouter buildAppRouter({
       ...authRoutes(),
       householdRoute(),
       locationRoute(),
+      newsRoute(),
       GoRoute(
         path: '/',
         builder: (context, state) => const HubScreen(),

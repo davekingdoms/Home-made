@@ -23,6 +23,7 @@ import 'package:homemade/features/household/invite_screen.dart';
 import 'package:homemade/features/household/join_household_screen.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
 import 'package:homemade/features/location/location_screen.dart';
+import 'package:homemade/features/news/news_screen.dart';
 import 'package:homemade/features/settings/account_screen.dart';
 import 'package:homemade/features/settings/appearance_screen.dart';
 import 'package:homemade/features/settings/household_screen.dart';
@@ -58,8 +59,8 @@ void main() {
   final sheets = inventory.where((entry) => entry.isSheet).toList();
 
   group('catalog', () {
-    test('has the 37 screens and 9 sheets of the specification', () {
-      expect(screens, hasLength(37));
+    test('has the 38 screens and 9 sheets of the specification', () {
+      expect(screens, hasLength(38));
       expect(sheets, hasLength(9));
     });
 
@@ -248,6 +249,9 @@ void main() {
               return;
             case 'I12':
               expect(find.byType(InfoScreen), findsOneWidget);
+              return;
+            case 'I12.1':
+              expect(find.byType(NewsScreen), findsOneWidget);
               return;
             case 'I4':
               expect(find.byType(HouseholdScreen), findsOneWidget);
