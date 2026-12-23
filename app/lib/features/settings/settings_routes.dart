@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:homemade/core/config/app_flavor.dart';
 import 'package:homemade/core/router/placeholder_route.dart';
 import 'package:homemade/features/household/invite_screen.dart';
+import 'package:homemade/features/news/news_screen.dart';
 import 'package:homemade/features/settings/account_screen.dart';
 import 'package:homemade/features/settings/appearance_screen.dart';
 import 'package:homemade/features/settings/household_screen.dart';
@@ -69,6 +70,9 @@ RouteBase settingsRoute({String? flavor = AppFlavor.current}) => GoRoute(
     GoRoute(
       path: 'info',
       builder: (context, state) => InfoScreen(flavor: flavor),
+      routes: [
+        GoRoute(path: 'news', builder: (context, state) => const NewsScreen()),
+      ],
     ),
   ],
 );

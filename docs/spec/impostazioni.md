@@ -79,6 +79,7 @@ Valori del dispositivo. Card con tre righe e una nota.
 ## I12 — Info
 
 - **Versione:** il nome della versione dell'app installata ("1.0.0"; nella build `dev` "1.0.0 · dev"), letto da Android.
+- **Novità** (I12.1): "Cosa è cambiato, versione per versione"; apre l'elenco di tutte le novità ([`novita.md`](novita.md)).
 - **Informativa privacy:** "Letta il 2 mar 2031 · versione p1" (da `user_settings`); apre la pagina dell'informativa su Pages nel browser.
 - **Licenze:** "Carattere, nomi delle città, meteo e librerie"; apre la pagina delle licenze di Flutter (`LicenseRegistry`): SIL Open Font License di Google Sans Flex, GeoNames (CC BY 4.0), MET Norway (CC BY 4.0: "Dati meteo: MET Norway (api.met.no), Locationforecast 2.0.", con il link alla licenza) e le librerie.
 - Nota: "Licenze: SIL Open Font License (Google Sans Flex), GeoNames (CC BY 4.0), MET Norway (CC BY 4.0) e le librerie dell'app."

@@ -6,6 +6,8 @@ import 'package:homemade/design/hub_notice.dart';
 import 'package:homemade/features/auth/unlock_shield.dart';
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/hub/hub_notices_sheet.dart';
+import 'package:homemade/features/news/news.dart';
+import 'package:homemade/features/news/news_screen.dart';
 import 'package:homemade/features/pets/pet.dart';
 import 'package:homemade/features/settings/appearance_screen.dart';
 import 'package:homemade/features/settings/pets_screen.dart';
@@ -14,6 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import '../helpers/design_harness.dart';
 import '../helpers/fakes.dart';
 import '../helpers/finance_fakes.dart';
+import '../helpers/news_fakes.dart';
 import '../helpers/pump_app.dart';
 
 /// The sheet of the notices (B2) and the settings (I1–I5, I9, I12) on
@@ -36,6 +39,7 @@ void main() {
     FakeHouseholdSettingsRepository? householdSettings,
     FakePetsRepository? pets,
     FakeFinanceRemote? finance,
+    List<NewsEntry> news = const [],
     Future<void> Function(WidgetTester tester)? then,
   }) {
     testWidgets(name, (tester) async {
@@ -64,6 +68,7 @@ void main() {
         householdSettings: householdSettings,
         pets: pets,
         finance: finance,
+        news: news,
         now: DateTime(2031, 12, 6, 9, 40),
         // A city: the sky of the morning.
         store: MemoryLocalStore(location: testCityChoice),
@@ -108,6 +113,19 @@ void main() {
   screen('i9_dark', location: '/settings/security', secure: true);
   screen('i9_no_lock', location: '/settings/security');
   screen('i12_dark', location: '/settings/info', secure: true);
+  // The store has no news seen: at the start they are those of an update.
+  screen('news_dark', location: '/', secure: true, news: testNews);
+  screen('news_light', location: '/', theme: 'light', news: testNews);
+  screen('news_text_200', location: '/', textScale: 2, news: testNews);
+  screen(
+    'i12_1_dark',
+    location: '/settings/info/news',
+    news: testNews,
+    then: (tester) async {
+      await tester.tap(find.text(newsContinueLabel));
+      await tester.pumpAndSettle();
+    },
+  );
   screen(
     'i4_dark',
     location: '/settings/household',

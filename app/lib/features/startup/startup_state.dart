@@ -26,6 +26,9 @@ enum StartupStep {
   /// Location never chosen on this device: A11.
   location,
 
+  /// News of an update not seen yet on this device.
+  news,
+
   /// Nothing left: the hub, or the screen asked for.
   hub,
 }
@@ -96,6 +99,9 @@ class StartupState {
 
   /// Location never chosen on this device (A11).
   const new location() : this._(StartupStep.location);
+
+  /// News of an update not seen yet on this device.
+  const new news() : this._(StartupStep.news);
 
   const new hub() : this._(StartupStep.hub);
 
