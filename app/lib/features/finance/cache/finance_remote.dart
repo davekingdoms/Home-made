@@ -22,6 +22,9 @@ class FinanceBasics {
     required this.shareWeights,
     required this.unclassified,
     this.merges = const [],
+    this.contacts = const [],
+    this.advances = const [],
+    this.repayments = const [],
   });
 
   /// The own active member.
@@ -57,6 +60,13 @@ class FinanceBasics {
 
   /// The visible manual movements merged into a movement of the bank.
   final List<CachedMerge> merges;
+
+  /// The own address book.
+  final List<CachedContact> contacts;
+
+  /// The advances of the visible lines, with their refunds.
+  final List<CachedAdvance> advances;
+  final List<CachedRepayment> repayments;
 }
 
 /// A settlement a movement can be linked to by hand: its id and its date,

@@ -90,6 +90,21 @@ class SupabaseFinanceRemote implements FinanceRemote {
           .not('merged_into_id', 'is', null)
           .not('deleted_at', 'is', null)
           .retry(enabled: false),
+      // The policies show the own people only, and the advances of the
+      // visible lines.
+      _pages('contacts', 'id, name, archived_at', (query) => query),
+      _pages(
+        'advances',
+        'id, line_id, contact_id, contact_name, expected_cents, '
+            'written_off_at, version',
+        (query) => query,
+      ),
+      _pages(
+        'advance_repayments',
+        'advance_id, line_id, amount_cents',
+        (query) => query,
+        orderBy: 'advance_id,line_id',
+      ),
     ]);
     final [
       memberId,
@@ -105,6 +120,9 @@ class SupabaseFinanceRemote implements FinanceRemote {
       shareWeights,
       planShares,
       merges,
+      contacts,
+      advances,
+      repayments,
     ] = results;
     final (householdId, startDate) = switch (household) {
       {'id': final String id, 'start_date': final String date} => (id, date),
@@ -169,6 +187,34 @@ class SupabaseFinanceRemote implements FinanceRemote {
             manualTransactionId: row['id']! as String,
             enteredByMemberId: row['entered_by_member_id'] as String?,
             enteredAt: row['created_at']! as String,
+          ),
+      ],
+      contacts: [
+        for (final row in _rows(contacts))
+          CachedContact(
+            id: row['id']! as String,
+            name: row['name']! as String,
+            archived: row['archived_at'] != null,
+          ),
+      ],
+      advances: [
+        for (final row in _rows(advances))
+          CachedAdvance(
+            id: row['id']! as String,
+            lineId: row['line_id']! as String,
+            contactId: row['contact_id']! as String,
+            contactName: row['contact_name']! as String,
+            expectedCents: row['expected_cents']! as int,
+            writtenOff: row['written_off_at'] != null,
+            version: row['version']! as int,
+          ),
+      ],
+      repayments: [
+        for (final row in _rows(repayments))
+          CachedRepayment(
+            advanceId: row['advance_id']! as String,
+            lineId: row['line_id']! as String,
+            amountCents: row['amount_cents']! as int,
           ),
       ],
     );

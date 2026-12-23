@@ -216,6 +216,38 @@ abstract interface class ClassificationRemote {
     String? fundingAccountId,
   });
 
+  /// `save_advance` (E4): [advance] as the function reads it. The version
+  /// is the one of the line of the advance.
+  Future<OpResult> saveAdvance(Map<String, Object?> advance);
+
+  /// `clear_advance` ("Non rimborsabile", E4).
+  Future<OpResult> clearAdvance({required String lineId, required int version});
+
+  /// `link_refund` (E5.3): [amountCents] of the line [lineId] are a refund
+  /// of [advanceId]. Less than the line, the refund is the new line
+  /// [refundLineId], and [rest] (`category_id`, `shares`, `tag_ids`) makes
+  /// what is left an income; without it the rest stays as it was.
+  Future<OpResult> linkRefund({
+    required String lineId,
+    required int version,
+    required String advanceId,
+    required int amountCents,
+    String? refundLineId,
+    Map<String, Object?>? rest,
+  });
+
+  /// `cancel_refund` ("Annulla il rimborso", E1.11).
+  Future<OpResult> cancelRefund({required String lineId, required int version});
+
+  /// Inserts a person of the own address book, with the id made on the
+  /// device.
+  Future<void> insertContact({
+    required String id,
+    required String householdId,
+    required String ownerMemberId,
+    required String name,
+  });
+
   /// Inserts a category with the id made on the device. Throws
   /// [DuplicateNameException] when the name is already used.
   Future<void> insertCategory({

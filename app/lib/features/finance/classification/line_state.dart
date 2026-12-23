@@ -106,7 +106,8 @@ class LineState {
   factory decode(String text) =>
       LineState.fromJson(jsonDecode(text) as Map<String, Object?>);
 
-  /// `expense`, `income` or `saving`.
+  /// `expense`, `income`, `saving`, or `refund` without an advance ("Spesa
+  /// prima dell'inizio"); `advance` only to read, never sent from here.
   final String kind;
   final String? categoryId;
   final ShareChoice shares;

@@ -14,7 +14,9 @@ const refusalTexts = {
   'kind_not_allowed': 'questo tipo non è possibile per questo movimento',
   'saving_not_personal': 'un risparmio è solo di chi ha pagato',
   'no_members': 'nessun membro nella ripartizione',
-  'line_linked': 'il movimento è collegato a un giroconto o a un conguaglio',
+  'line_linked':
+      'il movimento è collegato a un giroconto, a un conguaglio o a un '
+      'anticipo',
   'conflict': 'modificato altrove',
   // The direct actions of E1 and E6 (PR 5.5).
   'invalid_parts': 'la prima riga non può restare a zero o cambiare segno',
@@ -23,6 +25,16 @@ const refusalTexts = {
   'movement_before_start_date': "la data è prima dell'inizio",
   'plan_deleted': "il piano non c'è più",
   'funding_account_not_valid': 'questo conto non può addebitare PayPal',
+  // Advances and refunds (E4, E5.3, E1.11).
+  'currency_not_supported': 'solo in euro per ora',
+  'invalid_advance': 'questo movimento non può essere un anticipo',
+  'split_not_allowed': 'questa riga non si può dividere',
+  'contact_not_valid': 'la persona non è più nella tua rubrica',
+  'advance_has_refunds': "l'anticipo ha già dei rimborsi",
+  'advance_not_found': "l'anticipo non c'è più",
+  'advance_not_open': "l'anticipo è già chiuso",
+  'refund_exceeds_residual':
+      "il rimborso supera quello che resta dell'anticipo",
 };
 
 /// `not_found` of a transfer being undone (E1.11).

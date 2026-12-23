@@ -273,6 +273,8 @@ FinanceSnapshot snapshotOf({
   List<CachedTransfer> transfers = const [],
   List<ShareSet> shareSets = const [],
   Map<String, CachedSettlement> settlements = const {},
+  List<CachedAdvance> advances = const [],
+  List<CachedRepayment> repayments = const [],
 }) {
   final byLine = <String, List<CachedShare>>{};
   for (final share in shares) {
@@ -298,6 +300,8 @@ FinanceSnapshot snapshotOf({
     shareSets: shareSets,
     unclassified: 0,
     refreshedAt: DateTime(2031, 12, 6),
+    advances: {for (final row in advances) row.lineId: row},
+    repayments: repayments,
   );
 }
 
@@ -338,6 +342,11 @@ class FakeFinanceRemote implements FinanceRemote {
 
   /// The manual movements merged into a movement of the bank.
   final merges = <CachedMerge>[];
+
+  /// The own address book, the advances and their refunds.
+  final contacts = <CachedContact>[];
+  final advances = <CachedAdvance>[];
+  final repayments = <CachedRepayment>[];
 
   /// `unclassified_count()`, unless [unclassifiedOf] gives it.
   int get unclassified => unclassifiedOf?.call() ?? _unclassified;
@@ -429,6 +438,9 @@ class FakeFinanceRemote implements FinanceRemote {
           ],
       unclassified: unclassified,
       merges: [...merges],
+      contacts: [...contacts],
+      advances: [...advances],
+      repayments: [...repayments],
     );
   }
 
@@ -1323,6 +1335,182 @@ class FakeClassificationRemote implements ClassificationRemote {
           account,
     ];
     return const OpResult(status: 'ok');
+  }
+
+  /// The line [id] with its new values, one version up.
+  void _change(String id, {String? kind, String? categoryId, int? cents}) {
+    final line = finance.lines[id]!;
+    finance.lines[id] = line.copyWith(
+      kind: Value(kind),
+      categoryId: Value(categoryId),
+      amountCents: cents,
+      version: line.version + 1,
+      updatedAt: _later(),
+    );
+  }
+
+  /// [cents] of the line [id] on the new line [newId].
+  void _splitOff(String id, String newId, int cents) {
+    final line = finance.lines[id]!;
+    finance.lines[newId] = line.copyWith(
+      id: newId,
+      position: line.position + 1,
+      amountCents: cents,
+      updatedAt: _later(),
+    );
+    _reshare(newId, cents, _weightsOf(id));
+    _setAmount(id, line.amountCents - cents);
+  }
+
+  @override
+  Future<OpResult> saveAdvance(Map<String, Object?> advance) async {
+    final scripted = await _direct<OpResult>('save_advance', advance);
+    if (scripted != null) return scripted;
+    final lineId = advance['line_id']! as String;
+    final newId = advance['advance_line_id'] as String?;
+    final expected = advance['expected_cents']! as int;
+    if (finance.lines[lineId]!.version != advance['version']) {
+      return const OpResult(status: 'conflict');
+    }
+    if (newId != null) _splitOff(lineId, newId, -expected);
+    final target = newId ?? lineId;
+    _change(
+      target,
+      kind: 'advance',
+      categoryId: advance['category_id'] as String?,
+    );
+    final shares = advance['shares']! as Map<String, Object?>;
+    _reshare(target, -expected, switch (shares['mode']) {
+      'payer_only' => {finance.lines[target]!.paidByMemberId: '1'},
+      'household_default' => {
+        for (final member in finance.members)
+          if (member.active) member.id: '1',
+      },
+      _ => {
+        for (final item
+            in (shares['weights']! as List<Object?>)
+                .cast<Map<String, Object?>>())
+          item['member_id']! as String: '${item['weight']}',
+      },
+    });
+    final contactId = advance['contact_id']! as String;
+    final old = finance.advances
+        .where((one) => one.lineId == target)
+        .firstOrNull;
+    finance.advances
+      ..remove(old)
+      ..add(
+        CachedAdvance(
+          id: old?.id ?? 'advance-$target',
+          lineId: target,
+          contactId: contactId,
+          contactName:
+              finance.contacts
+                  .where((contact) => contact.id == contactId)
+                  .firstOrNull
+                  ?.name ??
+              old!.contactName,
+          expectedCents: expected,
+          writtenOff: false,
+          version: 1,
+        ),
+      );
+    return OpResult(status: 'ok', version: finance.lines[target]!.version);
+  }
+
+  @override
+  Future<OpResult> clearAdvance({
+    required String lineId,
+    required int version,
+  }) async {
+    final scripted = await _direct<OpResult>('clear_advance', {
+      'line_id': lineId,
+      'version': version,
+    });
+    if (scripted != null) return scripted;
+    finance.advances.removeWhere((advance) => advance.lineId == lineId);
+    final category = finance.lines[lineId]!.categoryId;
+    _change(
+      lineId,
+      kind: category == null ? null : 'expense',
+      categoryId: category,
+    );
+    return OpResult(status: 'ok', version: version + 1);
+  }
+
+  @override
+  Future<OpResult> linkRefund({
+    required String lineId,
+    required int version,
+    required String advanceId,
+    required int amountCents,
+    String? refundLineId,
+    Map<String, Object?>? rest,
+  }) async {
+    final scripted = await _direct<OpResult>('link_refund', {
+      'line_id': lineId,
+      'version': version,
+      'advance_id': advanceId,
+      'amount_cents': amountCents,
+      'refund_line_id': refundLineId,
+      'rest': rest,
+    });
+    if (scripted != null) return scripted;
+    if (refundLineId != null) {
+      _splitOff(lineId, refundLineId, amountCents);
+      if (rest != null) {
+        _change(
+          lineId,
+          kind: 'income',
+          categoryId: rest['category_id']! as String,
+        );
+      }
+    }
+    final target = refundLineId ?? lineId;
+    _change(target, kind: 'refund');
+    final advance = finance.advances.firstWhere((one) => one.id == advanceId);
+    _reshare(target, amountCents, _weightsOf(advance.lineId));
+    finance.repayments.add(
+      CachedRepayment(
+        advanceId: advanceId,
+        lineId: target,
+        amountCents: amountCents,
+      ),
+    );
+    return OpResult(status: 'ok', version: finance.lines[target]!.version);
+  }
+
+  @override
+  Future<OpResult> cancelRefund({
+    required String lineId,
+    required int version,
+  }) async {
+    final scripted = await _direct<OpResult>('cancel_refund', {
+      'line_id': lineId,
+      'version': version,
+    });
+    if (scripted != null) return scripted;
+    finance.repayments.removeWhere((refund) => refund.lineId == lineId);
+    _change(lineId);
+    final line = finance.lines[lineId]!;
+    _reshare(lineId, line.amountCents, {line.paidByMemberId: '1'});
+    return OpResult(status: 'ok', version: line.version);
+  }
+
+  @override
+  Future<void> insertContact({
+    required String id,
+    required String householdId,
+    required String ownerMemberId,
+    required String name,
+  }) async {
+    await _direct<Object>('insert_contact', {
+      'id': id,
+      'household_id': householdId,
+      'owner_member_id': ownerMemberId,
+      'name': name,
+    });
+    finance.contacts.add(CachedContact(id: id, name: name, archived: false));
   }
 
   bool _taken(String name, bool Function(String other) same) =>

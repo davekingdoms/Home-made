@@ -54,6 +54,46 @@ void main() {
     expect(await cache.unclassified(), isNull);
   });
 
+  test(
+    'keeps the people, the advances and their refunds, read whole',
+    () async {
+      remote
+        ..contacts.add(
+          const CachedContact(id: 'marta', name: 'Marta', archived: false),
+        )
+        ..advances.add(
+          const CachedAdvance(
+            id: 'a1',
+            lineId: 'l1',
+            contactId: 'marta',
+            contactName: 'Marta',
+            expectedCents: 8000,
+            writtenOff: false,
+            version: 2,
+          ),
+        )
+        ..repayments.add(
+          const CachedRepayment(
+            advanceId: 'a1',
+            lineId: 'l2',
+            amountCents: 500,
+          ),
+        );
+      final first = await update();
+      expect(first.contacts['marta']!.name, 'Marta');
+      expect(first.advances['l1']!.expectedCents, 8000);
+      expect(first.repayments.single.amountCents, 500);
+
+      // A refund undone and an advance taken away leave at the next update.
+      remote
+        ..advances.clear()
+        ..repayments.clear();
+      final next = await update();
+      expect(next.advances, isEmpty);
+      expect(next.repayments, isEmpty);
+    },
+  );
+
   test('keeps the versions, the weights of the plans, the funding account '
       'and the email of the PayPal accounts', () async {
     remote
