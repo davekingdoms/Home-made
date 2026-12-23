@@ -288,7 +288,7 @@ const screenCatalog = <ScreenEntry>[
     'Dettaglio persona',
     ScreenLevel.detail,
     path: '/finance/summary/balances/people/:personId',
-    opens: ['C5'],
+    opens: ['C5', 'E1'],
   ),
   ScreenEntry(
     'C4',

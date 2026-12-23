@@ -2,7 +2,7 @@
 
 Specifica delle schermate **C1 Riepilogo**, **C2 Saldi**, **C3 Dettaglio persona**, **C4 Salvadanai** e dei fogli **C5 Pagamento** e **C6 Saldo iniziale tra i membri** della sezione Finanze. Rotte in [`navigazione.md`](navigazione.md); tabelle e funzioni in [`schema.md`](schema.md), sezione 10; stile e componenti in [`stile.md`](stile.md). Esempi inventati: membri Anna, Bruno e Carla in "Casa di prova", persone esterne, importi e date di fantasia.
 
-**Quando arriva cosa.** Iterazione 6: C1 (senza la card dei salvadanai), C2, C3 per i membri, C5, C6, conguagli e saldo iniziale, Conguaglio in E5 e "Non è un conguaglio" ([`dettaglio.md`](dettaglio.md), E5.3 ed E1.11), PayPal.Me ed email PayPal in I13. Iterazione 8: anticipi e persone esterne in C2 e C3, promemoria, rimborsi. Iterazione 9: avviso degli addebiti verso PayPal classificati come spese. Iterazione 10: C4 e card dei salvadanai. Iterazione 11: notifiche (saldo iniziale, conguagli, "Non è un conguaglio").
+**Quando arriva cosa.** Iterazione 6: C1 (senza la card dei salvadanai), C2, C3 per i membri, C5, C6, conguagli e saldo iniziale, Conguaglio in E5 e "Non è un conguaglio" ([`dettaglio.md`](dettaglio.md), E5.3 ed E1.11), PayPal.Me ed email PayPal in I13. Iterazione 8 (PR 8.3): anticipi e persone esterne in C2 e C3, promemoria, rimborsi, avviso in C1. Iterazione 9: avviso degli addebiti verso PayPal classificati come spese. Iterazione 10: C4 e card dei salvadanai. Iterazione 11: notifiche (saldo iniziale, conguagli, "Non è un conguaglio").
 
 ## 0. Regole comuni
 
@@ -27,7 +27,7 @@ Prima scheda di Finanze: cosa c'è da fare, quanto devi o ti devono, quanto hai 
 6. **Salvadanai** (dall'iterazione 10).
 
 ### C1.2 Avvisi e "Tutto a posto"
-- **Avvisi**, componente Avviso, in ordine di gravità: sincronizzazione non riuscita, consenso scaduto, consenso in scadenza (entro 7 giorni), da classificare, anticipi in sospeso da più di **30 giorni** dalla data della spesa (iterazione 8, tocco → C2). Raggruppati per tipo come nell'hub ("2 banche"). L'avviso del blocco schermo resta solo nell'hub.
+- **Avvisi**, componente Avviso, in ordine di gravità: sincronizzazione non riuscita, consenso scaduto, consenso in scadenza (entro 7 giorni), da classificare, anticipi in sospeso da più di **30 giorni** dalla data della spesa, in cui si è creditori (ultimo, informativo: "1 anticipo in sospeso da più di 30 giorni", "Finanze · Saldi", "Apri" → C2). Raggruppati per tipo come nell'hub ("2 banche"). L'avviso del blocco schermo resta solo nell'hub.
 - **Giroconti proposti verso PayPal** ([`sincronizzazione.md`](sincronizzazione.md), 7.5): dopo "da classificare", avviso informativo **"1 addebito sembra un giroconto verso PayPal"** / "N addebiti sembrano giroconti verso PayPal", sottotitolo "Finanze · Movimenti", "Apri" → E1 dell'addebito più recente. Senza risposta del server nessun avviso.
 - **Numero "da classificare"** = badge di Movimenti ([`movimenti.md`](movimenti.md)), lo stesso dell'hub; oltre 99 "99+".
 - **"Tutto a posto":** senza avvisi, una riga compatta con l'icona di spunta (`primary`), "Tutto a posto" e sotto "Aggiornato alle 13:10" (ultima sincronizzazione riuscita dei propri conti).
@@ -59,6 +59,8 @@ Solo con almeno due membri. Componente **riga di pagamento** (avatar 40, nome, t
 ### C1.6 I tuoi conti
 - **"I tuoi conti"** · totale dei propri conti (senza quelli esclusi dal totale) · "Aggiornato alle 13:10"; se un conto non è aggiornato, "1 conto non aggiornato" in `AppColors.avviso` con l'icona ([`conti.md`](conti.md)). Senza conti: "—" e sotto "Nessun conto collegato". Tocco → H1.
 
+- **Anticipi:** senza la card del conguaglio (un solo membro, o prima della data di inizio) e con almeno un anticipo aperto, sotto i conti la riga **"Anticipi"** · "Marta ti deve 30,00 €" (con più anticipi "Ti devono 45,00 €") → C2.
+
 ### C1.7 Card dei salvadanai (iterazione 10)
 - Fino a 3 salvadanai (propri e condivisi in cui si è membri, non archiviati), i più recenti per attività: nome, barra verso l'obiettivo, "X di Y €"; senza obiettivo "X € accantonati". "Vedi tutti" → C4. Vuota: "Metti da parte per un obiettivo" e tasto tonale "Crea un salvadanaio". Fino all'iterazione 10 la card non c'è.
 
@@ -78,17 +80,21 @@ Situazione completa del conguaglio tra i membri (e, dall'iterazione 8, degli ant
 3. **Piano dei pagamenti** (solo con 3 o più membri): tutti i pagamenti proposti; i tuoi con l'azione (PayPal, Segna come pagato, Ricevuto), quelli tra altri membri solo come testo ("Bruno → Carla 15,00 €"). Sotto, in bodySmall: "Il piano compensa i debiti: puoi dover pagare un membro con cui non hai diviso spese."
 4. **Conguagli recenti:** i tuoi ultimi 5 (data, con chi, importo, etichetta "Segnato a mano" o "Collegato al movimento"); tocco → C5 in modifica; "Tutti" → C3 del membro.
 5. **Saldo iniziale al 1° marzo:** riga con il tuo importo (o "Nessun saldo da riportare") → C6 per correggere. Solo con almeno due membri e dopo l'inserimento.
-6. **Persone esterne** (iterazione 8): una riga per anticipo aperto in cui sei creditore: nome, "Ti deve 20,00 € di 40,00 €", sottotitolo "Condiviso con Bruno · da 23 giorni" o "Solo a te · da 23 giorni". Tocco → C3.
+6. **Persone esterne** (iterazione 8): una riga per anticipo aperto in cui sei creditore: nome, "Ti deve 20,00 € di 40,00 €", sottotitolo "Condiviso con Bruno · da 23 giorni" o "Solo a te · da 23 giorni". Tocco → C3. L'importo è la **propria parte** (quota dell'anticipo meno la propria quota dei rimborsi); senza rimborsi solo "Ti deve 40,00 €". Chi non ha una quota non è creditore e non vede la riga. Il nome è quello della propria rubrica o, se l'anticipo l'ha segnato un altro membro, quello copiato.
 
 ### C2.2 Stati e casi
 - **Tutti in pari:** card in stato zero, barre a zero. **Nessuna persona esterna:** sezione assente.
-- **Un membro:** solo la sezione Persone esterne; Saldi si raggiunge solo con anticipi aperti.
+- **Un membro:** solo la sezione Persone esterne; Saldi si raggiunge solo con anticipi aperti; quando non ce ne sono più "Nessun anticipo aperto.".
 - **Offline:** dati salvati, azioni di pagamento disattivate con "Serve la connessione".
 
 ## C3 — Dettaglio persona
 
 - **Membro della casa:** avatar, nome, **suo saldo netto** (visibile a tutti; "deve ricevere", "deve", "in pari"), nota "Il saldo netto di ogni membro è visibile a tutti i membri."; **storico dei conguagli tra voi due** (solo quelli in cui siete pagatore e ricevente), ognuno con data, verso, importo, la spesa di riferimento se c'è ("per Negozio di prova") ed etichetta; tocco → C5 in modifica. Nessun saldo "tra voi due": esiste solo il saldo netto. Vuoto: "Nessun conguaglio con Bruno."
 - **Persona esterna** (iterazione 8): anticipi aperti e chiusi; "Segna come rimborsato" (anche parziale: "Resta aperto per 5,00 €."), con "Abbina un movimento arrivato" (`link_refund`) o "Ricevuto in contanti" (`save_cash_refund`); "Trasforma in spesa" (`write_off_advance`, conferma con tasto rosso, chiede la categoria se manca; dopo un rimborso parziale la riga si divide e può farlo solo chi ha pagato); tutte solo con la rete; "Invia promemoria" con il foglio di condivisione ("Ciao Marta, ti ricordo i 20,00 € per Negozio di prova del 12 mar. Grazie!"). Vuoto: "Nessun anticipo con Marta."
+  - **Intestazione:** cerchio con l'iniziale, nome, "Ti deve 20,00 €" (somma delle proprie parti). Dati dalla cache delle finanze, anche offline.
+  - **Aperti:** una card per anticipo con titolo, propria parte che resta, "12 nov · tua parte 40,00 € · rimborsati 20,00 €", "Condiviso con Bruno" o "Solo a te"; il promemoria usa la propria parte e funziona anche offline. **Chiusi:** "3 nov · solo a te · rimborsato il 6 nov" o "… · trasformato in spesa". Tocco sul testo → E1 del movimento, dove si annulla.
+  - **Foglio "Segna come rimborsato":** importo (predefinito e massimo il residuo dell'**intero** anticipo; se è condiviso la nota "Tutto il residuo, non solo la tua parte: il rimborso si divide con Bruno come la spesa."), poi le proprie entrate da abbinare: in euro, da classificare o Entrata, dalla data della spesa in poi, le più recenti prima, cinque alla volta con "Mostra altri". Scegliendone una l'importo diventa il minore tra l'entrata e il residuo; se l'entrata è più grande la riga si divide e il resto resta com'era. "Ricevuto in contanti" chiede la data (oggi; dalla propria data di inizio). Tasto "Conferma", esito "Rimborso segnato".
+  - **"Trasforma in spesa":** conferma "Trasformare in spesa?", tasto "Trasforma", esito "Trasformato in spesa". Dopo un rimborso è disattivato, con il motivo, per chi non ha pagato e per le rate. Si annulla da E4 del movimento.
 
 ## C4 — Salvadanai (iterazione 10)
 

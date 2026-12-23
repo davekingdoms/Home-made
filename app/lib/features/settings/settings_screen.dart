@@ -15,6 +15,8 @@ import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/hub/hub_controller.dart';
 import 'package:homemade/features/settings/default_shares.dart';
 import 'package:homemade/features/settings/paypal_repository.dart';
+import 'package:homemade/features/settings/people_screen.dart'
+    show peopleSubtitle, peopleTitle;
 import 'package:homemade/features/settings/preferences_store.dart';
 import 'package:homemade/features/settings/security_screen.dart';
 import 'package:homemade/features/settings/settings_parts.dart';
@@ -230,6 +232,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ? 'Nessun PayPal.Me'
                   : 'paypal.me/$paypalMe',
               onTap: () => open('I13'),
+            ),
+            SettingsTile(
+              icon: Symbols.contacts_rounded,
+              title: peopleTitle,
+              subtitle: peopleSubtitle,
+              onTap: () => open('I8'),
             ),
           ],
         ),

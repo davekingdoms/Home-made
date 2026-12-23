@@ -55,7 +55,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | I5 | Quote predefinite | `/settings/shares` | I1 (sopra I1) |
 | I6 | Categorie | `/settings/finance/categories` | indice delle schermate (segnaposto; `/settings/finance` non è una schermata e rimanda a I1) |
 | I7 | Tag | `/settings/finance/tags` | indice delle schermate (segnaposto) |
-| I8 | Rubrica persone esterne | `/settings/finance/people` | indice delle schermate (segnaposto) |
+| I8 | Rubrica persone esterne | `/settings/finance/people` | I1 (sopra I1) |
 | I13 | PayPal | `/settings/finance/paypal` | I1 (sopra I1) |
 | I9 | Sicurezza | `/settings/security` | I1 |
 | I12 | Info | `/settings/info` | I1 |

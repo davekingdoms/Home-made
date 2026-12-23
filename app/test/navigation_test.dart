@@ -30,6 +30,7 @@ import 'package:homemade/features/settings/household_screen.dart';
 import 'package:homemade/features/settings/info_screen.dart';
 import 'package:homemade/features/settings/location_settings_screen.dart';
 import 'package:homemade/features/settings/paypal_settings_screen.dart';
+import 'package:homemade/features/settings/people_screen.dart';
 import 'package:homemade/features/settings/pets_screen.dart';
 import 'package:homemade/features/settings/security_screen.dart';
 import 'package:homemade/features/settings/settings_screen.dart';
@@ -243,6 +244,9 @@ void main() {
               return;
             case 'I3.1':
               expect(find.byType(LocationSettingsScreen), findsOneWidget);
+              return;
+            case 'I8':
+              expect(find.byType(PeopleScreen), findsOneWidget);
               return;
             case 'I9':
               expect(find.byType(SecurityScreen), findsOneWidget);

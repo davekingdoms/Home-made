@@ -232,14 +232,14 @@ class _AdvanceSheetState extends ConsumerState<AdvanceSheet> {
               'Rimborsabile da terzi',
               subtitle: '${widget.title} · $what · ${Money(_total).format()}',
             ),
-            _Field(
+            SheetField(
               icon: Symbols.person_rounded,
               label: 'Persona',
               value: person?.name,
               helper: 'Dalla tua rubrica · cerca o «+ Nuova persona»',
               onTap: _saving ? null : () => unawaited(_choosePerson()),
             ),
-            _Field(
+            SheetField(
               icon: Symbols.payments_rounded,
               label: 'Importo atteso',
               value: Money(_cents).format(),
@@ -346,9 +346,10 @@ class _AdvanceSheetState extends ConsumerState<AdvanceSheet> {
   }
 }
 
-/// A field of E4 that opens something: its icon, the label, the value and
-/// the text under it; with [locked] a lock on the right.
-class _Field extends StatelessWidget {
+/// A field of E4 and of "Segna come rimborsato" (C3) that opens something:
+/// its icon, the label, the value and the text under it; with [locked] a
+/// lock on the right.
+class SheetField extends StatelessWidget {
   const new({
     required this.icon,
     required this.label,
@@ -356,6 +357,7 @@ class _Field extends StatelessWidget {
     required this.onTap,
     this.helper,
     this.locked = false,
+    super.key,
   });
 
   final IconData icon;
@@ -427,7 +429,7 @@ class _PersonSheetState extends ConsumerState<_PersonSheet> {
   Future<void> _newPerson() async {
     final person = await showDialog<PersonChoice>(
       context: context,
-      builder: (context) => _NewPersonDialog(initial: _search.text.trim()),
+      builder: (context) => NewPersonDialog(initial: _search.text.trim()),
     );
     if (person != null && mounted) Navigator.of(context).pop(person);
   }
@@ -516,17 +518,17 @@ class _PersonSheetState extends ConsumerState<_PersonSheet> {
 }
 
 /// "Nuova persona": the name. It pops the person made.
-class _NewPersonDialog extends ConsumerStatefulWidget {
-  const new({required this.initial});
+class NewPersonDialog extends ConsumerStatefulWidget {
+  const new({this.initial = '', super.key});
 
   /// What was searched.
   final String initial;
 
   @override
-  ConsumerState<_NewPersonDialog> createState() => _NewPersonDialogState();
+  ConsumerState<NewPersonDialog> createState() => _NewPersonDialogState();
 }
 
-class _NewPersonDialogState extends ConsumerState<_NewPersonDialog> {
+class _NewPersonDialogState extends ConsumerState<NewPersonDialog> {
   late final _name = TextEditingController(text: widget.initial);
   bool _saving = false;
   String? _error;
@@ -566,7 +568,11 @@ class _NewPersonDialogState extends ConsumerState<_NewPersonDialog> {
       controller: _name,
       autofocus: true,
       textCapitalization: TextCapitalization.words,
-      decoration: InputDecoration(labelText: 'Nome', errorText: _error),
+      decoration: InputDecoration(
+        labelText: 'Nome',
+        helperText: 'Solo nella tua rubrica.',
+        errorText: _error,
+      ),
       onChanged: (_) => setState(() => _error = null),
     ),
     actions: [

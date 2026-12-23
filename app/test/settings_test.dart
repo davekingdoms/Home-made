@@ -52,8 +52,9 @@ void main() {
       expect(find.text('Casa Esempio · 2 membri'), findsOneWidget);
       expect(find.text('Banca Alfa, Banca Beta'), findsOneWidget);
       expect(find.text('paypal.me/AnnaEsempio'), findsOneWidget);
+      expect(find.text('Persone esterne per gli anticipi'), findsOneWidget);
       // Not built yet: no row opens a placeholder.
-      for (final title in ['Notifiche', 'Categorie', 'Tag', 'Rubrica']) {
+      for (final title in ['Notifiche', 'Categorie', 'Tag']) {
         expect(find.text(title), findsNothing);
       }
     });

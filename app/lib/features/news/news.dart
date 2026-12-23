@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 8,
+    version: '0.6.0',
+    icon: Symbols.contacts_rounded,
+    title: 'Persone esterne',
+    text:
+        'Vedi in Saldi chi ti deve soldi, segna i rimborsi e manda un '
+        'promemoria. In Impostazioni trovi la Rubrica.',
+  ),
+  NewsEntry(
     number: 7,
     version: '0.6.0',
     icon: Symbols.person_add_rounded,

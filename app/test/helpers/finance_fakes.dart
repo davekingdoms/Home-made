@@ -1498,6 +1498,99 @@ class FakeClassificationRemote implements ClassificationRemote {
   }
 
   @override
+  Future<OpResult> saveCashRefund({
+    required String id,
+    required String advanceId,
+    required int amountCents,
+    required String date,
+  }) async {
+    final scripted = await _direct<OpResult>('save_cash_refund', {
+      'id': id,
+      'advance_id': advanceId,
+      'amount_cents': amountCents,
+      'movement_date': date,
+    });
+    if (scripted != null) return scripted;
+    final advance = finance.advances.firstWhere((one) => one.id == advanceId);
+    finance.addMovement(
+      transactionOf(
+        id,
+        cents: amountCents,
+        date: date,
+        counterparty: advance.contactName,
+      ),
+      kind: 'refund',
+    );
+    _reshare('line-$id', amountCents, _weightsOf(advance.lineId));
+    finance.repayments.add(
+      CachedRepayment(
+        advanceId: advanceId,
+        lineId: 'line-$id',
+        amountCents: amountCents,
+      ),
+    );
+    return const OpResult(status: 'ok', version: 1);
+  }
+
+  @override
+  Future<OpResult> writeOffAdvance({
+    required String advanceId,
+    required int version,
+    required String categoryId,
+    required String expenseLineId,
+  }) async {
+    final scripted = await _direct<OpResult>('write_off_advance', {
+      'advance_id': advanceId,
+      'version': version,
+      'category_id': categoryId,
+      'expense_line_id': expenseLineId,
+    });
+    if (scripted != null) return scripted;
+    final index = finance.advances.indexWhere((one) => one.id == advanceId);
+    final advance = finance.advances[index];
+    if (advance.version != version) return const OpResult(status: 'conflict');
+    final back = finance.repayments
+        .where((refund) => refund.advanceId == advanceId)
+        .fold(0, (sum, refund) => sum + refund.amountCents);
+    if (back == 0) {
+      finance.advances[index] = advance.copyWith(writtenOff: true);
+      _change(advance.lineId, kind: 'expense', categoryId: categoryId);
+    } else {
+      _splitOff(advance.lineId, expenseLineId, back - advance.expectedCents);
+      _change(expenseLineId, kind: 'expense', categoryId: categoryId);
+      finance.advances[index] = advance.copyWith(expectedCents: back);
+    }
+    return OpResult(status: 'ok', version: version + 1);
+  }
+
+  @override
+  Future<void> updateContact(String id, {String? name, bool? archived}) async {
+    await _direct<Object>('update_contact', {
+      'id': id,
+      'name': ?name,
+      'archived': ?archived,
+    });
+    final index = finance.contacts.indexWhere((one) => one.id == id);
+    finance.contacts[index] = finance.contacts[index].copyWith(
+      name: name,
+      archived: archived,
+    );
+  }
+
+  @override
+  Future<void> moveAdvances({required String from, required String to}) async {
+    await _direct<Object>('move_advances', {'from': from, 'to': to});
+    final name = finance.contacts.firstWhere((one) => one.id == to).name;
+    for (final (index, advance) in finance.advances.indexed.toList()) {
+      if (advance.contactId != from) continue;
+      finance.advances[index] = advance.copyWith(
+        contactId: to,
+        contactName: name,
+      );
+    }
+  }
+
+  @override
   Future<void> insertContact({
     required String id,
     required String householdId,

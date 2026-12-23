@@ -6,6 +6,7 @@ import 'package:homemade/core/money/money.dart';
 import 'package:homemade/design/cookie.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/summary/balances_screen.dart';
+import 'package:homemade/features/finance/summary/external_person.dart';
 import 'package:homemade/features/finance/summary/settlement_expense.dart';
 import 'package:homemade/features/finance/summary/summary_controller.dart';
 import 'package:homemade/features/finance/summary/summary_parts.dart';
@@ -21,9 +22,9 @@ const betweenYouTitle = 'Conguagli tra voi';
 const personTitle = 'Dettaglio persona';
 const unknownPersonText = 'Questa persona non è tra i membri della casa.';
 
-/// Dettaglio persona (C3) of a member of the household: their net balance,
-/// visible to every member, and the settlements between the two of you.
-/// The external people arrive with iteration 8.
+/// Dettaglio persona (C3). Of a member of the household: their net balance,
+/// visible to every member, and the settlements between the two of you. Of
+/// an external person: [ExternalPersonScreen].
 class PersonScreen extends ConsumerStatefulWidget {
   const new({required this.personId, super.key});
 
@@ -54,6 +55,17 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final external = ref.watch(
+      financeControllerProvider.select((state) {
+        final snapshot = state.snapshot;
+        return snapshot != null &&
+            (snapshot.contacts.containsKey(widget.personId) ||
+                snapshot.advances.values.any(
+                  (advance) => advance.contactId == widget.personId,
+                ));
+      }),
+    );
+    if (external) return ExternalPersonScreen(contactId: widget.personId);
     final state = ref.watch(summaryControllerProvider);
     final member = state.data?.member(widget.personId);
     return SummaryPage(
