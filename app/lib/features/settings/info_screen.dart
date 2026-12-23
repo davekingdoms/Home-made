@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:homemade/core/config/app_config.dart';
 import 'package:homemade/core/config/app_flavor.dart';
 import 'package:homemade/core/links/link_opener.dart';
@@ -43,8 +44,11 @@ const licensesNote =
 /// The subtitle of "Licenze".
 const licensesSubtitle = 'Carattere, nomi delle città, meteo e librerie';
 
-/// Info (I12): the version of the app, the privacy notice on Pages with
-/// when it was read, and the licenses (`LicenseRegistry`).
+/// The subtitle of "Novità".
+const newsSubtitle = 'Cosa è cambiato, versione per versione';
+
+/// Info (I12): the version of the app, its news (I12.1), the privacy notice
+/// on Pages with when it was read, and the licenses (`LicenseRegistry`).
 class InfoScreen extends ConsumerWidget {
   const new({this.flavor = AppFlavor.current, super.key});
 
@@ -66,6 +70,12 @@ class InfoScreen extends ConsumerWidget {
               icon: Symbols.info_rounded,
               title: 'Versione',
               subtitle: versionLabel(version, flavor: flavor),
+            ),
+            SettingsTile(
+              icon: Symbols.new_releases_rounded,
+              title: screenByCode('I12.1').title,
+              subtitle: newsSubtitle,
+              onTap: () => context.go(screenByCode('I12.1').location!),
             ),
             SettingsTile(
               icon: Symbols.policy_rounded,

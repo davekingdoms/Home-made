@@ -1,4 +1,5 @@
 import 'package:homemade/core/router/screen_catalog.dart';
+import 'package:homemade/features/news/news_screen.dart';
 import 'package:homemade/features/startup/startup_screen.dart';
 import 'package:homemade/features/startup/startup_state.dart';
 
@@ -16,12 +17,13 @@ String? startupStepPath(StartupState startup) => switch (startup.step) {
   StartupStep.household => screenByCode(startup.joining ? 'A10' : 'A7').path,
   StartupStep.invite => screenByCode('A9').path,
   StartupStep.location => screenByCode('A11').path,
+  StartupStep.news => newsPath,
   StartupStep.hub => null,
 };
 
 /// Paths of the steps the gate checks: sign-in, first access, location
-/// (A11) and the startup screen. Together with the household
-/// ([_householdPath] and its sub-screens) they are never a destination to
+/// (A11), the news of an update and the startup screen. Together with the
+/// household ([_householdPath] and its sub-screens) they are never a destination to
 /// return to, and once their step is done they give way to the screen asked
 /// for (or to the hub).
 ///
@@ -32,6 +34,7 @@ final Set<String> _gatePaths = {
   screenByCode('A2').path!,
   screenByCode('A3').path!,
   screenByCode('A11').path!,
+  newsPath,
 };
 
 /// Path of the household step (A7), parent of A8–A10. A9 and A10 are also

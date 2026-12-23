@@ -26,10 +26,14 @@ class _Harness {
     AccountStatus account = readyAccount,
     bool secure = false,
     bool locationChosen = true,
+    this.latestNews = 0,
   }) : auth = FakeAuthRepository(signedIn: signedIn),
        accounts = FakeAccountRepository(status: account),
        lock = FakeDeviceLock(secure: secure),
        store = MemoryLocalStore(locationChosen: locationChosen);
+
+  /// Number of the newest news of the app.
+  final int latestNews;
 
   final FakeAuthRepository auth;
   final FakeAccountRepository accounts;
@@ -50,6 +54,7 @@ class _Harness {
       store: store,
       devices: registry,
       lock: lock,
+      latestNews: latestNews,
       clock: clock.call,
       now: () => now,
     );
@@ -1493,6 +1498,65 @@ void main() {
 
       await gate.chooseLocation(LocationChoice.skipped(savedAt: at));
       expect(gate.skyOn, isFalse);
+    });
+  });
+
+  group('the news of an update', () {
+    test('come after the location', () async {
+      final gate = _Harness(latestNews: 2, locationChosen: false).start();
+      await flush();
+      expect(gate.value, const StartupState.location());
+
+      await gate.chooseLocation(skippedLocation);
+      expect(gate.value, const StartupState.news());
+
+      await gate.newsRead();
+      expect(gate.value, const StartupState.hub());
+    });
+
+    test('lock again on the return, as the hub does', () async {
+      final harness = _Harness(latestNews: 1, secure: true);
+      final gate = harness.start();
+      await flush();
+      harness.lock.answer(UnlockResult.unlocked);
+      await flush();
+      expect(gate.value, const StartupState.news());
+
+      gate.handleHide();
+      harness.clock.advance(StartupGate.defaultLockAfter);
+      gate.handleResume();
+      await flush();
+      expect(gate.value.locked, isTrue);
+    });
+
+    test('do not come back after the deletion of a demo account', () async {
+      final harness = _Harness(latestNews: 2);
+      final gate = harness.start();
+      await flush();
+      await gate.newsRead();
+
+      await gate.deleteDemoAccount();
+      expect(harness.store.values, {StartupGate.newsSeenKey: '2'});
+    });
+
+    test('stay until they are read, then never show again', () async {
+      final harness = _Harness(latestNews: 2);
+      harness.store.values[StartupGate.newsSeenKey] = '1';
+      final gate = harness.start();
+      await flush();
+      expect(gate.newsSeen, 1);
+      expect(gate.value, const StartupState.news());
+
+      harness.auth.loseSession();
+      harness.auth.openSession();
+      await flush();
+      expect(gate.value, const StartupState.news());
+
+      await gate.newsRead();
+      harness.auth.loseSession();
+      harness.auth.openSession();
+      await flush();
+      expect(gate.value, const StartupState.hub());
     });
   });
 }
