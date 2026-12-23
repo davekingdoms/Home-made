@@ -8,7 +8,9 @@ import 'package:homemade/design/content_column.dart';
 import 'package:homemade/features/finance/accounts/accounts_screen.dart'
     show offlineText;
 import 'package:homemade/features/finance/cache/finance_controller.dart';
+import 'package:homemade/features/finance/detail/advance_model.dart';
 import 'package:homemade/features/finance/finance_bar.dart';
+import 'package:homemade/features/finance/summary/external_person.dart';
 import 'package:homemade/features/finance/summary/settlement_expense.dart';
 import 'package:homemade/features/finance/summary/summary_controller.dart';
 import 'package:homemade/features/finance/summary/summary_parts.dart';
@@ -35,8 +37,9 @@ const retryText = 'Riprova';
 const recentSettlements = 5;
 
 /// Saldi (C2): the own balance, a bar for every member, the plan of the
-/// payments with three members or more, the recent settlements and the
-/// opening balance among the members.
+/// payments with three members or more, the recent settlements, the
+/// opening balance among the members and the external people with an open
+/// advance; with one member only the external people.
 class BalancesScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -93,30 +96,39 @@ class _BalancesScreenState extends ConsumerState<BalancesScreen> {
     final start = formatItalianDayInYear(data.householdStartDate, data.today);
     final ownInitial = Money(initial?[me] ?? 0).format(sign: MoneySign.always);
 
+    final snapshot = ref.watch(
+      financeControllerProvider.select((state) => state.snapshot),
+    );
+    final external = [
+      for (final owed in owedAdvances(snapshot))
+        if (owed.open) owed,
+    ];
     return [
-      SettlementCard(data: data, online: online, open: _open),
-      const SectionTitle(membersTitle),
-      Card(
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: [
-            for (final member in shown)
-              _MemberBar(
-                name: member.id == me
-                    ? youName
-                    : member.active
-                    ? memberName(data, member.id)
-                    : exMemberName,
-                cents: data.balances[member.id] ?? 0,
-                largest: largest,
-                own: member.id == me,
-                onTap: member.id == me || !member.active
-                    ? null
-                    : () => _open(personPath(member.id)),
-              ),
-          ],
+      if (!data.alone) ...[
+        SettlementCard(data: data, online: online, open: _open),
+        const SectionTitle(membersTitle),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (final member in shown)
+                _MemberBar(
+                  name: member.id == me
+                      ? youName
+                      : member.active
+                      ? memberName(data, member.id)
+                      : exMemberName,
+                  cents: data.balances[member.id] ?? 0,
+                  largest: largest,
+                  own: member.id == me,
+                  onTap: member.id == me || !member.active
+                      ? null
+                      : () => _open(personPath(member.id)),
+                ),
+            ],
+          ),
         ),
-      ),
+      ],
       if (data.activeMembers.length >= 3) ...[
         const SectionTitle(planTitle),
         Card(
@@ -186,6 +198,16 @@ class _BalancesScreenState extends ConsumerState<BalancesScreen> {
             onTap: () => _open(initialBalancePath),
           ),
         ),
+      if (snapshot != null && external.isNotEmpty) ...[
+        const SectionTitle(externalPeopleTitle),
+        ExternalPeopleCard(
+          snapshot: snapshot,
+          advances: external,
+          today: data.today,
+          open: _open,
+        ),
+      ] else if (data.alone)
+        const Text(noOpenAdvancesText),
     ];
   }
 }

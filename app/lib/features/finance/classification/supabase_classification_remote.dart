@@ -278,6 +278,58 @@ class SupabaseClassificationRemote implements ClassificationRemote {
   );
 
   @override
+  Future<OpResult> saveCashRefund({
+    required String id,
+    required String advanceId,
+    required int amountCents,
+    required String date,
+  }) => _keyed(
+    () => _result('save_cash_refund', {
+      'id': id,
+      'advance_id': advanceId,
+      'amount_cents': amountCents,
+      'movement_date': date,
+    }),
+  );
+
+  @override
+  Future<OpResult> writeOffAdvance({
+    required String advanceId,
+    required int version,
+    required String categoryId,
+    required String expenseLineId,
+  }) => _keyed(
+    () => _result('write_off_advance', {
+      'advance_id': advanceId,
+      'version': version,
+      'category_id': categoryId,
+      'expense_line_id': expenseLineId,
+    }),
+  );
+
+  @override
+  Future<void> updateContact(String id, {String? name, bool? archived}) =>
+      _client
+          .from('contacts')
+          .update({
+            'name': ?name,
+            if (archived != null)
+              'archived_at': archived
+                  ? DateTime.now().toUtc().toIso8601String()
+                  : null,
+          })
+          .eq('id', id)
+          .retry(enabled: false);
+
+  @override
+  Future<void> moveAdvances({required String from, required String to}) =>
+      _client
+          .from('advances')
+          .update({'contact_id': to})
+          .eq('contact_id', from)
+          .retry(enabled: false);
+
+  @override
   Future<void> insertContact({
     required String id,
     required String householdId,

@@ -35,6 +35,8 @@ const refusalTexts = {
   'advance_not_open': "l'anticipo è già chiuso",
   'refund_exceeds_residual':
       "il rimborso supera quello che resta dell'anticipo",
+  'movement_in_future': 'la data è nel futuro',
+  'account_not_allowed': 'il conto Contanti non è disponibile',
 };
 
 /// `not_found` of a transfer being undone (E1.11).

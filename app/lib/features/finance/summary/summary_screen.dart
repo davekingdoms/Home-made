@@ -18,9 +18,11 @@ import 'package:homemade/features/finance/accounts/bank_status.dart';
 import 'package:homemade/features/finance/accounts/manual_sync.dart';
 import 'package:homemade/features/finance/accounts/sync_snack.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
+import 'package:homemade/features/finance/detail/advance_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/detail/transfer_suggestion.dart';
 import 'package:homemade/features/finance/finance_bar.dart';
+import 'package:homemade/features/finance/summary/external_person.dart';
 import 'package:homemade/features/finance/summary/summary_controller.dart';
 import 'package:homemade/features/finance/summary/summary_parts.dart';
 import 'package:homemade/features/finance/summary/summary_repository.dart';
@@ -47,6 +49,7 @@ const initialBalanceTitle = 'Saldo iniziale tra i membri';
 const accountsCardTitle = 'I tuoi conti';
 const noAccountsText = 'Nessun conto collegato';
 const hideLabel = 'Nascondi';
+const advancesTitle = 'Anticipi';
 
 /// Keys of the items of "Per iniziare" that hide with "×", in the
 /// preferences of the account.
@@ -204,6 +207,14 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
     final data = state.data;
     final online = state.online;
     final now = ref.read(wallClockProvider)();
+    final snapshot = ref.watch(
+      financeControllerProvider.select((state) => state.snapshot),
+    );
+    final advances = [
+      for (final owed in owedAdvances(snapshot))
+        if (owed.open) owed,
+    ];
+    final owedTotal = advances.fold(0, (sum, owed) => sum + owed.owedCents);
 
     final List<Widget> children;
     if (data == null) {
@@ -221,7 +232,7 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
     } else {
       children = [
         if (data.beforeStart) _InfoRow(text: startText(data)),
-        ..._notices(data, now),
+        ..._notices(data, now, advances),
         ListenableBuilder(
           listenable: preferences,
           builder: (context, _) => _OnboardingCard(
@@ -251,6 +262,23 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
           now: now,
           onTap: () => _open(accountsPath),
         ),
+        // Without the card of the settlement, the way to Saldi.
+        if (advances.isNotEmpty && !_showsSettlement(data))
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              leading: const Icon(Symbols.group_rounded),
+              title: const Text(advancesTitle),
+              subtitle: Text(
+                advances.length == 1
+                    ? '${personName(snapshot!, advances.single.advance)} ti '
+                          'deve ${Money(advances.single.owedCents).format()}'
+                    : 'Ti devono ${Money(owedTotal).format()}',
+              ),
+              trailing: const Icon(Symbols.chevron_right_rounded),
+              onTap: () => _open(balancesPath),
+            ),
+          ),
       ];
     }
 
@@ -290,8 +318,13 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
 
   /// The notices, the most serious first, or "Tutto a posto" (C1.2): the
   /// ones of the banks as in the hub (the screen lock stays in the hub),
-  /// then the items to classify.
-  List<Widget> _notices(SummaryData data, DateTime now) {
+  /// then the items to classify, the transfers proposed and the advances
+  /// that wait for more than 30 days.
+  List<Widget> _notices(
+    SummaryData data,
+    DateTime now,
+    List<OwedAdvance> advances,
+  ) {
     final banks = hubNotices(
       bankProblems: data.bankProblems,
       deviceSecure: null,
@@ -311,7 +344,10 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
     final suggestions =
         ref.watch(transferSuggestionsProvider).value ??
         const <TransferSuggestion>[];
-    if (banks.isEmpty && unclassified == 0 && suggestions.isEmpty) {
+    final old = advances
+        .where((owed) => owed.daysOn(now) > oldAdvanceDays)
+        .length;
+    if (banks.isEmpty && unclassified == 0 && suggestions.isEmpty && old == 0) {
       return [_AllGoodRow(updated: data.accounts.lastSuccessAt, now: now)];
     }
     return [
@@ -344,6 +380,15 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
           actionLabel: 'Apri',
           onAction: () => _open(detailPath(suggestions.first.transactionId)),
           onTap: () => _open(detailPath(suggestions.first.transactionId)),
+        ),
+      if (old > 0)
+        NoticeCard(
+          kind: NoticeKind.info,
+          title: oldAdvancesTitle(old),
+          subtitle: 'Finanze · Saldi',
+          actionLabel: 'Apri',
+          onAction: () => _open(balancesPath),
+          onTap: () => _open(balancesPath),
         ),
     ];
   }

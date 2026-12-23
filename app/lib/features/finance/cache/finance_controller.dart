@@ -948,6 +948,51 @@ class FinanceController extends _$FinanceController {
         ),
   );
 
+  /// A new name of a person of the own address book (I8), also on the
+  /// advances, where the other members read it.
+  Future<OnlineResult> renameContact(String id, String name) =>
+      _write((_, _) async {
+        final remote = ref.read(classificationRemoteProvider);
+        await remote.updateContact(id, name: name);
+        await remote.moveAdvances(from: id, to: id);
+      });
+
+  /// Archives a person of the own address book, or brings it back (I8).
+  Future<OnlineResult> archiveContact(String id, {required bool archived}) =>
+      _write(
+        (_, _) => ref
+            .read(classificationRemoteProvider)
+            .updateContact(id, archived: archived),
+      );
+
+  /// "Unisci doppioni" (I8): the advances of [from] go to [to], then [from]
+  /// is archived.
+  Future<OnlineResult> mergeContacts({
+    required String from,
+    required String to,
+  }) => _write((_, _) async {
+    final remote = ref.read(classificationRemoteProvider);
+    await remote.moveAdvances(from: from, to: to);
+    await remote.updateContact(from, archived: true);
+  });
+
+  /// A direct action on an advance, with its own version as Supabase saved
+  /// it (C3): "Ricevuto in contanti", "Trasforma in spesa".
+  Future<Direct<OpResult>> advanceAction(
+    CachedAdvance advance,
+    Future<OpResult> Function(ClassificationRemote remote, int version) call,
+  ) => direct<OpResult>(
+    lineIds: {advance.lineId},
+    call: (saved) => call(
+      ref.read(classificationRemoteProvider),
+      saved.advances[advance.lineId]?.version ?? 0,
+    ),
+    outcome: (answer) => answer,
+    stillValid: (saved) =>
+        saved.advances[advance.lineId]?.id == advance.id &&
+        !saved.advances[advance.lineId]!.writtenOff,
+  );
+
   /// A direct action on the line [lineId], with its version as Supabase
   /// saved it: the advances and the refunds (E4, E5.3, E1.11).
   Future<Direct<OpResult>> lineAction(

@@ -239,6 +239,31 @@ abstract interface class ClassificationRemote {
   /// `cancel_refund` ("Annulla il rimborso", E1.11).
   Future<OpResult> cancelRefund({required String lineId, required int version});
 
+  /// `save_cash_refund` ("Ricevuto in contanti", C3): the movement [id],
+  /// made on the device, on the own cash. The same id twice is one refund.
+  Future<OpResult> saveCashRefund({
+    required String id,
+    required String advanceId,
+    required int amountCents,
+    required String date,
+  });
+
+  /// `write_off_advance` ("Trasforma in spesa", C3): [version] is the one
+  /// of the advance; [expenseLineId] the new line when it has refunds.
+  Future<OpResult> writeOffAdvance({
+    required String advanceId,
+    required int version,
+    required String categoryId,
+    required String expenseLineId,
+  });
+
+  /// Changes a person of the own address book (I8).
+  Future<void> updateContact(String id, {String? name, bool? archived});
+
+  /// The advances of the person [from] go to [to] with its name (I8); the
+  /// same person twice updates the name copied on them.
+  Future<void> moveAdvances({required String from, required String to});
+
   /// Inserts a person of the own address book, with the id made on the
   /// device.
   Future<void> insertContact({

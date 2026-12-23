@@ -77,6 +77,141 @@ String lineTitle(FinanceSnapshot snapshot, CachedLine line) =>
     snapshot.transactions[line.transactionId]?.description ??
     'Movimento';
 
+/// "Bruno", "Bruno e Carla", "Bruno, Carla e Dario".
+String joinNames(List<String> names) => names.length < 2
+    ? names.join()
+    : '${names.take(names.length - 1).join(', ')} e ${names.last}';
+
+/// An advance as the own member, one of its creditors, sees it in Saldi
+/// (C2) and in C3.
+@immutable
+class OwedAdvance {
+  const new({
+    required this.advance,
+    required this.line,
+    required this.residual,
+    required this.shareCents,
+    required this.owedCents,
+    required this.others,
+    this.refundedOn,
+  });
+
+  final CachedAdvance advance;
+  final CachedLine line;
+
+  /// What is left of the whole advance.
+  final int residual;
+
+  /// The own part of the advance, and what is left of it.
+  final int shareCents;
+  final int owedCents;
+
+  /// The names of the other creditors.
+  final List<String> others;
+
+  /// The date of the last refund, `YYYY-MM-DD`.
+  final String? refundedOn;
+
+  bool get open => !advance.writtenOff && residual > 0;
+
+  /// "Condiviso con Bruno" or "Solo a te".
+  String get sharedText =>
+      others.isEmpty ? 'Solo a te' : 'Condiviso con ${joinNames(others)}';
+
+  /// Days from the date of the expense to [today].
+  int daysOn(DateTime today) {
+    final day = DateTime.parse(line.movementDate);
+    return DateTime.utc(
+      today.year,
+      today.month,
+      today.day,
+    ).difference(DateTime.utc(day.year, day.month, day.day)).inDays;
+  }
+}
+
+/// The advances, open and closed, the own member is a creditor of; the most
+/// recent first.
+List<OwedAdvance> owedAdvances(FinanceSnapshot? snapshot) {
+  if (snapshot == null || snapshot.advances.isEmpty) return const [];
+  final me = snapshot.memberId;
+  int own(String lineId) => (snapshot.shares[lineId] ?? const <CachedShare>[])
+      .where((share) => share.memberId == me)
+      .fold(0, (sum, share) => sum + share.amountCents.abs());
+  final lines = {for (final line in snapshot.lines) line.id: line};
+  final owed = <OwedAdvance>[];
+  for (final advance in snapshot.advances.values) {
+    final line = lines[advance.lineId];
+    if (line == null || line.deletedAt != null) continue;
+    final share = own(line.id);
+    if (share == 0) continue;
+    final refunds = refundsOf(snapshot, advance.id);
+    final residual = residualOf(snapshot, advance);
+    final back = refunds.fold(0, (sum, refund) => sum + own(refund.lineId));
+    final dates = [
+      for (final refund in refunds) ?lines[refund.lineId]?.movementDate,
+    ]..sort();
+    owed.add(
+      OwedAdvance(
+        advance: advance,
+        line: line,
+        residual: residual,
+        shareCents: share,
+        owedCents: residual == 0 || back > share ? 0 : share - back,
+        others: [
+          for (final other in snapshot.shares[line.id] ?? const <CachedShare>[])
+            if (other.memberId != me) memberName(snapshot, other.memberId),
+        ],
+        refundedOn: dates.lastOrNull,
+      ),
+    );
+  }
+  return owed..sort((a, b) {
+    final byDate = b.line.movementDate.compareTo(a.line.movementDate);
+    return byDate != 0 ? byDate : a.line.id.compareTo(b.line.id);
+  });
+}
+
+/// The name of the person of [advance]: the one of the own address book, or
+/// the one copied when another member marked it.
+String personName(FinanceSnapshot snapshot, CachedAdvance advance) =>
+    snapshot.contacts[advance.contactId]?.name ?? advance.contactName;
+
+/// "Ti deve 20,00 € di 40,00 €", or "Ti deve 40,00 €" with nothing back yet.
+String owesText(OwedAdvance owed) {
+  final left = 'Ti deve ${Money(owed.owedCents).format()}';
+  return owed.owedCents == owed.shareCents
+      ? left
+      : '$left di ${Money(owed.shareCents).format()}';
+}
+
+/// "da 23 giorni", "da ieri", "da oggi".
+String sinceText(int days) => days <= 0
+    ? 'da oggi'
+    : days == 1
+    ? 'da ieri'
+    : 'da $days giorni';
+
+/// The own inflows that can be the refund of [owed] (C3): not linked, in
+/// euro, to classify or an income, from the date of the expense on; the
+/// most recent first. An order, not a suggestion.
+List<CachedLine> refundCandidates(FinanceSnapshot snapshot, OwedAdvance owed) =>
+    [
+      for (final line in snapshot.lines)
+        if (line.deletedAt == null &&
+            line.paidByMemberId == snapshot.memberId &&
+            line.amountCents > 0 &&
+            (line.kind == null || line.kind == 'income') &&
+            refundOf(snapshot, line.id) == null &&
+            (snapshot.transactions[line.transactionId]?.currency ??
+                    Money.euro) ==
+                Money.euro &&
+            line.movementDate.compareTo(owed.line.movementDate) >= 0)
+          line,
+    ]..sort((a, b) {
+      final byDate = b.movementDate.compareTo(a.movementDate);
+      return byDate != 0 ? byDate : a.id.compareTo(b.id);
+    });
+
 /// Who a person will give the money back to (E4), in one block:
 /// "Ti dovrà 40,00 €" and "Condiviso con Bruno" or "Solo a te"; without an
 /// own share "Dovrà 40,00 € a Bruno".
@@ -90,9 +225,7 @@ String lineTitle(FinanceSnapshot snapshot, CachedLine line) =>
     for (final share in shares)
       if (share.memberId != me) memberName(snapshot, share.memberId),
   ];
-  final names = others.length < 2
-      ? others.join()
-      : '${others.take(others.length - 1).join(', ')} e ${others.last}';
+  final names = joinNames(others);
   if (mine == null) {
     final total = shares.fold(0, (sum, share) => sum + share.amountCents);
     return (
