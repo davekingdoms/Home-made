@@ -256,6 +256,7 @@ function setup(options: Setup = {}) {
       transfer_candidates: () => ({ accounts: [], movements: [] }),
       apply_transfers: (args) => (args.transfers as unknown[]).length,
       apply_manual_matches: () => ({ linked: 0, merged: 0, withdrawals: 0 }),
+      match_investment_plans: () => 0,
       ...options.rpc,
     },
   });
@@ -1177,6 +1178,7 @@ Deno.test("step 4: the transfers of the owner once, after all the accounts, coun
     "transfer_candidates",
     "apply_transfers",
     "apply_manual_matches",
+    "match_investment_plans",
     "finish_sync_run",
   ]);
   const candidates = project.rpcCalls.find((c) =>
@@ -1259,6 +1261,7 @@ Deno.test("step 4: also with an account not imported; never without an imported 
     assertFalse(rpcNames(project).includes("transfer_candidates"));
     assertFalse(rpcNames(project).includes("apply_transfers"));
     assertFalse(rpcNames(project).includes("apply_manual_matches"));
+    assertFalse(rpcNames(project).includes("match_investment_plans"));
     assertEquals(closed(finished).matchedInstallments, 0);
     assertEquals(closed(finished).purchaseAlreadyClassified, 0);
     assertEquals(closed(finished).matchedSettlements, 0);
@@ -1381,6 +1384,7 @@ Deno.test("step 4: the settlements of the owner before the transfers, the sides 
     "transfer_candidates",
     "apply_transfers",
     "apply_manual_matches",
+    "match_investment_plans",
     "finish_sync_run",
   ]);
   const candidates = project.rpcCalls.find((c) =>
@@ -1601,6 +1605,7 @@ Deno.test("step 4: the plans of the owner first, the installments and the purcha
     "transfer_candidates",
     "apply_transfers",
     "apply_manual_matches",
+    "match_investment_plans",
     "finish_sync_run",
   ]);
   const candidates = project.rpcCalls.find((c) =>
@@ -1800,9 +1805,10 @@ Deno.test("step 4: the manual matches after the transfers, their counts only in 
   });
   await call();
   const names = rpcNames(project);
-  assertEquals(names.slice(-3), [
+  assertEquals(names.slice(-4), [
     "transfer_candidates",
     "apply_manual_matches",
+    "match_investment_plans",
     "finish_sync_run",
   ]);
   const manual = project.rpcCalls.find((c) =>
@@ -1854,5 +1860,59 @@ Deno.test("step 4 with the manual matches failing: the accounts and the transfer
     ]);
     assertEquals(logged(logs, "merged_manual")[0]?.count, 0);
     assertCleanLogs(logs, ["Negozio", "Failing row", "canceling"]);
+  }
+});
+
+Deno.test("step 4: the payments of the savings plans last, their count only in the log", async () => {
+  const { call, project, finished, logs } = setup({
+    rpc: { match_investment_plans: () => 2 },
+  });
+  await call();
+  const plans = project.rpcCalls.filter((c) =>
+    c.name === "match_investment_plans"
+  );
+  assertEquals(plans.length, 1);
+  // The window of 45 days before 2031-03-20.
+  assertEquals(plans[0]!.args, {
+    member_id: ANNA.memberId,
+    since: "2031-02-03",
+  });
+  assertEquals(plans[0]!.apikey, SECRET_KEY);
+  assertEquals(closed(finished).status, "ok");
+  assertEquals(logged(logs, "invest"), [
+    { fn: "eb-sync", step: "invest", code: "ok" },
+  ]);
+  assertEquals(logged(logs, "matched_investments"), [
+    { fn: "eb-sync", step: "matched_investments", count: 2 },
+  ]);
+});
+
+Deno.test("step 4 with the savings plans failing, or the manual matches before them", async () => {
+  const cases: [string | null, Record<string, RpcHandler>][] = [
+    ["57014", {
+      match_investment_plans: () =>
+        pgError(500, "57014", "canceling statement"),
+    }],
+    ["internal", { match_investment_plans: () => ({ linked: 1 }) }],
+    // Not called: a movement meant for a manual match is left alone.
+    [null, {
+      apply_manual_matches: () => pgError(500, "57014", "canceling statement"),
+      match_investment_plans: () => 1,
+    }],
+  ];
+  for (const [code, rpc] of cases) {
+    const { call, project, finished, logs } = setup({ rpc });
+    assertEquals((await call()).status, 202);
+    assertEquals(closed(finished).status, "ok");
+    assertEquals(
+      rpcNames(project).includes("match_investment_plans"),
+      code !== null,
+    );
+    assertEquals(
+      logged(logs, "invest"),
+      code === null ? [] : [{ fn: "eb-sync", step: "invest", code }],
+    );
+    assertEquals(logged(logs, "matched_investments")[0]?.count, 0);
+    assertCleanLogs(logs, ["canceling"]);
   }
 });
