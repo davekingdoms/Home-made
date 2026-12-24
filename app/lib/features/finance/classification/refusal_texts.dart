@@ -37,6 +37,10 @@ const refusalTexts = {
       "il rimborso supera quello che resta dell'anticipo",
   'movement_in_future': 'la data è nel futuro',
   'account_not_allowed': 'il conto Contanti non è disponibile',
+  // A payment in another currency that took the euro of its charge.
+  'funded_payment_linked':
+      'il pagamento PayPal è collegato a un anticipo, a un rimborso o a un '
+      'conguaglio: togli prima quello',
 };
 
 /// `not_found` of a transfer being undone (E1.11).

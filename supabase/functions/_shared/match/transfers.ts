@@ -28,7 +28,11 @@
  *   there is none and the funding account of the PayPal account is the
  *   account of the outflow, the only free PayPal outflow of a greater
  *   amount in the same days (a payment split between the PayPal balance
- *   and the bank). A withdrawal (a PayPal outflow with its inflow on a
+ *   and the bank). In the same days a charge in euro without a payment of
+ *   its amount also funds a payment in dollars, pounds or Swiss francs, when
+ *   the euro for one unit are plausible (`COST_BOUNDS`): the payment then
+ *   takes the euro of the charge. A greater payment and one in another
+ *   currency are on a par. A withdrawal (a PayPal outflow with its inflow on a
  *   bank or card of the member) is never a funded payment;
  * - between two accounts of the member: same amount and currency, opposite
  *   signs, different accounts, at most 3 days away; with a PayPal account,
@@ -53,6 +57,18 @@ export const BETWEEN_ACCOUNTS_DAYS = 3;
 export const CARD_CHARGE_DAYS = 5;
 /** To PayPal: the payment funded from 7 days before the charge. */
 export const FUNDING_DAYS = 7;
+
+/**
+ * The euro paid for one unit of a currency: wide bounds around the usual
+ * rates, with the margin of PayPal. The same are in `is_plausible_cost`
+ * (SQL). Any other currency is linked by hand only.
+ */
+export const COST_BOUNDS: Readonly<Record<string, readonly [number, number]>> =
+  {
+    USD: [0.75, 1.10],
+    GBP: [1.00, 1.45],
+    CHF: [0.85, 1.25],
+  };
 
 /** An account of the member with a connection, not archived. */
 export interface CandidateAccount {
@@ -83,6 +99,8 @@ export interface CandidateMovement {
   in_transfer: boolean;
   /** Out, in or funded movement of a deleted transfer. */
   cancelled: boolean;
+  /** A payment in another currency that can take the euro of a charge. */
+  convertible: boolean;
 }
 
 export interface Candidates {
@@ -192,8 +210,9 @@ export function matchTransfers(
       const days = daysBetween(payment, charge);
       return days >= 0 && days <= FUNDING_DAYS;
     };
-    // The same amount first; a greater one only for the charges without
-    // any payment of the same amount, from the funding account.
+    // The same amount first; a greater one (from the funding account) or
+    // one in another currency only for the charges without any payment of
+    // the same amount.
     const fundedOf = uniquePairs(
       charges,
       payments,
@@ -201,20 +220,21 @@ export function matchTransfers(
         sameAmount(charge, payment) && inDays(charge, payment),
     );
     for (const funded of fundedOf.values()) use(funded);
-    const split = charges.filter((charge) =>
-      paypal.funding_account_id === charge.account_id &&
+    const others = charges.filter((charge) =>
       !payments.some((payment) =>
         sameAmount(charge, payment) && inDays(charge, payment)
       )
     );
-    const splitOf = uniquePairs(
-      split,
+    const otherOf = uniquePairs(
+      others,
       payments.filter(unused),
       (charge, payment) =>
-        greaterAmount(charge, payment) && inDays(charge, payment),
+        inDays(charge, payment) &&
+        (paypal.funding_account_id === charge.account_id &&
+            greaterAmount(charge, payment) || isCost(charge, payment)),
     );
     for (const charge of charges) {
-      const funded = fundedOf.get(charge) ?? splitOf.get(charge);
+      const funded = fundedOf.get(charge) ?? otherOf.get(charge);
       use(funded);
       proposals.push(proposal(charge, paypal.id, null, funded ?? null));
     }
@@ -379,6 +399,18 @@ function greaterAmount(a: CandidateMovement, b: CandidateMovement): boolean {
   return a.currency === b.currency &&
     Math.sign(a.amount_cents) === Math.sign(b.amount_cents) &&
     Math.abs(b.amount_cents) > Math.abs(a.amount_cents);
+}
+
+/** `charge`, in euro, is a plausible cost of `payment`, in its currency. */
+function isCost(charge: CandidateMovement, payment: CandidateMovement) {
+  const bounds = COST_BOUNDS[payment.currency];
+  if (
+    bounds === undefined || !payment.convertible || charge.currency !== "EUR"
+  ) {
+    return false;
+  }
+  const cost = charge.amount_cents / payment.amount_cents;
+  return cost >= bounds[0] && cost <= bounds[1];
 }
 
 const DAY_MS = 86_400_000;

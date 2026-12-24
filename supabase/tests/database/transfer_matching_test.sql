@@ -282,7 +282,8 @@ select is(
     'description', 'SEPA DD CORE DA PAYPAL (EUROPE) S.A R.L. ET CIE S.C.A. MANDATO XX000001',
     'free', true,
     'in_transfer', false,
-    'cancelled', false
+    'cancelled', false,
+    'convertible', false
   ),
   'a movement with its account, signed amount, currency, date, counterparty, description and state'
 );

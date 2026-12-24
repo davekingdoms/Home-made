@@ -1,10 +1,12 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homemade/core/money/money.dart';
 import 'package:homemade/core/router/screen_catalog.dart';
 import 'package:homemade/design/danger_dialog.dart';
+import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/finance/classification/refusal_texts.dart';
 import 'package:homemade/features/finance/detail/split_sheet.dart';
@@ -348,6 +350,46 @@ void main() {
       'funded_transaction_id': null,
     });
     expect(find.text('Giroconto'), findsWidgets);
+  });
+
+  testWidgets('Giroconto to PayPal: a payment in another currency can be '
+      'the funded one, once converted no more', (tester) async {
+    CachedTransaction payment(String id, int cents) => transactionOf(
+      id,
+      cents: cents,
+      date: '2031-12-04',
+      counterparty: 'Negozio $id',
+      accountId: paypalId,
+      minute: 4,
+    );
+    final finance = _finances()
+      ..addMovement(payment('p1', -9000).copyWith(currency: 'USD'))
+      ..addMovement(
+        payment('p2', -9000).copyWith(
+          currency: 'USD',
+          originalCurrency: const Value('GBP'),
+          originalAmountCents: const Value(-7000),
+        ),
+      )
+      ..addMovement(payment('p3', -9000));
+    final server = FakeClassificationRemote(finance);
+    await pumpApp(
+      tester,
+      location: '$transactionsPath/t1',
+      now: _now,
+      finance: finance,
+      classification: server,
+    );
+    await _tap(tester, 'Tipo');
+    await _tap(tester, 'Giroconto');
+    await _tap(tester, 'PayPal');
+    expect(find.text('Collega il pagamento finanziato'), findsOneWidget);
+    expect(find.textContaining('Negozio p2'), findsNothing);
+    expect(find.textContaining('Negozio p3'), findsNothing);
+    final amount = const Money(-9000, currency: 'USD').format();
+    await _tap(tester, '4 dic · Negozio p1 · $amount');
+    await _tap(tester, 'Crea giroconto');
+    expect(server.transferCalls.single['funded_transaction_id'], 'p1');
   });
 
   testWidgets('"Esci" with a change waiting: the red confirmation', (

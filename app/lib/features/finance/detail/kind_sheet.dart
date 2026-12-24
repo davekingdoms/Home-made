@@ -394,15 +394,15 @@ class _TransferStepState extends ConsumerState<_TransferStep> {
 
   bool get _outgoing => _line.amountCents < 0;
 
+  String get _currency => widget.detail.transaction?.currency ?? Money.euro;
+
   /// The transactions of [accountId] within ±7 days of the line.
   Iterable<CachedTransaction> _near(String accountId) {
     final date = DateTime.parse(_line.movementDate);
-    final currency = widget.detail.transaction?.currency ?? Money.euro;
     return widget.snapshot.transactions.values.where(
       (transaction) =>
           transaction.accountId == accountId &&
           transaction.id != widget.detail.transactionId &&
-          transaction.currency == currency &&
           DateTime.parse(transaction.movementDate)
                   .difference(date)
                   .inDays
@@ -425,7 +425,8 @@ class _TransferStepState extends ConsumerState<_TransferStep> {
   /// settlement.
   List<CachedTransaction> _movements(String accountId) => [
     for (final transaction in _near(accountId))
-      if (transaction.amountCents == -_line.amountCents &&
+      if (transaction.currency == _currency &&
+          transaction.amountCents == -_line.amountCents &&
           !widget.snapshot.lines.any(
             (line) =>
                 line.transactionId == transaction.id &&
@@ -435,15 +436,34 @@ class _TransferStepState extends ConsumerState<_TransferStep> {
   ];
 
   /// "Collega il pagamento finanziato": a PayPal payment of the bank with
-  /// the same amount, in no transfer.
+  /// the same amount, or for a charge in euro one in another currency,
+  /// which takes its euro (`docs/spec/sincronizzazione.md`, 7.1), in no
+  /// transfer.
   List<CachedTransaction> _payments(String accountId) => [
     for (final transaction in _near(accountId))
       if (transaction.source == 'bank' &&
-          transaction.amountCents == _line.amountCents &&
+          (transaction.currency == _currency
+              ? transaction.amountCents == _line.amountCents
+              : _currency == Money.euro && _convertible(transaction)) &&
           transaction.id != _other &&
           !_linked(transaction.id))
         transaction,
   ];
+
+  /// A payment in another currency with one line, without a plan or a
+  /// reimbursement: the server checks it again.
+  bool _convertible(CachedTransaction transaction) {
+    final lines = [
+      for (final line in widget.snapshot.lines)
+        if (line.transactionId == transaction.id) line,
+    ];
+    return transaction.amountCents < 0 &&
+        transaction.originalCurrency == null &&
+        lines.length == 1 &&
+        lines.single.installmentPlanId == null &&
+        !widget.snapshot.advances.containsKey(lines.single.id) &&
+        !widget.snapshot.repayments.any((one) => one.lineId == lines.single.id);
+  }
 
   Future<void> _create() async {
     final account = _account;
