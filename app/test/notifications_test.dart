@@ -1,0 +1,277 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:homemade/app.dart';
+import 'package:homemade/design/hub_notice.dart';
+import 'package:homemade/features/auth/device_lock.dart';
+import 'package:homemade/features/auth/unlock_screen.dart';
+import 'package:homemade/features/device/device_registry.dart';
+import 'package:homemade/features/finance/transactions/transaction_list.dart';
+import 'package:homemade/features/finance/transactions/transactions_view.dart';
+import 'package:homemade/features/notifications/app_release.dart';
+import 'package:homemade/features/notifications/push_registration.dart';
+import 'package:homemade/features/settings/notifications_screen.dart';
+import 'package:homemade/features/settings/preferences.dart';
+import 'package:homemade/features/startup/startup_gate.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'helpers/design_harness.dart';
+import 'helpers/fakes.dart';
+import 'helpers/pump_app.dart';
+
+ProviderContainer _container(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(HomemadeApp)));
+
+void _leaveAndReturn(WidgetTester tester) => tester.binding
+  ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+  ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+  ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+  ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+final _install = Uri.https('example.com', '/app');
+final _next = AppRelease(build: 1010, name: '1.1.0', url: _install);
+
+void main() {
+  setUpAll(loadAppFonts);
+  usePhoneWindow();
+
+  group('the address', () {
+    testWidgets('goes to the server once notifications are allowed', (
+      tester,
+    ) async {
+      final push = FakePushMessaging(isAllowed: false);
+      final devices = FakeDeviceRepository();
+      final store = MemoryLocalStore();
+      await pumpApp(tester, push: push, devices: devices, store: store);
+      expect(push.asked, 1);
+      expect(devices.addresses.keys, devices.rows.keys);
+      expect(devices.addresses.values, ['address-1']);
+
+      push
+        ..address = 'address-2'
+        ..registered.add('address-2');
+      await tester.pumpAndSettle();
+      expect(devices.addresses.values, ['address-2']);
+    });
+
+    testWidgets('is asked on its own only once', (tester) async {
+      final push = FakePushMessaging(isAllowed: false, allowsWhenAsked: false);
+      final devices = FakeDeviceRepository();
+      await pumpApp(
+        tester,
+        push: push,
+        devices: devices,
+        store: MemoryLocalStore()..values[PushRegistration.askedKey] = 'true',
+      );
+      expect(push.asked, 0);
+      expect(devices.addresses.values, [null]);
+
+      // Allowed in the settings of Android meanwhile.
+      push.isAllowed = true;
+      _leaveAndReturn(tester);
+      await tester.pumpAndSettle();
+      expect(devices.addresses.values, ['address-1']);
+    });
+
+    testWidgets('waits for the unlock', (tester) async {
+      final push = FakePushMessaging(isAllowed: false);
+      final lock = FakeDeviceLock(secure: true);
+      await pumpApp(tester, push: push, lock: lock);
+      expect(find.byType(UnlockScreen), findsOne);
+      expect(push.asked, 0);
+      lock.answer(UnlockResult.unlocked);
+      await tester.pumpAndSettle();
+      expect(push.asked, 1);
+    });
+
+    testWidgets('goes away with "Esci"', (tester) async {
+      final push = FakePushMessaging();
+      final store = MemoryLocalStore();
+      await pumpApp(tester, push: push, store: store);
+      await _container(tester).read(startupGateProvider).signOut();
+      await tester.pumpAndSettle();
+      expect(push.unregistered, 1);
+      expect(store.values, isNot(contains(DeviceRegistry.storeKey)));
+    });
+
+    testWidgets('a build without Firebase asks nothing', (tester) async {
+      final push = FakePushMessaging(configured: false, isAllowed: false);
+      final devices = FakeDeviceRepository();
+      await pumpApp(tester, push: push, devices: devices);
+      expect(push.asked, 0);
+      expect(devices.addresses, isEmpty);
+    });
+  });
+
+  group('a tap', () {
+    testWidgets('on the new movements opens the ones to classify', (
+      tester,
+    ) async {
+      final router = await pumpApp(
+        tester,
+        push: FakePushMessaging(link: '/finance/transactions'),
+      );
+      expect(router.location, '/finance/transactions');
+      expect(
+        _container(tester).read(transactionsViewControllerProvider).view,
+        TransactionsView.inbox,
+      );
+    });
+
+    testWidgets('on a new version opens where to install it', (tester) async {
+      final push = FakePushMessaging();
+      final links = <Uri>[];
+      final router = await pumpApp(tester, push: push, openedLinks: links);
+      push.opened
+        ..add('$_install')
+        ..add('http://example.com/altro')
+        ..add('intent://altro');
+      await tester.pumpAndSettle();
+      expect(links, [_install]);
+      expect(router.location, '/');
+    });
+
+    testWidgets('one that comes with the app in view updates the hub', (
+      tester,
+    ) async {
+      final push = FakePushMessaging();
+      final hub = FakeHubRepository();
+      await pumpApp(tester, push: push, hub: hub);
+      final reads = hub.reads.length;
+      push.arrived.add(null);
+      await tester.pumpAndSettle();
+      expect(hub.reads.length, greaterThan(reads));
+    });
+  });
+
+  group('the notice of a new version', () {
+    testWidgets('opens the page, and "×" hides it until the next one', (
+      tester,
+    ) async {
+      final releases = FakeAppReleaseRepository(_next);
+      final links = <Uri>[];
+      final settings = FakeSystemSettings(build: 1009);
+      await pumpApp(
+        tester,
+        releases: releases,
+        openedLinks: links,
+        systemSettings: settings,
+      );
+      expect(find.text('Nuova versione disponibile'), findsOne);
+      expect(find.text('Tocca per installare la 1.1.0.'), findsOne);
+      await tester.tapAt(
+        tester.getTopLeft(find.byType(HubNotice)) + const Offset(80, 32),
+      );
+      expect(links, [_install]);
+
+      await tester.tap(find.byTooltip('Nascondi'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HubNotice), findsNothing);
+      _leaveAndReturn(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(HubNotice), findsNothing);
+
+      releases.latest = const AppRelease(build: 1011, name: '1.2.0');
+      _leaveAndReturn(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('Home-made 1.2.0'), findsOne);
+    });
+
+    testWidgets('is not there for the version installed', (tester) async {
+      await pumpApp(
+        tester,
+        releases: FakeAppReleaseRepository(_next),
+        systemSettings: FakeSystemSettings(build: 1010),
+      );
+      expect(find.byType(HubNotice), findsNothing);
+    });
+
+    testWidgets('comes after the problems, in the sheet', (tester) async {
+      await pumpApp(
+        tester,
+        releases: FakeAppReleaseRepository(_next),
+        lock: FakeDeviceLock(),
+      );
+      expect(find.text('Proteggi Home-made'), findsOne);
+      await tester.tap(find.byType(HubMoreNotices));
+      await tester.pumpAndSettle();
+      expect(find.text('Nuova versione disponibile'), findsOne);
+      await tester.tap(find.byTooltip('Nascondi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nuova versione disponibile'), findsNothing);
+    });
+
+    testWidgets('fits a narrow phone with a large text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpApp(
+        tester,
+        window: const Size(320, 640),
+        releases: FakeAppReleaseRepository(_next),
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.widgetWithIcon(IconButton, Symbols.close_rounded)),
+        const Size.square(48),
+      );
+    });
+  });
+
+  group('I11', () {
+    const path = '/settings/notifications';
+
+    testWidgets('turns a group off for the account', (tester) async {
+      final preferences = FakePreferencesRepository();
+      final router = await pumpApp(
+        tester,
+        location: '/settings',
+        push: FakePushMessaging(),
+        preferences: preferences,
+      );
+      expect(find.text('Tutte attive'), findsOne);
+      await tester.tap(find.text('Notifiche'));
+      await tester.pumpAndSettle();
+      expect(
+        router.routerDelegate.currentConfiguration.last.matchedLocation,
+        path,
+      );
+      expect(find.byType(Switch), findsNWidgets(2));
+      await tester.tap(find.text('Nuovi movimenti'));
+      await tester.pumpAndSettle();
+      expect(preferences.account['notifications.movements'], 'off');
+      await systemBack(tester);
+      expect(find.text('1 spenta'), findsOne);
+    });
+
+    testWidgets('sends to Android when it blocks them', (tester) async {
+      final push = FakePushMessaging(isAllowed: false, allowsWhenAsked: false);
+      final settings = FakeSystemSettings();
+      await pumpApp(
+        tester,
+        location: path,
+        push: push,
+        systemSettings: settings,
+      );
+      await tester.tap(find.text('Android blocca le notifiche'));
+      await tester.pumpAndSettle();
+      expect(settings.notificationsOpened, 1);
+
+      push.isAllowed = true;
+      _leaveAndReturn(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('Android blocca le notifiche'), findsNothing);
+    });
+
+    test('its subtitle in I1', () {
+      expect(notificationsSubtitle(const {}, allowed: true), 'Tutte attive');
+      expect(
+        notificationsSubtitle(NotificationGroup.values.toSet(), allowed: true),
+        '2 spente',
+      );
+      expect(
+        notificationsSubtitle(const {}, allowed: false),
+        'Bloccate da Android',
+      );
+    });
+  });
+}

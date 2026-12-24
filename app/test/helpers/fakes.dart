@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:homemade/core/push/push_messaging.dart';
 import 'package:homemade/core/storage/local_store.dart';
 import 'package:homemade/core/system/system_settings.dart';
 import 'package:homemade/features/auth/device_lock.dart';
@@ -16,6 +17,7 @@ import 'package:homemade/features/hub/sky/sun.dart';
 import 'package:homemade/features/location/city_list.dart';
 import 'package:homemade/features/location/location_access.dart';
 import 'package:homemade/features/location/location_choice.dart';
+import 'package:homemade/features/notifications/app_release.dart';
 import 'package:homemade/features/pets/pet.dart';
 import 'package:homemade/features/pets/pets_repository.dart';
 import 'package:homemade/features/settings/account_settings_repository.dart';
@@ -735,6 +737,9 @@ class FakeDeviceRepository implements DeviceRepository {
   /// Devices whose `last_seen_at` moved, in order.
   final touches = <String>[];
 
+  /// Push address of each device, by id; null once removed.
+  final addresses = <String, String?>{};
+
   int inserts = 0;
 
   /// When set, every call throws it.
@@ -764,10 +769,97 @@ class FakeDeviceRepository implements DeviceRepository {
   }
 
   @override
+  Future<void> setAddress(String id, String? address) async {
+    final error = this.error;
+    if (error != null) throw error;
+    addresses[id] = address;
+  }
+
+  @override
   Future<void> delete(String id) async {
     final error = this.error;
     if (error != null) throw error;
     rows.remove(id);
+  }
+}
+
+/// [PushMessaging] in memory. Not [configured] it is a build without the
+/// Firebase configuration.
+class FakePushMessaging implements PushMessaging {
+  new({
+    this.configured = true,
+    this.isAllowed = true,
+    this.allowsWhenAsked = true,
+    this.link,
+  });
+
+  /// What [start] answers.
+  final bool configured;
+
+  bool isAllowed;
+
+  /// The answer of the user to [askPermission].
+  bool allowsWhenAsked;
+
+  /// What [initialLink] answers.
+  final String? link;
+
+  /// How many times the permission was asked, and the registration
+  /// ended.
+  int asked = 0;
+  int unregistered = 0;
+
+  String address = 'address-1';
+
+  final registered = StreamController<String>.broadcast();
+  final opened = StreamController<String>.broadcast();
+  final arrived = StreamController<void>.broadcast();
+
+  @override
+  Future<bool> start() async => configured;
+
+  @override
+  Future<bool> allowed() async => isAllowed;
+
+  @override
+  Future<bool> askPermission() async {
+    asked++;
+    return isAllowed = isAllowed || allowsWhenAsked;
+  }
+
+  @override
+  Future<void> register() async => registered.add(address);
+
+  @override
+  Stream<String> get addresses => registered.stream;
+
+  @override
+  Future<void> unregister() async => unregistered++;
+
+  @override
+  Future<String?> initialLink() async => link;
+
+  @override
+  Stream<String> get openedLinks => opened.stream;
+
+  @override
+  Stream<void> get received => arrived.stream;
+}
+
+/// [AppReleaseRepository] in memory.
+class FakeAppReleaseRepository implements AppReleaseRepository {
+  new([this.latest]);
+
+  AppRelease? latest;
+
+  /// When set, every read throws it.
+  Exception? error;
+
+  @override
+  Future<AppRelease?> readLatest() async {
+    final error = this.error;
+    if (error != null) throw error;
+    return latest;
   }
 }
 
@@ -824,12 +916,18 @@ class FakeDeviceLock implements DeviceLock {
 
 /// [SystemSettings] that counts what it opened.
 class FakeSystemSettings implements SystemSettings {
-  new({this.version = '1.0.0', this.recentsSupported = true});
+  new({this.version = '1.0.0', this.build = 1, this.recentsSupported = true});
 
   int opened = 0;
 
+  /// How many times the settings of the notifications opened.
+  int notificationsOpened = 0;
+
   /// What [appVersion] answers.
   String? version;
+
+  /// What [appBuild] answers.
+  int? build;
 
   /// What [canHideRecents] answers.
   bool recentsSupported;
@@ -839,6 +937,12 @@ class FakeSystemSettings implements SystemSettings {
 
   @override
   Future<void> openSecuritySettings() async => opened++;
+
+  @override
+  Future<void> openNotificationSettings() async => notificationsOpened++;
+
+  @override
+  Future<int?> appBuild() async => build;
 
   @override
   Future<String?> appVersion() async => version;

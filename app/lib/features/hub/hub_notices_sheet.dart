@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:homemade/core/links/link_opener.dart';
 import 'package:homemade/core/router/screen_catalog.dart';
 import 'package:homemade/core/system/system_settings.dart';
 import 'package:homemade/design/hub_notice.dart';
 import 'package:homemade/features/finance/accounts/sync_snack.dart';
 import 'package:homemade/features/hub/hub_controller.dart';
 import 'package:homemade/features/hub/hub_notices.dart';
+import 'package:homemade/features/notifications/app_release.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -81,6 +83,12 @@ class _HubNoticesSheetState extends ConsumerState<HubNoticesSheet> {
     unawaited(settings.openSecuritySettings());
   }
 
+  void _openRelease(Uri url) {
+    final open = ref.read(linkOpenerProvider);
+    _close();
+    unawaited(open(url));
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(hubControllerProvider);
@@ -91,6 +99,10 @@ class _HubNoticesSheetState extends ConsumerState<HubNoticesSheet> {
       openSecuritySettings: _openSecuritySettings,
       retryBanks: _retry,
       renewBank: _renew,
+      release: ref.watch(newAppReleaseProvider),
+      openRelease: _openRelease,
+      dismissRelease: () =>
+          unawaited(ref.read(newAppReleaseProvider.notifier).dismiss()),
     );
     if (notices.isNotEmpty) {
       _notices = notices;

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The icons of the shortcuts are named only in Dart (quick_actions): the
-     shrinking of the release build would remove them. -->
+     shrinking of the release build would remove them. The strings of
+     Firebase are read by name (build.gradle.kts). -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/ic_shortcut_*"/>
+    tools:keep="@drawable/ic_shortcut_*,@string/google_app_id,@string/google_api_key,@string/gcm_defaultSenderId,@string/project_id"/>
