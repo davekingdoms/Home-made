@@ -65,9 +65,8 @@ class SupabaseFinanceRemote implements FinanceRemote {
           .select(
             'id, account_id, merchant, total_cents, installments_count, '
             'purchase_date, installments_before_start, category_id, status, '
-            'version',
+            'next_due_date, deleted_at, version',
           )
-          .isFilter('deleted_at', null)
           .retry(enabled: false),
       _client.rpc<Object?>('unclassified_count').retry(enabled: false),
       _client
@@ -572,6 +571,8 @@ class SupabaseFinanceRemote implements FinanceRemote {
     installmentsBeforeStart: row['installments_before_start']! as int,
     categoryId: row['category_id'] as String?,
     status: row['status']! as String,
+    nextDueDate: row['next_due_date'] as String?,
+    cancelled: row['deleted_at'] != null,
     version: row['version']! as int,
   );
 }

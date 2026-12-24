@@ -82,13 +82,14 @@ void main() {
     expect(find.text('Piano in 3 rate · PayPal'), findsOneWidget);
     expect(find.text('Acquisto del 13 feb, prima dell’inizio'), findsOneWidget);
     expect(find.text('2/3 pagate'), findsOneWidget);
-    expect(find.textContaining('Da pagare'), findsNothing);
+    expect(find.textContaining('Da pagare 33,33'), findsOneWidget);
     expect(find.text('Rata 1/3'), findsOneWidget);
     expect(find.text('Prima dell’inizio'), findsOneWidget);
     expect(find.text('Rata 2/3'), findsOneWidget);
     expect(find.text('2 dic'), findsOneWidget);
     expect(find.text('Da classificare'), findsOneWidget);
-    expect(find.text('Rata 3/3'), findsNothing);
+    expect(find.text('Rata 3/3'), findsOneWidget);
+    expect(find.text('prevista ~1° gen'), findsOneWidget);
     expect(find.text('Mia'), findsOneWidget);
 
     final classify = find.widgetWithText(FilledButton, 'Classifica');
@@ -140,11 +141,94 @@ void main() {
     await _tap(tester, 'Ripartizione');
     await _tap(tester, 'Mia');
     await _tap(tester, 'Conferma');
+    expect(
+      find.text('Applicare anche alla rata già classificata?'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('La nuova ripartizione vale per le rate future.'),
+      findsOneWidget,
+    );
+    await _tap(tester, 'Solo alle prossime');
     final (name, args) = server.directCalls.single;
     expect(name, 'classify_plan');
     expect(args['category_id'], groceryId);
     expect(args['shares'], {'mode': 'payer_only'});
+    expect(args['include_classified'], isFalse);
     expect(find.text('Piano classificato'), findsOneWidget);
+  });
+
+  testWidgets('a change also on the instalments already classified, with '
+      'one that could not take it', (tester) async {
+    final finance = _finances(categoryId: groceryId, shared: true);
+    final server = FakeClassificationRemote(finance)
+      ..directAnswers['classify_plan'] = [
+        const PlanResult(
+          result: OpResult(status: 'ok', version: 2),
+          notUpdated: 1,
+        ),
+      ];
+    await pumpApp(
+      tester,
+      location: planPath('p1'),
+      now: _now,
+      finance: finance,
+      classification: server,
+    );
+    await tester.pumpAndSettle();
+    await _tap(tester, 'Ripartizione');
+    await _tap(tester, 'Mia');
+    await _tap(tester, 'Conferma');
+    // Closed without an answer: nothing is saved.
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(server.directCalls, isEmpty);
+
+    await _tap(tester, 'Ripartizione');
+    await _tap(tester, 'Mia');
+    await _tap(tester, 'Conferma');
+    await _tap(tester, 'Sì, anche a quella');
+    expect(server.directCalls.single.$2['include_classified'], isTrue);
+    expect(
+      find.text('Piano classificato · 1 rata non aggiornata'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('"Annulla il piano" and "Ripristina il piano"', (tester) async {
+    final finance = _finances(categoryId: groceryId);
+    final server = FakeClassificationRemote(finance);
+    await pumpApp(
+      tester,
+      location: planPath('p1'),
+      now: _now,
+      finance: finance,
+      classification: server,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Altre azioni'));
+    await tester.pumpAndSettle();
+    await _tap(tester, planCancelLabel);
+    expect(find.text(planCancelTitle), findsOneWidget);
+    await _tap(tester, planCancelAction);
+    expect(server.directCalls.single.$1, 'cancel_plan');
+    expect(find.text(planCancelledSnack), findsOneWidget);
+    expect(find.text(planCancelledText), findsOneWidget);
+    expect(find.textContaining('Da pagare'), findsNothing);
+    expect(find.text('Rata 3/3'), findsNothing);
+    expect(find.byTooltip('Altre azioni'), findsNothing);
+
+    // From the instalment back to the cancelled plan.
+    await _tap(tester, 'Rata 2/3');
+    await _tap(tester, 'Piano annullato · Abbigliamento Esempio');
+    // The snackbar goes.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await _tap(tester, planRestoreAction);
+    expect(server.directCalls.last.$1, 'restore_plan');
+    expect(server.directCalls.last.$2['version'], 2);
+    expect(find.text(planRestoredSnack), findsOneWidget);
+    expect(find.text('Rata 3/3'), findsOneWidget);
   });
 
   testWidgets('the classification of the plan with a partial outcome', (

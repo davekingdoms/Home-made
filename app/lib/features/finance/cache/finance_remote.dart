@@ -45,7 +45,7 @@ class FinanceBasics {
   final List<CachedCategory> categories;
   final List<CachedTag> tags;
 
-  /// The plans of the own accounts, not deleted.
+  /// The plans of the own accounts, also the cancelled ones.
   final List<CachedPlan> plans;
 
   /// The weights of those plans.

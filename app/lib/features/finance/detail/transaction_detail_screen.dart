@@ -1054,6 +1054,7 @@ class _TransactionDetailScreenState
     ];
     final transfer = snapshot.transfers[line.line.transferId];
     final plan = snapshot.plans[line.line.installmentPlanId];
+    final cancelledPlan = snapshot.cancelledPlans[line.line.installmentPlanId];
     final instalment = line.line.installmentPlanId != null;
     final funding = line.id == detail.lines.first.id && detail.owner
         ? paypalFundingOf(snapshot, detail.transactionId)
@@ -1198,6 +1199,13 @@ class _TransactionDetailScreenState
           text: planLinkText(plan),
           onTap: () =>
               unawaited(GoRouter.of(context).push<void>(planPath(plan.id))),
+        )
+      else if (cancelledPlan != null && detail.owner)
+        _LinkEntry(
+          text: 'Piano annullato · ${cancelledPlan.merchant}',
+          onTap: () => unawaited(
+            GoRouter.of(context).push<void>(planPath(cancelledPlan.id)),
+          ),
         )
       else if (instalment)
         const _LinkEntry(text: 'Parte di un piano a rate'),

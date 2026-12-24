@@ -248,6 +248,9 @@ CachedPlan planOf(
   String? categoryId,
   String accountId = paypalId,
   int version = 1,
+  String status = 'active',
+  String? nextDueDate,
+  bool cancelled = false,
 }) => CachedPlan(
   id: id,
   accountId: accountId,
@@ -257,7 +260,9 @@ CachedPlan planOf(
   purchaseDate: purchaseDate,
   installmentsBeforeStart: beforeStart,
   categoryId: categoryId,
-  status: 'active',
+  status: status,
+  nextDueDate: nextDueDate,
+  cancelled: cancelled,
   version: version,
 );
 
@@ -1244,18 +1249,57 @@ class FakeClassificationRemote implements ClassificationRemote {
     return OpResult(status: 'ok', version: transfer.version + 1);
   }
 
+  /// The plan [planId] cancelled or not, with the check of the version.
+  OpResult _setCancelled(String planId, int version, {required bool value}) {
+    final index = finance.plans.indexWhere((plan) => plan.id == planId);
+    if (index < 0) return const OpResult(status: 'error', error: 'not_found');
+    final plan = finance.plans[index];
+    if (plan.version != version) {
+      return OpResult(status: 'conflict', version: plan.version);
+    }
+    finance.plans[index] = plan.copyWith(
+      cancelled: value,
+      version: version + 1,
+    );
+    return OpResult(status: 'ok', version: version + 1);
+  }
+
+  @override
+  Future<OpResult> cancelPlan({
+    required String planId,
+    required int version,
+  }) async =>
+      await _direct<OpResult>('cancel_plan', {
+        'plan_id': planId,
+        'version': version,
+      }) ??
+      _setCancelled(planId, version, value: true);
+
+  @override
+  Future<PlanResult> restorePlan({
+    required String planId,
+    required int version,
+  }) async =>
+      await _direct<PlanResult>('restore_plan', {
+        'plan_id': planId,
+        'version': version,
+      }) ??
+      PlanResult(result: _setCancelled(planId, version, value: false));
+
   @override
   Future<PlanResult> classifyPlan({
     required String planId,
     required int version,
     required String categoryId,
     required Map<String, Object?> shares,
+    bool includeClassified = false,
   }) async {
     final scripted = await _direct<PlanResult>('classify_plan', {
       'plan_id': planId,
       'version': version,
       'category_id': categoryId,
       'shares': shares,
+      'include_classified': includeClassified,
     });
     if (scripted != null) return scripted;
     final index = finance.plans.indexWhere((plan) => plan.id == planId);
@@ -1297,7 +1341,7 @@ class FakeClassificationRemote implements ClassificationRemote {
     for (final line in [...finance.lines.values]) {
       if (line.installmentPlanId != planId ||
           line.deletedAt != null ||
-          line.kind != null ||
+          (line.kind != null && !includeClassified) ||
           line.transferId != null ||
           line.settlementId != null) {
         continue;

@@ -210,6 +210,7 @@ class SupabaseClassificationRemote implements ClassificationRemote {
     required int version,
     required String categoryId,
     required Map<String, Object?> shares,
+    bool includeClassified = false,
   }) async {
     final row = await _client
         .rpc<Object?>(
@@ -219,7 +220,36 @@ class SupabaseClassificationRemote implements ClassificationRemote {
             'version': version,
             'category_id': categoryId,
             'shares': shares,
+            'include_classified': includeClassified,
           },
+        )
+        .retry(enabled: false);
+    return PlanResult.fromJson(row! as Map<String, Object?>);
+  }
+
+  @override
+  Future<OpResult> cancelPlan({
+    required String planId,
+    required int version,
+  }) async {
+    final row = await _client
+        .rpc<Object?>(
+          'cancel_plan',
+          params: {'plan_id': planId, 'version': version},
+        )
+        .retry(enabled: false);
+    return OpResult.fromJson(row! as Map<String, Object?>);
+  }
+
+  @override
+  Future<PlanResult> restorePlan({
+    required String planId,
+    required int version,
+  }) async {
+    final row = await _client
+        .rpc<Object?>(
+          'restore_plan',
+          params: {'plan_id': planId, 'version': version},
         )
         .retry(enabled: false);
     return PlanResult.fromJson(row! as Map<String, Object?>);

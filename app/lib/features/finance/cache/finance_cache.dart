@@ -31,6 +31,7 @@ class FinanceSnapshot {
     this.contacts = const {},
     this.advances = const {},
     this.repayments = const [],
+    this.cancelledPlans = const {},
   });
 
   /// The own member.
@@ -53,7 +54,13 @@ class FinanceSnapshot {
   final Map<String, CachedAccount> accounts;
   final Map<String, CachedCategory> categories;
   final Map<String, CachedTag> tags;
+
+  /// The plans in force, by id.
   final Map<String, CachedPlan> plans;
+
+  /// The plans the owner cancelled (E6), by id: their instalments are
+  /// expenses like any other.
+  final Map<String, CachedPlan> cancelledPlans;
 
   /// The weights of the plans by plan id, by member, as Supabase writes
   /// them.
@@ -114,6 +121,7 @@ class FinanceSnapshot {
     categories: categories,
     tags: tags,
     plans: plans,
+    cancelledPlans: cancelledPlans,
     planShares: planShares,
     members: members,
     transfers: transfers,
@@ -353,6 +361,7 @@ class FinanceCache {
     }
     final sets = await _db.select(_db.cachedShareSets).get()
       ..sort((a, b) => a.validFrom.compareTo(b.validFrom));
+    final plans = await _db.select(_db.cachedPlans).get();
     return FinanceSnapshot(
       memberId: memberId,
       memberStartDate: memberStart,
@@ -377,7 +386,12 @@ class FinanceCache {
         for (final row in await _db.select(_db.cachedTags).get()) row.id: row,
       },
       plans: {
-        for (final row in await _db.select(_db.cachedPlans).get()) row.id: row,
+        for (final row in plans)
+          if (!row.cancelled) row.id: row,
+      },
+      cancelledPlans: {
+        for (final row in plans)
+          if (row.cancelled) row.id: row,
       },
       planShares: planShares,
       members: {

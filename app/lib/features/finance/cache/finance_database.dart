@@ -11,8 +11,9 @@ part 'finance_database.g.dart';
 /// Version 5: the manual movements merged into a movement of the bank.
 /// Version 6: the `version` of the settlements ("Non è un conguaglio").
 /// Version 7: the expense a settlement refers to. Version 8: the people of
-/// the address book, the advances and their refunds.
-const financeCacheVersion = 8;
+/// the address book, the advances and their refunds. Version 9: the next
+/// date of the plans and the cancelled ones.
+const financeCacheVersion = 9;
 
 /// The first version that keeps [PendingOps] across a change of version.
 const _firstVersionWithPendingOps = 2;
@@ -173,7 +174,7 @@ class CachedTags extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-/// Instalment plans of the own accounts, not deleted
+/// Instalment plans of the own accounts, also the cancelled ones
 /// (`installment_plans`).
 @DataClassName('CachedPlan')
 class CachedPlans extends Table {
@@ -186,6 +187,12 @@ class CachedPlans extends Table {
   IntColumn get installmentsBeforeStart => integer()();
   TextColumn get categoryId => text().nullable()();
   TextColumn get status => text()();
+
+  /// `YYYY-MM-DD`: when the next instalment is due; null once completed.
+  TextColumn get nextDueDate => text().nullable()();
+
+  /// `deleted_at` set: cancelled by the owner, who can bring it back.
+  BoolColumn get cancelled => boolean()();
 
   /// `version`, which `classify_plan` compares.
   IntColumn get version => integer()();

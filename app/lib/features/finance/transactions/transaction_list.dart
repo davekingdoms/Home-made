@@ -4,6 +4,7 @@ import 'package:homemade/design/transaction_row.dart';
 import 'package:homemade/features/finance/accounts/account_name.dart';
 import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
+import 'package:homemade/features/finance/plans/plan_progress.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -819,10 +820,12 @@ class _Rows {
   TransactionItem plan(CachedPlan plan, {required bool inbox}) {
     final arrived = _instalments[plan.id] ?? const <CachedTransaction>[];
     final count = plan.installmentsCount;
-    final paid = (plan.installmentsBeforeStart + arrived.length).clamp(
-      0,
-      count,
-    );
+    final paid = PlanProgress.of(
+      plan,
+      arrivedCents: [
+        for (final instalment in arrived) instalment.amountCents.abs(),
+      ],
+    ).paid;
     final purchase = _date(plan.purchaseDate);
     final account = _account(plan.accountId);
     final before = purchase.isBefore(_date(s.memberStartDate));
