@@ -31,11 +31,11 @@ Con 3 o 4 sezioni ogni card ha icona, nome e due dati rapidi.
 - Card in evidenza, raggio 32, padding 16/18 (20/22 nella classe estesa). Banda: pillola in `AppColors.banda` ruotata di 45°, 90 × 320 a (90, −60) dall'angolo in alto a sinistra (nella estesa 110 × 420 a (150, −80)).
 - **"Finanze"** in `titleLarge` e icona `arrow_outward` da 22. Senza banche collegate, sotto il nome, la pillola **"Per iniziare"**. Banca collegata = almeno un proprio conto `bank`, `card` o `paypal` non archiviato.
 - **"Le tue spese di dicembre"** (mese della data dei dati) e l'importo: spese condivise più personali del mese, da `my_spending_by_month`. Importo in `headlineMedium` (`headlineLarge` nella estesa).
-- **Grafico:** sei barre, dal mese più vecchio, alte al massimo 44 (64 nella estesa) con 8 dp tra loro (10), raggio 8, in `AppColors.banda`; l'ultima in `tertiary`. Altezza = valore / massimo, almeno 6 dp; un mese negativo vale 0. Nascosto se i sei mesi valgono tutti 0, prima della data di inizio e se restano meno di 20 dp.
+- **Grafico:** sei barre, dal mese più vecchio, alte al massimo 44 (64 nella estesa) con 8 dp tra loro (10), raggio 8, in `AppColors.banda`; l'ultima in `tertiary`. Nella compatta e nella media, se la card è più alta, crescono fino a 120, finché restano almeno 38 dp sopra e sotto l'importo. Altezza = valore / massimo, almeno 6 dp; un mese negativo vale 0. Nascosto se i sei mesi valgono tutti 0, prima della data di inizio e se restano meno di 20 dp.
 - Tocco → C1. Lettore di schermo, un solo nodo: "Finanze, Le tue spese di dicembre: 1.553,30 €" (con "Per iniziare" dopo "Finanze", quando c'è).
 
 ### 3.2 Tessere
-- **Biscotto:** il più grande che sta nella cella, in `tertiary`; numero da `unclassified_count()`, "99+" da 100, e "da classificare", su due righe se non ci sta su una: le parole non si spezzano. Sotto 80 dp di lato solo il numero. Tocco → D1. Lettore: "8 transazioni da classificare" (il numero vero, anche oltre 99; "1 transazione").
+- **Biscotto:** il più grande che sta nella cella, in `tertiary`; numero da `unclassified_count()`, "99+" da 100, e "da classificare", su due righe se non ci sta su una: le parole non si spezzano. Sotto 96 dp di lato solo il numero. Tocco → D1. Lettore: "8 transazioni da classificare" (il numero vero, anche oltre 99; "1 transazione").
 - **Pillola:** riempie la cella, `surfaceContainerHigh`, tre righe centrate: etichetta, valore, testo. Lettore: "Il tuo saldo: −47,30 €, Devi".
 
 | Membri attivi | Etichetta | Valore | Testo | Tocco |
@@ -56,14 +56,14 @@ Il numero dei pagamenti viene dal piano dei pagamenti di C2 ([`riepilogo-saldi.m
 Nessuna barra laterale. Al cambio di classe i dati restano, senza una nuova lettura.
 
 ## 5. Altezze
-- **Righe delle sezioni:** `h = clamp(base × H / ref, base, 1,2 × base)`, con `H` l'altezza della finestra meno le aree di sistema. Non dipendono dalla casa né dagli avvisi.
+- **Righe delle sezioni:** `h = clamp(base × H / ref, base, 1,2 × base)`, con `H` l'altezza della finestra meno le aree di sistema. È l'altezza minima finché c'è la casa: nella compatta e nella media le righe crescono fino a riempire lo spazio sotto la casa e gli avvisi.
 
 | | `ref` | 1 sezione (tessera) | 2 sezioni (tessera) | 3 o 4 (card) |
 |---|---|---|---|---|
 | Compatta e media | 844 | 111 | 72 | 156 |
 | Estesa | 800 | 150 | 97 | 211 |
 
-- **Casa:** prende lo spazio che resta. **Sotto 180 dp** esce dal layout: lo spazio resta vuoto sopra le sezioni, che stanno in basso alla loro altezza (nella compatta e nella media con gli avvisi 16 dp sopra; nella estesa gli avvisi restano sotto l'intestazione). Nessuna dissolvenza.
+- **Casa:** nella compatta e nella media il suo bordo inferiore arriva a **metà della finestra** (barra di stato compresa), mai meno di 180 dp di altezza; se sotto le sezioni non hanno la loro altezza `h`, la casa si abbassa e cede lo spazio. Nella estesa è a tutta altezza. **Sotto 180 dp** esce dal layout: lo spazio resta vuoto sopra le sezioni, che stanno in basso alla loro altezza (nella compatta e nella media con gli avvisi 16 dp sopra; nella estesa gli avvisi restano sotto l'intestazione). Nessuna dissolvenza.
 - **Senza posto nemmeno così** (finestra bassa, testo grande) le righe scendono insieme fino a `0,75 × base`; sotto, la colonna scorre. Dentro una riga bassa si riduce prima il grafico, poi il contenuto intero.
 
 ## 6. Dati e stati
@@ -107,7 +107,7 @@ Solo errori e avvisi, **uno per tipo**, in quest'ordine:
 ### 7.2 Zona
 - **Compatta e media:** tra la casa e le sezioni, **1 avviso**. **Estesa:** sotto l'intestazione, **fino a 3**, impilati con 8 dp.
 - Se ce ne sono altri, a destra dell'ultimo visibile, a 8 dp, il tasto tondo **"+N"** che apre B2. Lettore: "Altri 2 avvisi", "Altro 1 avviso".
-- Senza avvisi la zona non c'è. Lo spazio lo cede la casa, mai le righe delle sezioni.
+- Senza avvisi la zona non c'è. Nella compatta e nella media lo spazio lo cedono prima le righe delle sezioni, fino all'altezza `h` della sezione 5, poi la casa.
 - Ogni avviso è alto almeno 64 dp, con titolo e sottotitolo su una riga ciascuno. Lettore: un solo tasto, "Errore, Sincronizzazione non riuscita, Finanze · Banca Esempio"; la pillola è un tasto a parte. Misure in [`stile.md`](stile.md), sezione 8.
 
 ### 7.3 Foglio degli avvisi (B2)
