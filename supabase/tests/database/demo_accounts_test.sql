@@ -401,6 +401,21 @@ insert into public.advance_repayments (advance_id, line_id, amount_cents) values
 insert into public.pets (name, species) values ('Micia', 'cat');
 
 reset role;
+-- An investment of Bruno with a purchase of its savings plan.
+insert into public.investments (id, household_id, owner_member_id, name) values
+  ('00000000-0000-4000-8000-0000000d0001', '00000000-0000-4000-8000-0000000000f1',
+   pg_temp.member('00000000-0000-4000-8000-00000000000b'), 'Fondo di prova');
+insert into public.investment_plans (id, investment_id, account_id, amount_cents, every_months, day_of_month, start_date) values
+  ('00000000-0000-4000-8000-0000000d0003', '00000000-0000-4000-8000-0000000d0001',
+   pg_temp.cash('00000000-0000-4000-8000-00000000000b'), 500, 1, 10, current_date);
+insert into public.investment_operations (investment_id, kind, operation_date, quantity, amount_cents, line_id, plan_id, link_origin) values
+  ('00000000-0000-4000-8000-0000000d0001', 'buy', current_date, 1000000, 500,
+   pg_temp.line('00000000-0000-4000-8000-000000000105'), '00000000-0000-4000-8000-0000000d0003', 'auto');
+insert into public.investment_prices (investment_id, price_date, price) values
+  ('00000000-0000-4000-8000-0000000d0001', current_date, 5000000);
+insert into public.investment_plan_skips (plan_id, due_date, line_id) values
+  ('00000000-0000-4000-8000-0000000d0003', current_date,
+   pg_temp.line('00000000-0000-4000-8000-000000000101'));
 select lives_ok('select pg_temp.check_deferred()', 'the data of Casa demo hold');
 
 -- The ids of Casa demo, kept to look for its rows after the deletion.
@@ -423,6 +438,8 @@ insert into demo_ids
   select 'piggy_bank', p.id from public.piggy_banks p where p.household_id = '00000000-0000-4000-8000-0000000000f1'
   union all
   select 'contact', c.id from public.contacts c where c.household_id = '00000000-0000-4000-8000-0000000000f1'
+  union all
+  select 'investment', i.id from public.investments i where i.household_id = '00000000-0000-4000-8000-0000000000f1'
   union all
   select 'bruno', pg_temp.member('00000000-0000-4000-8000-00000000000b');
 
@@ -473,6 +490,15 @@ as $$
     where contact_id in (select id from pg_temp.demo_ids where kind = 'contact')
   union all select 'advance_repayments', count(*) from public.advance_repayments
     where line_id in (select id from pg_temp.demo_ids where kind = 'line')
+  union all select 'investments', count(*) from public.investments where household_id = (select id from h)
+  union all select 'investment_operations', count(*) from public.investment_operations
+    where investment_id in (select id from pg_temp.demo_ids where kind = 'investment')
+  union all select 'investment_prices', count(*) from public.investment_prices
+    where investment_id in (select id from pg_temp.demo_ids where kind = 'investment')
+  union all select 'investment_plans', count(*) from public.investment_plans
+    where investment_id in (select id from pg_temp.demo_ids where kind = 'investment')
+  union all select 'investment_plan_skips', count(*) from public.investment_plan_skips s
+    where s.plan_id = '00000000-0000-4000-8000-0000000d0003'
 $$;
 
 -- Rows of Casa di prova and of Carla, to compare after the deletions.
@@ -514,7 +540,9 @@ select set_eq(
     'line_shares', 'line_tags', 'transfers', 'default_share_sets', 'default_share_weights',
     'settlements', 'initial_balances', 'piggy_banks', 'piggy_bank_members',
     'piggy_bank_entries', 'contacts', 'advances', 'advance_repayments', 'pets',
-    'notification_changes'
+    'notification_changes',
+    'investments', 'investment_operations', 'investment_prices', 'investment_plans',
+    'investment_plan_skips'
   ],
   'the tables that point to a household, directly or not, are the ones delete_my_demo_account empties'
 );
