@@ -50,12 +50,17 @@ const TEXTS = {
 
 // The app of each environment: the page of dev answers on /dev/bank-link/
 // (a rewrite in _redirects), the one of prod on /bank-link/. The button opens
-// the app of that flavor on the path of its App Link, with only the outcome
-// and the code, taken from the table.
+// the app of that flavor with a link of its own scheme, the package itself,
+// so the link does not depend on the host of this page.
 const APPS = {
   prod: { prefix: '/bank-link/', package: 'io.github.davekingdoms.homemade' },
   dev: { prefix: '/dev/bank-link/', package: 'io.github.davekingdoms.homemade.dev' },
 };
+
+// Text shown when the app did not open: the browser came back here from the
+// intent (`app=assente`), or the page is still in sight after the tap (an
+// in-app browser that ignores the link).
+const HINT_DELAY_MS = 2000;
 
 // The table key equal to `value`, or null. Only own keys of the table match,
 // so values such as `constructor` or `__proto__` never hit the prototype.
@@ -96,20 +101,40 @@ function appOf(pathname) {
   return pathname.startsWith(APPS.dev.prefix) ? APPS.dev : APPS.prod;
 }
 
-// The link of the button: an Android intent for the package of the flavor,
-// on the https path of its App Link (`<prefix>app/`), with the outcome and
-// the code from the table only. Without the app, the browser goes back to
-// this page, without the query.
-function returnLink(entry, pathname) {
-  const app = appOf(pathname);
+// The query of the outcome: `esito` and `codice` from the table only.
+function outcomeQuery(entry) {
   const query = new URLSearchParams();
   if (entry.outcome !== null) query.set('esito', entry.outcome);
   if (entry.code !== null) query.set('codice', entry.code);
+  return query;
+}
+
+// The link of the button: an Android intent for the package of the flavor,
+// `<package>://bank-link/app/` with the outcome and the code from the table
+// only. Without the app, the browser comes back to this page with the same
+// outcome and `app=assente`, which shows the hint.
+function returnLink(entry, pathname) {
+  const app = appOf(pathname);
+  const query = outcomeQuery(entry);
   const search = query.toString() === '' ? '' : `?${query}`;
-  const fallback = `https://${location.host}${app.prefix}`;
-  return `intent://${location.host}${app.prefix}app/${search}` +
-    `#Intent;scheme=https;package=${app.package};` +
+  query.set('app', 'assente');
+  const fallback = `https://${location.host}${app.prefix}?${query}`;
+  return `intent://bank-link/app/${search}` +
+    `#Intent;scheme=${app.package};package=${app.package};` +
     `S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
+}
+
+// Whether the browser came back from an intent that found no app.
+function appMissing(search) {
+  try {
+    return new URLSearchParams(search).getAll('app').includes('assente');
+  } catch (_) {
+    return false;
+  }
+}
+
+function showHint() {
+  document.getElementById('hint').hidden = false;
 }
 
 // Leaves only the path in the address bar and in the history entry.
@@ -143,5 +168,12 @@ try {
   entry = { ...TEXTS.fallback, outcome: null, code: null, showCode: false };
 }
 const link = returnLink(entry, location.pathname);
+const missing = appMissing(location.search);
 clearQuery();
 render(entry, link);
+if (missing) showHint();
+document.getElementById('back').addEventListener('click', () => {
+  setTimeout(() => {
+    if (document.visibilityState === 'visible') showHint();
+  }, HINT_DELAY_MS);
+});

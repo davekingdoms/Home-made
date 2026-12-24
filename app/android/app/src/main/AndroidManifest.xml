@@ -48,16 +48,17 @@
             </intent-filter>
             <!-- Return of the bank link (docs/spec/conti.md, H4.3): the
                  button of the return page on Pages sends an intent with the
-                 package of the flavor, so no verification is needed. Same
-                 host as the invites, path of the flavor. -->
+                 package of the flavor on a scheme of its own, the package
+                 itself (bankLinkScheme in build.gradle.kts), so the link
+                 does not depend on the host of the page. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data
-                    android:scheme="https"
-                    android:host="${invitesHost}"
-                    android:pathPrefix="${bankLinkPath}"/>
+                    android:scheme="${bankLinkScheme}"
+                    android:host="bank-link"
+                    android:pathPrefix="/app"/>
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

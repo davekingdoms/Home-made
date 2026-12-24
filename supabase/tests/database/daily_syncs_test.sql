@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(26);
+select plan(30);
 
 insert into auth.users (id, aud, role, email) values
   ('00000000-0000-4000-8000-00000000000a', 'authenticated', 'authenticated', 'anna@example.com');
@@ -19,7 +19,7 @@ insert into public.members (id, household_id, user_id, start_date) values
   ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000f1',
    '00000000-0000-4000-8000-00000000000a', '2030-12-01');
 
--- c1–c5 for the lowering and the return to 3, s1–s3 for the choice.
+-- c1–c6 for the lowering and the return to 3, d1–d3 for the choice.
 insert into public.bank_connections (
   id, member_id, aspsp_name, aspsp_country, session_id, uses_global_app, status, valid_until
 )
@@ -28,7 +28,7 @@ select ('00000000-0000-4000-8000-0000000000' || v.suffix)::uuid,
        false, 'active', '2031-06-01 00:00+00'
 from (values
   ('c1', 'Banca Uno'), ('c2', 'Banca Due'), ('c3', 'Banca Tre'), ('c4', 'Banca Quattro'),
-  ('c5', 'Banca Cinque'), ('d1', 'Banca Sei'), ('d2', 'Banca Sette'), ('d3', 'Banca Otto')
+  ('c5', 'Banca Cinque'), ('c6', 'Banca Nove'), ('d1', 'Banca Sei'), ('d2', 'Banca Sette'), ('d3', 'Banca Otto')
 ) as v (suffix, bank);
 
 -- A sync of a connection: started as running, then closed with its
@@ -140,6 +140,15 @@ select pg_temp.run('c4', 'schedule', '2031-01-15 06:10+00', 'ok');
 select pg_temp.run('c4', 'schedule', '2031-01-15 19:10+00', 'partial', 'rate_limited');
 select is(pg_temp.daily('c4'), 2::smallint, 'the syncs ok of the same day in Rome, not in UTC');
 
+-- c6: rate_limited in the 24 hours after a link: no change, the next
+-- morning either. Later, the usual rule.
+select pg_temp.run('c6', 'link', '2031-01-15 14:00+00', 'ok');
+select pg_temp.run('c6', 'schedule', '2031-01-15 19:10+00', 'partial', 'rate_limited');
+select pg_temp.run('c6', 'schedule', '2031-01-16 07:30+00', 'error', 'rate_limited');
+select is(pg_temp.daily('c6'), 3::smallint, 'rate_limited in the 24 hours after a link does not lower it');
+select pg_temp.run('c6', 'schedule', '2031-01-16 19:10+00', 'partial', 'rate_limited');
+select is(pg_temp.daily('c6'), 1::smallint, 'more than 24 hours after a link it does');
+
 -- c5 at 1: more syncs ok never raise it.
 update public.bank_connections set daily_syncs = 1
 where id = '00000000-0000-4000-8000-0000000000c5';
@@ -165,10 +174,11 @@ where id = '00000000-0000-4000-8000-0000000000d2';
 update public.bank_connections set daily_syncs = 1
 where id = '00000000-0000-4000-8000-0000000000d3';
 select set_eq(
-  $$select s.id from public.scheduled_bank_connections('2031-02-01 06:10+00') as s (id)
+  $$select s.id from public.scheduled_bank_connections('2031-02-01 07:30+00') as s (id)
     where s.id::text like '%0000000000d_'$$,
-  $$values ('00000000-0000-4000-8000-0000000000d1'::uuid), ('00000000-0000-4000-8000-0000000000d2')$$,
-  'morning: 3 and 2 syncs a day'
+  $$values ('00000000-0000-4000-8000-0000000000d1'::uuid), ('00000000-0000-4000-8000-0000000000d2'),
+           ('00000000-0000-4000-8000-0000000000d3')$$,
+  'morning: all'
 );
 select set_eq(
   $$select s.id from public.scheduled_bank_connections('2031-02-01 12:10+00') as s (id)
@@ -179,9 +189,22 @@ select set_eq(
 select set_eq(
   $$select s.id from public.scheduled_bank_connections('2031-02-01 19:10+00') as s (id)
     where s.id::text like '%0000000000d_'$$,
+  $$values ('00000000-0000-4000-8000-0000000000d1'::uuid), ('00000000-0000-4000-8000-0000000000d2')$$,
+  'evening: 3 and 2 syncs a day'
+);
+-- In summer time (Rome = UTC + 2) the runs are an hour earlier in UTC.
+select set_eq(
+  $$select s.id from public.scheduled_bank_connections('2031-04-15 06:30+00') as s (id)
+    where s.id::text like '%0000000000d_'$$,
   $$values ('00000000-0000-4000-8000-0000000000d1'::uuid), ('00000000-0000-4000-8000-0000000000d2'),
            ('00000000-0000-4000-8000-0000000000d3')$$,
-  'evening: all'
+  'morning in summer time: all'
+);
+select set_eq(
+  $$select s.id from public.scheduled_bank_connections('2031-04-15 14:30+00') as s (id)
+    where s.id::text like '%0000000000d_'$$,
+  $$values ('00000000-0000-4000-8000-0000000000d1'::uuid), ('00000000-0000-4000-8000-0000000000d2')$$,
+  'the run comes from the hour in Italy: 14:30 UTC in summer is already the evening one'
 );
 -- A late job still belongs to its run.
 select set_eq(
@@ -195,7 +218,7 @@ select pg_temp.run('d2', 'manual', '2031-02-01 18:00+00', 'ok');
 select set_eq(
   $$select s.id from public.scheduled_bank_connections('2031-02-01 19:10+00') as s (id)
     where s.id::text like '%0000000000d_'$$,
-  $$values ('00000000-0000-4000-8000-0000000000d1'::uuid), ('00000000-0000-4000-8000-0000000000d3')$$,
+  $$values ('00000000-0000-4000-8000-0000000000d1'::uuid)$$,
   'a sync in the 2 hours before skips the scheduled one'
 );
 
