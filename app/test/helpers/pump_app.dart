@@ -224,7 +224,7 @@ Future<GoRouter> pumpApp(
         InviteLinks(pagesBaseUrl: config.pagesBaseUrl, flavor: flavor),
       ),
       bankLinkReturnsProvider.overrideWithValue(
-        BankLinkReturns(pagesBaseUrl: config.pagesBaseUrl, flavor: flavor),
+        BankLinkReturns(flavor: flavor),
       ),
       appRouterProvider.overrideWith((ref) {
         final gate = ref.watch(startupGateProvider);

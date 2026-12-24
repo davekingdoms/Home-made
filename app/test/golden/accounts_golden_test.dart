@@ -25,6 +25,10 @@ const _expanded = Size(1280, 800);
 /// An invented today.
 final _now = DateTime(2031, 3, 10, 12);
 
+/// The return link of the bank link, with [query], as in the real app.
+String _returnLink(String query) =>
+    const BankLinkReturns(flavor: null).link(query).toString();
+
 /// A window [size] dp wide and high, one pixel per dp, in the dark theme.
 void _window(WidgetTester tester, Size size) {
   tester.view.devicePixelRatio = 1;
@@ -346,7 +350,7 @@ void main() {
           connections: _connections().take(1).toList(),
         ),
       );
-      router.go('/bank-link/app/?esito=ok');
+      router.go(_returnLink('esito=ok'));
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(BankLinkScreen),
@@ -357,7 +361,7 @@ void main() {
     testWidgets('not linked, phone window', (tester) async {
       _window(tester, _phone);
       final router = await pumpApp(tester, now: _now);
-      router.go('/bank-link/app/?esito=errore&codice=link_no_accounts');
+      router.go(_returnLink('esito=errore&codice=link_no_accounts'));
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(BankLinkScreen),

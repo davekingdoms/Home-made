@@ -4,9 +4,6 @@
 /dev/invite /invite/ 200
 
 # The return page of the dev app (/dev/bank-link/, APP_RETURN_URL of dev)
-# shows the same page; the app paths (…/app/) show it too when the app does
-# not open, with the address and its query as they are.
+# shows the same page, with the address and its query as they are.
 /dev/bank-link/ /bank-link/ 200
 /dev/bank-link /bank-link/ 200
-/dev/bank-link/app/ /bank-link/ 200
-/bank-link/app/ /bank-link/ 200

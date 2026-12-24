@@ -189,6 +189,15 @@ body {
   text-decoration: none;
 }
 
+/* bodySmall: 13/18, 400 */
+.hint {
+  margin: 1rem 0 0;
+  color: var(--on-surface-variant);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  overflow-wrap: break-word;
+}
+
 .button:focus-visible {
   outline: 2px solid var(--on-surface);
   outline-offset: 2px;

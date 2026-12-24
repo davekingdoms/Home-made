@@ -1,17 +1,13 @@
 import 'package:flutter/foundation.dart';
-import 'package:homemade/core/config/app_config.dart';
 import 'package:homemade/core/config/app_flavor.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'bank_link_return.g.dart';
 
-/// The return links of the bank link of this build: its Pages site and its
-/// flavor.
+/// The return links of the bank link of this build, by its flavor.
 @Riverpod(keepAlive: true)
-BankLinkReturns bankLinkReturns(Ref ref) => BankLinkReturns(
-  pagesBaseUrl: ref.watch(appConfigProvider).pagesBaseUrl,
-  flavor: AppFlavor.current,
-);
+BankLinkReturns bankLinkReturns(Ref ref) =>
+    const BankLinkReturns(flavor: AppFlavor.current);
 
 /// Path of Collega banca (H4), where the return link leads.
 const bankLinkPath = '/finance/accounts/link';
@@ -70,32 +66,38 @@ class BankLinkOutcome {
 
 /// The return links of the bank link (`docs/spec/navigazione.md`, section
 /// 2): the button of the return page on Pages opens the app of its flavor
-/// on `/bank-link/app/` (`prod`) or `/dev/bank-link/app/` (`dev`), with
+/// with a link of its own scheme, the package of the flavor
+/// (`io.github.davekingdoms.homemade://bank-link/app/` on `prod`,
+/// `io.github.davekingdoms.homemade.dev://bank-link/app/` on `dev`), with
 /// `esito` and `codice` only.
 class BankLinkReturns {
-  const new({required this.pagesBaseUrl, required this.flavor});
+  const new({required this.flavor});
 
-  /// Address of the Pages site, without the final `/` (`PAGES_BASE_URL`).
-  final String pagesBaseUrl;
+  /// Host of the return link.
+  static const host = 'bank-link';
+
+  /// Path of the return link, without the final `/`.
+  static const path = '/app';
 
   /// Flavor of the build; null, as in the tests, is the real app.
   final String? flavor;
 
-  /// Path of the return of [flavor], without the final `/`.
-  String get path =>
-      flavor == AppFlavor.dev ? '/dev/bank-link/app' : '/bank-link/app';
+  /// Scheme of the return link of [flavor]: the package of the app, the
+  /// same as `bankLinkScheme` in `build.gradle.kts`.
+  String get scheme => flavor == AppFlavor.dev
+      ? 'io.github.davekingdoms.homemade.dev'
+      : 'io.github.davekingdoms.homemade';
 
-  /// Whether [uri] is the return path, as the link brings it to the router:
-  /// the whole address, with or without the final `/`, or its path only.
-  bool matches(Uri uri) {
-    if (uri.hasScheme || uri.hasAuthority) {
-      final base = Uri.tryParse(pagesBaseUrl);
-      if (base == null || uri.scheme != 'https' || uri.host != base.host) {
-        return false;
-      }
-    }
-    return uri.path == path || uri.path == '$path/';
-  }
+  /// The return link of [flavor] with [query], as the return page sends it.
+  Uri link([String query = '']) =>
+      Uri.parse('$scheme://$host$path/${query.isEmpty ? '' : '?$query'}');
+
+  /// Whether [uri] is the return link of [flavor], with or without the final
+  /// `/`.
+  bool matches(Uri uri) =>
+      uri.scheme == scheme &&
+      uri.host == host &&
+      (uri.path == path || uri.path == '$path/');
 
   /// The outcome in the query of [uri], read strictly: at most `esito` and
   /// `codice`, once each, with values the app knows; anything else is
