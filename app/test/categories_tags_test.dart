@@ -329,6 +329,37 @@ void main() {
     });
   });
 
+  testWidgets('E2: "Varie" of the incomes is chosen as it is', (tester) async {
+    final finance = _finances();
+    finance
+      ..categories = [
+        ...finance.categories,
+        categoryOf('other', 'Varie', kind: 'income', position: 3),
+        categoryOf(
+          'cash-in',
+          'Differenza di cassa',
+          parent: 'other',
+          kind: 'income',
+          system: 'cash_difference',
+        ),
+      ]
+      ..addMovement(
+        transactionOf(
+          'in',
+          cents: 500,
+          date: '2031-12-02',
+          counterparty: 'Premio di prova',
+        ),
+      );
+    await open(tester, '/finance/transactions/in', finance);
+    await _tap(tester, 'Categoria');
+    expect(find.text('Differenza di cassa'), findsOneWidget);
+    await _tap(tester, 'Varie');
+    // The sheet is closed with the choice.
+    expect(find.text('Cerca categoria'), findsNothing);
+    expect(find.text('Varie'), findsOneWidget);
+  });
+
   testWidgets('I1 has their rows', (tester) async {
     await open(tester, '/settings', _finances());
     await _tap(tester, 'Tag');

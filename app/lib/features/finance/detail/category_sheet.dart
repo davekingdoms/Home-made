@@ -161,6 +161,9 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
       for (final category in snapshot.categories.values)
         if (category.parentId == macro && allowed(category)) category,
     ]..sort(byCategoryPosition);
+    // The incomes are on one level: "Varie" is chosen as it is, also with
+    // Differenza di cassa under it.
+    final flat = widget.kind == 'income';
     final query = _search.text.trim().toLowerCase();
     final recent = [
       for (final category in recentCategories(
@@ -176,7 +179,7 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
       rows = [
         for (final macro in macros) ...[
           if (allowed(macro) &&
-              childrenOf(macro.id).isEmpty &&
+              (flat || childrenOf(macro.id).isEmpty) &&
               macro.name.toLowerCase().contains(query))
             _CategoryRow(
               label: macro.name,
@@ -190,6 +193,25 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
                 selected: child.id == widget.selected,
                 onTap: () => _choose(child.id),
               ),
+        ],
+      ];
+    } else if (flat) {
+      rows = [
+        for (final macro in macros) ...[
+          if (allowed(macro))
+            _MacroRow(
+              macro: macro,
+              count: 0,
+              selected: macro.id == widget.selected,
+              onTap: () => _choose(macro.id),
+            ),
+          for (final child in childrenOf(macro.id))
+            _CategoryRow(
+              label: child.name,
+              indent: true,
+              selected: child.id == widget.selected,
+              onTap: () => _choose(child.id),
+            ),
         ],
       ];
     } else {
