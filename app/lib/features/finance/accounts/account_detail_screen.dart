@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homemade/core/money/money.dart';
 import 'package:homemade/design/content_column.dart';
+import 'package:homemade/design/danger_dialog.dart';
 import 'package:homemade/design/notice_card.dart';
 import 'package:homemade/design/transaction_row.dart';
 import 'package:homemade/features/finance/accounts/account_name.dart'
@@ -18,11 +19,17 @@ import 'package:homemade/features/finance/accounts/bank_status.dart';
 import 'package:homemade/features/finance/accounts/cash_count_sheet.dart';
 import 'package:homemade/features/finance/accounts/manual_sync.dart';
 import 'package:homemade/features/finance/accounts/sync_snack.dart';
+import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
+import 'package:homemade/features/finance/cache/finance_database.dart'
+    show CachedLine;
+import 'package:homemade/features/finance/classification/classification_remote.dart';
+import 'package:homemade/features/finance/detail/detail_actions.dart'
+    show directMessage;
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/manual_entry/manual_movement.dart';
 import 'package:homemade/features/finance/manual_entry/movement_texts.dart'
-    show movementRefusalSnack, queuedSnack;
+    show deleteLabel, movementRefusalSnack, queuedSnack;
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart'
     show detailPath;
@@ -58,6 +65,10 @@ const archiveText =
 const archivedSnack = 'Conto archiviato';
 const restoredSnack = 'Conto ripristinato';
 const undoLabel = 'Annulla';
+const deleteAccountTitle = 'Eliminare il conto?';
+const deletedAccountSnack = 'Conto eliminato';
+const accountChangesWaiting =
+    'Prima invia o scarta le modifiche dei suoi movimenti';
 const notAuthorizedText =
     'Non più autorizzato dalla banca: collegalo di nuovo per riprenderlo.';
 const linkAgainLabel = 'Collega di nuovo';
@@ -77,6 +88,33 @@ String openingTitleOn(DateTime start) => 'Saldo iniziale al ${dayMonth(start)}';
 /// "al 1° gen, la tua data di inizio".
 String openingSubtitle(DateTime start) =>
     'al ${dayMonth(start)}, la tua data di inizio';
+
+/// What goes with a manual account of [movements] movements, [shared] of
+/// them with a share of other members; null when they are not known. To
+/// keep the history there is the archive, where an [archived] one already is.
+String deleteAccountText({
+  int? movements,
+  int shared = 0,
+  bool archived = false,
+}) => [
+  switch (movements) {
+    null => 'Spariscono il conto e tutti i suoi movimenti.',
+    0 => 'Il conto non ha movimenti.',
+    1 => 'Spariscono il conto e il suo movimento.',
+    _ => 'Spariscono il conto e i suoi $movements movimenti.',
+  },
+  if (shared == 1)
+    'Uno è condiviso: cambia anche il saldo tra i membri.'
+  else if (shared > 1)
+    '$shared sono condivisi: cambia anche il saldo tra i membri.',
+  if (movements != 0) 'I suoi giroconti si annullano.',
+  if (movements == 0)
+    'Non si può tornare indietro.'
+  else if (archived)
+    'Non si può tornare indietro: per tenere lo storico lascialo archiviato.'
+  else
+    'Non si può tornare indietro: per tenere lo storico usa «Archivia».',
+].join(' ');
 
 /// "al 6 dic, 13:10".
 String balanceDateText(DateTime time) => 'al ${dayMonth(time)}, ${clock(time)}';
@@ -216,6 +254,77 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
       );
     }
   }
+
+  /// "Elimina" of a manual account: the confirmation with the red button
+  /// says what goes with it, then `delete_manual_account`, only online.
+  Future<void> _delete(OwnAccount account) async {
+    final finance = ref.read(financeControllerProvider);
+    final snapshot = finance.snapshot;
+    final lines = [
+      if (snapshot != null)
+        for (final line in snapshot.lines)
+          if (snapshot.transactions[line.transactionId]?.accountId ==
+              account.id)
+            line,
+    ];
+    final sure = await confirmDanger(
+      context,
+      title: deleteAccountTitle,
+      text: deleteAccountText(
+        movements: snapshot == null
+            ? null
+            : {for (final line in lines) line.transactionId}.length,
+        shared: {
+          for (final line in lines)
+            if (_shared(snapshot!, line)) line.transactionId,
+        }.length,
+        archived: account.archived,
+      ),
+      action: deleteLabel,
+    );
+    if (!sure || !mounted) return;
+    setState(() => _saving = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final views = ref.read(transactionsViewControllerProvider.notifier);
+    final outcome = await ref
+        .read(financeControllerProvider.notifier)
+        .direct<OpResult>(
+          lineIds: {for (final line in lines) line.id},
+          call: (_) =>
+              _banks.deleteManualAccount(account.id, version: account.version),
+          outcome: (answer) => answer,
+          // Changed elsewhere: H2 shows it again before another try.
+          stillValid: (_) => false,
+        );
+    // Also when H2 was left meanwhile.
+    if (outcome.status == DirectStatus.done) views.forgetAccount(account.id);
+    if (!mounted) return;
+    if (outcome.status != DirectStatus.done) {
+      setState(() => _saving = false);
+      _snack(
+        outcome.status == DirectStatus.blocked
+            ? accountChangesWaiting
+            : directMessage(outcome, done: deletedAccountSnack),
+      );
+      if (outcome.status == DirectStatus.conflict) await _read();
+      return;
+    }
+    context.go(accountsPath);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(deletedAccountSnack),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  static bool _shared(FinanceSnapshot snapshot, CachedLine line) =>
+      snapshot.shares[line.id]?.any(
+        (share) => share.memberId != line.paidByMemberId,
+      ) ??
+      false;
 
   Future<void> _chooseShownBalance(OwnAccount account) async {
     final euros = [
@@ -590,6 +699,7 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
             ),
           ).take(5).toList();
 
+    final errorColor = theme.colorScheme.error;
     final menu = <PopupMenuEntry<VoidCallback>>[
       if (account.kind != 'cash' && !account.archivedByServer) ...[
         PopupMenuItem(
@@ -614,6 +724,11 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
           value: () =>
               unawaited(_rename(account, _defaultName(account, connection))),
           child: const Text(renameLabel),
+        ),
+      if (account.kind == 'manual')
+        PopupMenuItem(
+          value: () => unawaited(_delete(account)),
+          child: Text(deleteLabel, style: TextStyle(color: errorColor)),
         ),
     ];
 

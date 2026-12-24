@@ -163,6 +163,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     if (router == _router) return;
     _router?.routerDelegate.removeListener(_routeChanged);
     _router = router?..routerDelegate.addListener(_routeChanged);
+    // Under H2 opened from elsewhere, H1 is not on top yet.
+    _onTop = _isOnTop;
   }
 
   @override
@@ -172,10 +174,12 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     super.dispose();
   }
 
+  bool get _isOnTop =>
+      _router?.routerDelegate.currentConfiguration.uri.path == accountsPath;
+
   /// Back on H1 from H2 and H4–H8: their changes show.
   void _routeChanged() {
-    final path = _router?.routerDelegate.currentConfiguration.uri.path;
-    final onTop = path == accountsPath;
+    final onTop = _isOnTop;
     if (onTop && !_onTop && mounted) {
       unawaited(_read());
       unawaited(_readInvestments());

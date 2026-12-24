@@ -226,7 +226,47 @@ void main() {
       await _openMenu(tester);
       expect(find.text(moveToCashLabel), findsNothing);
       expect(find.text('Cambia la data'), findsOneWidget);
-      expect(find.text(deleteLabel), findsOneWidget);
+      // In the menu and under the lines.
+      expect(find.text(deleteLabel), findsNWidgets(2));
+    });
+
+    testWidgets('it is deleted from the button under its lines', (
+      tester,
+    ) async {
+      final finance = _finances();
+      _withoutAccount(finance, paidBy: annaId, enteredBy: annaId);
+      final server = FakeClassificationRemote(finance);
+      await pumpApp(
+        tester,
+        location: detailPath('manual-2'),
+        now: _now,
+        finance: finance,
+        classification: server,
+      );
+      final button = find.byKey(const ValueKey('delete-movement'));
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text(deleteTitle), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, deleteLabel));
+      await tester.pumpAndSettle();
+      expect(server.directCalls.last.$1, 'delete_manual_movement');
+      expect(find.text(deletedSnack), findsOneWidget);
+    });
+
+    testWidgets('a movement of the bank has no button to delete it', (
+      tester,
+    ) async {
+      final finance = _finances();
+      _merged(finance);
+      await pumpApp(
+        tester,
+        location: detailPath('bank-1'),
+        now: _now,
+        finance: finance,
+      );
+      expect(find.byKey(const ValueKey('delete-movement')), findsNothing);
     });
   });
 

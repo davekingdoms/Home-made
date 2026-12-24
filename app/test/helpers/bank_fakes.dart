@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/finance/accounts/key_file.dart';
+import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// An error of an Edge Function with [code], as `functions.invoke` throws
@@ -148,6 +149,27 @@ class FakeBankLinkRepository implements BankLinkRepository {
 
   /// The changes asked, in order.
   final changes = <(String, AccountChange)>[];
+
+  /// The accounts deleted, with the version sent.
+  final deletedAccounts = <(String, int)>[];
+
+  /// What [deleteManualAccount] answers instead of deleting.
+  OpResult? deleteAnswer;
+
+  @override
+  Future<OpResult> deleteManualAccount(
+    String id, {
+    required int version,
+  }) async {
+    _maybeThrow('deleteManualAccount');
+    deletedAccounts.add((id, version));
+    if (deleteAnswer case final answer?) return answer;
+    accounts = [
+      for (final account in allAccounts)
+        if (account.id != id) account,
+    ];
+    return const OpResult(status: 'ok', version: 2);
+  }
 
   @override
   Future<void> updateAccount(String id, AccountChange change) async {

@@ -1,5 +1,6 @@
 import 'package:homemade/features/finance/accounts/account_notes.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
+import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -335,6 +336,17 @@ class SupabaseBankLinkRepository implements BankLinkRepository {
     });
     return id;
   }
+
+  @override
+  Future<OpResult> deleteManualAccount(
+    String id, {
+    required int version,
+  }) async => OpResult.fromJson(
+    await _client.rpc<Map<String, Object?>>(
+      'delete_manual_account',
+      params: {'account_id': id, 'version': version},
+    ),
+  );
 
   @override
   Future<EbCredentials?> readCredentials() async {

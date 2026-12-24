@@ -28,7 +28,7 @@ import 'package:homemade/features/finance/detail/tag_sheet.dart';
 import 'package:homemade/features/finance/detail/transfer_suggestion.dart';
 import 'package:homemade/features/finance/finance_bar.dart';
 import 'package:homemade/features/finance/manual_entry/movement_texts.dart'
-    show deletedSnack, enteredByText, mergedFromText, mergedLabel;
+    show deleteLabel, deletedSnack, enteredByText, mergedFromText, mergedLabel;
 import 'package:homemade/features/finance/manual_entry/queued_movement_view.dart';
 import 'package:homemade/features/finance/summary/settlement_expense.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
@@ -1005,6 +1005,20 @@ class _TransactionDetailScreenState
                   )
                 : _entries(detail, line, snapshot, finance, title),
           ),
+        if (detailMenuItems(
+              detail,
+              snapshot,
+              offline: _offline,
+            ).where((item) => item.action == DetailAction.delete).firstOrNull
+            case final delete?)
+          Padding(
+            padding: EdgeInsets.fromLTRB(padding, AppSpacing.lg, padding, 0),
+            child: _DeleteButton(
+              note: delete.note,
+              onPressed: () =>
+                  unawaited(_run(DetailAction.delete, detail, snapshot)),
+            ),
+          ),
       ],
     );
   }
@@ -1918,6 +1932,41 @@ class _RefusedBanner extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "Elimina" of a manual movement, under its lines: also in the menu ⋮.
+/// Off with the reason in [note].
+class _DeleteButton extends StatelessWidget {
+  const new({required this.note, required this.onPressed});
+
+  final String? note;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.xs,
+      children: [
+        OutlinedButton.icon(
+          key: const ValueKey('delete-movement'),
+          style: context.buttonStyles.destructive,
+          onPressed: note == null ? onPressed : null,
+          icon: const Icon(Symbols.delete_rounded),
+          label: const Text(deleteLabel),
+        ),
+        if (note case final note?)
+          Text(
+            note,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+      ],
     );
   }
 }
