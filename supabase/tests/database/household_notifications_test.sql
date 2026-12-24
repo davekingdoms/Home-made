@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(44);
+select plan(55);
 
 create function pg_temp.login(name text)
 returns void
@@ -75,6 +75,18 @@ as $$
     ))
     from regexp_split_to_table(members, '') as m
   ))
+$$;
+-- The movement divided between Anna and Bruno.
+create function pg_temp.share_of(transaction uuid)
+returns void
+language sql
+as $$
+  select public.set_line_shares(l.id, jsonb_build_array(
+    jsonb_build_object('member_id', pg_temp.id('a1'), 'weight', 1),
+    jsonb_build_object('member_id', pg_temp.id('b1'), 'weight', 1)
+  ))
+  from public.transaction_lines l
+  where l.transaction_id = transaction and l.deleted_at is null
 $$;
 -- Two minutes later: what the job queues. Each check is as a call of its
 -- own, so the changes of the one before are another transaction.
@@ -203,6 +215,55 @@ select results_eq(
   'an expense entered for Bruno, with the whole amount'
 );
 
+select pg_temp.login('Anna');
+select pg_temp.share_of(pg_temp.id('801'));
+select results_eq(
+  'select data ->> ''cents'' from pg_temp.flush()', $$values ('5890')$$, 'also with a share of his, all in one'
+);
+
+-- One movement, more lines
+select pg_temp.login('Anna');
+select pg_temp.share(1, 'ab');
+select is((select count(*)::int from pg_temp.flush()), 1, 'Bruno is in the expense');
+select pg_temp.login('Anna');
+select public.split_line(pg_temp.line(1), jsonb_build_array(jsonb_build_object('id', pg_temp.id('7011'), 'amount_cents', -1000)));
+select is_empty('select * from pg_temp.flush()', 'split, with the same share in all: nothing');
+select pg_temp.login('Anna');
+select public.set_line_shares(pg_temp.id('7011'), jsonb_build_array(jsonb_build_object('member_id', pg_temp.id('a1'), 'weight', 1)));
+select results_eq(
+  'select kind, data ->> ''cents'' from pg_temp.flush()',
+  $$values ('share_changed', '1500')$$, 'out of one part: his share in the movement changes'
+);
+
+-- A manual movement goes, and comes back
+select pg_temp.login('Anna');
+insert into public.transactions (
+  id, household_id, source, paid_by_member_id, entered_by_member_id, movement_date, amount_cents, currency, counterparty, created_at
+) values (
+  pg_temp.id('802'), pg_temp.id('f1'), 'manual', pg_temp.id('a1'), pg_temp.id('a1'), '2025-02-10', -6200, 'EUR', 'Vivaio Finto', now() - interval '1 day'
+);
+select pg_temp.share_of(pg_temp.id('802'));
+select is((select count(*)::int from pg_temp.flush()), 1, 'Bruno is in a manual expense');
+select pg_temp.login('Anna');
+select is(public.delete_manual_movement(pg_temp.id('802'), (select t.version from public.transactions t where t.id = pg_temp.id('802'))) ->> 'status', 'ok', 'deleted');
+select results_eq(
+  'select who, kind, data ->> ''date'' from pg_temp.flush()', $$values ('Bruno', 'share_removed', '2025-02-10')$$, 'he hears of it'
+);
+select pg_temp.login('Anna');
+update public.transactions set deleted_at = null where id = pg_temp.id('802');
+select results_eq('select kind from pg_temp.flush()', $$values ('share_added')$$, 'and when it is back');
+
+-- Separated from its bank movement, as separate_manual_movement does: the
+-- share goes back to the manual one
+select pg_temp.expense(5, -6200, 'Vivaio Finto');
+select pg_temp.login('Anna');
+update public.transactions set deleted_at = now() where id = pg_temp.id('802');
+select pg_temp.share(5, 'ab');
+delete from public.notification_changes;
+select pg_temp.share(5, 'a');
+update public.transactions set deleted_at = null where id = pg_temp.id('802');
+select is_empty('select * from pg_temp.flush()', 'separated: the same share, on the other movement');
+
 -- Settlements
 select pg_temp.login('Anna');
 insert into public.settlements (id, household_id, payer_member_id, payee_member_id, amount_cents, currency, settled_on, origin, created_by_member_id) values
@@ -277,6 +338,13 @@ select results_eq(
 );
 select pg_temp.login('Bruno');
 select public.set_initial_balances('[]');
+select public.set_initial_balances(jsonb_build_array(
+  jsonb_build_object('member_id', pg_temp.id('a1'), 'amount_cents', 1000),
+  jsonb_build_object('member_id', pg_temp.id('b1'), 'amount_cents', -1000)
+));
+select is_empty('select * from pg_temp.flush()', 'back as it was');
+select pg_temp.login('Bruno');
+select public.set_initial_balances('[]');
 select results_eq('select kind from pg_temp.flush()', $$values ('initial_balance_none')$$, 'nothing to carry over');
 
 -- Household
@@ -293,6 +361,13 @@ select results_eq(
   'the default shares and the name'
 );
 select is((select count(*)::int from public.notifications where user_id = pg_temp.id('c')), 2, 'also to Carla');
+
+select pg_temp.login('Bruno');
+select public.set_default_shares('2025-04-01', jsonb_build_array(
+  jsonb_build_object('member_id', pg_temp.id('a1'), 'weight', 6),
+  jsonb_build_object('member_id', pg_temp.id('b1'), 'weight', 4)
+)) is not null as saved \gset
+select is_empty('select * from pg_temp.flush()', 'the same shares again: nothing');
 
 -- Categories and tags
 insert into public.categories (id, household_id, parent_id, name, kind, scope, owner_member_id) values

@@ -28,7 +28,9 @@ Stato: nel codice. In arrivo, con i salvadanai: "Bruno ti ha aggiunto al salvada
 | `member_joined`, `member_left`, `default_shares_changed`, `household_renamed` | `household` "Casa e membri" | ingresso, uscita, quote predefinite salvate, nome della casa | gli altri membri |
 | `category_renamed`, `category_archived`, `category_merged`, `category_shared` e gli stessi con `tag_` | `categories` "Categorie e tag" | modifiche a categorie e tag condivisi, o resi condivisi | gli altri membri |
 
-- **Nessuna notifica** per: categoria o tag nuovo o ripristinato, cambio di data o di categoria di una spesa, quota che passa da un movimento a un altro con lo stesso importo nella stessa operazione (per esempio dall'addebito al pagamento PayPal), sincronizzazione non riuscita (avviso nell'hub).
+- **Nessuna notifica** per: categoria o tag nuovo o ripristinato, cambio di data o di categoria di una spesa, quota che passa da un movimento a un altro con lo stesso importo nella stessa operazione (per esempio dall'addebito al pagamento PayPal), movimento diviso in parti con la tua quota totale uguale, quote predefinite salvate di nuovo uguali, sincronizzazione non riuscita (avviso nell'hub).
+- **Quota:** quella di tutto il movimento, anche se è diviso in più parti. Eliminare un movimento a mano condiviso avvisa come "tolto".
+- **Saldo iniziale:** avvisa solo chi vede cambiare il proprio importo.
 - **Categoria principale archiviata:** una notifica sola, senza le sue sottocategorie.
 - **Nuovi movimenti:** contano i movimenti delle banche creati durante il giro (esito `ok` o `partial`), non le righe scartate né quelle già presenti. Non contano i movimenti con soli giroconti, che si abbinano da soli. Un aggiornamento a mano o la prima sincronizzazione di un collegamento non mandano niente.
 - **Nuova versione:** solo se la build è la più alta tra quelle annunciate.

@@ -131,8 +131,11 @@ declare
 begin
   if v_actor is null
     or exists (
-      select 1 from public.transaction_lines l
-      where l.id = v_line_id and l.deleted_at is not null
+      select 1
+      from public.transaction_lines l
+      join public.transactions t on t.id = l.transaction_id
+      where l.id = v_line_id
+        and (l.deleted_at is not null or t.deleted_at is not null)
     )
   then
     return null;
@@ -193,6 +196,37 @@ create trigger transaction_lines_record_delete
   for each row when ((old.deleted_at is null) <> (new.deleted_at is null))
   execute function public.record_line_change();
 
+-- A manual movement deleted, or back, with its lines as they are.
+create function public.record_transaction_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_actor uuid := public.current_member_id();
+begin
+  if v_actor is null then
+    return null;
+  end if;
+  perform public.record_change(
+    'share', l.id, s.member_id, v_actor,
+    case when old.deleted_at is null then jsonb_build_object('cents', s.amount_cents) end
+  )
+  from public.transaction_lines l
+  join public.line_shares s on s.line_id = l.id
+  where l.transaction_id = new.id
+    and l.deleted_at is null
+  order by l.id, s.member_id;
+  return null;
+end;
+$$;
+
+create trigger transactions_record_delete
+  after update of deleted_at on public.transactions
+  for each row when ((old.deleted_at is null) <> (new.deleted_at is null))
+  execute function public.record_transaction_change();
+
 -- Settlements, for the other of the two members.
 create function public.record_settlement_change()
 returns trigger
@@ -228,7 +262,7 @@ create trigger settlements_record_update
   )
   execute function public.record_settlement_change();
 
--- Initial balance: one change for the household, whoever's row it is.
+-- Initial balance: each member hears of their own.
 create function public.record_initial_balance_change()
 returns trigger
 language plpgsql
@@ -236,9 +270,9 @@ security definer
 set search_path = ''
 as $$
 begin
-  perform public.record_household_change(
-    'initial_balance', new.household_id, new.household_id, public.current_member_id(),
-    case when tg_op = 'UPDATE' then '{}'::jsonb end
+  perform public.record_change(
+    'initial_balance', new.household_id, new.member_id, public.current_member_id(),
+    case when tg_op = 'UPDATE' then jsonb_build_object('cents', old.amount_cents) end
   );
   return null;
 end;
@@ -301,7 +335,8 @@ create trigger households_record_name
   execute function public.record_household_name_change();
 
 -- Only the versions a member saves; the weight that a new member gets in
--- them is part of joining.
+-- them is part of joining. A version saved again loses its weights and gets
+-- the new ones: what it had is in the first of the two.
 create function public.record_default_shares_change()
 returns trigger
 language plpgsql
@@ -311,18 +346,34 @@ as $$
 declare
   v_actor uuid := public.current_member_id();
 begin
-  perform public.record_household_change('default_shares', s.id, s.household_id, v_actor, null)
-  from public.default_share_sets s
-  where s.id = new.set_id
-    and s.reason = 'manual'
+  if v_actor is null then
+    return null;
+  end if;
+  perform public.record_household_change(
+    'default_shares', s.id, s.household_id, v_actor,
+    case when tg_op = 'DELETE' then jsonb_build_object('weights', c.weights) end
+  )
+  from (
+    select w.set_id,
+      jsonb_agg(jsonb_build_object('member_id', w.member_id, 'weight', w.weight)) as weights
+    from changed w
+    group by w.set_id
+  ) c
+  join public.default_share_sets s on s.id = c.set_id
+  where s.reason = 'manual'
     and s.created_by_member_id = v_actor;
   return null;
 end;
 $$;
 
-create trigger default_share_weights_record
+create trigger default_share_weights_record_delete
+  after delete on public.default_share_weights
+  referencing old table as changed
+  for each statement execute function public.record_default_shares_change();
+create trigger default_share_weights_record_insert
   after insert on public.default_share_weights
-  for each row execute function public.record_default_shares_change();
+  referencing new table as changed
+  for each statement execute function public.record_default_shares_change();
 
 -- Shared categories and tags; the topic is the argument of the trigger.
 create function public.record_category_change()
@@ -447,6 +498,7 @@ declare
   v_pair record;
   v_one record;
   v_queued int := 0;
+  v_rows int;
 begin
   -- One run at a time, or two would tell halves of the same change.
   if not pg_try_advisory_xact_lock(hashtextextended('notify_household_changes', 0)) then
@@ -460,6 +512,23 @@ begin
     having min(c.changed_at) <= now() - interval '2 minutes'
     order by min(c.changed_at), c.member_id, c.actor_member_id
   loop
+    -- Never waits for a member who is changing the same things, who may
+    -- need what is taken here: the next run tells it all.
+    select count(*) into v_rows
+    from (
+      select 1
+      from public.notification_changes c
+      where c.member_id = v_pair.member_id
+        and c.actor_member_id = v_pair.actor_member_id
+      for update skip locked
+    ) free;
+    continue when v_rows <> (
+      select count(*)
+      from public.notification_changes c
+      where c.member_id = v_pair.member_id
+        and c.actor_member_id = v_pair.actor_member_id
+    );
+
     for v_one in
       with taken as (
         delete from public.notification_changes c
@@ -467,27 +536,37 @@ begin
           and c.actor_member_id = v_pair.actor_member_id
         returning c.*
       ),
+      -- By movement: a part that becomes a line of its own changes nothing
+      -- for who has the same share in all. The lines not changed count as
+      -- they are, before and after.
       shares as (
-        select c.object_id, c.xid, l.transaction_id, l.movement_date, l.counterparty,
-          l.amount_cents > 0 as income,
-          (c.before ->> 'cents')::bigint as old_cents,
-          s.amount_cents as new_cents,
-          t.amount_cents as whole_cents,
-          l.deleted_at is null and t.deleted_at is null
+        select t.id as transaction_id, t.movement_date, t.amount_cents as whole_cents,
+          max(l.counterparty) as counterparty,
+          (array_agg(c.xid) filter (where c.object_id is not null))[1] as xid,
+          sum(case when c.object_id is null then s.amount_cents else (c.before ->> 'cents')::bigint end)
+            as old_cents,
+          sum(s.amount_cents) as new_cents,
+          t.deleted_at is null
             and t.source = 'manual'
-            and t.entered_by_member_id = c.actor_member_id
-            and t.paid_by_member_id = c.member_id
-            and t.created_at >= c.changed_at as entered
-        from taken c
-        join public.transaction_lines l on l.id = c.object_id
-        join public.transactions t on t.id = l.transaction_id
+            and t.entered_by_member_id = v_pair.actor_member_id
+            and t.paid_by_member_id = v_pair.member_id
+            and t.created_at >= min(c.changed_at) as entered
+        from public.transactions t
+        join public.transaction_lines l on l.transaction_id = t.id
+        left join taken c on c.topic = 'share' and c.object_id = l.id
         left join public.line_shares s
-          on s.line_id = l.id and s.member_id = c.member_id
+          on s.line_id = l.id and s.member_id = v_pair.member_id
           and l.deleted_at is null and t.deleted_at is null
-        where c.topic = 'share'
+        where t.id in (
+          select cl.transaction_id
+          from taken x
+          join public.transaction_lines cl on cl.id = x.object_id
+          where x.topic = 'share'
+        )
+        group by t.id
       ),
       items (kind, position, data, income) as (
-        select distinct 'expense_entered', s.movement_date::text || s.transaction_id::text,
+        select 'expense_entered', s.movement_date::text || s.transaction_id::text,
           jsonb_build_object(
             'transaction', s.transaction_id, 'payee', s.counterparty, 'cents', abs(s.whole_cents)
           ),
@@ -501,7 +580,7 @@ begin
             when s.new_cents is null then 'share_removed'
             else 'share_changed'
           end,
-          s.movement_date::text || s.object_id::text,
+          s.movement_date::text || s.transaction_id::text,
           case
             -- Who is out of an expense no longer sees it: only its date.
             when s.new_cents is null then jsonb_build_object('date', s.movement_date)
@@ -509,14 +588,15 @@ begin
               'transaction', s.transaction_id, 'payee', s.counterparty, 'cents', abs(s.new_cents)
             )
           end,
-          s.income
+          s.whole_cents > 0
         from shares s
         where not s.entered
           and s.old_cents is distinct from s.new_cents
+          -- The same share that goes to another movement in one call.
           and not exists (
             select 1 from shares o
             where o.xid = s.xid
-              and o.object_id <> s.object_id
+              and o.transaction_id <> s.transaction_id
               and (
                 (s.new_cents is null and o.old_cents is null and o.new_cents = s.old_cents)
                 or (s.old_cents is null and o.new_cents is null and o.old_cents = s.new_cents)
@@ -575,6 +655,7 @@ begin
         from taken c
         join public.initial_balances b on b.household_id = c.object_id and b.member_id = c.member_id
         where c.topic = 'initial_balance'
+          and b.amount_cents is distinct from (c.before ->> 'cents')::bigint
         union all
         select 'member_joined', '', '{}'::jsonb, null
         from taken c
@@ -592,6 +673,14 @@ begin
         from taken c
         join public.default_share_sets s on s.id = c.object_id
         where c.topic = 'default_shares'
+          and (
+            c.before is null
+            or not public.weights_equivalent(c.before -> 'weights', (
+              select jsonb_agg(jsonb_build_object('member_id', w.member_id, 'weight', w.weight))
+              from public.default_share_weights w
+              where w.set_id = s.id
+            ))
+          )
         union all
         select 'household_renamed', '', jsonb_build_object('name', h.name), null
         from taken c
@@ -749,6 +838,7 @@ revoke all on function public.record_change(text, uuid, uuid, uuid, jsonb) from 
 revoke all on function public.record_household_change(text, uuid, uuid, uuid, jsonb) from public, anon, authenticated, service_role;
 revoke all on function public.record_share_change() from public, anon, authenticated, service_role;
 revoke all on function public.record_line_change() from public, anon, authenticated, service_role;
+revoke all on function public.record_transaction_change() from public, anon, authenticated, service_role;
 revoke all on function public.record_settlement_change() from public, anon, authenticated, service_role;
 revoke all on function public.record_initial_balance_change() from public, anon, authenticated, service_role;
 revoke all on function public.record_member_change() from public, anon, authenticated, service_role;
