@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(45);
+select plan(46);
 
 create function pg_temp.login(user_id uuid)
 returns void
@@ -250,7 +250,9 @@ select is(
   1900::bigint, 'half of the expense and the payment'
 );
 
--- A savings plan paid from the account, one from another account
+-- A savings plan paid from the account (911), after one from another
+-- account (913); one from another account (912), after one from this (914).
+-- A purchase linked to a movement of the account (306).
 reset role;
 insert into public.investments (id, household_id, owner_member_id, name) values
   (pg_temp.id(901), '00000000-0000-4000-8000-0000000000f1', pg_temp.m('a1'), 'Fondo di prova'),
@@ -258,6 +260,24 @@ insert into public.investments (id, household_id, owner_member_id, name) values
 insert into public.investment_plans (id, investment_id, account_id, amount_cents, every_months, day_of_month, start_date) values
   (pg_temp.id(911), pg_temp.id(901), pg_temp.m('c3'), 5000, 1, 10, current_date),
   (pg_temp.id(912), pg_temp.id(902), pg_temp.m('c2'), 5000, 1, 10, current_date);
+insert into public.investment_plans (
+  id, investment_id, account_id, amount_cents, every_months, day_of_month, start_date, end_date, closed_at,
+  replaced_by_id
+) values
+  (pg_temp.id(913), pg_temp.id(901), pg_temp.m('c2'), 4000, 1, 10, current_date - 20, current_date - 1, now(),
+   pg_temp.id(911)),
+  (pg_temp.id(914), pg_temp.id(902), pg_temp.m('c3'), 4000, 1, 10, current_date - 20, current_date - 1, now(),
+   pg_temp.id(912));
+select pg_temp.movement(306, pg_temp.m('c3'), -4000);
+update public.transaction_lines
+set kind = 'saving',
+    category_id = (select c.id from public.categories c
+      where c.household_id = '00000000-0000-4000-8000-0000000000f1' and c.kind = 'saving' order by c.id limit 1)
+where id = pg_temp.line(306);
+insert into public.investment_operations (
+  id, investment_id, kind, operation_date, quantity, amount_cents, line_id, link_origin
+) values
+  (pg_temp.id(921), pg_temp.id(902), 'buy', current_date - 2, 1, 4000, pg_temp.line(306), 'manual');
 
 -- Who and what
 
@@ -344,9 +364,15 @@ select is(
 );
 reset role;
 select results_eq(
-  $$select id, closed_at is not null from public.investment_plans order by id$$,
-  $$values (pg_temp.id(911), true), (pg_temp.id(912), false)$$,
-  'the savings plan of the account is closed, the other stays'
+  $$select id, closed_at is not null, replaced_by_id from public.investment_plans order by id$$,
+  $$values (pg_temp.id(911), true, null::uuid), (pg_temp.id(912), false, null),
+           (pg_temp.id(913), true, null), (pg_temp.id(914), true, null)$$,
+  'the savings plan of the account is closed, the other stays, no replaced one waits for payments'
+);
+select results_eq(
+  $$select line_id, link_origin, deleted_at is null from public.investment_operations$$,
+  $$values (null::uuid, null::text, true)$$,
+  'the purchase stays, without the movement'
 );
 set local role authenticated;
 

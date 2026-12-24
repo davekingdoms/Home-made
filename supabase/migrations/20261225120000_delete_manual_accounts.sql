@@ -177,6 +177,21 @@ begin
       and t.id = l.transaction_id
       and t.account_id = v_account.id;
 
+    -- A plan replaced by another one still waits for its payments: neither
+    -- the ones paid from this account nor the ones before a plan closed here
+    -- do (as delete_investment_plan).
+    update public.investment_plans p
+    set replaced_by_id = null
+    where p.replaced_by_id is not null
+      and (
+        p.account_id = v_account.id
+        or p.investment_id in (
+          select x.investment_id
+          from public.investment_plans x
+          where x.account_id = v_account.id
+            and x.closed_at is null
+        )
+      );
     update public.investment_plans p
     set closed_at = now()
     where p.account_id = v_account.id
