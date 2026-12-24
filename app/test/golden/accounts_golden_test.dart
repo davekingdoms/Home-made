@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../helpers/bank_fakes.dart';
 import '../helpers/design_harness.dart';
+import '../helpers/finance_fakes.dart';
 import '../helpers/pump_app.dart';
 
 /// Windows, in dp: a phone and an expanded window, where the column is
@@ -178,6 +179,41 @@ void main() {
         );
       });
     }
+
+    testWidgets('a manual account being deleted, phone window', (tester) async {
+      _window(tester, _phone);
+      final finance = FakeFinanceRemote();
+      for (final id in ['t1', 't2', 't3']) {
+        finance.addMovement(
+          transactionOf(
+            id,
+            cents: -1500,
+            date: '2031-03-02',
+            counterparty: 'Negozio di prova',
+            accountId: 'm1',
+            source: 'manual',
+          ),
+          kind: 'expense',
+          categoryId: groceryId,
+        );
+      }
+      finance.shares.add(shareOf('line-t1', brunoId, -750));
+      await pumpApp(
+        tester,
+        location: accountPath('m1'),
+        now: _now,
+        banks: _banks(),
+        finance: finance,
+      );
+      await tester.tap(find.byType(PopupMenuButton<VoidCallback>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(deleteLabel));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/account_delete_phone_dark.png'),
+      );
+    });
   });
 
   group('H5', () {
