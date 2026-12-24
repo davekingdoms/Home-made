@@ -106,7 +106,7 @@ Dialogo M3: titolo (headlineSmall), testo (bodyMedium), eventuale casella; "Annu
 ### E1.11 Annullare un abbinamento (PR 5.5 e iterazione 6)
 Dal menu ⋮, con la conferma con tasto rosso; l'abbinamento annullato non si ricrea in automatico.
 - **Giroconto** (PR 5.5), da E1 di un movimento con una riga in un giroconto, anche il lato senza la riga dell'altro conto, e dal giroconto aperto dalla voce Collegamenti di un pagamento PayPal: **"Non è un giroconto"** per un giroconto automatico, **"Annulla il giroconto"** per uno fatto a mano. Conferma: titolo uguale alla voce, **"I due movimenti tornano da classificare e non verranno più abbinati in automatico."**, tasto **"Annulla giroconto"**. `cancel_transfer` con la versione del giroconto (azione diretta, sezione 1); esito **"Giroconto annullato"**; E1 resta e si aggiorna (le righe tornano da classificare); `not_found` "il giroconto non c'è più".
-- **Conguaglio** (iterazione 6): **"Non è un conguaglio"** (`cancel_settlement` con la versione del conguaglio, per entrambi i membri; la notifica all'altro arriva con le notifiche, iterazione 11). Conferma: titolo uguale alla voce, **"Il movimento torna da classificare, come quello dell'altro membro se è collegato, e il saldo cambia."**, tasto **"Annulla conguaglio"**; esito **"Conguaglio annullato"**; `not_found` "il conguaglio non c'è più". Un conguaglio PayPal in un'altra valuta si classifica come Spesa, Entrata o Giroconto; Conguaglio è disattivato con **"Solo in euro per ora"**.
+- **Conguaglio** (iterazione 6): **"Non è un conguaglio"** (`cancel_settlement` con la versione del conguaglio, per entrambi i membri; l'altro riceve una notifica, [`notifiche.md`](notifiche.md)). Conferma: titolo uguale alla voce, **"Il movimento torna da classificare, come quello dell'altro membro se è collegato, e il saldo cambia."**, tasto **"Annulla conguaglio"**; esito **"Conguaglio annullato"**; `not_found` "il conguaglio non c'è più". Un conguaglio PayPal in un'altra valuta si classifica come Spesa, Entrata o Giroconto; Conguaglio è disattivato con **"Solo in euro per ora"**.
 
 ### E1.12 Stati
 - **Caricamento:** intestazione e voci segnaposto.
@@ -141,7 +141,7 @@ Foglio senza rotta come E2, a scelta multipla: tag non archiviati (solo condivis
 - Nessun membro spuntato: **"Scegli almeno un membro"**, Conferma disattivato.
 - Membri con la data di inizio successiva alla data della spesa: riga attenuata, spunta disattivata, **"Nella casa dal 17 nov"**. Ex membri solo se hanno già una quota, in sola lettura.
 - **Spesa condivisa resa personale** dal proprietario: snackbar **"Resa personale"** con "Annulla".
-- Con un membro E3 non si apre. Le notifiche (iterazione 11) avvisano i membri aggiunti, tolti o con la quota cambiata.
+- Con un membro E3 non si apre. Una notifica avvisa i membri aggiunti, tolti o con la quota cambiata ([`notifiche.md`](notifiche.md)).
 - **Dal gruppo** ("Classifica N movimenti", [`movimenti.md`](movimenti.md), D1.8): lo stesso foglio sul **totale della selezione** (sotto il titolo "3 movimenti · −166,39 €"); le quote in euro e "a mano" valgono sul totale e i pesi risultanti sono gli stessi per tutte le righe (`custom`; i centesimi li calcola il server riga per riga). "Con tutti" mostra le quote predefinite della data più recente e salva `household_default`. Un membro non idoneo per almeno una riga selezionata (uscito, o con la data di inizio successiva) è attenuato con "Nella casa dal 3 gen" e la spunta disattivata.
 
 ## E4 — Rimborsabile da terzi (iterazione 8)

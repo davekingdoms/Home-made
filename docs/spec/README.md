@@ -16,7 +16,7 @@ Una specifica per modulo, da leggere prima di scrivere codice. Descrivono compor
 | [`sincronizzazione.md`](sincronizzazione.md) | Sincronizzazione bancaria lato server con Enable Banking: credenziali, collegamento, grezzo e deduplicazione, normalizzazione, abbinamenti, programmazione, test | Pronta |
 | [`impostazioni.md`](impostazioni.md) | Impostazioni (I1–I13): elenco, account, sicurezza, info; casa e membri, quote, categorie, tag, rubrica, notifiche | In corso |
 | [`riepilogo-saldi.md`](riepilogo-saldi.md) | Riepilogo (C1), Saldi (C2), Dettaglio persona (C3), Salvadanai (C4), fogli Pagamento (C5) e Saldo iniziale tra i membri (C6): saldi netti, piano dei pagamenti, conguagli | Pronta; nel codice dall'iterazione 6, per parti |
-| [`notifiche.md`](notifiche.md) | Notifiche push: gruppi, testi, coda e invio, permesso e indirizzo del dispositivo | Pronta; nel codice nuovi movimenti e nuova versione |
+| [`notifiche.md`](notifiche.md) | Notifiche push: gruppi, testi, coda e invio, permesso e indirizzo del dispositivo | Nel codice |
 | [`novita.md`](novita.md) | Novità dopo un aggiornamento: voci, pagina al primo sblocco, elenco in Info (I12.1) | Pronta |
 
 In arrivo: dettaglio della transazione, analisi.
