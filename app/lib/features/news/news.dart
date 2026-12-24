@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 10,
+    version: '0.6.0',
+    icon: Symbols.category_rounded,
+    title: 'Categorie e tag',
+    text:
+        'In Impostazioni rinomini, sposti, unisci e archivi le categorie e '
+        'i tag, e scegli quali condividere.',
+  ),
+  NewsEntry(
     number: 9,
     version: '0.6.0',
     icon: Symbols.calendar_month_rounded,

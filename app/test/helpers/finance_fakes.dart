@@ -70,6 +70,8 @@ CachedCategory categoryOf(
   bool deductible = false,
   bool archived = false,
   int position = 0,
+  String? system,
+  String? mergedInto,
 }) => CachedCategory(
   id: id,
   parentId: parent,
@@ -80,15 +82,22 @@ CachedCategory categoryOf(
   deductible730Default: deductible,
   position: position,
   archived: archived,
+  systemKey: system,
+  mergedIntoId: mergedInto,
 );
 
 /// An invented tag, shared unless [owner] says whose it is.
-CachedTag tagOf(String id, String name, {String? owner}) => CachedTag(
+CachedTag tagOf(
+  String id,
+  String name, {
+  String? owner,
+  bool archived = false,
+}) => CachedTag(
   id: id,
   name: name,
   scope: owner == null ? 'shared' : 'personal',
   ownerMemberId: owner,
-  archived: false,
+  archived: archived,
 );
 
 /// A transfer between two own accounts.
@@ -1692,6 +1701,133 @@ class FakeClassificationRemote implements ClassificationRemote {
           category.copyWith(scope: 'shared', ownerMemberId: const Value(null))
         else
           category,
+    ];
+  }
+
+  /// Whether another shared category, not archived, has the place of
+  /// [category]: its name, under the same macro.
+  bool _categoryTaken(CachedCategory category) =>
+      category.scope == 'shared' &&
+      finance.categories.any(
+        (other) =>
+            other.id != category.id &&
+            other.scope == 'shared' &&
+            !other.archived &&
+            other.parentId == category.parentId &&
+            other.kind == category.kind &&
+            other.name.toLowerCase() == category.name.toLowerCase(),
+      );
+
+  @override
+  Future<void> updateCategory(
+    String id, {
+    String? name,
+    String? parentId,
+    bool? deductible,
+    bool share = false,
+  }) async {
+    await _check();
+    final index = finance.categories.indexWhere((one) => one.id == id);
+    final before = finance.categories[index];
+    final after = before.copyWith(
+      name: name,
+      parentId: parentId == null ? const Value.absent() : Value(parentId),
+      deductible730Default: deductible,
+      scope: share ? 'shared' : null,
+      ownerMemberId: share ? const Value(null) : const Value.absent(),
+    );
+    if (_categoryTaken(after)) throw const DuplicateNameException();
+    finance.categories = [...finance.categories]..[index] = after;
+  }
+
+  @override
+  Future<void> archiveCategory(String id, {required bool archived}) async {
+    await _check();
+    final category = finance.categories.firstWhere((one) => one.id == id);
+    if (!archived && _categoryTaken(category)) {
+      throw const DuplicateNameException();
+    }
+    finance.categories = [
+      for (final one in finance.categories)
+        if (one.id == id ||
+            one.parentId == id ||
+            (!archived && one.id == category.parentId))
+          one.copyWith(
+            archived: archived,
+            mergedIntoId: archived ? const Value.absent() : const Value(null),
+          )
+        else
+          one,
+    ];
+  }
+
+  @override
+  Future<void> mergeCategories({
+    required String from,
+    required String into,
+  }) async {
+    await _check();
+    for (final line in finance.lines.values.toList()) {
+      if (line.categoryId != from) continue;
+      finance.lines[line.id] = line.copyWith(
+        categoryId: Value(into),
+        updatedAt: _later(),
+      );
+    }
+    finance.categories = [
+      for (final one in finance.categories)
+        if (one.id == from)
+          one.copyWith(archived: true, mergedIntoId: Value(into))
+        else
+          one,
+    ];
+  }
+
+  bool _tagTaken(CachedTag tag) =>
+      tag.scope == 'shared' &&
+      !tag.archived &&
+      finance.tags.any(
+        (other) =>
+            other.id != tag.id &&
+            other.scope == 'shared' &&
+            !other.archived &&
+            other.name.toLowerCase() == tag.name.toLowerCase(),
+      );
+
+  @override
+  Future<void> updateTag(
+    String id, {
+    String? name,
+    bool? archived,
+    bool share = false,
+  }) async {
+    await _check();
+    final index = finance.tags.indexWhere((one) => one.id == id);
+    final after = finance.tags[index].copyWith(
+      name: name,
+      archived: archived,
+      scope: share ? 'shared' : null,
+      ownerMemberId: share ? const Value(null) : const Value.absent(),
+    );
+    if (_tagTaken(after)) throw const DuplicateNameException();
+    finance.tags = [...finance.tags]..[index] = after;
+  }
+
+  @override
+  Future<void> mergeTags({required String from, required String into}) async {
+    await _check();
+    final lines = {
+      for (final tag in finance.lineTags)
+        if (tag.tagId == from || tag.tagId == into) tag.lineId,
+    };
+    finance.lineTags
+      ..removeWhere((tag) => tag.tagId == from || tag.tagId == into)
+      ..addAll([
+        for (final line in lines) CachedLineTag(lineId: line, tagId: into),
+      ]);
+    finance.tags = [
+      for (final one in finance.tags)
+        if (one.id == from) one.copyWith(archived: true) else one,
     ];
   }
 

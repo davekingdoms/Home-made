@@ -122,7 +122,7 @@ Dal menu ⋮, con la conferma con tasto rosso; l'abbinamento annullato non si ri
 - **"Recenti"** come chip: le ultime 5 categorie usate da te per quel tipo, dalla cache (ordine, non suggerimento).
 - **Macrocategorie** apribili con le sottocategorie e il loro numero; categorie di spesa per Spesa, Anticipo e "Spesa (reso o storno)", di entrata per Entrata.
 - **Riga condivisa:** solo categorie condivise. **Riga Mia:** anche le proprie personali. Archiviate escluse.
-- In fondo **"+ Nuova categoria"** (solo con la rete): nome, macro (esistente, o nuova solo condivisa), **Condivisa / Personale** (personale solo su una riga Mia). Nome già usato: "Esiste già una categoria con questo nome".
+- In fondo **"+ Nuova categoria"** (solo con la rete): nome, macro (esistente, o nuova solo condivisa), **Condivisa / Personale** (personale solo su una riga Mia); per un'entrata solo il nome, su un livello e condivisa. Nome già usato: "Esiste già una categoria con questo nome".
 - **Categoria personale su una riga che diventa condivisa** (da E3): "Questa riga ha una categoria personale (Giardinaggio). Una spesa condivisa usa una categoria condivisa." · **"Scegli una categoria condivisa"** / **"Rendi condivisa «Giardinaggio»"** (solo con la rete).
 - **Scelta multipla** (filtri di D2, PR 5.4): caselle, macro a metà, sezione "Archiviate", spese ed entrate insieme, "Applica (N)" e "Azzera".
 

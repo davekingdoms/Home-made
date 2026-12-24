@@ -164,26 +164,32 @@ class _TagSheetState extends ConsumerState<_TagSheet> {
   Future<void> _newTag() async {
     final id = await showDialog<String>(
       context: context,
-      builder: (context) => _NewTagDialog(personalAllowed: !widget.shared),
+      builder: (context) => NewTagDialog(personalAllowed: !widget.shared),
     );
     if (id != null && mounted) setState(() => _chosen.add(id));
   }
 }
 
 /// "Nuovo tag": the name, shared or personal (personal only on a line
-/// "Mia"). It pops the id of the tag made.
-class _NewTagDialog extends ConsumerStatefulWidget {
-  const new({required this.personalAllowed});
+/// "Mia"; in I7 always personal, [onlyPersonal]). It pops the id of the tag
+/// made.
+class NewTagDialog extends ConsumerStatefulWidget {
+  const new({
+    this.personalAllowed = true,
+    this.onlyPersonal = false,
+    super.key,
+  });
 
   final bool personalAllowed;
+  final bool onlyPersonal;
 
   @override
-  ConsumerState<_NewTagDialog> createState() => _NewTagDialogState();
+  ConsumerState<NewTagDialog> createState() => _NewTagDialogState();
 }
 
-class _NewTagDialogState extends ConsumerState<_NewTagDialog> {
+class _NewTagDialogState extends ConsumerState<NewTagDialog> {
   final _name = TextEditingController();
-  bool _personal = false;
+  late bool _personal = widget.onlyPersonal;
   bool _saving = false;
   String? _error;
 
@@ -228,22 +234,30 @@ class _NewTagDialogState extends ConsumerState<_NewTagDialog> {
         TextField(
           controller: _name,
           autofocus: true,
-          decoration: InputDecoration(labelText: 'Nome', errorText: _error),
+          decoration: InputDecoration(
+            labelText: 'Nome',
+            helperText: widget.onlyPersonal
+                ? 'Personale: lo vedi solo tu. Puoi renderlo condiviso dopo.'
+                : null,
+            helperMaxLines: 2,
+            errorText: _error,
+          ),
           onChanged: (_) => setState(() => _error = null),
         ),
-        SegmentedButton<bool>(
-          segments: [
-            const ButtonSegment(value: false, label: Text('Condiviso')),
-            ButtonSegment(
-              value: true,
-              label: const Text('Personale'),
-              enabled: widget.personalAllowed,
-            ),
-          ],
-          selected: {_personal},
-          onSelectionChanged: (value) =>
-              setState(() => _personal = value.single),
-        ),
+        if (!widget.onlyPersonal)
+          SegmentedButton<bool>(
+            segments: [
+              const ButtonSegment(value: false, label: Text('Condiviso')),
+              ButtonSegment(
+                value: true,
+                label: const Text('Personale'),
+                enabled: widget.personalAllowed,
+              ),
+            ],
+            selected: {_personal},
+            onSelectionChanged: (value) =>
+                setState(() => _personal = value.single),
+          ),
       ],
     ),
     actions: [
