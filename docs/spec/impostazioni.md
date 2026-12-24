@@ -2,16 +2,16 @@
 
 Specifica delle Impostazioni, aperte dall'avatar dell'hub. Rotte e tasto indietro in [`navigazione.md`](navigazione.md); stile in [`stile.md`](stile.md). Esempi inventati: membri Anna, Bruno e Carla, "Casa Esempio".
 
-Stato: nel codice I1, I2 (senza foto e senza "Elimina account"), I3 con I3.1, I4 (senza "Lascia la casa") con I4.1, I5, I6, I7, I8, I9, I12 e I13. Le altre sezioni sono riassunte in fondo e si specificano con le loro pull request.
+Stato: nel codice I1, I2 (senza foto e senza "Elimina account"), I3 con I3.1, I4 (senza "Lascia la casa") con I4.1, I5, I6, I7, I8, I9, I11, I12 e I13. Le altre sezioni sono riassunte in fondo e si specificano con le loro pull request.
 
 ## 0. Regole comuni
 
 - **Struttura:** I1 è un elenco in tre gruppi, **App**, **Casa** e **Finanze**. Ogni pagina è un elenco di card con righe a due livelli (titolo e sottotitolo); le scelte si fanno con un dialogo o un foglio dal basso. Le azioni frequenti restano dove servono (classificazione, conti, saldi).
-- **Una riga compare quando la sua pagina esiste:** I1 non apre segnaposto. Notifiche (I11) e l'interruttore delle entrate arrivano con le loro iterazioni.
+- **Una riga compare quando la sua pagina esiste:** I1 non apre segnaposto. L'interruttore delle entrate arriva con la sua iterazione.
 - **Membri:** nessun ruolo; ogni azione della casa la può fare qualunque membro. Con un membro le pagine sono le stesse, tranne Quote predefinite, che non c'è.
 - **Tablet:** layout del telefono centrato, larghezza massima 640 dp (`ContentColumn`).
 - **Offline:** le pagine si leggono; le modifiche che vanno al server falliscono con "Serve la connessione"; quelle del dispositivo (I9) funzionano.
-- **Preferenze:** sull'account (`user_settings.preferences`) palette, tema, sezioni ed etichette dell'hub; sul dispositivo (`shared_preferences`, mai sul server) il tempo del blocco automatico e la scelta delle app recenti. "Esci" non cancella i valori del dispositivo; "Elimina account demo" sì.
+- **Preferenze:** sull'account (`user_settings.preferences`) palette, tema, sezioni ed etichette dell'hub, notifiche; sul dispositivo (`shared_preferences`, mai sul server) il tempo del blocco automatico e la scelta delle app recenti. "Esci" non cancella i valori del dispositivo; "Elimina account demo" sì.
 
 ## I1 — Impostazioni
 
@@ -22,6 +22,7 @@ Barra "Impostazioni" con l'indietro (torna all'hub). Tre gruppi con un titolo e 
 | App | foto e nome dell'account | email dell'account Google | I2 |
 | App | Aspetto | "Teal · Automatico · Icone" (palette, tema, etichette della casa, cielo) | I3 |
 | App | Sicurezza | "Blocco dopo 15 minuti", "Blocco dopo 1 minuto", "Blocco subito"; "Nessun blocco schermo" sul dispositivo senza blocco | I9 |
+| App | Notifiche | "Tutte attive", "1 spenta", "2 spente"; "Bloccate da Android" senza il permesso | I11 |
 | App | Info | "Versione 1.0.0" | I12 |
 | Casa | Casa e membri | "Casa Esempio · 2 membri" ("1 membro") | I4 |
 | Finanze | Quote predefinite (solo con due membri o più) | "50% · 50%": l'ultima versione, per i membri attivi, il proprio per primo | I5 |
@@ -42,7 +43,7 @@ Barra "Impostazioni" con l'indietro (torna all'hub). Tre gruppi con un titolo e 
   - **Email:** sola lettura, "anna@esempio.test · Accesso con Google". Nessun cambio di password: l'accesso è solo con Google.
 - Nota sotto la card: "Gli altri membri della casa ti vedono con questo nome e questa foto."
 - **"Esci"**, tasto contornato rosso con l'icona, con la conferma di [`accesso.md`](accesso.md) (sezione 1). Un account demo ha anche "Elimina account demo" (sezione 12).
-- Il cambio del nome non manda notifiche agli altri membri finché le notifiche non esistono.
+- Il cambio del nome non manda notifiche agli altri membri finché le notifiche della casa non esistono.
 - **In arrivo:** "Elimina account" in fondo, tasto di testo rosso (con l'uscita dalla casa); scelta della foto (Google, foto propria ritagliata, iniziale).
 
 ## I4 — Casa e membri
@@ -50,7 +51,7 @@ Barra "Impostazioni" con l'indietro (torna all'hub). Tre gruppi con un titolo e 
 Si legge dal server a ogni apertura (casa, membri attivi con il profilo, inviti aperti); intanto resta l'ultima lettura. Senza nessuna lettura: "Serve la connessione" (o "Non è stato possibile leggere la casa.") con "Riprova". Con l'ultima lettura fallita per la rete, "Nome della casa" e "Invita un membro" sono disattivati con "Serve la connessione".
 
 - **Card della casa:**
-  - **Nome della casa:** sottotitolo il nome, icona della matita; dialogo "Nome della casa" (1–80 caratteri, spazi ai lati tolti, aiuto "Lo vedono tutti i membri della casa.", vuoto "Scrivi un nome.", "Annulla" e "Salva"). Qualunque membro attivo lo cambia (`households.name`, permesso sulla colonna); poi l'hub lo rilegge. Esito "Nome della casa salvato"; senza rete "Serve la connessione"; altro errore "Nome non salvato. Riprova.". Nessuna notifica agli altri membri finché le notifiche non esistono.
+  - **Nome della casa:** sottotitolo il nome, icona della matita; dialogo "Nome della casa" (1–80 caratteri, spazi ai lati tolti, aiuto "Lo vedono tutti i membri della casa.", vuoto "Scrivi un nome.", "Annulla" e "Salva"). Qualunque membro attivo lo cambia (`households.name`, permesso sulla colonna); poi l'hub lo rilegge. Esito "Nome della casa salvato"; senza rete "Serve la connessione"; altro errore "Nome non salvato. Riprova.". Nessuna notifica agli altri membri finché le notifiche della casa non esistono.
   - **Data di inizio:** "1° marzo 2031", sola lettura, con la nota "La data di inizio non si può cambiare.".
   - **Animali di casa** (dalla 12.4a): "Nessuno", "1 animale" o "N animali"; apre I4.1 ([`animali.md`](animali.md), sezione 2).
 - **Membri** (titolo del gruppo): i membri attivi, il proprio per primo e poi in ordine d'ingresso, con la foto (o l'iniziale), il nome ("Anna (tu)") e "Nella casa dal 1° mar" (data di inizio del membro; con l'anno se non è quello corrente). Nessun ruolo, nessuna azione sugli altri membri.
@@ -66,7 +67,7 @@ Solo con due membri o più (con uno la riga di I1 non c'è). Si legge dalla cach
 - **Somma:** "Salva" è attivo solo con la somma a 100,0 (o dopo "Uguali"); altrimenti sotto la card "La somma deve fare 100%: ora 105,0%." (con un campo non valido: "Scrivi una percentuale da 0 a 100.").
 - **"Valide dal":** predefinito oggi; il calendario va da oggi indietro fino all'inizio dell'ultima versione, mai prima della data di inizio della casa e mai nel futuro; aiuto "Da oggi indietro fino al 1° marzo.". Se quel primo giorno è dopo oggi (la casa non è iniziata) la data è fissa su di esso, con il lucchetto e "Prima dell'inizio della casa valgono dalla data di inizio.". L'intervallo lo controlla l'app: `set_default_shares` accetta qualunque data.
 - Nota: "Valgono per le spese da classificare con data da quel giorno; quelle già classificate non cambiano."
-- **Salvataggio** con `set_default_shares(valid_from, weights)`: le percentuali sono i pesi ("60.5"), senza i membri a 0; dopo "Uguali" peso 1 per ciascuno. Una versione nello stesso giorno sostituisce quella che c'era. Esito "Quote salvate" e ritorno a I1; senza rete "Serve la connessione"; altro errore "Quote non salvate. Riprova.". Nessuna notifica agli altri membri finché le notifiche non esistono.
+- **Salvataggio** con `set_default_shares(valid_from, weights)`: le percentuali sono i pesi ("60.5"), senza i membri a 0; dopo "Uguali" peso 1 per ciascuno. Una versione nello stesso giorno sostituisce quella che c'era. Esito "Quote salvate" e ritorno a I1; senza rete "Serve la connessione"; altro errore "Quote non salvate. Riprova.". Nessuna notifica agli altri membri finché le notifiche della casa non esistono.
 - **Storico**, sola lettura: le versioni dalla più recente, "Dal 1° mar · 50% · 50%" con i membri ("Tu, Bruno"; chi è uscito "Ex membro").
 
 ## I6 — Categorie
@@ -87,7 +88,7 @@ Le categorie della casa e le proprie personali ([`categorie.md`](categorie.md), 
 - **Differenza di cassa:** solo la nota "Categoria di sistema: non si rinomina, non si sposta, non si unisce e non si archivia.".
 - **Archiviate**, in fondo, se ce ne sono: con la macro e, se unita, "unita a Ristoranti"; unica azione **Ripristina**. Una macro riporta le sottocategorie archiviate con lei; una sottocategoria riporta anche la sua macro. Una categoria unita torna vuota.
 - Un nome già usato: "Esiste già una categoria condivisa con questo nome".
-- Nessuna notifica agli altri membri finché le notifiche non esistono.
+- Nessuna notifica agli altri membri finché le notifiche della casa non esistono.
 
 ## I7 — Tag
 
@@ -118,6 +119,14 @@ Valori del dispositivo. Card con tre righe e una nota.
 - **Dispositivo senza blocco schermo:** in cima la card "Il dispositivo non ha un blocco schermo" con **"Attiva"** (impostazioni di sicurezza di Android); "Blocco automatico" disattivato con "Serve un blocco schermo". Al ritorno nell'app lo stato si rilegge.
 - Nota: "Queste scelte valgono solo su questo dispositivo. Il tempo del blocco conta solo mentre il dispositivo è acceso."
 
+## I11 — Notifiche
+
+Quali notifiche ricevere ([`notifiche.md`](notifiche.md)). Valori dell'account: valgono su tutti i suoi dispositivi.
+
+- **Un interruttore per gruppo**, tutti accesi all'inizio: **Nuovi movimenti** ("Quando gli aggiornamenti automatici ne trovano") e **Aggiornamenti dell'app** ("Quando c'è una versione da installare"). Gli altri gruppi compaiono con le loro notifiche.
+- **Senza il permesso di Android**, in cima la riga "Android blocca le notifiche" ("Tocca per consentirle."): apre la richiesta di Android o, se non si può più chiedere, le sue impostazioni. Al ritorno nell'app lo stato si rilegge. Gli interruttori restano attivi: sono dell'account.
+- Note: "Valgono su tutti i tuoi dispositivi. Sulla schermata di blocco Android può mostrare solo «Nuova notifica», se nelle sue impostazioni nascondi i contenuti sensibili." e "Su questo dispositivo puoi silenziarle anche dalle impostazioni di Android."
+
 ## I12 — Info
 
 - **Versione:** il nome della versione dell'app installata ("1.0.0"; nella build `dev` "1.0.0 · dev"), letto da Android.
@@ -133,5 +142,5 @@ Già nel codice: I3 in [`hub.md`](hub.md) (Aspetto: anteprima, palette, tema, et
 ## In arrivo
 
 - **"Lascia la casa"** in I4, con l'eliminazione dell'account.
-- **I11 Notifiche:** cinque gruppi sull'account, canali Android, invio dal server.
+- **Gli altri cinque gruppi di I11**, con le loro notifiche.
 - **Interruttore "Mostra le mie entrate agli altri membri"** in I1, con Analisi.

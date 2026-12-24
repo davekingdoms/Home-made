@@ -46,7 +46,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | A10 | Entra con invito | `/household/join` | A7; link d'invito |
 | A11 | Posizione | `/location` | dopo A9, A10 o l'accesso su un secondo dispositivo; una volta per dispositivo |
 | B1 | Hub | `/` | avvio |
-| I1 | Impostazioni | `/settings` | avatar dell'hub; da qui si aprono, sopra I1, I2, I3, I9, I12, I4, I5 (con due membri o più) e I13, e H1 con la sua sezione ([`impostazioni.md`](impostazioni.md), I1) |
+| I1 | Impostazioni | `/settings` | avatar dell'hub; da qui si aprono, sopra I1, I2, I3, I9, I11, I12, I4, I5 (con due membri o più) e I13, e H1 con la sua sezione ([`impostazioni.md`](impostazioni.md), I1) |
 | I2 | Account | `/settings/account` | I1 |
 | I3 | Aspetto | `/settings/appearance` | I1 |
 | I3.1 | Posizione | `/settings/appearance/location` | I3: "Posizione", o "Cielo e meteo" acceso senza un luogo ([`hub.md`](hub.md), sezione 8.1) |
@@ -58,6 +58,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | I8 | Rubrica persone esterne | `/settings/finance/people` | I1 (sopra I1) |
 | I13 | PayPal | `/settings/finance/paypal` | I1 (sopra I1) |
 | I9 | Sicurezza | `/settings/security` | I1 |
+| I11 | Notifiche | `/settings/notifications` | I1 |
 | I12 | Info | `/settings/info` | I1 |
 | I12.1 | Novità | `/settings/info/news` | I12: "Novità" ([`novita.md`](novita.md)) |
 

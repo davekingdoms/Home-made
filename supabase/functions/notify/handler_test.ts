@@ -61,7 +61,7 @@ function setup(options: {
       );
       const { message } = await request.json();
       messages.push(message);
-      return options.send?.(message.token) ?? json({ name: "ok" });
+      return options.send?.(message.fid) ?? json({ name: "ok" });
     }
     return project.fetch(request);
   };
@@ -94,9 +94,9 @@ Deno.test("notify: one message for each device, then sent", async () => {
   const response = await call();
   assertEquals(response.status, 200);
   assertEquals((await response.json()).sent, 1);
-  assertEquals(messages.map((one) => one.token), ["token-uno", "token-due"]);
+  assertEquals(messages.map((one) => one.fid), ["token-uno", "token-due"]);
   assertEquals(messages[0], {
-    token: "token-uno",
+    fid: "token-uno",
     notification: {
       title: "5 nuovi movimenti",
       body: "Tocca per classificarli.",

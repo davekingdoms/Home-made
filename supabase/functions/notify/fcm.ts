@@ -1,7 +1,7 @@
 /**
  * Firebase Cloud Messaging, HTTP v1 (notifiche.md, section 4): the access
  * token from the service account (JWT RS256, one hour), and one message for
- * each device. The key, the tokens and the texts are never logged.
+ * each device. The key, the addresses and the texts are never logged.
  */
 
 import { importPrivateKey } from "../_shared/eb/jwt.ts";
@@ -89,10 +89,10 @@ export class Fcm {
   }
 
   /**
-   * Sends [text] to a device: `dead` when FCM no longer knows its token,
+   * Sends [text] to the Firebase Installation ID of a device: `dead` when FCM no longer knows it,
    * `retry` when it may work later.
    */
-  async send(token: string, text: NotificationText): Promise<SendOutcome> {
+  async send(address: string, text: NotificationText): Promise<SendOutcome> {
     let response: Response;
     try {
       response = await this.#fetch(
@@ -103,7 +103,7 @@ export class Fcm {
             Authorization: `Bearer ${this.#accessToken}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ message: messageOf(token, text) }),
+          body: JSON.stringify({ message: messageOf(address, text) }),
           signal: AbortSignal.timeout(TIMEOUT_MS),
         },
       );
@@ -112,7 +112,7 @@ export class Fcm {
     }
     const body = await response.text().catch(() => "");
     if (response.ok) return "sent";
-    // 404 UNREGISTERED: the app is gone, or has another token.
+    // 404 UNREGISTERED: the app is gone, or registered again.
     return response.status === 404 && body.includes("UNREGISTERED")
       ? "dead"
       : "retry";
@@ -120,9 +120,9 @@ export class Fcm {
 }
 
 /** The message of FCM: on the lock screen Android hides its text. */
-export function messageOf(token: string, text: NotificationText) {
+export function messageOf(fid: string, text: NotificationText) {
   return {
-    token,
+    fid,
     notification: { title: text.title, body: text.body },
     data: text.link === undefined ? {} : { link: text.link },
     android: {
