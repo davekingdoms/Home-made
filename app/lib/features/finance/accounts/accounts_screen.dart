@@ -15,7 +15,16 @@ import 'package:homemade/features/finance/accounts/credentials_screen.dart'
     show credentialsTitle, retryLabel;
 import 'package:homemade/features/finance/accounts/manual_sync.dart';
 import 'package:homemade/features/finance/accounts/sync_snack.dart';
+import 'package:homemade/features/finance/detail/detail_parts.dart'
+    show showDetailSheet;
 import 'package:homemade/features/finance/finance_bar.dart';
+import 'package:homemade/features/finance/investments/investment_detail_screen.dart'
+    show readInvestmentsFailedText, retryInvestmentsLabel, savedInvestmentSnack;
+import 'package:homemade/features/finance/investments/investment_model.dart';
+import 'package:homemade/features/finance/investments/investment_parts.dart';
+import 'package:homemade/features/finance/investments/investments_card.dart';
+import 'package:homemade/features/finance/investments/investments_controller.dart';
+import 'package:homemade/features/finance/investments/prices_sheet.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/theme/app_button_styles.dart';
 import 'package:homemade/theme/app_colors.dart';
@@ -41,9 +50,13 @@ const readAccountsFailedMessage = 'Non riesco a leggere i conti';
 const othersSeeTheirsText = 'Gli altri membri vedono i loro conti.';
 const manualAccountsTitle = 'Conti manuali';
 const offlineText = 'Offline';
+const firstInvestmentLabel = 'Aggiungi un investimento';
 
 /// "Conti archiviati · 2".
 String archivedText(int count) => 'Conti archiviati · $count';
+
+/// "Investimenti archiviati · 1".
+String archivedInvestmentsText(int count) => 'Investimenti archiviati · $count';
 
 /// "Potrai collegare le banche dal 1° gen."
 String linkFromText(DateTime start) =>
@@ -72,6 +85,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
   bool _failed = false;
   bool _offline = false;
   bool _showArchived = false;
+  bool _showArchivedInvestments = false;
 
   late final BankLogos _logos = ref.read(bankLogosProvider);
 
@@ -80,6 +94,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     super.initState();
     _logos.addListener(_logosChanged);
     unawaited(_read());
+    // After the first frame: a provider does not change while building.
+    unawaited(Future.microtask(_readInvestments));
   }
 
   void _logosChanged() {
@@ -87,6 +103,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
   }
 
   DateTime _now() => ref.read(wallClockProvider)();
+
+  Future<void> _readInvestments() =>
+      ref.read(investmentsControllerProvider.notifier).refresh();
 
   Future<void> _read() async {
     setState(() => _failed = false);
@@ -119,7 +138,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     final router = GoRouter.of(context);
     final outcome = await ref.read(manualSyncProvider.notifier).syncAll();
     if (!mounted) return;
-    await _read();
+    await Future.wait([_read(), _readInvestments()]);
     if (outcome != null && mounted) {
       showSyncOutcome(messenger, outcome, router: router, ref: ref);
     }
@@ -153,15 +172,36 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     super.dispose();
   }
 
-  /// Back on H1 from H2, H4, H5 or H6: their changes show.
+  /// Back on H1 from H2 and H4–H8: their changes show.
   void _routeChanged() {
     final path = _router?.routerDelegate.currentConfiguration.uri.path;
     final onTop = path == accountsPath;
-    if (onTop && !_onTop && mounted) unawaited(_read());
+    if (onTop && !_onTop && mounted) {
+      unawaited(_read());
+      unawaited(_readInvestments());
+    }
     _onTop = onTop;
   }
 
   void _open(String path) => context.go(path);
+
+  Future<void> _updatePrices(List<Investment> investments) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final saved = await showDetailSheet<bool>(
+      context,
+      (_) => PricesSheet(investments: investments),
+    );
+    if (saved ?? false) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(savedInvestmentSnack),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -172,6 +212,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     final running = ref.watch(
       manualSyncProvider.select((state) => state.running),
     );
+    final investments = ref.watch(investmentsControllerProvider);
     final theme = Theme.of(context);
     final overview = _overview;
     final now = _now();
@@ -186,15 +227,25 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                   children: [
                     const Text(readAccountsFailedMessage),
                     FilledButton(
-                      onPressed: () => unawaited(_read()),
+                      onPressed: () {
+                        unawaited(_read());
+                        unawaited(_readInvestments());
+                      },
                       child: const Text(retryLabel),
                     ),
                   ],
                 )
               : const Center(child: CircularProgressIndicator()),
         );
+      // The investments have a snapshot on the device, the accounts do not:
+      // without network they still show.
+      if (_failed && investments.data != null) {
+        children
+          ..addAll([?_investmentsCard(investments, now)])
+          ..addAll(_archivedInvestments(investments, now));
+      }
     } else {
-      children.addAll(_content(context, overview, now, running));
+      children.addAll(_content(context, overview, now, running, investments));
     }
     return RefreshIndicator(
       onRefresh: _syncAll,
@@ -236,6 +287,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     AccountsOverview overview,
     DateTime now,
     Set<String> running,
+    InvestmentsState investments,
   ) {
     final hasCredentials = overview.credentials != null;
     final banks = [
@@ -282,9 +334,15 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
       onTap: () => _open(accountPath(account.id)),
     );
 
+    final data = investments.data;
+    final active = data?.active ?? const <Investment>[];
+
     return [
       _Head(
         total: Money(overview.total).format(),
+        withInvestments: data == null || active.isEmpty
+            ? null
+            : Money(overview.total + data.total.valueCents).format(),
         updated: lastSuccess.isEmpty
             ? null
             : updatedText(lastSuccess.last.toLocal(), now),
@@ -319,6 +377,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                 ? () => _open(credentialsPath)
                 : null,
           ),
+      ?_investmentsCard(investments, now),
       _ManualCard(
         rows: [
           for (final account in [...cash, ...manual]) row(account),
@@ -336,6 +395,15 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
         icon: const Icon(Symbols.add_rounded),
         label: const Text(manualAccountLabel),
       ),
+      if (data != null && active.isEmpty)
+        FilledButton.tonalIcon(
+          style: context.buttonStyles.tonal,
+          onPressed: investments.offline
+              ? null
+              : () => _open(newInvestmentPath),
+          icon: const Icon(Symbols.monitoring_rounded),
+          label: const Text(firstInvestmentLabel),
+        ),
       _NavigationRow(
         icon: Symbols.key_rounded,
         title: credentialsTitle,
@@ -361,6 +429,63 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
             ),
           ),
       ],
+      ..._archivedInvestments(investments, now),
+    ];
+  }
+
+  /// The card of the investments, or that they cannot be read; null
+  /// without any.
+  Widget? _investmentsCard(InvestmentsState state, DateTime now) {
+    final data = state.data;
+    if (data == null) {
+      return state.failed
+          ? _InvestmentsFailed(onRetry: () => unawaited(_readInvestments()))
+          : null;
+    }
+    final active = data.active;
+    if (active.isEmpty) return null;
+    return InvestmentsCard(
+      investments: active,
+      total: data.total,
+      today: dateOnly(now),
+      onOpen: (id) => _open(investmentPath(id)),
+      onUpdatePrices: state.offline
+          ? null
+          : () => unawaited(_updatePrices(active)),
+      onAdd: state.offline ? null : () => _open(newInvestmentPath),
+    );
+  }
+
+  /// The archived investments, closed until asked.
+  List<Widget> _archivedInvestments(InvestmentsState state, DateTime now) {
+    final archivedInvestments = state.data?.archived ?? const <Investment>[];
+    return [
+      if (archivedInvestments.isNotEmpty) ...[
+        _NavigationRow(
+          icon: Symbols.inventory_2_rounded,
+          title: archivedInvestmentsText(archivedInvestments.length),
+          expanded: _showArchivedInvestments,
+          onTap: () => setState(
+            () => _showArchivedInvestments = !_showArchivedInvestments,
+          ),
+        ),
+        if (_showArchivedInvestments)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: Column(
+                children: [
+                  for (final investment in archivedInvestments)
+                    InvestmentRow(
+                      investment: investment,
+                      today: dateOnly(now),
+                      onTap: () => _open(investmentPath(investment.id)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+      ],
     ];
   }
 }
@@ -369,9 +494,17 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
 /// and, with other members, that they see their own accounts. A null
 /// [total] while loading.
 class _Head extends StatelessWidget {
-  const new({this.total, this.updated, this.othersSeeTheirs = false});
+  const new({
+    this.total,
+    this.withInvestments,
+    this.updated,
+    this.othersSeeTheirs = false,
+  });
 
   final String? total;
+
+  /// The total with the investments; null without any.
+  final String? withInvestments;
 
   /// "alle 13:10", "ieri alle 20:10"; null without an update.
   final String? updated;
@@ -391,6 +524,11 @@ class _Head extends StatelessWidget {
         ),
         if (total case final total?)
           Text(total, style: theme.textTheme.displaySmall?.amount),
+        if (withInvestments case final all?)
+          Text(
+            'Con gli investimenti $all',
+            style: theme.textTheme.bodySmall?.amount.copyWith(color: variant),
+          ),
         if (updated case final updated?)
           Text(
             'Aggiornato $updated',
@@ -407,6 +545,34 @@ class _Head extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The investments could not be read: the accounts stay.
+class _InvestmentsFailed extends StatelessWidget {
+  const new({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.cardPadding,
+        AppSpacing.xs,
+        AppSpacing.xs,
+        AppSpacing.xs,
+      ),
+      child: Row(
+        children: [
+          const Expanded(child: Text(readInvestmentsFailedText)),
+          TextButton(
+            onPressed: onRetry,
+            child: const Text(retryInvestmentsLabel),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _FirstBankCard extends StatelessWidget {

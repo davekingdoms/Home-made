@@ -24,6 +24,7 @@ import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_remote.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/finance/detail/transfer_suggestion.dart';
+import 'package:homemade/features/finance/investments/investments_repository.dart';
 import 'package:homemade/features/finance/summary/summary_repository.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/household/household_repository.dart';
@@ -47,6 +48,7 @@ import 'bank_fakes.dart';
 import 'fake_auth_repository.dart';
 import 'fakes.dart';
 import 'finance_fakes.dart';
+import 'investment_fakes.dart';
 
 /// Configuration of the tests, with invented addresses.
 const testConfig = AppConfig(
@@ -98,9 +100,9 @@ void usePhoneWindow() {
 /// [classification] to writes that change [finance] as Supabase would;
 /// [financeDatabases] to caches in memory. [banks] defaults to invented
 /// banks with no own connection nor application, [keyPicker] to a picker
-/// that gives an invented key. [weather] defaults to a clear sky,
-/// [news] to an app without news, [push] to a build without notifications,
-/// [releases] to no version of the app.
+/// that gives an invented key, [investments] to none. [weather] defaults to
+/// a clear sky, [news] to an app without news, [push] to a build without
+/// notifications, [releases] to no version of the app.
 Future<GoRouter> pumpApp(
   WidgetTester tester, {
   String location = '/',
@@ -132,6 +134,7 @@ Future<GoRouter> pumpApp(
   FakeClassificationRemote? classification,
   FinanceDatabaseOpener? financeDatabases,
   BankLinkRepository? banks,
+  InvestmentsRepository? investments,
   KeyFilePicker? keyPicker,
   FakeAppShortcuts? shortcuts,
   TransferSuggestionRepository? transferSuggestions,
@@ -167,6 +170,9 @@ Future<GoRouter> pumpApp(
       ),
       bankLinkRepositoryProvider.overrideWithValue(
         banks ?? FakeBankLinkRepository(),
+      ),
+      investmentsRepositoryProvider.overrideWithValue(
+        investments ?? FakeInvestmentsRepository(),
       ),
       keyFilePickerProvider.overrideWithValue(keyPicker ?? fakeKeyPicker()),
       appShortcutsProvider.overrideWithValue(shortcuts ?? FakeAppShortcuts()),
