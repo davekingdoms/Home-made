@@ -860,7 +860,9 @@ class _TransactionDetailScreenState
   TransferSuggestion? _suggestion(TransactionDetail detail) => ref
       .watch(transferSuggestionsProvider)
       .value
-      ?.where((one) => one.transactionId == detail.transactionId)
+      ?.where(
+        (one) => one.hasPayment && one.transactionId == detail.transactionId,
+      )
       .firstOrNull;
 
   Future<void> _confirmSuggestion(TransferSuggestion suggestion) async {

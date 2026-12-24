@@ -689,6 +689,20 @@ class FakeClassificationRemote implements ClassificationRemote {
     return OpResult(status: 'ok', version: version);
   }
 
+  /// The charges of each `convert_paypal_charges`, and its answer (all
+  /// converted by default).
+  final conversionCalls = <List<Map<String, Object?>>>[];
+  PaypalConversion? conversionAnswer;
+
+  @override
+  Future<PaypalConversion> convertPaypalCharges(
+    List<Map<String, Object?>> charges,
+  ) async {
+    conversionCalls.add(charges);
+    await _check();
+    return conversionAnswer ?? PaypalConversion(converted: charges.length);
+  }
+
   @override
   Future<OpResult> setManualTransfer({
     required String lineId,

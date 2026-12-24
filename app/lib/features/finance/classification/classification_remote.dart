@@ -80,6 +80,24 @@ class PlanResult {
       Object.hash(result, classified, notClassified, notUpdated);
 }
 
+/// The answer of `convert_paypal_charges`: the charges now transfers, the
+/// ones left as they were and why the first of them was refused.
+@immutable
+class PaypalConversion {
+  const new({required this.converted, this.failed = 0, this.error});
+
+  /// From the answer of Supabase.
+  factory fromJson(Map<String, Object?> json) => PaypalConversion(
+    converted: json['converted']! as int,
+    failed: json['failed']! as int,
+    error: json['error'] as String?,
+  );
+
+  final int converted;
+  final int failed;
+  final String? error;
+}
+
 /// A new line of `split_line`: the `id` made on the device and its cents,
 /// with the sign of the line.
 typedef LinePart = ({String id, int cents});
@@ -116,6 +134,12 @@ abstract interface class ClassificationRemote {
     String? otherTransactionId,
     String? fundedTransactionId,
   });
+
+  /// `convert_paypal_charges` (`docs/spec/sincronizzazione.md`, 7.5):
+  /// [charges] become transfers, their classification goes to the payments.
+  Future<PaypalConversion> convertPaypalCharges(
+    List<Map<String, Object?>> charges,
+  );
 
   /// `split_line` (E1.8): new lines [parts] from [lineId]. Its errors come
   /// as outcomes: `invalid_parts`; `not_found` when the line cannot be

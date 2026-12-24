@@ -265,16 +265,16 @@ Regole dell'inserimento manuale (`inserimento.md`): il lato della banca dei giro
 
 **Da verificare** con i dati veri: la finestra del prelievo (0/+3 giorni, data valuta) e quella dell'unione (±3 giorni).
 
-### 7.5 Giroconti proposti verso PayPal
+### 7.5 Addebiti verso PayPal già classificati
 
 Le regole automatiche toccano solo i movimenti liberi (7.1): un addebito verso PayPal che il proprietario ha già classificato a mano (per esempio prima di collegare PayPal o di impostare "Addebiti su") non cambia mai da solo. L'app **lo propone** e il proprietario conferma o rifiuta (E1, C1).
 
-- **Addebito:** uscita importata (`source = 'bank'`) di un conto `bank` o `card` del membro con una connessione, non archiviato, con `movement_date` negli ultimi 45 giorni, **movimento con PayPal** (7.1), non eliminato, non rifiutato, non una rata, con **una sola riga** di tipo Spesa o Risparmio senza collegamenti, in nessun giroconto e in nessun conguaglio, eliminati o no.
+- **Addebito:** uscita importata (`source = 'bank'`) di un conto `bank` o `card` del membro con una connessione, non archiviato, con `movement_date` fino a oggi e non prima del primo movimento importato di quel PayPal, **movimento con PayPal** (7.1), non eliminato, non rifiutato, non una rata, con **una sola riga** di tipo Spesa o Risparmio senza collegamenti, in nessun giroconto e in nessun conguaglio, eliminati o no.
 - **Conto PayPal:** come 7.1 (il conto di addebito, poi l'unico senza conto di addebito, poi l'unico PayPal del membro).
-- **Pagamento:** uscita importata di quel PayPal con **lo stesso importo** e valuta, data tra 7 giorni prima e il giorno dell'addebito, in nessun giroconto (eliminato o no), non annullata, non un prelievo (7.1). Solo coppie **uniche**: un addebito con più pagamenti, o un pagamento per più addebiti, non ha proposta. Niente pagamento diviso.
-- **Conferma:** `set_manual_transfer` con il PayPal e il pagamento finanziato: la riga diventa Giroconto, senza categoria, tag né quote scelte (E1.11). Si annulla con "Annulla il giroconto".
+- **Pagamento:** uscita importata di quel PayPal con **lo stesso importo** e valuta, data tra 7 giorni prima e il giorno dell'addebito, in nessun giroconto (eliminato o no), non annullata, non un prelievo (7.1). Solo coppie **uniche**: un addebito con più pagamenti, o un pagamento per più addebiti, resta nell'elenco senza pagamento e non si propone in E1. Niente pagamento diviso.
+- **Conferma:** `convert_paypal_charges`, da E1 (uno) o da C1 (quelli scelti): ogni addebito diventa un giroconto `manual` come con `set_manual_transfer`; tipo, categoria, flag, quote e tag dell'addebito **passano al pagamento** se è libero (`transfer_movement_state`). Un pagamento già classificato tiene la sua classificazione; uno che non può prenderla (per esempio un membro non ancora in casa a quella data) resta da classificare. Un addebito rifiutato non ferma gli altri. Si annulla con "Annulla il giroconto": l'addebito torna da classificare, il pagamento resta com'è.
 - **Rifiuto:** `dismiss_transfer_suggestion` scrive `transactions.transfer_suggestion_dismissed_at`; quel movimento non si propone più.
-- **Funzioni:** `paypal_transfer_suggestions(today)` per il membro di chi chiama, le proposte dall'addebito più recente; `dismiss_transfer_suggestion(transaction_id)`, solo il proprietario del conto (`not_found` altrimenti). `execute` ad `authenticated`; il riconoscimento del movimento con PayPal in SQL (`is_paypal_movement`, interna) è lo stesso di `_shared/match/transfers.ts`.
+- **Funzioni:** `paypal_charges(today)` per il membro di chi chiama, dall'addebito più recente, con il pagamento se c'è; `convert_paypal_charges(charges)`, solo sui propri conti, restituisce `{converted, moved, failed, error}`; `paypal_transfer_suggestions(today)`, solo gli addebiti con il pagamento degli ultimi 45 giorni, resta per le versioni dell'app precedenti; `dismiss_transfer_suggestion(transaction_id)`, solo il proprietario del conto (`not_found` altrimenti). `execute` ad `authenticated`; il riconoscimento del movimento con PayPal in SQL (`is_paypal_movement`, interna) è lo stesso di `_shared/match/transfers.ts`.
 
 ## 8. Formati supportati
 
