@@ -600,7 +600,7 @@ Esito `{status, error, version}` come le funzioni della classificazione; un id n
 
 ## 12. Fuori da questo schema
 
-- **Notifiche push:** `notifications` (coda, nessun accesso dall'app) e `app_releases` (lettura per chi ha l'accesso), con le loro funzioni, in [`notifiche.md`](notifiche.md), sezione 4.
+- **Notifiche push:** `notification_changes` (modifiche dei membri da raccontare agli altri) e `notifications` (coda), senza accesso dall'app, e `app_releases` (lettura per chi ha l'accesso), con le loro funzioni, in [`notifiche.md`](notifiche.md), sezione 4.
 - **Sincronizzazione della cache:** come l'app scopre le righe che non può più vedere (per esempio un membro tolto da una spesa), con la coda offline.
 - **Funzioni di sincronizzazione bancaria** (importazione, abbinamenti, giroconti automatici, conguagli PayPal, piani a rate): Edge Functions con la service role; qui solo le tabelle e i vincoli. Regole in [`sincronizzazione.md`](sincronizzazione.md).
 - **Lasciare la casa, rimozione di un membro, eliminazione dell'account; modifica della data di inizio della casa:** funzioni con le impostazioni.

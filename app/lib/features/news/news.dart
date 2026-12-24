@@ -37,13 +37,22 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
-    number: 15,
+    number: 16,
     version: '0.6.0',
     icon: Symbols.delete_rounded,
     title: 'Elimina conti e movimenti',
     text:
         'Elimini un conto manuale dal suo menu e un movimento inserito a mano '
         'dal suo dettaglio.',
+  ),
+  NewsEntry(
+    number: 15,
+    version: '0.6.0',
+    icon: Symbols.group_rounded,
+    title: 'Notifiche della casa',
+    text:
+        'Ti avvisano di spese condivise, conguagli, consensi in scadenza e '
+        'modifiche alla casa.',
   ),
   NewsEntry(
     number: 14,

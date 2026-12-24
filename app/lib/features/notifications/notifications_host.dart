@@ -15,9 +15,9 @@ import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:homemade/features/startup/startup_state.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The path of Movimenti, which the notification of the new movements
-/// opens on the ones to classify.
-const newMovementsPath = '/finance/transactions';
+/// The path of Movimenti; with `view=inbox`, as in the notification of the
+/// new movements, on the ones to classify.
+const movementsPath = '/finance/transactions';
 
 /// The push notifications in the app (`docs/spec/notifiche.md`, section 5):
 /// the permission and the address once the hub is reached and unlocked, what a
@@ -113,12 +113,16 @@ class _NotificationsHostState extends ConsumerState<NotificationsHost> {
       return;
     }
     if (uri.hasScheme || !uri.path.startsWith('/')) return;
-    if (uri.path == newMovementsPath) {
+    final inbox =
+        uri.path == movementsPath && uri.queryParameters['view'] == 'inbox';
+    if (inbox) {
       ref
           .read(transactionsViewControllerProvider.notifier)
           .show(TransactionsView.inbox);
     }
-    ref.read(appRouterProvider).go(link);
+    // What it opens may be newer than the cache of the device.
+    _refresh();
+    ref.read(appRouterProvider).go(uri.path);
   }
 
   /// What the notification tells is already on the server.
