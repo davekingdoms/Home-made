@@ -2,12 +2,12 @@
 
 Specifica delle Impostazioni, aperte dall'avatar dell'hub. Rotte e tasto indietro in [`navigazione.md`](navigazione.md); stile in [`stile.md`](stile.md). Esempi inventati: membri Anna, Bruno e Carla, "Casa Esempio".
 
-Stato: nel codice I1, I2 (senza foto e senza "Elimina account"), I3 con I3.1, I4 (senza "Lascia la casa") con I4.1, I5, I8, I9, I12 e I13. Le altre sezioni sono riassunte in fondo e si specificano con le loro pull request.
+Stato: nel codice I1, I2 (senza foto e senza "Elimina account"), I3 con I3.1, I4 (senza "Lascia la casa") con I4.1, I5, I6, I7, I8, I9, I12 e I13. Le altre sezioni sono riassunte in fondo e si specificano con le loro pull request.
 
 ## 0. Regole comuni
 
 - **Struttura:** I1 è un elenco in tre gruppi, **App**, **Casa** e **Finanze**. Ogni pagina è un elenco di card con righe a due livelli (titolo e sottotitolo); le scelte si fanno con un dialogo o un foglio dal basso. Le azioni frequenti restano dove servono (classificazione, conti, saldi).
-- **Una riga compare quando la sua pagina esiste:** I1 non apre segnaposto. Notifiche (I11), Categorie (I6), Tag (I7) e l'interruttore delle entrate arrivano con le loro iterazioni.
+- **Una riga compare quando la sua pagina esiste:** I1 non apre segnaposto. Notifiche (I11) e l'interruttore delle entrate arrivano con le loro iterazioni.
 - **Membri:** nessun ruolo; ogni azione della casa la può fare qualunque membro. Con un membro le pagine sono le stesse, tranne Quote predefinite, che non c'è.
 - **Tablet:** layout del telefono centrato, larghezza massima 640 dp (`ContentColumn`).
 - **Offline:** le pagine si leggono; le modifiche che vanno al server falliscono con "Serve la connessione"; quelle del dispositivo (I9) funzionano.
@@ -27,6 +27,8 @@ Barra "Impostazioni" con l'indietro (torna all'hub). Tre gruppi con un titolo e 
 | Finanze | Quote predefinite (solo con due membri o più) | "50% · 50%": l'ultima versione, per i membri attivi, il proprio per primo | I5 |
 | Finanze | Conti collegati | le banche collegate, separate da virgole, o "Nessuna banca collegata" | H1, con la sua sezione |
 | Finanze | PayPal | "paypal.me/AnnaEsempio" o "Nessun PayPal.Me" | I13 |
+| Finanze | Categorie | "Condivise e personali" | I6 |
+| Finanze | Tag | "Condivisi e personali" | I7 |
 | Finanze | Rubrica | "Persone esterne per gli anticipi" | I8 |
 
 - Nome, foto, nome della casa e numero dei membri sono quelli che legge l'hub; le quote quelle della cache delle Finanze; se I1 si apre prima che l'hub li abbia mai letti, li legge I1. Banche e PayPal.Me si leggono a ogni apertura; senza risposta la riga resta senza sottotitolo.
@@ -67,6 +69,34 @@ Solo con due membri o più (con uno la riga di I1 non c'è). Si legge dalla cach
 - **Salvataggio** con `set_default_shares(valid_from, weights)`: le percentuali sono i pesi ("60.5"), senza i membri a 0; dopo "Uguali" peso 1 per ciascuno. Una versione nello stesso giorno sostituisce quella che c'era. Esito "Quote salvate" e ritorno a I1; senza rete "Serve la connessione"; altro errore "Quote non salvate. Riprova.". Nessuna notifica agli altri membri finché le notifiche non esistono.
 - **Storico**, sola lettura: le versioni dalla più recente, "Dal 1° mar · 50% · 50%" con i membri ("Tu, Bruno"; chi è uscito "Ex membro").
 
+## I6 — Categorie
+
+Le categorie della casa e le proprie personali ([`categorie.md`](categorie.md), sezione 2). L'elenco viene dalla cache delle finanze e si rilegge a ogni apertura; ogni modifica vuole la rete: offline "Nuova categoria" e le azioni sono disattivate con "Serve la connessione". Uguale con uno o più membri.
+
+- **Schede "Spese" ed "Entrate".** Nelle Spese ogni macro ha icona, nome, "12 sottocategorie" e la freccia: il tocco la apre, il ⋮ apre le sue azioni. Una macro senza sottocategorie si comporta come una categoria. Le Entrate sono su un livello.
+- **Etichette** a destra: "730", "Personale", "di sistema".
+- **"Nuova categoria"**, ultima riga: il modulo di E2 ([`dettaglio.md`](dettaglio.md)). Per un'entrata solo il nome: è su un livello e sempre condivisa.
+- Tocco su una categoria → foglio con le azioni:
+  - **Detraibile 730** (interruttore in cima, "Vale per le nuove classificazioni."): solo sulle spese condivise che prendono righe; cambia `deductible_730_default` e il foglio resta aperto;
+  - **Rinomina** (1–60 caratteri): vale anche sui movimenti passati;
+  - **Sposta:** solo sottocategorie, verso un'altra macro dello stesso tipo;
+  - **Unisci in…:** l'elenco di E2, senza "Nuova categoria", la categoria stessa, quelle di sistema e le macro con sottocategorie; per una condivisa solo le condivise. Poi la conferma: i movimenti passano a quella scelta, l'altra si archivia e non si separano più;
+  - **Rendi condivisa:** solo le personali. Se nella stessa macro c'è già una condivisa con quel nome, l'app propone di unirle o di rinominare la propria, che diventa condivisa con il nome nuovo;
+  - **Archivia:** una macro archivia anche le sue sottocategorie, con la conferma "Archiviare «Casa»?" ("Si archiviano anche le sue 12 sottocategorie. Spariscono dalle scelte e restano sui movimenti passati. Puoi ripristinarle dalle Archiviate."). "Varie" non si archivia: "Contiene Differenza di cassa".
+- Sul ⋮ di una macro con sottocategorie: solo Rinomina e Archivia.
+- **Differenza di cassa:** solo la nota "Categoria di sistema: non si rinomina, non si sposta, non si unisce e non si archivia.".
+- **Archiviate**, in fondo, se ce ne sono: con la macro e, se unita, "unita a Ristoranti"; unica azione **Ripristina**. Una macro riporta le sottocategorie archiviate con lei; una sottocategoria riporta anche la sua macro. Una categoria unita torna vuota.
+- Un nome già usato: "Esiste già una categoria condivisa con questo nome".
+- Nessuna notifica agli altri membri finché le notifiche non esistono.
+
+## I7 — Tag
+
+Come I6, senza macro.
+
+- **Condivisi** (se ce ne sono), **Personali** e **Archiviati** (se ce ne sono), in ordine alfabetico. Nota: "I tag condivisi li vedono tutti i membri; i personali solo tu."
+- **"Nuovo tag"**, ultima riga dei Personali: crea un tag personale ("Personale: lo vedi solo tu. Puoi renderlo condiviso dopo.").
+- Azioni: **Rinomina**, **Unisci in…** (un condiviso solo in un condiviso, con la conferma), **Rendi condiviso** (personali; con un nome già usato: unisci o rinomina), **Archivia** e **Ripristina**.
+
 ## I8 — Rubrica
 
 Le persone esterne alla casa per gli anticipi ([`dettaglio.md`](dettaglio.md), E4). È **personale**: la vede solo il proprietario (`contacts`). L'elenco viene dalla cache delle finanze; ogni modifica vuole la rete (offline righe disattivate e "Serve la connessione").
@@ -103,6 +133,5 @@ Già nel codice: I3 in [`hub.md`](hub.md) (Aspetto: anteprima, palette, tema, et
 ## In arrivo
 
 - **"Lascia la casa"** in I4, con l'eliminazione dell'account.
-- **I6 Categorie, I7 Tag:** rinomina, sposta, unisci, archivia e ripristina, rendi condivisa; "Detraibile 730" sulle categorie di spesa condivise.
 - **I11 Notifiche:** cinque gruppi sull'account, canali Android, invio dal server.
 - **Interruttore "Mostra le mie entrate agli altri membri"** in I1, con Analisi.

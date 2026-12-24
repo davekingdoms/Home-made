@@ -13,6 +13,8 @@ import 'package:homemade/features/dev/screen_index_screen.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/hub/hub_controller.dart';
+import 'package:homemade/features/settings/categories_screen.dart'
+    show categoriesSubtitle, categoriesTitle;
 import 'package:homemade/features/settings/default_shares.dart';
 import 'package:homemade/features/settings/paypal_repository.dart';
 import 'package:homemade/features/settings/people_screen.dart'
@@ -20,6 +22,8 @@ import 'package:homemade/features/settings/people_screen.dart'
 import 'package:homemade/features/settings/preferences_store.dart';
 import 'package:homemade/features/settings/security_screen.dart';
 import 'package:homemade/features/settings/settings_parts.dart';
+import 'package:homemade/features/settings/tags_screen.dart'
+    show tagsSubtitle, tagsTitle;
 import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:homemade/theme/appearance.dart';
 import 'package:homemade/theme/dimens.dart';
@@ -78,8 +82,8 @@ String lockSubtitle(Duration after, {required bool secure}) {
 
 /// Settings (I1), opened from the avatar of the hub: the groups App, Casa
 /// and Finanze (`docs/spec/impostazioni.md`, I1). A row appears when its
-/// screen is built: Notifiche, Categorie, Tag, Rubrica and the switch of
-/// the income come with their iterations. Quote predefinite only with two
+/// screen is built: Notifiche and the switch of the income come with
+/// their iterations. Quote predefinite only with two
 /// members or more.
 class SettingsScreen extends ConsumerStatefulWidget {
   const new({this.flavor = AppFlavor.current, super.key});
@@ -232,6 +236,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ? 'Nessun PayPal.Me'
                   : 'paypal.me/$paypalMe',
               onTap: () => open('I13'),
+            ),
+            SettingsTile(
+              icon: Symbols.category_rounded,
+              title: categoriesTitle,
+              subtitle: categoriesSubtitle,
+              onTap: () => open('I6'),
+            ),
+            SettingsTile(
+              icon: Symbols.sell_rounded,
+              title: tagsTitle,
+              subtitle: tagsSubtitle,
+              onTap: () => open('I7'),
             ),
             SettingsTile(
               icon: Symbols.contacts_rounded,

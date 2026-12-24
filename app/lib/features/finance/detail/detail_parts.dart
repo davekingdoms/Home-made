@@ -209,11 +209,15 @@ class DetailSwitch extends StatelessWidget {
     required this.title,
     required this.value,
     required this.onChanged,
+    this.note,
     super.key,
   });
 
   final IconData icon;
   final String title;
+
+  /// A line under the title: what the switch acts on, or why it is off.
+  final String? note;
   final bool value;
   final ValueChanged<bool>? onChanged;
 
@@ -231,7 +235,21 @@ class DetailSwitch extends StatelessWidget {
             spacing: AppSpacing.sm,
             children: [
               Icon(icon, size: 22, color: scheme.onSurfaceVariant),
-              Expanded(child: Text(title, style: theme.textTheme.bodyLarge)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.textTheme.bodyLarge),
+                    if (note case final note?)
+                      Text(
+                        note,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
               Switch(value: value, onChanged: onChanged),
             ],
           ),

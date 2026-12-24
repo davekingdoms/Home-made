@@ -53,10 +53,10 @@ void main() {
       expect(find.text('Banca Alfa, Banca Beta'), findsOneWidget);
       expect(find.text('paypal.me/AnnaEsempio'), findsOneWidget);
       expect(find.text('Persone esterne per gli anticipi'), findsOneWidget);
+      expect(find.text('Condivise e personali'), findsOneWidget);
+      expect(find.text('Condivisi e personali'), findsOneWidget);
       // Not built yet: no row opens a placeholder.
-      for (final title in ['Notifiche', 'Categorie', 'Tag']) {
-        expect(find.text(title), findsNothing);
-      }
+      expect(find.text('Notifiche'), findsNothing);
     });
 
     testWidgets('says when no bank and no PayPal.Me are there', (tester) async {
@@ -94,6 +94,8 @@ void main() {
         ('Info', '/settings/info'),
         ('Casa e membri', '/settings/household'),
         ('PayPal', '/settings/finance/paypal'),
+        ('Categorie', '/settings/finance/categories'),
+        ('Tag', '/settings/finance/tags'),
       ]) {
         await tester.tap(find.text(title).first);
         await tester.pumpAndSettle();

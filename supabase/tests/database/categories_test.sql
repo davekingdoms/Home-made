@@ -195,8 +195,7 @@ select isnt_empty(
 update public.categories set name = 'Cambiata da Bruno'
   where id = '00000000-0000-4000-8000-0000000000c5';
 select lives_ok(
-  $$update public.categories set archived_at = now()
-    where id = pg_temp.category('expense', 'Trasporti', 'Taxi')$$,
+  $$select public.archive_category(pg_temp.category('expense', 'Trasporti', 'Taxi'), true)$$,
   'any member archives a shared category'
 );
 
