@@ -102,22 +102,23 @@ android {
         resValues = true
     }
     flavorDimensions += "env"
-    // Each flavor takes the invite links and the return links of the bank
-    // link of its own paths, as InviteLinks and BankLinkReturns in the app
-    // build them, so the two apps never take each other's links.
+    // Each flavor takes the invite links of its own path and the return links
+    // of the bank link of its own scheme (its package), as InviteLinks and
+    // BankLinkReturns in the app build them, so the two apps never take each
+    // other's links.
     productFlavors {
         create("dev") {
             dimension = "env"
             applicationIdSuffix = ".dev"
             resValue("string", "app_name", "Home-made dev")
             manifestPlaceholders["invitesPath"] = "/dev/invite"
-            manifestPlaceholders["bankLinkPath"] = "/dev/bank-link/app"
+            manifestPlaceholders["bankLinkScheme"] = "io.github.davekingdoms.homemade.dev"
         }
         create("prod") {
             dimension = "env"
             resValue("string", "app_name", "Home-made")
             manifestPlaceholders["invitesPath"] = "/invite"
-            manifestPlaceholders["bankLinkPath"] = "/bank-link/app"
+            manifestPlaceholders["bankLinkScheme"] = "io.github.davekingdoms.homemade"
         }
     }
 
