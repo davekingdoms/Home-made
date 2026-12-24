@@ -52,6 +52,16 @@ class SupabaseClassificationRemote implements ClassificationRemote {
   }
 
   @override
+  Future<PaypalConversion> convertPaypalCharges(
+    List<Map<String, Object?>> charges,
+  ) async {
+    final row = await _client
+        .rpc<Object?>('convert_paypal_charges', params: {'charges': charges})
+        .retry(enabled: false);
+    return PaypalConversion.fromJson(row! as Map<String, Object?>);
+  }
+
+  @override
   Future<OpResult> splitLine({
     required String lineId,
     required List<LinePart> parts,
