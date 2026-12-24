@@ -96,7 +96,8 @@ function parseMovement(row: unknown): CandidateMovement {
     !isText(row.movement_date) || !ISO_DAY.test(row.movement_date) ||
     !isTextOrNull(row.counterparty) || !isTextOrNull(row.description) ||
     typeof row.free !== "boolean" || typeof row.in_transfer !== "boolean" ||
-    typeof row.cancelled !== "boolean"
+    typeof row.cancelled !== "boolean" ||
+    !(row.convertible === undefined || typeof row.convertible === "boolean")
   ) {
     throw new HttpError(500, "internal");
   }
@@ -111,5 +112,7 @@ function parseMovement(row: unknown): CandidateMovement {
     free: row.free,
     in_transfer: row.in_transfer,
     cancelled: row.cancelled,
+    // Missing before the migration of the other currencies: never.
+    convertible: row.convertible ?? false,
   };
 }
