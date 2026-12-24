@@ -1,0 +1,92 @@
+# Investimenti
+
+Card **Investimenti** in H1, schermate **H7 Dettaglio investimento** e **H8 Nuovo investimento**, fogli "Aggiorna i prezzi", "Acquisto", "Vendita" e "Cedola", piani di accumulo (PAC). Tabelle in [`schema.md`](schema.md), sezione 11; conti in [`conti.md`](conti.md); dettaglio del movimento in [`dettaglio.md`](dettaglio.md). Esempi inventati: Anna, Bruno, Carla; "Fondo Alfa"; importi e date di fantasia.
+
+**Quando arriva cosa.** PR INV.1: tabelle, permessi, calcoli e funzioni di questa pagina, senza schermate. INV.2: card in H1, H7, H8 e fogli. INV.3: collegamento con i movimenti e PAC. INV.4: prezzo automatico, solo se una fonte dà prezzi giusti e si può usare.
+
+## 0. Regole comuni
+
+- **Si inseriscono a mano:** la PSD2 dà solo i conti di pagamento.
+- **Visibili solo al proprietario**, come i saldi dei conti: nessun importo né aggregato per gli altri membri. Identico con 1, 2, 3 o più membri.
+- **"I tuoi conti" non cambia:** resta la liquidità di `my_accounts_total()`, usata anche da hub e Riepilogo. Il patrimonio con gli investimenti è una riga a parte, in H1.
+- **Solo EUR** e solo strumenti con quote e prezzo (fondi, ETF, azioni). Una polizza o una gestione si inserisce come "Altro", con 1 quota e il valore come prezzo. Fuori le obbligazioni con il prezzo in percentuale.
+- **Interi:** importi in centesimi, quote in milionesimi, prezzi in milionesimi di euro.
+- **Guadagni al lordo delle tasse** sulle quote possedute; di una vendita si scrive l'incassato netto. L'app non calcola imposte.
+- **Modifiche solo online;** lettura anche offline, dalla cache.
+- **Guadagni e perdite** in `onSurface`, con segno e freccia: `credito` e `debito` restano ai saldi tra membri.
+
+## 1. Dati da inserire
+
+- **Una volta per investimento:** nome, quote, prezzo medio **oppure** costo totale (si salva il costo totale, il prezzo medio si ricava), ultimo prezzo con la data. Facoltativi: ISIN, tipo (Azionario, Obbligazionario, Bilanciato, Monetario, Altro), prezzo del 31 dicembre.
+- **Posizione iniziale** (`opening`): le quote possedute quando si inserisce l'investimento, a oggi o alla data di inizio del membro. Gli acquisti precedenti non si inseriscono; nessuna operazione può avere una data precedente. Un investimento comprato dopo può non averla.
+- **Acquisto** (`buy`): data, pagato in tutto **commissioni comprese**, commissioni, quote o prezzo (uno ricava l'altro). Le quote possono mancare: si completano dopo.
+- **Vendita** (`sell`): data, quote, incassato netto.
+- **Cedola** (`income`): data e importo netto.
+- **Prezzo:** quando si vuole; uno per giorno. Quello a mano sostituisce quello automatico dello stesso giorno.
+
+## 2. Calcoli
+
+In Postgres (`investment_position`, `my_investments`, `my_investments_total`): l'app mostra i numeri, non li calcola. Operazioni in ordine di data; nello stesso giorno prima la posizione iniziale, poi gli acquisti, poi le vendite.
+
+- **Valore** = quote × ultimo prezzo confermato, arrotondato al centesimo, più i versamenti senza quote. Senza nessun prezzo il valore è il costo.
+- **Costo** = posizione iniziale + acquisti, commissioni comprese. Una **vendita** toglie il costo in proporzione alle quote vendute (costo medio); con l'ultima quota il costo va a zero, senza resti. **Realizzato** = incassato − costo tolto.
+- **Versamento senza quote:** conta nel valore e nel costo per l'importo pagato, quindi con guadagno zero, finché non si inseriscono le quote. Il patrimonio non scende perché un acquisto è appena partito.
+- **Prezzo medio** = costo delle quote ÷ quote, senza i versamenti in attesa.
+- **Dall'acquisto** = valore − costo; percentuale sul costo.
+- **Dall'inizio dell'anno** = valore − valore al 31 dicembre − acquisti dell'anno + vendite dell'anno; percentuale sulla somma di valore al 31 dicembre e acquisti dell'anno.
+  - Il valore al 31 dicembre usa le quote di quel giorno e l'ultimo prezzo confermato fino a quel giorno.
+  - Una posizione iniziale datata nell'anno vale come posseduta al 31 dicembre.
+  - Se servono quote al 31 dicembre e un prezzo fino a quel giorno non c'è, il dato manca e la riga dice "Manca il prezzo del 31 dic" con "Aggiungi".
+  - Un investimento comprato durante l'anno parte da zero.
+- **Peso** = valore ÷ (totale dei conti + investimenti). "—" se quella somma è nulla o negativa.
+- **Cedole:** fuori dai guadagni; sono entrate del bilancio.
+- **Archiviati:** fuori dal totale e dai pesi.
+
+Percentuali in punti base (20,90% = 2090).
+
+**Esempio.** Anna ha 100 quote del Fondo Alfa costate 1.000,00 €; il prezzo a fine anno è 11,00 €. A febbraio compra 10 quote per 120,00 €, a marzo ne vende 55 per 700,00 €, ad aprile versa 50,00 € e le quote non sono ancora arrivate. Costo delle quote: 1.120,00 € − 560,00 € = 560,00 €; realizzato 140,00 €. Con il prezzo a 12,50 € il valore è 55 × 12,50 + 50,00 = **737,50 €**, il costo 610,00 €, dall'acquisto **+127,50 € (+20,90%)**. Dall'inizio dell'anno: 737,50 − 1.100,00 − 170,00 + 700,00 = **+167,50 € (+13,19%)**.
+
+**La storia resta sempre valida:** nessuna vendita oltre le quote possedute quel giorno, nemmeno correggendo o eliminando un'operazione passata.
+
+## 3. Schermate (INV.2)
+
+### H1 — card Investimenti
+- Dopo le banche e prima dei conti manuali. Testata: "Investimenti", valore totale, "+127,50 € (+20,90%) dall'acquisto". Una riga per investimento: nome, "18,00% · prezzo del 28 giu", valore e guadagno con la freccia. Tocco → H7.
+- "Aggiorna i prezzi" e "Aggiungi" → H8. Sotto il totale dei conti, "Con gli investimenti …" (il patrimonio).
+- **Senza investimenti** la card non c'è: in fondo a H1 "Aggiungi un investimento".
+- Prezzo più vecchio di **30 giorni**: la data in `avviso` con `schedule`. Nessun avviso nell'hub o nel Riepilogo.
+
+### H7 — Dettaglio investimento (`/finance/accounts/investments/:id`)
+- Valore, peso, dall'acquisto, dall'inizio dell'anno, ultimo prezzo (data e origine), quote, prezzo medio, costo; "Acquisto" e "Vendita"; operazioni dalla più recente. Tocco su un'operazione: modifica, elimina.
+- Menu ⋮: "Aggiungi una cedola", "Modifica" (nome, ISIN, tipo), "Storico dei prezzi", "Archivia" / "Ripristina". Con zero quote l'app propone di archiviare.
+
+### H8 — Nuovo investimento (`/finance/accounts/investments/new`)
+- I dati della sezione 1, con "Vale oggi" calcolato. ISIN già presente, anche in un investimento archiviato: "Hai già questo investimento" con il link.
+
+### Fogli
+- **Aggiorna i prezzi:** una data e un campo per investimento, precompilato in grigio; si salvano solo quelli toccati.
+- **Acquisto, Vendita, Cedola:** i campi della sezione 1.
+
+### Stati
+- **Offline:** ultimi dati e "Serve la connessione" sulle modifiche. **Errore:** "Non riesco a leggere gli investimenti" con "Riprova", senza bloccare i conti.
+- **Tablet:** layout del telefono, 640 dp. **Testo al 200%:** il valore sotto il nome.
+
+## 4. Collegamento con i movimenti (INV.3)
+
+- L'addebito di un acquisto è un **Risparmio** collegato all'investimento, non un giroconto; l'accredito di una vendita è un Risparmio in entrata. Una cedola è un'**Entrata**, categoria Rendimenti.
+- Il collegamento è con la **riga** del movimento: un addebito unico per due investimenti si divide in righe.
+- L'app **propone** l'abbinamento (stesso importo, data tra 5 giorni prima e 10 dopo) e non lo fa da sola, tranne con un PAC. Si scollega sempre: il movimento resta Risparmio e l'operazione resta dov'è.
+- **Da E1:** con il tipo Risparmio compare "Investimento"; scelto l'investimento si apre "Acquisto" (o "Vendita" per un'entrata) già compilato.
+
+## 5. Piani di accumulo, PAC (INV.3)
+
+- **Un PAC attivo per investimento.** L'app riconosce i versamenti, non li esegue. Dati: importo, commissioni, cadenza (1, 2, 3, 6 o 12 mesi), giorno, conto, primo versamento, ultimo facoltativo. Giorno 29–31: nei mesi corti l'ultimo giorno.
+- **In H7:** menu ⋮ "Aggiungi un PAC"; poi "PAC · 50,00 € al mese", "Prossimo il 10 lug", con "Modifica", "Sospendi" ed "Elimina" (le operazioni restano). Cambiando importo o cadenza il piano si chiude e se ne apre uno nuovo: lo storico resta giusto.
+- **Riconoscimento:** uscita del conto scelto, importo uguale, data da 3 giorni prima a 7 dopo quella prevista, riga non classificata e senza collegamenti. Un solo candidato: diventa Risparmio e crea l'acquisto, con l'etichetta "Automatico"; più candidati, o una riga già classificata a mano: l'app propone. Un interruttore spegne il collegamento automatico.
+- **Quote:** sempre confermate a mano. In H7 "Quote da inserire" con "Completa"; stima = (importo − commissioni) ÷ ultimo prezzo, se il prezzo ha al più 10 giorni.
+- **"Scollega"** toglie l'operazione e riporta il movimento da classificare; l'app non lo ricollega.
+- **Versamento non trovato** 10 giorni dopo la data: in H7 "Versamento del 10 lug non trovato" con "Inserisci a mano" e "Salta". Nessuna notifica. Conto non collegato alla banca: a ogni data H7 propone "Inserisci a mano".
+
+## 6. Prezzo automatico (INV.4)
+
+Attivabile investimento per investimento, solo con una fonte che trova l'ISIN, ne permette l'uso e dà il prezzo giusto. Un giro al giorno lato server, con la chiave tra i segreti del server, mai nell'app. Un prezzo che si scarta di oltre il **10%** dall'ultimo aspetta la conferma del proprietario e intanto non si usa. Senza una fonte tutto funziona a mano.
