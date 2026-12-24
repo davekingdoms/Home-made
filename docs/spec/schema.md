@@ -180,7 +180,7 @@ Errori solo come chiavi, senza dati nei messaggi. Il test pgTAP controlla che le
 | `valid_until` | timestamptz null | scadenza del consenso |
 | `last_sync_at`, `last_success_at` | timestamptz null | |
 | `last_error` | text null | solo un codice (`period_rejected`, `consent_expired`…), mai testo della banca |
-| `daily_syncs` | smallint | giri programmati al giorno, da 1 a 3 (predefinito 3): 3 tutti, 2 mattina e sera, 1 solo sera. Scende da sola dopo un giro programmato in `rate_limited` (ai giri `ok` di quel giorno italiano, almeno 1), non risale da sola, torna a 3 con un nuovo `session_id` (`docs/spec/sincronizzazione.md`, sezioni 4 e 10) |
+| `daily_syncs` | smallint | giri programmati al giorno, da 1 a 3 (predefinito 3): 3 tutti, 2 mattina e sera, 1 solo mattina. Scende da sola dopo un giro programmato in `rate_limited`, salvo nelle 24 ore dopo un collegamento (ai giri `ok` di quel giorno italiano, almeno 1), non risale da sola, torna a 3 con un nuovo `session_id` (`docs/spec/sincronizzazione.md`, sezioni 4 e 10) |
 | comuni | | |
 
 RLS: **select** il membro proprietario; scrittura solo lato server.

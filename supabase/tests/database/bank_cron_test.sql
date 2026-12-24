@@ -1,5 +1,5 @@
 -- Scheduled jobs of the bank sync (docs/spec/sincronizzazione.md, 10): the
--- three pg_cron jobs, the scheduled syncs, the expired consents, the
+-- four pg_cron jobs, the scheduled syncs, the expired consents, the
 -- cleanup, permissions. Invented users: Anna (a1) in "Casa di prova", with
 -- Bruno (b1), who left it; Dario (d1) in another household. Invented URL of
 -- the project; the secret of the jobs is never compared or shown.
@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(35);
+select plan(37);
 
 create function pg_temp.login(user_id uuid)
 returns void
@@ -98,8 +98,11 @@ select results_eq(
   $$values
     ('bank-cleanup'::text, '30 3 * * 0'::text, 'select public.cleanup_bank_sync()'::text),
     ('bank-consents', '0 6 * * *', 'select public.expire_bank_consents()'),
-    ('bank-sync', '10 6,12,19 * * *', 'select public.schedule_bank_syncs()')$$,
-  'three jobs, each a select of its function at its time in UTC'
+    ('bank-sync', '10 11,12,18,19 * * *',
+     'select public.schedule_bank_syncs() where public.is_bank_sync_hour(now())'),
+    ('bank-sync-morning', '30 6,7 * * *',
+     'select public.schedule_bank_syncs() where public.is_bank_sync_hour(now())')$$,
+  'four jobs, each a select of its function at its times in UTC'
 );
 select is(
   (select count(*)::int
@@ -108,7 +111,7 @@ select is(
      and j.active
      and j.username = 'postgres'
      and j.database = current_database()),
-  3,
+  4,
   'the jobs are active and run as postgres in this database'
 );
 
@@ -116,7 +119,10 @@ create temp table jobs_before as
   select j.jobid, j.jobname, j.schedule, j.command from cron.job j;
 select lives_ok(
   $$select cron.schedule('bank-consents', '0 6 * * *', 'select public.expire_bank_consents()');
-    select cron.schedule('bank-sync', '10 6,12,19 * * *', 'select public.schedule_bank_syncs()');
+    select cron.schedule('bank-sync', '10 11,12,18,19 * * *',
+      'select public.schedule_bank_syncs() where public.is_bank_sync_hour(now())');
+    select cron.schedule('bank-sync-morning', '30 6,7 * * *',
+      'select public.schedule_bank_syncs() where public.is_bank_sync_hour(now())');
     select cron.schedule('bank-cleanup', '30 3 * * 0', 'select public.cleanup_bank_sync()')$$,
   'the jobs are scheduled again'
 );
@@ -124,6 +130,26 @@ select results_eq(
   'select j.jobid, j.jobname, j.schedule, j.command from cron.job j order by j.jobid',
   'select b.jobid, b.jobname, b.schedule, b.command from jobs_before b order by b.jobid',
   'scheduled again by name, the jobs are the same: none is added'
+);
+
+-- The starts of the two sync jobs in a day of standard time and in one of
+-- summer time: the syncs run once each, at the same Italian times.
+select results_eq(
+  $$select to_char(t.at at time zone 'Europe/Rome', 'MM-DD HH24:MI')
+    from (values ('2031-01-15'), ('2031-07-15')) as d (day),
+      unnest(array['06:30', '07:30', '11:10', '12:10', '18:10', '19:10']) as s (start),
+      lateral (select (d.day || ' ' || s.start || '+00')::timestamptz as at) t
+    where public.is_bank_sync_hour(t.at)
+    order by t.at$$,
+  $$values ('01-15 08:30'::text), ('01-15 13:10'), ('01-15 20:10'),
+           ('07-15 08:30'), ('07-15 13:10'), ('07-15 20:10')$$,
+  'three syncs a day at 8:30, 13:10 and 20:10 in Italy, in winter and in summer'
+);
+select ok(
+  not has_function_privilege('authenticated', 'public.is_bank_sync_hour(timestamptz)', 'execute')
+    and not has_function_privilege('anon', 'public.is_bank_sync_hour(timestamptz)', 'execute')
+    and not has_function_privilege('service_role', 'public.is_bank_sync_hour(timestamptz)', 'execute'),
+  'the hour of the syncs is not exposed'
 );
 
 select is_empty(
