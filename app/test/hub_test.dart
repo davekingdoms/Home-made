@@ -644,7 +644,8 @@ void main() {
       expect(house.top, header.bottom + 16);
       expect(sections.top, house.bottom + 16);
       expect(sections.bottom, 844 - 24);
-      expect(sections.height, 234);
+      expect(house.bottom, 422);
+      expect(sections.height, 382);
       expect(tester.widget<HubHouse>(find.byType(HubHouse)).largeLabel, false);
     });
 
@@ -794,7 +795,32 @@ void main() {
       await _pumpView(tester, window: const Size(390, 844), sections: 3);
       final third = tester.getRect(find.byType(HubSectionCard).last);
       expect(third.center.dx, 195);
-      expect(third.size, const Size(173, 156));
+      expect(third.size, const Size(173, 185));
+    });
+
+    testWidgets('the house ends at half of the window, the status bar '
+        'included', (tester) async {
+      tester.view.padding = FakeViewPadding(
+        top: 24 * tester.view.devicePixelRatio,
+      );
+      addTearDown(tester.view.resetPadding);
+      for (final window in const [Size(390, 844), Size(700, 1000)]) {
+        for (var sections = 1; sections <= 4; sections++) {
+          await _pumpView(tester, window: window, sections: sections);
+          expect(rectOf(tester, HubHouse).bottom, window.height / 2);
+          expect(rectOf(tester, HubSections).bottom, window.height - 24);
+        }
+      }
+    });
+
+    testWidgets('the chart grows with the card, up to 120', (tester) async {
+      await _pumpView(tester, window: const Size(390, 558));
+      final low = rectOf(tester, HubBars).height;
+      expect(low, 44);
+      await _pumpView(tester, window: const Size(390, 844));
+      expect(rectOf(tester, HubBars).height, greaterThan(low));
+      await _pumpView(tester, window: const Size(700, 1200));
+      expect(rectOf(tester, HubBars).height, 120);
     });
 
     testWidgets('the numbers stay when the class of the window changes', (

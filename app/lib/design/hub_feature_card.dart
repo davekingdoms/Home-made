@@ -60,6 +60,12 @@ class HubFeatureCard extends StatelessWidget {
 
   /// Under this height the chart says nothing: it goes.
   static const double _minChartHeight = 20;
+
+  /// In a tall card the chart grows, once it has [_chartGap] over the value
+  /// and as much under the name.
+  static const double _chartHeight = 44;
+  static const double _maxChartHeight = 120;
+  static const double _chartGap = 38;
   static const double _badgeHeight = 22;
   static const double _gap = 2;
 
@@ -120,9 +126,12 @@ class HubFeatureCard extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        final room = constraints.maxHeight - texts;
         final chartHeight = math.min<double>(
-          large ? 64 : 44,
-          constraints.maxHeight - texts - 2 * _gap,
+          large
+              ? 64
+              : (room - 2 * _chartGap).clamp(_chartHeight, _maxChartHeight),
+          room - 2 * _gap,
         );
         final hasChart =
             showChart &&

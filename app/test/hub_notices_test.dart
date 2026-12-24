@@ -369,7 +369,7 @@ void main() {
     testWidgets('is not there without notices', (tester) async {
       await _pump(tester);
       expect(find.byType(HubNotices), findsNothing);
-      expect(tester.getSize(find.byType(HubHouse)).height, 466);
+      expect(tester.getSize(find.byType(HubHouse)).height, 318);
     });
 
     testWidgets('has one notice on a phone, and "+N" for the others', (
@@ -422,7 +422,7 @@ void main() {
       expect(find.byType(HubMoreNotices), findsNothing);
     });
 
-    testWidgets('takes the room of the house, not of the sections', (
+    testWidgets('takes the room the sections have to spare, not of the house', (
       tester,
     ) async {
       for (final window in const [_phone, Size(700, 1000), _tablet]) {
@@ -430,20 +430,31 @@ void main() {
         final sections = tester.getRect(find.byType(HubSections));
         final house = tester.getRect(find.byType(HubHouse));
         await _pump(tester, problems: _allProblems, window: window);
-        expect(tester.getRect(find.byType(HubSections)), sections);
+        final lower = tester.getRect(find.byType(HubSections));
         final zone = tester.getRect(find.byType(HubNotices));
-        final smaller = tester.getRect(find.byType(HubHouse));
         if (window == _tablet) {
-          expect(smaller, house);
+          expect(lower, sections);
         } else {
           expect(zone.height, 64);
-          expect(zone.top, smaller.bottom + 16);
-          expect(sections.top, zone.bottom + 16);
+          expect(zone.top, house.bottom + 16);
+          expect(lower.top, zone.bottom + 16);
+          expect(lower.bottom, sections.bottom);
         }
+        expect(tester.getRect(find.byType(HubHouse)), house);
       }
     });
 
-    testWidgets('makes the house go before anything else', (tester) async {
+    testWidgets('takes the room of the house once the rows are at their '
+        'height', (tester) async {
+      const window = Size(390, 700);
+      await _pump(tester, window: window);
+      final house = tester.getSize(find.byType(HubHouse)).height;
+      await _pump(tester, secure: false, window: window);
+      expect(tester.getSize(find.byType(HubSections)).height, 234);
+      expect(tester.getSize(find.byType(HubHouse)).height, lessThan(house));
+    });
+
+    testWidgets('makes the house go before the rows shrink', (tester) async {
       // Without notices the house has 182 dp here.
       const window = Size(390, 560);
       await _pump(tester, window: window);

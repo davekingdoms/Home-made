@@ -37,7 +37,7 @@ class CookieTile extends StatelessWidget {
 
   /// Under this size the cookie shows the number only: the text would be
   /// too small to read.
-  static const double minLabelSize = 80;
+  static const double minLabelSize = 96;
 
   static const double _padding = 14;
 

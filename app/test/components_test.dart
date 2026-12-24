@@ -355,11 +355,11 @@ void main() {
     });
 
     testWidgets('the cookie is the largest square of the cell, with the text '
-        'from 80', (tester) async {
+        'from 96', (tester) async {
       for (final (width, height, text) in const [
         (111.0, 111.0, true),
-        (111.0, 80.0, true),
-        (111.0, 79.0, false),
+        (111.0, 96.0, true),
+        (111.0, 95.0, false),
         (60.0, 111.0, false),
       ]) {
         await pumpInTheme(
@@ -394,7 +394,7 @@ void main() {
 
     testWidgets('the cookie never breaks a word', (tester) async {
       for (final textScale in [1.0, 1.3, 2.0]) {
-        for (final size in [80.0, 101.0, 111.0]) {
+        for (final size in [96.0, 101.0, 111.0]) {
           await pumpInTheme(
             tester,
             _tealDark,

@@ -70,6 +70,10 @@ class HubView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final large = WindowClass.of(context) == WindowClass.expanded;
+    // Half of the window, from the top of the safe area.
+    final half =
+        MediaQuery.sizeOf(context).height / 2 -
+        MediaQuery.paddingOf(context).top;
     return SafeArea(
       child: AppTextScale.clamp(
         maxScaleFactor: AppTextScale.hubMax,
@@ -83,7 +87,7 @@ class HubView extends StatelessWidget {
             );
             return large
                 ? _expanded(context, size, rowHeight)
-                : _column(context, size, rowHeight);
+                : _column(context, size, rowHeight, half: half);
           },
         ),
       ),
@@ -107,22 +111,37 @@ class HubView extends StatelessWidget {
               maxVisible: _maxNotices(large: large),
             );
 
-  /// Compact and medium windows: one column, with the house in the middle
-  /// when it fits.
-  Widget _column(BuildContext context, Size size, double rowHeight) {
+  /// Compact and medium windows: one column, with the house down to [half] of
+  /// the window when it fits, and the sections in all the room under it.
+  ///
+  /// The sections never go under [rowHeight]: the house gives way first.
+  Widget _column(
+    BuildContext context,
+    Size size,
+    double rowHeight, {
+    required double half,
+  }) {
     const padding = EdgeInsets.fromLTRB(
       AppSpacing.screenMargin,
       AppSpacing.screenMargin,
       AppSpacing.screenMargin,
       AppSpacing.xl,
     );
-    final houseHeight =
+    final count = sections.length;
+    // The house and the sections share this room.
+    final room =
         size.height -
         padding.vertical -
         _headerHeight(context) -
         _noticesRoom(context, large: false) -
-        HubSections.heightOf(sections.length, rowHeight) -
         2 * _gap;
+    final houseHeight = math.min(
+      room - HubSections.heightOf(count, rowHeight),
+      math.max(
+        HubHouse.minHeight,
+        half - padding.top - _headerHeight(context) - _gap,
+      ),
+    );
     return _centered(
       padding: padding,
       child: houseHeight >= HubHouse.minHeight
@@ -131,9 +150,12 @@ class HubView extends StatelessWidget {
               spacing: _gap,
               children: [
                 header,
-                Expanded(child: _house(large: false)),
+                SizedBox(height: houseHeight, child: _house(large: false)),
                 if (notices.isNotEmpty) _notices(large: false),
-                _sections(rowHeight, large: false),
+                _sections(
+                  HubSections.rowHeightIn(count, room - houseHeight),
+                  large: false,
+                ),
               ],
             )
           : _withoutHouse(
