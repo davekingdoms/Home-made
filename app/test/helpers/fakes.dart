@@ -798,6 +798,12 @@ class FakePushMessaging implements PushMessaging {
 
   bool isAllowed;
 
+  /// Whether Android can still ask; otherwise [askPermission] is blocked.
+  bool canAsk = true;
+
+  /// Whether [unregister] reaches Firebase.
+  bool online = true;
+
   /// The answer of the user to [askPermission].
   bool allowsWhenAsked;
 
@@ -819,12 +825,17 @@ class FakePushMessaging implements PushMessaging {
   Future<bool> start() async => configured;
 
   @override
-  Future<bool> allowed() async => isAllowed;
+  Future<PushPermission> permission() async => isAllowed
+      ? PushPermission.allowed
+      : canAsk
+      ? PushPermission.denied
+      : PushPermission.blocked;
 
   @override
-  Future<bool> askPermission() async {
+  Future<PushPermission> askPermission() {
     asked++;
-    return isAllowed = isAllowed || allowsWhenAsked;
+    if (canAsk && allowsWhenAsked) isAllowed = true;
+    return permission();
   }
 
   @override
@@ -834,7 +845,10 @@ class FakePushMessaging implements PushMessaging {
   Stream<String> get addresses => registered.stream;
 
   @override
-  Future<void> unregister() async => unregistered++;
+  Future<bool> unregister() async {
+    if (online) unregistered++;
+    return online;
+  }
 
   @override
   Future<String?> initialLink() async => link;

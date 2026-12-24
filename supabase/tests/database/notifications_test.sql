@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(29);
+select plan(31);
 
 insert into auth.users (id, aud, role, email)
 select ('00000000-0000-4000-8000-00000000000' || v.suffix)::uuid, 'authenticated', 'authenticated', v.name || '@example.com'
@@ -73,6 +73,11 @@ select pg_temp.movement(1, '3 hours');
 create temp table transferred as select pg_temp.movement(2, '4 minutes 30 seconds') as id;
 update public.transaction_lines l set kind = 'transfer' from transferred t where l.transaction_id = t.id;
 
+update public.sync_runs set status = 'running', finished_at = null
+where connection_id = '00000000-0000-4000-8000-0000000000c2';
+select is(public.notify_new_movements(), 0, 'while a bank of hers still syncs, Anna waits');
+update public.sync_runs set status = 'partial', finished_at = started_at + interval '1 minute'
+where connection_id = '00000000-0000-4000-8000-0000000000c2';
 select is(public.notify_new_movements(), 1, 'one notification, only for who has new movements');
 select results_eq(
   $$select user_id, kind, data from public.notifications$$,
@@ -111,6 +116,10 @@ select results_eq(
 select is_empty('select * from public.claim_notifications()', 'and is kept for who claimed it');
 update public.notifications set next_attempt_at = now();
 select is((select count(*)::int from public.claim_notifications()), 1, 'lost, it starts again');
+select is(
+  (select next_attempt_at - now() from public.notifications),
+  interval '30 minutes', 'later each time'
+);
 select throws_ok(
   $$select public.finish_notification((select id from claimed), 'pending', '[]')$$,
   'P0001', 'invalid_status', 'only a final status closes it'

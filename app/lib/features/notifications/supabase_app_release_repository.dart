@@ -21,7 +21,10 @@ class SupabaseAppReleaseRepository implements AppReleaseRepository {
       {'build': final int build, 'name': final String name} => AppRelease(
         build: build,
         name: name,
-        url: Uri.tryParse(row['url'] as String? ?? '-'),
+        url: switch (row['url']) {
+          final String url => Uri.tryParse(url),
+          _ => null,
+        },
       ),
       _ => null,
     };

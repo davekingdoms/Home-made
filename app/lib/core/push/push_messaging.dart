@@ -8,6 +8,17 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'push_messaging.g.dart';
 
+/// Whether Android lets the app show notifications.
+enum PushPermission {
+  allowed,
+
+  /// Not now, but Android can still ask the user.
+  denied,
+
+  /// Only the settings of Android can change it.
+  blocked,
+}
+
 /// The push notifications of the system (`docs/spec/notifiche.md`).
 ///
 /// Nothing here throws, and the logs carry only the step and the code:
@@ -18,12 +29,11 @@ abstract interface class PushMessaging {
   /// be called.
   Future<bool> start();
 
-  /// Whether Android lets the app show notifications.
-  Future<bool> allowed();
+  Future<PushPermission> permission();
 
-  /// Asks for the permission; the answer is the one of [allowed]. Android
-  /// shows its dialog only the first times.
-  Future<bool> askPermission();
+  /// Asks for the permission; Android shows its dialog only the first
+  /// times.
+  Future<PushPermission> askPermission();
 
   /// Registers this installation: its address comes from [addresses].
   Future<void> register();
@@ -33,7 +43,8 @@ abstract interface class PushMessaging {
   Stream<String> get addresses;
 
   /// Ends the registration: nothing arrives anymore, until the next one.
-  Future<void> unregister();
+  /// False when it could not, as without network.
+  Future<bool> unregister();
 
   /// The link of the notification that opened the app from closed, if any.
   Future<String?> initialLink();
@@ -67,15 +78,19 @@ class FirebasePushMessaging implements PushMessaging {
       false;
 
   @override
-  Future<bool> allowed() async =>
-      _isAllowed(await _try('settings', _messaging.getNotificationSettings));
+  Future<PushPermission> permission() async =>
+      _permissionOf(await _try('settings', _messaging.getNotificationSettings));
 
   @override
-  Future<bool> askPermission() async =>
-      _isAllowed(await _try('permission', _messaging.requestPermission));
+  Future<PushPermission> askPermission() async =>
+      _permissionOf(await _try('permission', _messaging.requestPermission));
 
-  static bool _isAllowed(NotificationSettings? settings) =>
-      settings?.authorizationStatus == AuthorizationStatus.authorized;
+  static PushPermission _permissionOf(NotificationSettings? settings) =>
+      switch (settings?.authorizationStatus) {
+        AuthorizationStatus.authorized => PushPermission.allowed,
+        AuthorizationStatus.deniedPermanently => PushPermission.blocked,
+        _ => PushPermission.denied,
+      };
 
   @override
   Future<void> register() => _try('register', _messaging.register);
@@ -84,7 +99,12 @@ class FirebasePushMessaging implements PushMessaging {
   Stream<String> get addresses => _messaging.onRegistered;
 
   @override
-  Future<void> unregister() => _try('unregister', _messaging.unregister);
+  Future<bool> unregister() async =>
+      await _try('unregister', () async {
+        await _messaging.unregister();
+        return true;
+      }) ??
+      false;
 
   @override
   Future<String?> initialLink() async =>

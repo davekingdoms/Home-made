@@ -53,7 +53,11 @@ class _NotificationsHostState extends ConsumerState<NotificationsHost> {
     _registration = ref.read(pushRegistrationProvider.notifier);
     _lifecycle = AppLifecycleListener(
       onShow: () {
-        if (_entered) _enter();
+        if (_entered) {
+          _enter();
+        } else {
+          unawaited(_registration.retryLeave());
+        }
       },
     );
     unawaited(_listen());

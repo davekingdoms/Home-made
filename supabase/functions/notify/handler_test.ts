@@ -35,6 +35,7 @@ function setup(options: {
   send?: (token: string) => Response;
   signIn?: () => Response;
   account?: string;
+  waitUntil?: (promise: Promise<unknown>) => void;
 } = {}) {
   const project = fakeProject({
     rpc: {
@@ -76,6 +77,7 @@ function setup(options: {
     env,
     fetch,
     now: () => T0,
+    waitUntil: options.waitUntil,
     log: (entry) => logs.push(entry),
   });
   const call = (headers: Record<string, string> = { apikey: SECRET_KEY }) =>
@@ -125,6 +127,16 @@ Deno.test("notify: one message for each device, then sent", async () => {
   ]);
 });
 
+Deno.test("notify: on the platform it answers before sending", async () => {
+  const pending: Promise<unknown>[] = [];
+  const { call, finished } = setup({
+    waitUntil: (promise) => pending.push(promise),
+  });
+  assertEquals((await call()).status, 202);
+  await Promise.all(pending);
+  assertEquals(finished()[0]?.status, "sent");
+});
+
 Deno.test("notify: a token FCM no longer knows is removed", async () => {
   const { call, finished } = setup({
     send: (token) =>
@@ -142,19 +154,26 @@ Deno.test("notify: only dead tokens, no device", async () => {
 });
 
 Deno.test("notify: FCM unavailable, it stays in the queue", async () => {
-  const { call, finished } = setup({
+  const { call, finished, logs } = setup({
     send: () => json({ error: {} }, 503),
   });
   assertEquals((await (await call()).json()).waiting, 1);
+  assertEquals(
+    logs.filter((one) => one.step === "send").map((one) => one.code),
+    [
+      "fcm_503",
+      "fcm_503",
+    ],
+  );
   assertEquals(finished(), []);
 });
 
-Deno.test("notify: without devices nobody signs in", async () => {
-  const { call, assertions, finished } = setup({
+Deno.test("notify: a person without devices", async () => {
+  const { call, messages, finished } = setup({
     claimed: [{ ...MOVEMENTS, devices: [] }],
   });
   await call();
-  assertEquals(assertions, []);
+  assertEquals(messages, []);
   assertEquals(finished()[0]?.status, "no_device");
 });
 
@@ -176,11 +195,12 @@ Deno.test("notify: without the key nothing is claimed", async () => {
 });
 
 Deno.test("notify: Google refuses the key", async () => {
-  const { call, finished } = setup({
+  const { call, project } = setup({
     signIn: () => json({ error: "invalid_grant" }, 400),
   });
   assertEquals((await call()).status, 502);
-  assertEquals(finished(), []);
+  // Nothing claimed: no attempt is spent.
+  assertEquals(project.rpcCalls, []);
 });
 
 Deno.test("notify: only the jobs and the service", async () => {

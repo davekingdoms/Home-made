@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:homemade/core/push/push_messaging.dart';
 import 'package:homemade/core/router/screen_catalog.dart';
 import 'package:homemade/core/system/system_settings.dart';
 import 'package:homemade/features/notifications/push_registration.dart';
@@ -88,7 +89,9 @@ class NotificationsScreen extends ConsumerWidget {
   /// The dialog of Android, or its settings when it does not show anymore.
   static Future<void> _allow(WidgetRef ref) async {
     final settings = ref.read(systemSettingsProvider);
-    if (await ref.read(pushRegistrationProvider.notifier).ask()) return;
-    await settings.openNotificationSettings();
+    final permission = await ref.read(pushRegistrationProvider.notifier).ask();
+    if (permission == PushPermission.blocked) {
+      await settings.openNotificationSettings();
+    }
   }
 }

@@ -151,7 +151,9 @@ comment on column public.sync_runs.notified_at is
 -- One notification for each person with all the movements that the
 -- scheduled syncs of the last hour brought, of all the banks together. The
 -- movements that are only transfers between the own accounts do not count.
--- Each sync counts once. Returns how many notifications are queued.
+-- Each sync counts once. While another sync of the same person still runs
+-- they wait for the next job, up to 20 minutes, so that the notification is
+-- one. Returns how many notifications are queued.
 create function public.notify_new_movements()
 returns int
 language plpgsql
@@ -171,6 +173,17 @@ begin
         and sr.status in ('ok', 'partial')
         and sr.notified_at is null
         and sr.started_at > now() - interval '1 hour'
+        and not exists (
+          select 1
+          from public.sync_runs other
+          join public.bank_connections oc on oc.id = other.connection_id
+          join public.bank_connections c on c.member_id = oc.member_id
+          where c.id = sr.connection_id
+            and other.account_id is null
+            and other.trigger = 'schedule'
+            and other.status = 'running'
+            and other.started_at > now() - interval '20 minutes'
+        )
       returning sr.connection_id, sr.started_at, sr.finished_at
     )
     select m.user_id, count(distinct t.id)::int as movements
@@ -239,7 +252,7 @@ create trigger app_releases_notify
 
 -- Gives notify the notifications to send, each with the devices of its
 -- person, and keeps them for five minutes: a send lost starts again, five
--- times at most. The ones older than a day are no longer news.
+-- times at most, each time later. The ones older than a day are no longer news.
 create function public.claim_notifications()
 returns table (id uuid, kind text, data jsonb, devices jsonb)
 language plpgsql
@@ -257,7 +270,9 @@ begin
   with claimed as (
     update public.notifications n
     set attempts = n.attempts + 1,
-        next_attempt_at = now() + interval '5 minutes'
+        next_attempt_at = now() + (
+          array['5 minutes', '30 minutes', '2 hours', '6 hours', '10 hours']::interval[]
+        )[n.attempts + 1]
     where n.id in (
       select p.id
       from public.notifications p
@@ -285,7 +300,7 @@ end;
 $$;
 
 comment on function public.claim_notifications() is
-  'The notifications to send, with the devices of each person; kept for five minutes. Only for notify.';
+  'The notifications to send, with the devices of each person; kept for five minutes, then longer at each attempt. Only for notify.';
 
 -- Closes a notification, and forgets the tokens that FCM no longer knows,
 -- unless the device saved another one meanwhile.
@@ -366,17 +381,17 @@ grant execute on function public.claim_notifications() to service_role;
 grant execute on function public.finish_notification(uuid, text, jsonb) to service_role;
 grant execute on function public.set_device_token(uuid, text) to authenticated;
 
--- Jobs (UTC): five minutes after each scheduled sync, at both the hours
--- that can match, as the syncs; every ten minutes what is left to send; the
+-- Jobs (UTC): 5, 15 and 25 minutes after each scheduled sync, for the slow
+-- ones, at both the hours that can match, as the syncs; every ten minutes what is left to send; the
 -- weekly cleanup.
 select cron.schedule(
   'notify-movements-morning',
-  '35 6,7 * * *',
+  '35,45,55 6,7 * * *',
   'select public.notify_new_movements() where public.is_bank_sync_hour(now())'
 );
 select cron.schedule(
   'notify-movements',
-  '15 11,12,18,19 * * *',
+  '15,25,35 11,12,18,19 * * *',
   'select public.notify_new_movements() where public.is_bank_sync_hour(now())'
 );
 select cron.schedule(

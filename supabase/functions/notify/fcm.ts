@@ -53,21 +53,26 @@ export class Fcm {
   readonly #account: ServiceAccount;
   readonly #fetch: typeof fetch;
   readonly #accessToken: string;
+  readonly #onFailure: (code: string) => void;
 
   private constructor(
     account: ServiceAccount,
     accessToken: string,
     fetcher: typeof fetch,
+    onFailure: (code: string) => void,
   ) {
+    this.#onFailure = onFailure;
     this.#account = account;
     this.#accessToken = accessToken;
     this.#fetch = fetcher;
   }
 
+  /** [onFailure] hears the code of each refusal of FCM, for the logs. */
   static async signIn(
     account: ServiceAccount,
     now: number,
     fetcher: typeof fetch,
+    onFailure: (code: string) => void = () => {},
   ): Promise<Fcm> {
     const response = await fetcher(GOOGLE_TOKEN_URL, {
       method: "POST",
@@ -85,12 +90,12 @@ export class Fcm {
     ) {
       throw new HttpError(502, "fcm_sign_in_failed");
     }
-    return new Fcm(account, answer.access_token, fetcher);
+    return new Fcm(account, answer.access_token, fetcher, onFailure);
   }
 
   /**
-   * Sends [text] to the Firebase Installation ID of a device: `dead` when FCM no longer knows it,
-   * `retry` when it may work later.
+   * Sends [text] to the Firebase Installation ID of a device: `dead` when
+   * FCM no longer knows it, `retry` when it may work later.
    */
   async send(address: string, text: NotificationText): Promise<SendOutcome> {
     let response: Response;
@@ -108,14 +113,15 @@ export class Fcm {
         },
       );
     } catch {
+      this.#onFailure("fcm_unreachable");
       return "retry";
     }
     const body = await response.text().catch(() => "");
     if (response.ok) return "sent";
     // 404 UNREGISTERED: the app is gone, or registered again.
-    return response.status === 404 && body.includes("UNREGISTERED")
-      ? "dead"
-      : "retry";
+    if (response.status === 404 && body.includes("UNREGISTERED")) return "dead";
+    this.#onFailure(`fcm_${response.status}`);
+    return "retry";
   }
 }
 

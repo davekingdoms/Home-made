@@ -92,6 +92,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(push.unregistered, 1);
       expect(store.values, isNot(contains(DeviceRegistry.storeKey)));
+      expect(store.values, isNot(contains(PushRegistration.leavingKey)));
+    });
+
+    testWidgets('goes away later after "Esci" without network', (tester) async {
+      final push = FakePushMessaging()..online = false;
+      final store = MemoryLocalStore();
+      await pumpApp(tester, push: push, store: store);
+      await _container(tester).read(startupGateProvider).signOut();
+      await tester.pumpAndSettle();
+      expect(push.unregistered, 0);
+      expect(store.values, contains(PushRegistration.leavingKey));
+
+      push.online = true;
+      _leaveAndReturn(tester);
+      await tester.pumpAndSettle();
+      expect(push.unregistered, 1);
+      expect(store.values, isNot(contains(PushRegistration.leavingKey)));
     });
 
     testWidgets('a build without Firebase asks nothing', (tester) async {
@@ -252,6 +269,12 @@ void main() {
         push: push,
         systemSettings: settings,
       );
+      await tester.tap(find.text('Android blocca le notifiche'));
+      await tester.pumpAndSettle();
+      // Refused in the dialog: the settings stay closed.
+      expect(settings.notificationsOpened, 0);
+
+      push.canAsk = false;
       await tester.tap(find.text('Android blocca le notifiche'));
       await tester.pumpAndSettle();
       expect(settings.notificationsOpened, 1);

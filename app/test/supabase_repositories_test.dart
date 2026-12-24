@@ -7,6 +7,7 @@ import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/household/supabase_household_repository.dart';
 import 'package:homemade/features/hub/bank_problems.dart';
 import 'package:homemade/features/hub/supabase_hub_repository.dart';
+import 'package:homemade/features/notifications/supabase_app_release_repository.dart';
 import 'package:homemade/features/settings/supabase_preferences_repository.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/supabase_account_repository.dart';
@@ -62,6 +63,26 @@ http.Response get _duplicate => _json({
 }, 409);
 
 void main() {
+  test('the latest version of the app, with or without its page', () async {
+    Object? url = 'https://example.com/app';
+    final repository = SupabaseAppReleaseRepository(
+      _client(
+        [],
+        (_) async => _json([
+          {'build': 1010, 'name': '1.1.0', 'url': url},
+        ]),
+      ),
+    );
+    expect(
+      (await repository.readLatest())?.url,
+      Uri.https('example.com', 'app'),
+    );
+    url = null;
+    final release = await repository.readLatest();
+    expect(release?.name, '1.1.0');
+    expect(release?.url, isNull);
+  });
+
   group('devices', () {
     test('inserts the row of the device without asking it back', () async {
       final requests = <http.Request>[];

@@ -392,7 +392,7 @@ I job li crea la migrazione con `cron.schedule(nome, orario, comando)`, **per no
 | `bank-sync` | `10 11,12,18,19 * * *` (13:10 e 20:10 in Italia) | `schedule_bank_syncs()`, solo con `is_bank_sync_hour(now())` | `request_bank_sync(id, 'schedule')` per ogni connessione scelta |
 | `bank-cleanup` | `30 3 * * 0` (ogni domenica) | `cleanup_bank_sync()` | pulizia |
 
-I job delle notifiche (`notify-*`), 5 minuti dopo ogni giro, sono in [`notifiche.md`](notifiche.md), sezione 4.
+I job delle notifiche (`notify-*`), dopo ogni giro, sono in [`notifiche.md`](notifiche.md), sezione 4.
 
 **Sincronizzazioni programmate** (`bank-sync-morning` e `bank-sync`):
 - **Connessioni scelte** (`scheduled_bank_connections(now())`): `status = 'active'`, membro proprietario attivo (`left_at` null), **nessuna esecuzione** della connessione (riga della connessione in `sync_runs`, stato diverso da `skipped`) **iniziata nelle 2 ore prima**: dopo un collegamento o una sincronizzazione a mano il giro programmato si salta; una riga `skipped` non conta. **E il giro è tra i suoi:** il giro si riconosce dall'ora italiana (prima delle 10 = mattina, prima delle 16 = mezzogiorno, poi sera; un job in ritardo resta nel suo giro finché non cambia l'ora italiana; oltre, il giro si salta); `daily_syncs` = 3 tutti, 2 mattina e sera, 1 solo mattina. Tre giri e un collegamento non stanno per forza nel limite della banca: ogni connessione impara il suo (sezione 4, "Limiti delle banche"). Ordine fisso (id). Il resto (credenziali mancanti, consenso scaduto davanti alla banca) lo gestisce `eb-sync` con i suoi codici in `sync_runs`.

@@ -21,6 +21,10 @@ class PushRegistration extends _$PushRegistration {
   /// Key in the [LocalStore]: the permission was asked on its own once.
   static const askedKey = 'notifications.asked';
 
+  /// Key in the [LocalStore]: the registration has still to end after
+  /// "Esci", which had no network.
+  static const leavingKey = 'notifications.leaving';
+
   /// The address of this installation, once Firebase gives it.
   String? _address;
 
@@ -29,6 +33,9 @@ class PushRegistration extends _$PushRegistration {
 
   /// The account whose device is registered; null after "Esci".
   String? _userId;
+
+  /// The end of the registration still running, if any.
+  Future<void>? _leaving;
 
   bool _running = false;
   bool _again = false;
@@ -40,7 +47,10 @@ class PushRegistration extends _$PushRegistration {
     unawaited(
       push.start().then((started) {
         if (started && ref.mounted) {
+          unawaited(retryLeave());
           addresses = push.addresses.listen((address) {
+            // Without an account it is an old one, given again.
+            if (_userId == null) return;
             _address = address;
             unawaited(_sync());
           });
@@ -55,9 +65,12 @@ class PushRegistration extends _$PushRegistration {
   /// first time, then the address goes to the server. Called again when the
   /// app comes back: the permission may have changed in the settings.
   Future<void> enter(String userId) async {
-    _userId = userId;
     if (!await ref.read(pushMessagingProvider).start()) return;
+    // The end of a registration must not reach the next one.
+    await _leaving;
     final store = ref.read(localStoreProvider);
+    await store.remove(leavingKey);
+    _userId = userId;
     if (await store.read(askedKey) == null) {
       await store.write(askedKey, 'true');
       await ref.read(pushMessagingProvider).askPermission();
@@ -65,14 +78,13 @@ class PushRegistration extends _$PushRegistration {
     await _sync();
   }
 
-  /// Asks for the permission again, from I11. False when Android still says
-  /// no: only its settings can change that.
-  Future<bool> ask() async {
+  /// Asks for the permission again, from I11.
+  Future<PushPermission> ask() async {
     final push = ref.read(pushMessagingProvider);
-    if (!await push.start()) return false;
-    final allowed = await push.askPermission();
+    if (!await push.start()) return PushPermission.denied;
+    final permission = await push.askPermission();
     await _sync();
-    return allowed;
+    return permission;
   }
 
   /// After "Esci": the row of the device is gone, and the registration ends.
@@ -81,8 +93,21 @@ class PushRegistration extends _$PushRegistration {
     _userId = null;
     _sent = null;
     _address = null;
+    await ref.read(localStoreProvider).write(leavingKey, 'true');
+    await retryLeave();
+  }
+
+  /// Ends the registration left by an "Esci" without network, if any: at
+  /// the start and when the app comes back.
+  Future<void> retryLeave() =>
+      _leaving ??= _endRegistration().whenComplete(() => _leaving = null);
+
+  Future<void> _endRegistration() async {
+    final store = ref.read(localStoreProvider);
+    if (await store.read(leavingKey) == null) return;
     final push = ref.read(pushMessagingProvider);
-    if (await push.start()) await push.unregister();
+    if (!await push.start() || !await push.unregister()) return;
+    await store.remove(leavingKey);
   }
 
   Future<void> _sync() async {
@@ -109,7 +134,7 @@ class PushRegistration extends _$PushRegistration {
 
   Future<void> _send() async {
     final push = ref.read(pushMessagingProvider);
-    final allowed = await push.allowed();
+    final allowed = await push.permission() == PushPermission.allowed;
     if (!ref.mounted) return;
     state = allowed;
     final userId = _userId;

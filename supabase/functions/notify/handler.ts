@@ -7,7 +7,8 @@
  * person and keeps them for five minutes; each one is closed with
  * `finish_notification`: `sent` when at least one device has it,
  * `no_device` without devices. One that no device could take for now stays
- * in the queue. The answer has only counts.
+ * in the queue. The answer comes before the sending, which goes on with
+ * `waitUntil`; the counts are in the logs.
  */
 
 import { matchesAnyKey } from "../_shared/auth.ts";
@@ -18,6 +19,7 @@ import {
   errorResponse,
   HttpError,
   isRecord,
+  jsonResponse,
   methodNotAllowed,
   okResponse,
 } from "../_shared/http.ts";
@@ -26,6 +28,9 @@ import { Fcm, serviceAccountOf } from "./fcm.ts";
 import { textOf } from "./texts.ts";
 
 const MAX_SECRET_LENGTH = 512;
+
+/** Notifications sent at the same time. */
+const BATCH = 10;
 
 interface Device {
   id: string;
@@ -44,6 +49,54 @@ export function createHandler(deps: HandlerDeps): Handler {
   const now = deps.now ?? Date.now;
   const fetcher = deps.fetch ?? fetch;
 
+  async function sendQueue(db: Db, step: ReturnType<typeof stepper>) {
+    const counts = { sent: 0, no_device: 0, failed: 0, waiting: 0 };
+    // Before the claim: without an access to FCM no attempt is spent.
+    const fcm = await step("sign_in", () =>
+      Fcm.signIn(
+        serviceAccountOf(deps.env("FCM_SERVICE_ACCOUNT")),
+        now(),
+        fetcher,
+        (code) => log({ fn: "notify", step: "send", code }),
+      ));
+    const claimed = await step(
+      "claim",
+      async () => claimedOf(await db.rpc("claim_notifications")),
+    );
+
+    async function send(one: Claimed): Promise<void> {
+      const text = textOf(one.kind, one.data);
+      const outcomes = text === null ? [] : await Promise.all(
+        one.devices.map((device) => fcm.send(device.token, text)),
+      );
+      if (!outcomes.includes("sent") && outcomes.includes("retry")) {
+        counts.waiting++;
+        return;
+      }
+      const status = text === null
+        ? "failed"
+        : outcomes.includes("sent")
+        ? "sent"
+        : "no_device";
+      await step("finish", () =>
+        db.rpc("finish_notification", {
+          notification_id: one.id,
+          status,
+          dead_devices: one.devices.filter((_, i) => outcomes[i] === "dead"),
+        }));
+      counts[status]++;
+    }
+
+    for (let i = 0; i < claimed.length; i += BATCH) {
+      // One that cannot be closed starts again: the others go on.
+      await Promise.allSettled(claimed.slice(i, i + BATCH).map(send));
+    }
+    for (const [name, count] of Object.entries(counts)) {
+      log({ fn: "notify", step: name, count });
+    }
+    return counts;
+  }
+
   return async (request) => {
     const step = stepper("notify", log);
     if (request.method !== "POST") {
@@ -58,57 +111,11 @@ export function createHandler(deps: HandlerDeps): Handler {
         fetch: deps.fetch,
       });
       await step("auth", () => authorize(request, db, env.secretKeys));
-      // Before the claim: without the key the queue stays as it is.
-      const account = await step(
-        "account",
-        () => serviceAccountOf(deps.env("FCM_SERVICE_ACCOUNT")),
-      );
-      const claimed = await step(
-        "claim",
-        async () => claimedOf(await db.rpc("claim_notifications")),
-      );
-      const counts = { sent: 0, no_device: 0, failed: 0, waiting: 0 };
-      if (claimed.length === 0) return okResponse(counts);
-
-      const fcm = claimed.some((one) => one.devices.length > 0)
-        ? await step("sign_in", () => Fcm.signIn(account, now(), fetcher))
-        : null;
-      for (const one of claimed) {
-        const text = textOf(one.kind, one.data);
-        const dead: Device[] = [];
-        let sent = 0;
-        let retry = 0;
-        if (text !== null && fcm !== null) {
-          const outcomes = await Promise.all(
-            one.devices.map((device) => fcm.send(device.token, text)),
-          );
-          outcomes.forEach((outcome, i) => {
-            if (outcome === "sent") sent++;
-            else if (outcome === "retry") retry++;
-            else dead.push(one.devices[i]!);
-          });
-        }
-        if (sent === 0 && retry > 0) {
-          counts.waiting++;
-          continue;
-        }
-        const status = text === null
-          ? "failed"
-          : sent > 0
-          ? "sent"
-          : "no_device";
-        await step("finish", () =>
-          db.rpc("finish_notification", {
-            notification_id: one.id,
-            status,
-            dead_devices: dead,
-          }));
-        counts[status]++;
-      }
-      for (const [name, count] of Object.entries(counts)) {
-        log({ fn: "notify", step: name, count });
-      }
-      return okResponse(counts);
+      const work = sendQueue(db, step);
+      if (deps.waitUntil === undefined) return okResponse(await work);
+      // As eb-sync: a call of pg_net does not wait for Google.
+      deps.waitUntil(work.catch(() => {}));
+      return jsonResponse(202, { ok: true });
     } catch (error) {
       if (error instanceof HttpError) {
         return errorResponse(error.status, error.code);
