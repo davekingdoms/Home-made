@@ -26,15 +26,18 @@ import 'package:homemade/features/location/location_screen.dart';
 import 'package:homemade/features/news/news_screen.dart';
 import 'package:homemade/features/settings/account_screen.dart';
 import 'package:homemade/features/settings/appearance_screen.dart';
+import 'package:homemade/features/settings/categories_screen.dart';
 import 'package:homemade/features/settings/household_screen.dart';
 import 'package:homemade/features/settings/info_screen.dart';
 import 'package:homemade/features/settings/location_settings_screen.dart';
+import 'package:homemade/features/settings/notifications_screen.dart';
 import 'package:homemade/features/settings/paypal_settings_screen.dart';
 import 'package:homemade/features/settings/people_screen.dart';
 import 'package:homemade/features/settings/pets_screen.dart';
 import 'package:homemade/features/settings/security_screen.dart';
 import 'package:homemade/features/settings/settings_screen.dart';
 import 'package:homemade/features/settings/shares_screen.dart';
+import 'package:homemade/features/settings/tags_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers/fake_auth_repository.dart';
@@ -60,8 +63,8 @@ void main() {
   final sheets = inventory.where((entry) => entry.isSheet).toList();
 
   group('catalog', () {
-    test('has the 38 screens and 9 sheets of the specification', () {
-      expect(screens, hasLength(38));
+    test('has the 39 screens and 9 sheets of the specification', () {
+      expect(screens, hasLength(39));
       expect(sheets, hasLength(9));
     });
 
@@ -245,11 +248,20 @@ void main() {
             case 'I3.1':
               expect(find.byType(LocationSettingsScreen), findsOneWidget);
               return;
+            case 'I6':
+              expect(find.byType(CategoriesScreen), findsOneWidget);
+              return;
+            case 'I7':
+              expect(find.byType(TagsScreen), findsOneWidget);
+              return;
             case 'I8':
               expect(find.byType(PeopleScreen), findsOneWidget);
               return;
             case 'I9':
               expect(find.byType(SecurityScreen), findsOneWidget);
+              return;
+            case 'I11':
+              expect(find.byType(NotificationsScreen), findsOneWidget);
               return;
             case 'I12':
               expect(find.byType(InfoScreen), findsOneWidget);

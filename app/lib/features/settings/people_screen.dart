@@ -9,6 +9,7 @@ import 'package:homemade/features/finance/detail/detail_actions.dart'
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart'
     show searchable;
+import 'package:homemade/features/settings/manage_parts.dart';
 import 'package:homemade/features/settings/settings_parts.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -22,11 +23,7 @@ const peopleNote =
     'casa.';
 const noPeopleText = 'La rubrica è vuota.';
 const newPersonLabel = 'Nuova persona';
-const renameLabel = 'Rinomina';
 const mergeLabel = 'Unisci doppioni';
-const archiveLabel = 'Archivia';
-const restoreLabel = 'Ripristina';
-const contactNotSaved = 'Non salvato: riprova';
 
 /// Longest name of a person.
 const personNameLength = 60;
@@ -43,40 +40,11 @@ class PeopleScreen extends ConsumerStatefulWidget {
   ConsumerState<PeopleScreen> createState() => _PeopleScreenState();
 }
 
-class _PeopleScreenState extends ConsumerState<PeopleScreen> {
-  bool _saving = false;
-
+class _PeopleScreenState extends ConsumerState<PeopleScreen> with ManageWrites {
   @override
   void initState() {
     super.initState();
-    // Not while the tree builds: the read changes the provider.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        unawaited(ref.read(financeControllerProvider.notifier).refresh());
-      }
-    });
-  }
-
-  Future<void> _write(
-    Future<OnlineResult> Function(FinanceController controller) call, {
-    required String done,
-  }) async {
-    setState(() => _saving = true);
-    final result = await call(ref.read(financeControllerProvider.notifier));
-    if (!mounted) return;
-    setState(() => _saving = false);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(switch (result) {
-            OnlineResult.done => done,
-            OnlineResult.offline => needsConnection,
-            _ => contactNotSaved,
-          }),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    refreshOnOpen();
   }
 
   Future<void> _open(CachedContact person, List<CachedContact> active) async {
@@ -99,19 +67,19 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
           ),
         );
         if (name == null || name == person.name || !mounted) return;
-        await _write(
+        await write(
           (controller) => controller.renameContact(person.id, name),
           done: 'Nome salvato',
         );
       case _PersonAction.merge:
         await _merge(person, active);
       case _PersonAction.archive:
-        await _write(
+        await write(
           (controller) => controller.archiveContact(person.id, archived: true),
           done: '${person.name} archiviata',
         );
       case _PersonAction.restore:
-        await _write(
+        await write(
           (controller) => controller.archiveContact(person.id, archived: false),
           done: '${person.name} ripristinata',
         );
@@ -120,66 +88,30 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
 
   /// "Unisci doppioni": who stays, then the confirmation.
   Future<void> _merge(CachedContact person, List<CachedContact> active) async {
-    final target = await showDetailSheet<CachedContact>(
+    final id = await showManageChoice(
       context,
-      (context) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            0,
-            AppSpacing.md,
-            AppSpacing.lg,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpacing.md,
-            children: [
-              SheetTitle(
-                mergeLabel,
-                subtitle: 'Gli anticipi di ${person.name} passano a…',
-              ),
-              EntryGroup(
-                children: [
-                  for (final other in active)
-                    if (other.id != person.id)
-                      DetailEntry(
-                        icon: Symbols.person_rounded,
-                        title: other.name,
-                        value: '',
-                        onTap: () => Navigator.of(context).pop(other),
-                      ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+      title: mergeLabel,
+      subtitle: 'Gli anticipi di ${person.name} passano a…',
+      icon: Symbols.person_rounded,
+      choices: [
+        for (final other in active)
+          if (other.id != person.id) (id: other.id, name: other.name),
+      ],
     );
-    if (target == null || !mounted) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Unire «${person.name}» a «${target.name}»?'),
-        content: Text(
+    if (id == null || !mounted) return;
+    final target = active.firstWhere((other) => other.id == id);
+    final confirmed = await confirmManage(
+      context,
+      title: 'Unire «${person.name}» a «${target.name}»?',
+      text:
           'Gli anticipi di ${person.name} passano a ${target.name} e '
           '${person.name} va tra le archiviate. Gli anticipi non si separano '
           'più da soli: per spostarne uno cambia la persona da «Rimborsabile '
           'da terzi».',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annulla'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Unisci'),
-          ),
-        ],
-      ),
+      confirm: 'Unisci',
     );
-    if (confirmed != true || !mounted) return;
-    await _write(
+    if (!confirmed || !mounted) return;
+    await write(
       (controller) => controller.mergeContacts(from: person.id, to: target.id),
       done: 'Persone unite',
     );
@@ -189,17 +121,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   Widget build(BuildContext context) {
     final finance = ref.watch(financeControllerProvider);
     final snapshot = finance.snapshot;
-    if (snapshot == null) {
-      return const SettingsPage(
-        title: peopleTitle,
-        children: [
-          Padding(
-            padding: EdgeInsets.all(AppSpacing.xl),
-            child: Center(child: CircularProgressIndicator()),
-          ),
-        ],
-      );
-    }
+    if (snapshot == null) return const SettingsLoading(peopleTitle);
     final people = snapshot.contacts.values.toList()
       ..sort((a, b) => searchable(a.name).compareTo(searchable(b.name)));
     final active = [
@@ -210,12 +132,12 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
       for (final person in people)
         if (person.archived) person,
     ];
-    final off = !finance.reachable || _saving;
+    final off = !finance.reachable || saving;
     Widget row(CachedContact person) => SettingsTile(
       key: ValueKey('person-${person.id}'),
       icon: Symbols.person_rounded,
       title: person.name,
-      trailing: const Icon(Symbols.more_vert_rounded),
+      trailing: manageMoreIcon,
       onTap: off ? null : () => unawaited(_open(person, active)),
     );
     final theme = Theme.of(context);
@@ -269,59 +191,40 @@ class _ActionsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget entry(IconData icon, String title, _PersonAction action) =>
-        DetailEntry(
-          icon: icon,
-          title: title,
-          value: '',
-          onTap: () => Navigator.of(context).pop(action),
-        );
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          0,
-          AppSpacing.md,
-          AppSpacing.lg,
+        ManageAction(icon: icon, title: title, action: action);
+    return ManageSheet(
+      title: person.name,
+      subtitle: person.archived ? 'Archiviata' : peopleTitle,
+      children: [
+        EntryGroup(
+          children: person.archived
+              ? [
+                  entry(
+                    Symbols.unarchive_rounded,
+                    restoreLabel,
+                    _PersonAction.restore,
+                  ),
+                ]
+              : [
+                  entry(
+                    Symbols.edit_rounded,
+                    renameLabel,
+                    _PersonAction.rename,
+                  ),
+                  if (canMerge)
+                    entry(
+                      Symbols.merge_rounded,
+                      mergeLabel,
+                      _PersonAction.merge,
+                    ),
+                  entry(
+                    Symbols.archive_rounded,
+                    archiveLabel,
+                    _PersonAction.archive,
+                  ),
+                ],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpacing.md,
-          children: [
-            SheetTitle(
-              person.name,
-              subtitle: person.archived ? 'Archiviata' : peopleTitle,
-            ),
-            EntryGroup(
-              children: person.archived
-                  ? [
-                      entry(
-                        Symbols.unarchive_rounded,
-                        restoreLabel,
-                        _PersonAction.restore,
-                      ),
-                    ]
-                  : [
-                      entry(
-                        Symbols.edit_rounded,
-                        renameLabel,
-                        _PersonAction.rename,
-                      ),
-                      if (canMerge)
-                        entry(
-                          Symbols.merge_rounded,
-                          mergeLabel,
-                          _PersonAction.merge,
-                        ),
-                      entry(
-                        Symbols.archive_rounded,
-                        archiveLabel,
-                        _PersonAction.archive,
-                      ),
-                    ],
-            ),
-          ],
-        ),
-      ),
+      ],
     );
   }
 }

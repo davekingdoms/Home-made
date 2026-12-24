@@ -126,7 +126,7 @@ RLS: **select** i membri attivi della casa (senza `token_hash`: permesso sulle c
 | `user_id` | uuid | |
 | `platform` | text | `android` (in futuro `ios`) |
 | `name` | text null | modello, per l'elenco dei dispositivi |
-| `fcm_token` | text null | arriva con le notifiche push |
+| `fcm_token` | text null | indirizzo per le notifiche push (Firebase Installation ID), di un dispositivo solo; lo scrive `set_device_token(device_id, token)` del proprietario (`device_not_found`, `invalid_token`) |
 | `preferences` | jsonb | predefinito `{}`; **vince su quelle dell'account** per le stesse chiavi |
 | `last_seen_at` | timestamptz | |
 | comuni | | |
@@ -454,10 +454,14 @@ Vincoli: una macro è sempre condivisa; una personale è sempre una sottocategor
 Seed: alla creazione della casa un trigger copia l'elenco iniziale di [`categorie.md`](categorie.md) (spese ed entrate, con il flag 730 e le due Differenza di cassa).
 **Differenza di cassa:** due categorie di sistema condivise (spesa ed entrata, sotto Varie). Il contante è personale: una riga che le usa ha solo la quota di chi ha pagato (`shared_line_cash_difference`).
 RLS: condivise → **select**, insert e update i membri attivi; personali → solo il proprietario. **Promozione** a condivisa: update di `scope` dal proprietario (con il controllo del nome); una condivisa non torna personale.
-Funzione `merge_categories(from_id, into_id)`: sposta tutte le righe (anche quelle che chi chiama non vede) e i piani a rate, e archivia la categoria unita. Errori: `not_member`, `category_not_mergeable` (stessa categoria, tipi diversi, di sistema, archiviata, macro con sottocategorie, non visibile a chi chiama).
+Una categoria di sistema tiene nome e macro; una categoria non va sotto una macro archiviata. `archived_at` lo cambia solo `archive_category`.
+Funzioni:
+- `merge_categories(from_id, into_id)`: sposta tutte le righe (anche quelle che chi chiama non vede) e i piani a rate, e archivia la categoria unita. Errori: `not_member`, `category_not_mergeable` (stessa categoria, tipi diversi, condivisa in una personale, di sistema, archiviata, macro con sottocategorie, non visibile a chi chiama).
+- `archive_category(category_id, archived)`: archivia una categoria, con le sue sottocategorie se è una macro (anche le personali degli altri membri), o la ripristina: una macro riporta quelle archiviate con lei (stesso `archived_at`, non unite), una sottocategoria la sua macro. Già nello stato chiesto: nessun cambio. Errori: `not_member`, `category_not_archivable` (non visibile a chi chiama, di sistema o macro che ne contiene una), `23505` se intanto una condivisa ha preso il nome.
 
 ### `tags` e `line_tags`
 - `tags`: `id`, `household_id`, `name`, `scope` (`shared`, `personal`), `owner_member_id` null, `archived_at`, comuni. Stesso modello delle categorie: condivisi o personali, mai cancellati, solo archiviati.
+- `merge_tags(from_id, into_id)`: ogni riga con il primo tag (anche quelle che chi chiama non vede) prende il secondo, una volta sola, con la versione aumentata; il primo si archivia. Errori: `not_member`, `tag_not_mergeable` (stesso tag, condiviso in un personale, archiviato, non visibile a chi chiama).
 - `line_tags`: (`line_id`, `tag_id`) PK. Una riga condivisa ha solo tag condivisi. RLS: **select** se si vedono la riga e il tag; insert e delete da chi può modificare la riga.
 
 ## 9. Giroconti e rate
@@ -592,7 +596,7 @@ Esito `{status, error, version}` come le funzioni della classificazione; un id n
 
 ## 12. Fuori da questo schema
 
-- **Notifiche:** tabella e funzioni con le notifiche push.
+- **Notifiche push:** `notifications` (coda, nessun accesso dall'app) e `app_releases` (lettura per chi ha l'accesso), con le loro funzioni, in [`notifiche.md`](notifiche.md), sezione 4.
 - **Sincronizzazione della cache:** come l'app scopre le righe che non può più vedere (per esempio un membro tolto da una spesa), con la coda offline.
 - **Funzioni di sincronizzazione bancaria** (importazione, abbinamenti, giroconti automatici, conguagli PayPal, piani a rate): Edge Functions con la service role; qui solo le tabelle e i vincoli. Regole in [`sincronizzazione.md`](sincronizzazione.md).
 - **Lasciare la casa, rimozione di un membro, eliminazione dell'account; modifica della data di inizio della casa:** funzioni con le impostazioni.

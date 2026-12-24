@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import java.net.URI
 import java.util.Base64
 import java.util.Properties
@@ -65,6 +66,34 @@ val pagesProblem: String? =
         else -> null
     }
 
+// Push notifications: the public identifiers of the Firebase project, from
+// private/google-services.json (ignored by git), as the string resources that
+// Firebase reads at startup. Without the file, or without the package of the
+// flavor in it, the app works without notifications.
+val googleServicesFile = rootProject.file("../../private/google-services.json")
+
+fun firebaseStrings(packageName: String): Map<String, String> {
+    if (!googleServicesFile.exists()) return emptyMap()
+    val json = JsonSlurper().parse(googleServicesFile) as? Map<*, *> ?: return emptyMap()
+    val project = json["project_info"] as? Map<*, *> ?: return emptyMap()
+    val client =
+        (json["client"] as? List<*>)
+            ?.filterIsInstance<Map<*, *>>()
+            ?.firstOrNull {
+                val info = it["client_info"] as? Map<*, *>
+                (info?.get("android_client_info") as? Map<*, *>)?.get("package_name") == packageName
+            } ?: return emptyMap()
+    val values =
+        mapOf(
+            "google_app_id" to (client["client_info"] as Map<*, *>)["mobilesdk_app_id"],
+            "google_api_key" to ((client["api_key"] as? List<*>)?.firstOrNull() as? Map<*, *>)?.get("current_key"),
+            "gcm_defaultSenderId" to project["project_number"],
+            "project_id" to project["project_id"],
+        )
+    return values.mapNotNull { (name, value) -> (value as? String)?.let { name to it } }.toMap()
+        .takeIf { it.size == values.size } ?: emptyMap()
+}
+
 android {
     namespace = "io.github.davekingdoms.homemade"
     compileSdk = flutter.compileSdkVersion
@@ -111,12 +140,18 @@ android {
             dimension = "env"
             applicationIdSuffix = ".dev"
             resValue("string", "app_name", "Home-made dev")
+            firebaseStrings("io.github.davekingdoms.homemade.dev").forEach { (name, value) ->
+                resValue("string", name, value)
+            }
             manifestPlaceholders["invitesPath"] = "/dev/invite"
             manifestPlaceholders["bankLinkScheme"] = "io.github.davekingdoms.homemade.dev"
         }
         create("prod") {
             dimension = "env"
             resValue("string", "app_name", "Home-made")
+            firebaseStrings("io.github.davekingdoms.homemade").forEach { (name, value) ->
+                resValue("string", name, value)
+            }
             manifestPlaceholders["invitesPath"] = "/invite"
             manifestPlaceholders["bankLinkScheme"] = "io.github.davekingdoms.homemade"
         }

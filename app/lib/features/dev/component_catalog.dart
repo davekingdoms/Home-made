@@ -27,6 +27,7 @@ import 'package:homemade/design/transaction_row.dart';
 import 'package:homemade/features/hub/bank_problems.dart';
 import 'package:homemade/features/hub/finance_section.dart';
 import 'package:homemade/features/hub/hub_notices.dart';
+import 'package:homemade/features/notifications/app_release.dart';
 import 'package:homemade/theme/app_button_styles.dart';
 import 'package:homemade/theme/app_colors.dart';
 import 'package:homemade/theme/app_text_theme.dart';
@@ -804,11 +805,21 @@ Widget _hubHeader(BuildContext context) => AppTextScale.clamp(
 List<HubNoticeData> exampleHubNotices(
   List<BankProblem> problems, {
   bool secure = true,
+  AppRelease? release,
 }) => hubNotices(
   bankProblems: problems,
   deviceSecure: secure,
   openAccounts: _noop,
   openSecuritySettings: _noop,
+  release: release,
+  openRelease: (_) {},
+  dismissRelease: _noop,
+);
+
+final _release = AppRelease(
+  build: 2,
+  name: '1.1.0',
+  url: Uri.https('example.com', '/app'),
 );
 
 const _syncFailed = BankProblem(
@@ -847,14 +858,15 @@ Widget _hubNotice(BuildContext context) => _Variants([
         ])
           HubNotice(exampleHubNotices(problems).single),
         HubNotice(exampleHubNotices(const [], secure: false).single),
+        HubNotice(exampleHubNotices(const [], release: _release).single),
       ],
     ),
   ),
-  for (final notice in exampleHubNotices([
-    _syncFailed,
-    _consentExpired,
-    _consentExpiring(5),
-  ], secure: false))
+  for (final notice in exampleHubNotices(
+    [_syncFailed, _consentExpired, _consentExpiring(5)],
+    secure: false,
+    release: _release,
+  ))
     HubNotice(notice, expanded: true),
 ]);
 

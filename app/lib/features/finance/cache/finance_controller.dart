@@ -788,6 +788,18 @@ class FinanceController extends _$FinanceController {
     return result;
   });
 
+  /// "Trasforma in giroconto" and "Trasforma N addebiti"
+  /// (`convert_paypal_charges`): never in the queue, tried once; then the
+  /// cache is updated. Null without an answer.
+  Future<PaypalConversion?> convertPaypalCharges(
+    List<Map<String, Object?>> charges,
+  ) => _online(
+    () => ref
+        .read(classificationRemoteProvider)
+        .convertPaypalCharges(charges)
+        .timeout(ClassificationQueue.timeout),
+  );
+
   /// A settlement by hand (`set_manual_settlement`, E5.3): never in the
   /// queue. A conflict reads the line again and tries once more; then the
   /// cache is updated. Null without an answer.
@@ -896,18 +908,19 @@ class FinanceController extends _$FinanceController {
   bool _waiting(Set<String> lineIds) =>
       state.ops.any((op) => lineIds.contains(op.lineId));
 
-  /// A new category, with an id made on the device (E2); with
-  /// [newMacro] the macro is made first, shared, with [parentId] as its id.
+  /// A new category, with an id made on the device (E2): an income
+  /// without [parentId], on one level; with [newMacro] the macro is made
+  /// first, shared, with [parentId] as its id.
   Future<OnlineResult> createCategory({
     required String id,
-    required String parentId,
+    required String? parentId,
     required String name,
     required String kind,
     required bool personal,
     String? newMacro,
   }) => _write((householdId, memberId) async {
     final remote = ref.read(classificationRemoteProvider);
-    if (newMacro != null) {
+    if (newMacro != null && parentId != null) {
       await remote.insertCategory(
         id: parentId,
         householdId: householdId,
@@ -1031,6 +1044,66 @@ class FinanceController extends _$FinanceController {
           scope: personal ? 'personal' : 'shared',
           ownerMemberId: personal ? memberId : null,
         ),
+  );
+
+  /// Changes a category (I6): its name, its macro, the 730 of the new
+  /// classifications, or personal to shared.
+  Future<OnlineResult> updateCategory(
+    String id, {
+    String? name,
+    String? parentId,
+    bool? deductible,
+    bool share = false,
+  }) => _write(
+    (_, _) => ref
+        .read(classificationRemoteProvider)
+        .updateCategory(
+          id,
+          name: name,
+          parentId: parentId,
+          deductible: deductible,
+          share: share,
+        ),
+  );
+
+  /// Archives a category with its subcategories, or brings it back (I6).
+  Future<OnlineResult> archiveCategory(String id, {required bool archived}) =>
+      _write(
+        (_, _) => ref
+            .read(classificationRemoteProvider)
+            .archiveCategory(id, archived: archived),
+      );
+
+  /// "Unisci in…" (I6): the lines of [from] go to [into].
+  Future<OnlineResult> mergeCategories({
+    required String from,
+    required String into,
+  }) => _write(
+    (_, _) => ref
+        .read(classificationRemoteProvider)
+        .mergeCategories(from: from, into: into),
+  );
+
+  /// Changes a tag (I7): its name, archived or not, or personal to shared.
+  Future<OnlineResult> updateTag(
+    String id, {
+    String? name,
+    bool? archived,
+    bool share = false,
+  }) => _write(
+    (_, _) => ref
+        .read(classificationRemoteProvider)
+        .updateTag(id, name: name, archived: archived, share: share),
+  );
+
+  /// "Unisci in…" (I7): the lines of [from] take [into].
+  Future<OnlineResult> mergeTags({
+    required String from,
+    required String into,
+  }) => _write(
+    (_, _) => ref
+        .read(classificationRemoteProvider)
+        .mergeTags(from: from, into: into),
   );
 
   Future<OnlineResult> _write(

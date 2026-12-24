@@ -4,6 +4,7 @@ import 'package:homemade/core/router/app_router.dart';
 import 'package:homemade/features/auth/unlock_shield.dart';
 import 'package:homemade/features/finance/detail/refused_notices.dart';
 import 'package:homemade/features/finance/manual_entry/movement_shortcuts.dart';
+import 'package:homemade/features/notifications/notifications_host.dart';
 import 'package:homemade/theme/app_theme.dart';
 import 'package:homemade/theme/appearance.dart';
 import 'package:homemade/theme/text_scale.dart';
@@ -32,7 +33,9 @@ class HomemadeApp extends ConsumerWidget {
       // The unlock (A1) covers the router, without being one of its screens.
       builder: (context, child) => AppTextScale.clamp(
         child: UnlockShield(
-          child: MovementShortcutsHost(child: RefusedNotices(child: child!)),
+          child: NotificationsHost(
+            child: MovementShortcutsHost(child: RefusedNotices(child: child!)),
+          ),
         ),
       ),
     );

@@ -440,5 +440,8 @@ verify_jwt = false
 [functions.eb-sync]
 verify_jwt = false
 
+[functions.notify]
+verify_jwt = false
+
 [functions.weather]
 verify_jwt = false

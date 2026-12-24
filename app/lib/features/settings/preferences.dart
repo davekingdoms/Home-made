@@ -3,6 +3,24 @@ import 'package:homemade/design/hub_house.dart';
 import 'package:homemade/theme/tokens.dart';
 import 'package:material_ui/material_ui.dart' show ThemeMode;
 
+/// What the user can turn off in I11 (`docs/spec/notifiche.md`): one switch
+/// for the account and one channel of Android each, with the same name.
+enum NotificationGroup {
+  movements(
+    'Nuovi movimenti',
+    'Quando gli aggiornamenti automatici ne trovano',
+  ),
+  updates("Aggiornamenti dell'app", "Quando c'è una versione da installare");
+
+  new(this.title, this.description);
+
+  final String title;
+  final String description;
+
+  /// Key in `preferences`: `off` or `on`; on without it.
+  String get key => 'notifications.$name';
+}
+
 /// Keys of `preferences` the app knows (`docs/spec/schema.md`).
 abstract final class PreferenceKeys {
   static const hubLabels = 'hub.labels';
@@ -13,11 +31,12 @@ abstract final class PreferenceKeys {
   /// by commas: `bank`, `cash` (`docs/spec/riepilogo-saldi.md`, C1.3).
   static const onboardingDismissed = 'finance.onboarding_dismissed';
 
-  static const List<String> all = [
+  static final List<String> all = [
     hubLabels,
     palette,
     theme,
     onboardingDismissed,
+    for (final group in NotificationGroup.values) group.key,
   ];
 }
 
@@ -30,6 +49,7 @@ class Preferences {
     this.palette = AppPalette.teal,
     this.themeMode = ThemeMode.system,
     this.onboardingDismissed = const {},
+    this.notificationsOff = const {},
   });
 
   /// Reads [values], an object of `preferences`.
@@ -54,6 +74,10 @@ class Preferences {
         },
         _ => const {},
       },
+      notificationsOff: {
+        for (final group in NotificationGroup.values)
+          if (values[group.key] == 'off') group,
+      },
     );
   }
 
@@ -66,13 +90,17 @@ class Preferences {
   /// The items of "Per iniziare" hidden by the user.
   final Set<String> onboardingDismissed;
 
+  /// The notifications turned off by the user.
+  final Set<NotificationGroup> notificationsOff;
+
   @override
   bool operator ==(Object other) =>
       other is Preferences &&
       other.hubLabels == hubLabels &&
       other.palette == palette &&
       other.themeMode == themeMode &&
-      setEquals(other.onboardingDismissed, onboardingDismissed);
+      setEquals(other.onboardingDismissed, onboardingDismissed) &&
+      setEquals(other.notificationsOff, notificationsOff);
 
   @override
   int get hashCode => Object.hash(
@@ -80,5 +108,6 @@ class Preferences {
     palette,
     themeMode,
     Object.hashAllUnordered(onboardingDismissed),
+    Object.hashAllUnordered(notificationsOff),
   );
 }

@@ -46,18 +46,19 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | A10 | Entra con invito | `/household/join` | A7; link d'invito |
 | A11 | Posizione | `/location` | dopo A9, A10 o l'accesso su un secondo dispositivo; una volta per dispositivo |
 | B1 | Hub | `/` | avvio |
-| I1 | Impostazioni | `/settings` | avatar dell'hub; da qui si aprono, sopra I1, I2, I3, I9, I12, I4, I5 (con due membri o più) e I13, e H1 con la sua sezione ([`impostazioni.md`](impostazioni.md), I1) |
+| I1 | Impostazioni | `/settings` | avatar dell'hub; da qui si aprono, sopra I1, I2, I3, I9, I11, I12, I4, I5 (con due membri o più) e I13, e H1 con la sua sezione ([`impostazioni.md`](impostazioni.md), I1) |
 | I2 | Account | `/settings/account` | I1 |
 | I3 | Aspetto | `/settings/appearance` | I1 |
 | I3.1 | Posizione | `/settings/appearance/location` | I3: "Posizione", o "Cielo e meteo" acceso senza un luogo ([`hub.md`](hub.md), sezione 8.1) |
 | I4 | Casa e membri | `/settings/household` | I1 |
 | I4.1 | Animali di casa | `/settings/household/pets` | I4: "Animali di casa" ([`animali.md`](animali.md), sezione 2) |
 | I5 | Quote predefinite | `/settings/shares` | I1 (sopra I1) |
-| I6 | Categorie | `/settings/finance/categories` | indice delle schermate (segnaposto; `/settings/finance` non è una schermata e rimanda a I1) |
-| I7 | Tag | `/settings/finance/tags` | indice delle schermate (segnaposto) |
+| I6 | Categorie | `/settings/finance/categories` | I1 (sopra I1; `/settings/finance` non è una schermata e rimanda a I1) |
+| I7 | Tag | `/settings/finance/tags` | I1 (sopra I1) |
 | I8 | Rubrica persone esterne | `/settings/finance/people` | I1 (sopra I1) |
 | I13 | PayPal | `/settings/finance/paypal` | I1 (sopra I1) |
 | I9 | Sicurezza | `/settings/security` | I1 |
+| I11 | Notifiche | `/settings/notifications` | I1 |
 | I12 | Info | `/settings/info` | I1 |
 | I12.1 | Novità | `/settings/info/news` | I12: "Novità" ([`novita.md`](novita.md)) |
 
@@ -104,7 +105,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | C5 | Pagamento | C1 e C2 (riga di pagamento, "Ricevuto"), C2 e C3 (conguaglio dello storico, in modifica); rotta `/finance/summary/pay/:memberId`, con `?mode=received` per "Ricevuto" e `?settlement=<id>` per la modifica di un conguaglio ([`riepilogo-saldi.md`](riepilogo-saldi.md), C5) |
 | C6 | Saldo iniziale tra i membri | C1 ("Per iniziare"), C2 (correzione); rotta `/finance/summary/initial-balance` |
 
-Totale: 37 schermate e 9 fogli (C5 e C6 dall'iterazione 6) (F1 non è un foglio: è la scelta del tipo dentro F2), più il foglio dei tag, il foglio "Classifica N movimenti", i fogli "Dividi in righe", della riga ("Riga 2") e "Addebiti su" di I13 e H2 e il foglio dell'animale di I4.1 senza un codice proprio. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
+Totale: 37 schermate e 9 fogli (C5 e C6 dall'iterazione 6) (F1 non è un foglio: è la scelta del tipo dentro F2), più il foglio dei tag, il foglio "Classifica N movimenti", il foglio "Trasforma in giroconti" di C1 (senza rotta), i fogli "Dividi in righe", della riga ("Riga 2") e "Addebiti su" di I13 e H2 e il foglio dell'animale di I4.1 senza un codice proprio. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
 
 E2, E3, E5, il foglio dei tag, "Classifica N movimenti", "Dividi in righe" e il foglio della riga (dal menu ⋮ e dall'importo delle card di E1, [`dettaglio.md`](dettaglio.md), E1.8) e "Addebiti su" di I13 e H2 e il foglio dell'animale di I4.1 non hanno una rotta (C5 e C6 sì, per tornare al foglio dopo PayPal.Me e dai link: una pagina di go_router che apre un `ModalBottomSheetRoute`); il menu ⋮ di E1 è un menu, il calendario del cambio di data e le conferme con tasto rosso sono dialoghi: sono fogli dal basso (`showModalBottomSheet`) aperti da E1 (o da D1 e D2), e nella classe estesa stanno al centro, larghi al massimo 640 dp (sezione 5).
 

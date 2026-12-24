@@ -164,7 +164,7 @@ const screenCatalog = <ScreenEntry>[
     'Impostazioni',
     ScreenLevel.global,
     path: '/settings',
-    opens: ['I2', 'I3', 'I9', 'I12', 'I4', 'I5', 'H1', 'I13'],
+    opens: ['I2', 'I3', 'I9', 'I11', 'I12', 'I4', 'I5', 'H1', 'I13'],
   ),
   ScreenEntry(
     'I2',
@@ -229,6 +229,12 @@ const screenCatalog = <ScreenEntry>[
     'Sicurezza',
     ScreenLevel.global,
     path: '/settings/security',
+  ),
+  ScreenEntry(
+    'I11',
+    'Notifiche',
+    ScreenLevel.global,
+    path: '/settings/notifications',
   ),
   ScreenEntry(
     'I12',

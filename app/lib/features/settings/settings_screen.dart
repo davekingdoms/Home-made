@@ -13,13 +13,20 @@ import 'package:homemade/features/dev/screen_index_screen.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/hub/hub_controller.dart';
+import 'package:homemade/features/notifications/push_registration.dart';
+import 'package:homemade/features/settings/categories_screen.dart'
+    show categoriesSubtitle, categoriesTitle;
 import 'package:homemade/features/settings/default_shares.dart';
+import 'package:homemade/features/settings/notifications_screen.dart'
+    show notificationsSubtitle;
 import 'package:homemade/features/settings/paypal_repository.dart';
 import 'package:homemade/features/settings/people_screen.dart'
     show peopleSubtitle, peopleTitle;
 import 'package:homemade/features/settings/preferences_store.dart';
 import 'package:homemade/features/settings/security_screen.dart';
 import 'package:homemade/features/settings/settings_parts.dart';
+import 'package:homemade/features/settings/tags_screen.dart'
+    show tagsSubtitle, tagsTitle;
 import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:homemade/theme/appearance.dart';
 import 'package:homemade/theme/dimens.dart';
@@ -78,9 +85,8 @@ String lockSubtitle(Duration after, {required bool secure}) {
 
 /// Settings (I1), opened from the avatar of the hub: the groups App, Casa
 /// and Finanze (`docs/spec/impostazioni.md`, I1). A row appears when its
-/// screen is built: Notifiche, Categorie, Tag, Rubrica and the switch of
-/// the income come with their iterations. Quote predefinite only with two
-/// members or more.
+/// screen is built: the switch of the income comes with its iteration.
+/// Quote predefinite only with two members or more.
 class SettingsScreen extends ConsumerStatefulWidget {
   const new({this.flavor = AppFlavor.current, super.key});
 
@@ -116,6 +122,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final user = ref.watch(authRepositoryProvider).currentUser;
     final appearance = ref.watch(appearanceControllerProvider);
     final labels = ref.watch(hubLabelsProvider);
+    final preferences = ref.watch(preferencesStoreProvider);
+    final notificationsAllowed = ref.watch(pushRegistrationProvider);
     final summary = ref.watch(settingsSummaryProvider).value;
     final version = ref.watch(appVersionProvider).value;
     final name = data?.displayName ?? gate.displayName ?? user?.name ?? '';
@@ -180,6 +188,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 onTap: () => open('I9'),
               ),
             ),
+            ListenableBuilder(
+              listenable: preferences,
+              builder: (context, _) => SettingsTile(
+                icon: Symbols.notifications_rounded,
+                title: screenByCode('I11').title,
+                subtitle: notificationsSubtitle(
+                  preferences.value.notificationsOff,
+                  allowed: notificationsAllowed,
+                ),
+                onTap: () => open('I11'),
+              ),
+            ),
             SettingsTile(
               icon: Symbols.info_rounded,
               title: screenByCode('I12').title,
@@ -232,6 +252,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ? 'Nessun PayPal.Me'
                   : 'paypal.me/$paypalMe',
               onTap: () => open('I13'),
+            ),
+            SettingsTile(
+              icon: Symbols.category_rounded,
+              title: categoriesTitle,
+              subtitle: categoriesSubtitle,
+              onTap: () => open('I6'),
+            ),
+            SettingsTile(
+              icon: Symbols.sell_rounded,
+              title: tagsTitle,
+              subtitle: tagsSubtitle,
+              onTap: () => open('I7'),
             ),
             SettingsTile(
               icon: Symbols.contacts_rounded,

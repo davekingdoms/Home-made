@@ -17,6 +17,9 @@ abstract interface class DeviceRepository {
   /// Sets `last_seen_at` of the device [id] to [at].
   Future<void> touch(String id, DateTime at);
 
+  /// Saves the push [address] of the device [id], or removes it when null.
+  Future<void> setAddress(String id, String? address);
+
   /// Deletes the device [id]; nothing happens when it is not there.
   Future<void> delete(String id);
 }

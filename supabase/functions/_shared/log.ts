@@ -16,6 +16,7 @@ export type FunctionName =
   | "eb-link-start"
   | "eb-callback"
   | "eb-sync"
+  | "notify"
   | "weather";
 
 export interface LogEntry {

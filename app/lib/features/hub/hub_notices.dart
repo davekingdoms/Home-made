@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:homemade/design/hub_notice.dart';
 import 'package:homemade/features/hub/bank_problems.dart';
+import 'package:homemade/features/notifications/app_release.dart';
 
 /// The notices of the hub, one for each kind, the most important first
 /// (`docs/spec/hub.md`).
@@ -11,7 +12,9 @@ import 'package:homemade/features/hub/bank_problems.dart';
 /// [retryBanks] the notice of a failed sync has the pill "Riprova", which
 /// syncs the banks of the group; with [renewBank] the notices of the
 /// consent have "Rinnova", which opens H4 for one bank, H1 for more
-/// (`docs/spec/conti.md`, "Consenso in scadenza e rinnovo").
+/// (`docs/spec/conti.md`, "Consenso in scadenza e rinnovo"). A newer
+/// version of the app comes last: a tap opens where to install it and "×"
+/// hides it.
 List<HubNoticeData> hubNotices({
   required List<BankProblem> bankProblems,
   required bool? deviceSecure,
@@ -19,6 +22,9 @@ List<HubNoticeData> hubNotices({
   required void Function() openSecuritySettings,
   void Function(List<String> connectionIds)? retryBanks,
   void Function(String connectionId)? renewBank,
+  AppRelease? release,
+  void Function(Uri url)? openRelease,
+  void Function()? dismissRelease,
 }) {
   HubNoticeData? bank(
     HubNoticeKind kind,
@@ -79,6 +85,19 @@ List<HubNoticeData> hubNotices({
       BankProblemKind.consentExpiring,
       'Consenso in scadenza',
     ),
+    if (release != null)
+      HubNoticeData(
+        kind: HubNoticeKind.appRelease,
+        title: 'Nuova versione disponibile',
+        subtitle: release.url == null
+            ? 'Home-made ${release.name}'
+            : 'Tocca per installare la ${release.name}.',
+        onTap: switch (release.url) {
+          final url? when openRelease != null => () => openRelease(url),
+          _ => null,
+        },
+        onDismiss: dismissRelease,
+      ),
   ];
 }
 

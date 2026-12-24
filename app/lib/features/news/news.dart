@@ -37,6 +37,33 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 12,
+    version: '0.6.0',
+    icon: Symbols.notifications_rounded,
+    title: 'Notifiche',
+    text:
+        'Home-made ti avvisa dei nuovi movimenti e delle nuove versioni. '
+        'Scegli quali ricevere in Impostazioni.',
+  ),
+  NewsEntry(
+    number: 11,
+    version: '0.6.0',
+    icon: Symbols.swap_horiz_rounded,
+    title: 'Addebiti PayPal senza doppioni',
+    text:
+        'Dal Riepilogo trasformi in giroconti quelli già classificati: '
+        'categoria, quote e tag passano al pagamento.',
+  ),
+  NewsEntry(
+    number: 10,
+    version: '0.6.0',
+    icon: Symbols.category_rounded,
+    title: 'Categorie e tag',
+    text:
+        'In Impostazioni rinomini, sposti, unisci e archivi le categorie e '
+        'i tag, e scegli quali condividere.',
+  ),
+  NewsEntry(
     number: 9,
     version: '0.6.0',
     icon: Symbols.calendar_month_rounded,

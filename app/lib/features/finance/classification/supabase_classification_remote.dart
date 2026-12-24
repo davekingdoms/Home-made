@@ -52,6 +52,16 @@ class SupabaseClassificationRemote implements ClassificationRemote {
   }
 
   @override
+  Future<PaypalConversion> convertPaypalCharges(
+    List<Map<String, Object?>> charges,
+  ) async {
+    final row = await _client
+        .rpc<Object?>('convert_paypal_charges', params: {'charges': charges})
+        .retry(enabled: false);
+    return PaypalConversion.fromJson(row! as Map<String, Object?>);
+  }
+
+  @override
   Future<OpResult> splitLine({
     required String lineId,
     required List<LinePart> parts,
@@ -441,6 +451,72 @@ class SupabaseClassificationRemote implements ClassificationRemote {
         .eq('id', id)
         .retry(enabled: false),
   );
+
+  @override
+  Future<void> updateCategory(
+    String id, {
+    String? name,
+    String? parentId,
+    bool? deductible,
+    bool share = false,
+  }) => _unique(
+    () => _client
+        .from('categories')
+        .update({
+          'name': ?name,
+          'parent_id': ?parentId,
+          'deductible_730_default': ?deductible,
+          if (share) 'scope': 'shared',
+        })
+        .eq('id', id)
+        .retry(enabled: false),
+  );
+
+  @override
+  Future<void> archiveCategory(String id, {required bool archived}) => _unique(
+    () => _client
+        .rpc<void>(
+          'archive_category',
+          params: {'category_id': id, 'archived': archived},
+        )
+        .retry(enabled: false),
+  );
+
+  @override
+  Future<void> mergeCategories({required String from, required String into}) =>
+      _client
+          .rpc<void>(
+            'merge_categories',
+            params: {'from_id': from, 'into_id': into},
+          )
+          .retry(enabled: false);
+
+  @override
+  Future<void> updateTag(
+    String id, {
+    String? name,
+    bool? archived,
+    bool share = false,
+  }) => _unique(
+    () => _client
+        .from('tags')
+        .update({
+          'name': ?name,
+          if (archived != null)
+            'archived_at': archived
+                ? DateTime.now().toUtc().toIso8601String()
+                : null,
+          if (share) 'scope': 'shared',
+        })
+        .eq('id', id)
+        .retry(enabled: false),
+  );
+
+  @override
+  Future<void> mergeTags({required String from, required String into}) =>
+      _client
+          .rpc<void>('merge_tags', params: {'from_id': from, 'into_id': into})
+          .retry(enabled: false);
 
   @override
   Future<void> insertTag({

@@ -80,6 +80,24 @@ class PlanResult {
       Object.hash(result, classified, notClassified, notUpdated);
 }
 
+/// The answer of `convert_paypal_charges`: the charges now transfers, the
+/// ones left as they were and why the first of them was refused.
+@immutable
+class PaypalConversion {
+  const new({required this.converted, this.failed = 0, this.error});
+
+  /// From the answer of Supabase.
+  factory fromJson(Map<String, Object?> json) => PaypalConversion(
+    converted: json['converted']! as int,
+    failed: json['failed']! as int,
+    error: json['error'] as String?,
+  );
+
+  final int converted;
+  final int failed;
+  final String? error;
+}
+
 /// A new line of `split_line`: the `id` made on the device and its cents,
 /// with the sign of the line.
 typedef LinePart = ({String id, int cents});
@@ -116,6 +134,12 @@ abstract interface class ClassificationRemote {
     String? otherTransactionId,
     String? fundedTransactionId,
   });
+
+  /// `convert_paypal_charges` (`docs/spec/sincronizzazione.md`, 7.5):
+  /// [charges] become transfers, their classification goes to the payments.
+  Future<PaypalConversion> convertPaypalCharges(
+    List<Map<String, Object?>> charges,
+  );
 
   /// `split_line` (E1.8): new lines [parts] from [lineId]. Its errors come
   /// as outcomes: `invalid_parts`; `not_found` when the line cannot be
@@ -306,6 +330,38 @@ abstract interface class ClassificationRemote {
   /// Makes a personal category shared. Throws [DuplicateNameException] when
   /// a shared one has the same name.
   Future<void> shareCategory(String id);
+
+  /// Changes a category (I6): its name, its macro, the 730 of the new
+  /// classifications, or personal to shared. Throws
+  /// [DuplicateNameException] when a shared one has the name.
+  Future<void> updateCategory(
+    String id, {
+    String? name,
+    String? parentId,
+    bool? deductible,
+    bool share = false,
+  });
+
+  /// `archive_category` (I6): with its subcategories, or back. Throws
+  /// [DuplicateNameException] when a shared one took the name meanwhile.
+  Future<void> archiveCategory(String id, {required bool archived});
+
+  /// `merge_categories` (I6): the lines of [from] go to [into], and [from]
+  /// is archived.
+  Future<void> mergeCategories({required String from, required String into});
+
+  /// Changes a tag (I7): its name, archived or not, or personal to shared.
+  /// Throws [DuplicateNameException] when a shared one has the name.
+  Future<void> updateTag(
+    String id, {
+    String? name,
+    bool? archived,
+    bool share = false,
+  });
+
+  /// `merge_tags` (I7): the lines of [from] take [into], and [from] is
+  /// archived.
+  Future<void> mergeTags({required String from, required String into});
 
   /// Inserts a tag with the id made on the device. Throws
   /// [DuplicateNameException] when the name is already used.

@@ -12,8 +12,9 @@ part 'finance_database.g.dart';
 /// Version 6: the `version` of the settlements ("Non è un conguaglio").
 /// Version 7: the expense a settlement refers to. Version 8: the people of
 /// the address book, the advances and their refunds. Version 9: the next
-/// date of the plans and the cancelled ones.
-const financeCacheVersion = 9;
+/// date of the plans and the cancelled ones. Version 10: the category that
+/// took the lines of a merged one.
+const financeCacheVersion = 10;
 
 /// The first version that keeps [PendingOps] across a change of version.
 const _firstVersionWithPendingOps = 2;
@@ -154,6 +155,9 @@ class CachedCategories extends Table {
   BoolColumn get deductible730Default => boolean()();
   IntColumn get position => integer()();
   BoolColumn get archived => boolean()();
+
+  /// The category that took its lines (`merge_categories`).
+  TextColumn get mergedIntoId => text().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};

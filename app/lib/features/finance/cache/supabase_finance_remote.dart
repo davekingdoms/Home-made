@@ -53,7 +53,7 @@ class SupabaseFinanceRemote implements FinanceRemote {
           .from('categories')
           .select(
             'id, parent_id, name, kind, scope, owner_member_id, system_key, '
-            'deductible_730_default, position, archived_at',
+            'deductible_730_default, position, archived_at, merged_into_id',
           )
           .retry(enabled: false),
       _client
@@ -551,6 +551,7 @@ class SupabaseFinanceRemote implements FinanceRemote {
     deductible730Default: row['deductible_730_default']! as bool,
     position: row['position']! as int,
     archived: row['archived_at'] != null,
+    mergedIntoId: row['merged_into_id'] as String?,
   );
 
   static CachedTag _tag(Map<String, dynamic> row) => CachedTag(

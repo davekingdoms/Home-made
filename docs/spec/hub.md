@@ -85,7 +85,7 @@ Nessuna barra laterale. Al cambio di classe i dati restano, senza una nuova lett
 ## 7. Avvisi
 
 ### 7.1 Quali
-Solo errori e avvisi, **uno per tipo**, in quest'ordine:
+Errori, avvisi e la nuova versione dell'app, **uno per tipo**, in quest'ordine:
 
 | Avviso | Gravità | Icona | Tocco |
 |---|---|---|---|
@@ -93,6 +93,7 @@ Solo errori e avvisi, **uno per tipo**, in quest'ordine:
 | "Consenso scaduto" | errore | `error` in `error` | H1 |
 | "Proteggi Home-made" | avviso | `lock` in `avviso` | impostazioni di sicurezza di Android; pillola "Attiva", con lo stesso effetto |
 | "Consenso in scadenza" | avviso | `event_upcoming` in `avviso` | H1 |
+| "Nuova versione disponibile" | informazione | `system_update` in `primary` | la pagina da cui installarla, nel browser; **"×"** ("Nascondi") lo toglie |
 
 - **Banche:** dalle proprie `bank_connections`, nella stessa lettura dei numeri. Ogni connessione ha al più un problema, il primo di questi:
   1. **consenso scaduto:** `expired`; oppure `active` con `valid_until` passata; oppure `revoked` con `last_error` = `consent_revoked`;
@@ -102,6 +103,7 @@ Solo errori e avvisi, **uno per tipo**, in quest'ordine:
   `pending` e `revoked` senza quel codice non danno avvisi.
 - **Sottotitolo:** "Finanze · Banca Esempio" con una banca, "Finanze · 2 banche" con più. In scadenza con una banca si aggiunge "oggi", "domani" o "tra 5 giorni", dalla scadenza più vicina: "Finanze · Banca Prova tra 5 giorni".
 - **Blocco schermo:** lo stesso controllo dello sblocco ([`accesso.md`](accesso.md), sezione 2), ripetuto quando si leggono i numeri; un controllo fallito vale come nessun blocco. Testo: "Attiva il blocco schermo del dispositivo." Non si chiude: sparisce quando il blocco c'è. Finché la prima risposta non arriva, nessun avviso.
+- **Nuova versione:** l'ultima di `app_releases` ([`notifiche.md`](notifiche.md), sezione 4), se il suo numero di build è più alto di quello installato. Testo: "Tocca per installare la 1.1.0.". È l'unico avviso che si chiude: "×" lo nasconde su questo dispositivo fino alla versione successiva. Si rilegge quando si apre l'hub e al ritorno in primo piano; senza risposta resta quello che c'era.
 - **Stati:** lettura riuscita, gli avvisi nuovi; lettura fallita con una lettura in memoria, quelli in memoria; senza lettura, nessuno delle banche. Il blocco schermo è sempre attuale. Nessun dato delle connessioni si salva sul dispositivo.
 
 ### 7.2 Zona
