@@ -54,6 +54,7 @@ Percentuali in punti base (20,90% = 2090).
 - Dopo le banche e prima dei conti manuali. Testata: "Investimenti", valore totale, "+127,50 € (+20,90%) dall'acquisto". Una riga per investimento: nome, "18,00% · prezzo del 28 giu", valore e guadagno con la freccia. Tocco → H7.
 - "Aggiorna i prezzi" e "Aggiungi" → H8. Sotto il totale dei conti, "Con gli investimenti …" (il patrimonio).
 - **Senza investimenti** la card non c'è: in fondo a H1 "Aggiungi un investimento".
+- **Archiviati:** riga "Investimenti archiviati · 1" sotto le altre; il tocco li mostra.
 - Prezzo più vecchio di **30 giorni**: la data in `avviso` con `schedule`. Nessun avviso nell'hub o nel Riepilogo.
 
 ### H7 — Dettaglio investimento (`/finance/accounts/investments/:id`)
@@ -61,14 +62,16 @@ Percentuali in punti base (20,90% = 2090).
 - Menu ⋮: "Aggiungi una cedola", "Modifica" (nome, ISIN, tipo), "Storico dei prezzi", "Archivia" / "Ripristina". Con zero quote l'app propone di archiviare.
 
 ### H8 — Nuovo investimento (`/finance/accounts/investments/new`)
-- I dati della sezione 1, con "Vale oggi" calcolato. ISIN già presente, anche in un investimento archiviato: "Hai già questo investimento" con il link.
+- I dati della sezione 1, con "Vale oggi" calcolato. La posizione iniziale ha la data di oggi, che si cambia poi da H7. Senza quote si salva solo l'investimento. ISIN già presente, anche in un investimento archiviato: "Hai già questo investimento" con il link.
 
 ### Fogli
 - **Aggiorna i prezzi:** una data e un campo per investimento, precompilato in grigio; si salvano solo quelli toccati.
-- **Acquisto, Vendita, Cedola:** i campi della sezione 1.
+- **Acquisto, Vendita, Cedola, Posizione iniziale:** i campi della sezione 1. In "Vendita" il tasto "Tutte" scrive le quote possedute. In modifica anche "Elimina l'operazione", con conferma.
+- **Storico dei prezzi:** dal più recente, con data e origine; un prezzo si elimina con "Annulla" nello snackbar.
+- Il prezzo medio si mostra con 4 decimali. Un salvataggio ripetuto dopo un errore di rete non crea due operazioni.
 
 ### Stati
-- **Offline:** ultimi dati e "Serve la connessione" sulle modifiche. **Errore:** "Non riesco a leggere gli investimenti" con "Riprova", senza bloccare i conti.
+- **Offline:** ultimi dati e "Serve la connessione" sulle modifiche. In H1 la card si vede anche quando i conti non si leggono; lo storico dei prezzi si apre in sola lettura. **Errore:** "Non riesco a leggere gli investimenti" con "Riprova", senza bloccare i conti.
 - **Tablet:** layout del telefono, 640 dp. **Testo al 200%:** il valore sotto il nome.
 
 ## 4. Collegamento con i movimenti (INV.3)

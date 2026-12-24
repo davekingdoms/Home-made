@@ -266,6 +266,9 @@ class FinanceController extends _$FinanceController {
   ClassificationQueue? _queue;
   FinanceSnapshot? _raw;
   Future<void>? _running;
+
+  /// The cache being opened, if any.
+  Future<FinanceCache?>? _opening;
   Future<void> _calls = Future.value();
   Future<SendResult>? _sending;
   bool _foreground = true;
@@ -1181,6 +1184,16 @@ class FinanceController extends _$FinanceController {
     return cache == null ? null : await cache.readSummary();
   }
 
+  /// Keeps the snapshot of the investments in the cache of the account.
+  Future<void> saveInvestments(String json) async =>
+      await (await _open())?.saveInvestments(json);
+
+  /// The snapshot of the investments, or null.
+  Future<String?> readInvestments() async {
+    final cache = await _open();
+    return cache == null ? null : await cache.readInvestments();
+  }
+
   /// Saves the snapshot of the Summary, and its number to classify.
   Future<void> saveSummary(String json, {required int unclassified}) async {
     final cache = await _open();
@@ -1219,6 +1232,21 @@ class FinanceController extends _$FinanceController {
   /// The cache of the signed-in account, opened and read if it was not;
   /// null without a session.
   Future<FinanceCache?> _open() async {
+    // One opening at a time: two screens that ask together would open two
+    // databases, and the second one would hide what the first one reads.
+    while (_opening != null) {
+      await _opening;
+    }
+    final opening = _openCache();
+    _opening = opening;
+    try {
+      return await opening;
+    } finally {
+      _opening = null;
+    }
+  }
+
+  Future<FinanceCache?> _openCache() async {
     final userId = ref.read(authRepositoryProvider).currentUser?.id;
     if (userId == null) return null;
     if (userId == _userId && _cache != null) return _cache;
