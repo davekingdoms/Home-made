@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 9,
+    version: '0.6.0',
+    icon: Symbols.dashboard_rounded,
+    title: 'Più spazio nella home',
+    text:
+        'La casa arriva fino a metà dello schermo: sotto, le card e il '
+        'grafico delle spese sono più grandi.',
+  ),
+  NewsEntry(
     number: 8,
     version: '0.6.0',
     icon: Symbols.contacts_rounded,
