@@ -8,12 +8,14 @@ import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/finance/finance_shell.dart';
 import 'package:homemade/features/finance/investments/investment_detail_screen.dart';
 import 'package:homemade/features/finance/investments/investment_form_screen.dart';
+import 'package:homemade/features/finance/investments/investment_model.dart';
 import 'package:homemade/features/finance/investments/investment_parts.dart';
 import 'package:homemade/features/finance/investments/operation_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/bank_fakes.dart';
 import '../helpers/design_harness.dart';
+import '../helpers/finance_fakes.dart';
 import '../helpers/investment_fakes.dart';
 import '../helpers/pump_app.dart';
 
@@ -119,6 +121,120 @@ void main() {
     await expectLater(
       find.byType(BottomSheet),
       matchesGoldenFile('goldens/investment_buy_phone_dark.png'),
+    );
+  });
+
+  /// H7 with a savings plan: a payment without its shares, a movement
+  /// proposed for a purchase and a payment not found.
+  Future<void> openPlan(WidgetTester tester) async {
+    _window(tester);
+    setWindow(tester, const Size(390, 1250));
+    await pumpApp(
+      tester,
+      location: investmentPath('f1'),
+      now: _now,
+      banks: _banks(),
+      finance:
+          FakeFinanceRemote(
+              members: [member(annaId, 'Anna', start: '2031-01-01')],
+            )
+            ..addMovement(
+              transactionOf(
+                't1',
+                cents: -10000,
+                date: '2031-02-10',
+                counterparty: 'Banca Esempio Fondi',
+              ),
+              kind: 'saving',
+            )
+            ..addMovement(
+              transactionOf('t2', cents: -5000, date: '2031-02-04'),
+            ),
+      investments:
+          FakeInvestmentsRepository(
+              twoFunds(
+                plans: [planRow()],
+                payments: [paymentRow(due: '2031-01-10')],
+                operations: [
+                  operationRow(
+                    id: 'o3',
+                    kind: 'buy',
+                    date: '2031-02-10',
+                    quantity: null,
+                    amount: 10000,
+                    fees: 200,
+                    lineId: 'line-t1',
+                    automatic: true,
+                    planId: 'p1',
+                    planDueDate: '2031-02-10',
+                  ),
+                  operationRow(
+                    id: 'o2',
+                    kind: 'buy',
+                    date: '2031-02-03',
+                    quantity: 6000000,
+                    amount: 5000,
+                  ),
+                  operationRow(),
+                ],
+                open: [
+                  openRow('o3', estimate: 11666667),
+                  openRow(
+                    'o2',
+                    candidates: [candidateRow('t2', date: '2031-02-04')],
+                  ),
+                ],
+              ),
+            )
+            ..candidates = [
+              MovementCandidate(
+                lineId: 'line-t2',
+                transactionId: 't2',
+                date: DateTime(2031, 2, 4),
+              ),
+            ],
+    );
+  }
+
+  testWidgets('H7 with a savings plan', (tester) async {
+    await openPlan(tester);
+    await expectLater(
+      find.byType(InvestmentDetailScreen),
+      matchesGoldenFile('goldens/investment_plan_phone_dark.png'),
+    );
+  });
+
+  testWidgets('the sheet of a purchase with its movement', (tester) async {
+    await openPlan(tester);
+    await tester.tap(find.widgetWithText(FilledButton, buyTitle));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), '50');
+    await tester.pump(const Duration(milliseconds: 500));
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(BottomSheet),
+      matchesGoldenFile('goldens/investment_buy_linked_phone_dark.png'),
+    );
+  });
+
+  testWidgets('the sheet of the shares of a payment', (tester) async {
+    await openPlan(tester);
+    await tester.tap(find.text(completeLabel));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(BottomSheet),
+      matchesGoldenFile('goldens/investment_complete_phone_dark.png'),
+    );
+  });
+
+  testWidgets('the sheet of a savings plan', (tester) async {
+    await openPlan(tester);
+    await tester.tap(find.text(editPlanLabel));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(BottomSheet),
+      matchesGoldenFile('goldens/investment_plan_sheet_phone_dark.png'),
     );
   });
 }

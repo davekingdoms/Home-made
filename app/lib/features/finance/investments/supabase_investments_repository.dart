@@ -34,7 +34,8 @@ class SupabaseInvestmentsRepository implements InvestmentsRepository {
           .from('investment_operations')
           .select(
             'id, investment_id, kind, operation_date, quantity, '
-            'amount_cents, fees_cents, version',
+            'amount_cents, fees_cents, line_id, link_origin, plan_id, '
+            'plan_due_date, version',
           )
           .isFilter('deleted_at', null)
           .order('operation_date', ascending: false)
@@ -48,12 +49,44 @@ class SupabaseInvestmentsRepository implements InvestmentsRepository {
           .order('price_date', ascending: false)
           .limit(rowLimit)
           .retry(enabled: false),
+      _client
+          .from('investment_plans')
+          .select(
+            'id, investment_id, account_id, amount_cents, fees_cents, '
+            'every_months, day_of_month, start_date, end_date, auto_link, '
+            'suspended_at, version',
+          )
+          .isFilter('closed_at', null)
+          .retry(enabled: false),
+      _client
+          .rpc<Object?>(
+            'my_investment_plans',
+            params: {'today': isoDate(today)},
+          )
+          .retry(enabled: false),
+      _client
+          .rpc<Object?>('my_plan_payments', params: {'today': isoDate(today)})
+          .retry(enabled: false),
+      _client.rpc<Object?>('my_open_operations').retry(enabled: false),
     ]);
-    final [investments, numbers, total, operations, prices] = [
+    final [
+      investments,
+      numbers,
+      total,
+      operations,
+      prices,
+      plans,
+      dueDates,
+      payments,
+      open,
+    ] = [
       for (final result in results)
         (result! as List<Object?>).cast<Map<String, Object?>>(),
     ];
     final numbersOf = {for (final row in numbers) row['investment_id']: row};
+    final dueDateOf = {
+      for (final row in dueDates) row['plan_id']: row['next_due_date'],
+    };
     return InvestmentsData({
       'investments': [
         for (final row in investments)
@@ -63,6 +96,12 @@ class SupabaseInvestmentsRepository implements InvestmentsRepository {
       'operations': operations,
       'prices': prices,
       'total': total.single,
+      'plans': [
+        for (final row in plans)
+          {...row, 'next_due_date': dueDateOf[row['id']]},
+      ],
+      'payments': payments,
+      'open': open,
     });
   }
 
@@ -121,6 +160,7 @@ class SupabaseInvestmentsRepository implements InvestmentsRepository {
     InvestmentOperation operation, {
     required bool isNew,
     MicroNumber? price,
+    bool linkDismissed = false,
   }) => _call('save_investment_operation', {
     'operation': {
       'id': operation.id,
@@ -132,7 +172,95 @@ class SupabaseInvestmentsRepository implements InvestmentsRepository {
       'amount_cents': operation.amountCents,
       'fees_cents': operation.feesCents,
       'price': price?.micros,
+      // The movement and the plan go with a new one only.
+      if (isNew) ...{
+        'line_id': ?operation.lineId,
+        if (linkDismissed) 'link_dismissed': true,
+        if (operation.planDueDate case final dueDate?) ...{
+          'plan_id': operation.planId,
+          'plan_due_date': isoDate(dueDate),
+        },
+      },
     },
+  });
+
+  @override
+  Future<List<MovementCandidate>> lineCandidates({
+    required OperationKind kind,
+    required int amountCents,
+    required DateTime date,
+  }) async => MovementCandidate.listOf(
+    await _client
+        .rpc<Object?>(
+          'investment_line_candidates',
+          params: {
+            'kind': kind.key,
+            'amount_cents': amountCents,
+            'operation_date': isoDate(date),
+          },
+        )
+        .retry(enabled: false),
+  );
+
+  @override
+  Future<OpResult> linkOperation({
+    required String id,
+    required int version,
+    required String lineId,
+  }) => _call('link_investment_operation', {
+    'operation_id': id,
+    'version': version,
+    'line_id': lineId,
+  });
+
+  @override
+  Future<OpResult> unlinkOperation({
+    required String id,
+    required int version,
+  }) => _call('unlink_investment_operation', {
+    'operation_id': id,
+    'version': version,
+  });
+
+  @override
+  Future<OpResult> savePlan(
+    InvestmentPlan plan, {
+    required bool isNew,
+    String? successorId,
+  }) => _call('save_investment_plan', {
+    'plan': {
+      'id': plan.id,
+      'version': isNew ? null : plan.version,
+      'investment_id': plan.investmentId,
+      'account_id': plan.accountId,
+      'amount_cents': plan.amountCents,
+      'fees_cents': plan.feesCents,
+      'every_months': plan.everyMonths,
+      'day_of_month': plan.dayOfMonth,
+      'start_date': isoDate(plan.startDate),
+      'end_date': switch (plan.endDate) {
+        final day? => isoDate(day),
+        null => null,
+      },
+      'auto_link': plan.autoLink,
+      'suspended': plan.suspended,
+      'successor_id': successorId,
+    },
+  });
+
+  @override
+  Future<OpResult> deletePlan({required String id, required int version}) =>
+      _call('delete_investment_plan', {'plan_id': id, 'version': version});
+
+  @override
+  Future<OpResult> skipPayment({
+    required String planId,
+    required DateTime dueDate,
+    required bool skipped,
+  }) => _call('skip_plan_payment', {
+    'plan_id': planId,
+    'due_date': isoDate(dueDate),
+    'skipped': skipped,
   });
 
   @override

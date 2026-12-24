@@ -37,11 +37,49 @@ abstract interface class InvestmentsRepository {
   });
 
   /// [operation], new or at its version. [price] is the one of that day,
-  /// when it was typed.
+  /// when it was typed. A new one can come with the line of its movement,
+  /// or with [linkDismissed] when the movements proposed were refused, and
+  /// with the payment of a savings plan it is.
   Future<OpResult> saveOperation(
     InvestmentOperation operation, {
     required bool isNew,
     MicroNumber? price,
+    bool linkDismissed = false,
+  });
+
+  /// The movements that can be the one of an operation of [kind], the
+  /// nearest to [date] first.
+  Future<List<MovementCandidate>> lineCandidates({
+    required OperationKind kind,
+    required int amountCents,
+    required DateTime date,
+  });
+
+  Future<OpResult> linkOperation({
+    required String id,
+    required int version,
+    required String lineId,
+  });
+
+  /// "Scollega", and "No" to the movements proposed. An operation the
+  /// server had linked is deleted, and its movement is to classify again.
+  Future<OpResult> unlinkOperation({required String id, required int version});
+
+  /// [plan], new or at its version. When payments were already made and the
+  /// schedule changes, the plan is closed and [successorId] takes its place.
+  Future<OpResult> savePlan(
+    InvestmentPlan plan, {
+    required bool isNew,
+    String? successorId,
+  });
+
+  Future<OpResult> deletePlan({required String id, required int version});
+
+  /// "Salta", or its "Annulla".
+  Future<OpResult> skipPayment({
+    required String planId,
+    required DateTime dueDate,
+    required bool skipped,
   });
 
   Future<OpResult> deleteOperation({required String id, required int version});

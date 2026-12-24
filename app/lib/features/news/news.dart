@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 16,
+    version: '0.6.0',
+    icon: Symbols.event_repeat_rounded,
+    title: 'PAC e movimenti collegati',
+    text:
+        'Collega gli addebiti ai tuoi investimenti. Con un PAC l’app '
+        'riconosce i versamenti da sola.',
+  ),
+  NewsEntry(
     number: 15,
     version: '0.6.0',
     icon: Symbols.group_rounded,

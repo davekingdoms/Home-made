@@ -4,6 +4,7 @@ import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/classification/classification_queue.dart';
 import 'package:homemade/features/finance/classification/line_state.dart';
 import 'package:homemade/features/finance/detail/advance_model.dart';
+import 'package:homemade/features/finance/investments/investment_model.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -20,6 +21,7 @@ class DetailLine {
     this.op,
     this.advance,
     this.refund,
+    this.investment,
   });
 
   final CachedLine line;
@@ -38,18 +40,22 @@ class DetailLine {
   /// The refund of an advance the line is.
   final CachedRepayment? refund;
 
+  /// The operation of an own investment the line is linked to.
+  final InvestmentOperation? investment;
+
   String get id => line.id;
 
   /// A line without a kind: to classify.
   bool get toClassify => line.kind == null;
 
-  /// A line with a transfer, a settlement, an advance or a refund is not
-  /// classified again: the link goes first (E1.4).
+  /// A line with a transfer, a settlement, an advance, a refund or an
+  /// investment is not classified again: the link goes first (E1.4).
   bool get linked =>
       line.transferId != null ||
       line.settlementId != null ||
       advance != null ||
-      refund != null;
+      refund != null ||
+      investment != null;
 
   /// The state shown, as the next operation starts from it.
   LineState? state(FinanceSnapshot snapshot) => stateFrom(line, shares, tagIds);
@@ -82,12 +88,14 @@ class TransactionDetail {
 }
 
 /// The detail of [transactionId] in [snapshot] with [ops]; null when no
-/// line of it is visible.
+/// line of it is visible. The links with the [investments] show once they
+/// are read.
 TransactionDetail? detailOf(
   FinanceSnapshot snapshot,
   List<PendingOp> ops,
-  String transactionId,
-) {
+  String transactionId, {
+  InvestmentsData? investments,
+}) {
   final lines =
       [
         for (final line in snapshot.lines)
@@ -139,6 +147,7 @@ TransactionDetail? detailOf(
           op: opOf(line.id),
           advance: advanceOf(snapshot, line.id),
           refund: refundOf(snapshot, line.id),
+          investment: investments?.operationOfLine(line.id),
         ),
     ],
   );
