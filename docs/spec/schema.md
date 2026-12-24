@@ -41,12 +41,16 @@ Le migrazioni stanno in `supabase/migrations/`, i test pgTAP in `supabase/tests/
 | `id` | uuid PK | = `auth.users.id`, `on delete cascade` |
 | `display_name` | text | 1–80 caratteri dopo `btrim` |
 | `avatar_url` | text null | foto dell'account Google |
+| `avatar_source` | text | che cosa mostra il profilo: `google` (predefinito; senza `avatar_url`, l'iniziale), `upload`, `initial` |
+| `avatar_path` | text null | file della foto propria nel bucket `avatars`, `{id}/{uuid}.jpg`: c'è se e solo se `avatar_source = 'upload'`, sempre nella propria cartella |
 | `paypal_me` | text null | nome PayPal.Me: solo lettere (A–Z) e numeri, al massimo 20, come vuole PayPal.Me (verificato nell'iterazione 6); il link con l'importo è `https://paypal.me/<nome>/<importo>EUR`, con il punto decimale ([`riepilogo-saldi.md`](riepilogo-saldi.md), C5) |
 | `is_demo` | bool | predefinito `false`; account demo, solo sviluppo ([`accesso.md`](accesso.md), sezione 12) |
 | comuni | | `version`, `created_at`, `updated_at` |
 
 RLS: **select** il proprietario e i membri attivi della stessa casa, solo se il profilo è di un membro attivo (chi è uscito compare come "Ex membro"); **insert** e **update** solo il proprietario; nessun delete (va con l'account).
 Trigger (`check_profile_demo`, security definer perché legge l'interruttore): all'inserimento `is_demo = true` solo con l'interruttore degli account demo acceso (`demo_disabled`); poi `is_demo` non cambia mai, in nessun verso (`demo_immutable`).
+
+**Bucket `avatars`** (Storage, privato): le foto proprie, `{user_id}/{uuid}.jpg`, al massimo 1 MB, `image/jpeg` o `image/webp`. Un nome nuovo a ogni foto: un file non cambia mai (nessun update). RLS di `storage.objects`: **select** i propri file e la foto mostrata da un profilo che si vede (decide la policy di `profiles`: chi è uscito dalla casa nasconde anche la foto); **insert** e **delete** solo nella propria cartella. L'app carica il file, aggiorna il profilo e poi cancella i file che non servono più; un errore in quest'ultimo passo non annulla la scelta e il cambio dopo riprova. I file non seguono le cascate: chi elimina un account demo li cancella prima.
 
 ### `user_settings` — impostazioni private dell'account
 | Colonna | Tipo | Note |
@@ -664,6 +668,10 @@ Utenti inventati: **Anna**, **Bruno**, **Carla**; "Casa di prova" con 1, 2 e 3 m
 - `member_balances()` con tre membri su un caso calcolato a mano: spese condivise, una spesa "Per Carla", un'entrata condivisa, un anticipo con il rimborso, un conguaglio, il saldo iniziale; **somma zero**.
 - Saldo iniziale: somma diversa da zero rifiutata; "Nessun saldo da riportare" salvato come zeri; escluso un membro entrato dopo la data di inizio della casa.
 - Salvadanaio condiviso: i membri vedono i versamenti, non i conti; un non membro non vede il salvadanaio.
+
+**Foto del profilo** (`avatars_test.sql`; Anna, Bruno e Carla in "Casa di prova", Dario da solo)
+- Bucket privato con limite e tipi; solo la propria cartella e nomi con un uuid; nessun file cambia; `avatar_source` e `avatar_path` coerenti e mai il file di un altro.
+- Bruno vede solo la foto mostrata da Anna, non gli altri suoi file; Dario e `anon` nessuna; dopo l'uscita di Carla la sua foto è nascosta e lei vede solo la propria.
 
 **Investimenti** (`investments_test.sql`; Anna, Bruno e Carla in "Casa di prova", Dario da solo)
 - ISIN con la cifra di controllo; l'app legge le tabelle e non le scrive.
