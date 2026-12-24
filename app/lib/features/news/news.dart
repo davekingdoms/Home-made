@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 10,
+    version: '0.6.0',
+    icon: Symbols.swap_horiz_rounded,
+    title: 'Addebiti PayPal senza doppioni',
+    text:
+        'Dal Riepilogo trasformi in giroconti quelli già classificati: '
+        'categoria, quote e tag passano al pagamento.',
+  ),
+  NewsEntry(
     number: 9,
     version: '0.6.0',
     icon: Symbols.calendar_month_rounded,
