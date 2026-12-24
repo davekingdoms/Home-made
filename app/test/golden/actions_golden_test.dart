@@ -335,6 +335,26 @@ void main() {
       screen(),
       matchesGoldenFile('goldens/plan_shared_phone_dark.png'),
     );
+
+    // The question on the instalments already classified.
+    await tapText(tester, 'Ripartizione');
+    await tapText(tester, 'Mia');
+    await tapText(tester, 'Conferma');
+    await expectLater(
+      screen(),
+      matchesGoldenFile('goldens/plan_apply_phone_dark.png'),
+    );
+    await tapText(tester, 'Solo alle prossime');
+  });
+
+  testWidgets('E6: a cancelled plan', (tester) async {
+    final finance = fashion();
+    finance.plans[0] = finance.plans[0].copyWith(cancelled: true);
+    await pump(tester, finance, planPath('pm'));
+    await expectLater(
+      screen(),
+      matchesGoldenFile('goldens/plan_cancelled_phone_dark.png'),
+    );
   });
 
   testWidgets('E6 in the double pane', (tester) async {

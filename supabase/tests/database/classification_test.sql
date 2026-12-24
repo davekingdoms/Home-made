@@ -11,7 +11,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(124);
+select plan(146);
 
 create function pg_temp.login(user_id uuid)
 returns void
@@ -347,7 +347,8 @@ select is(
    from pg_proc p
    where p.pronamespace = 'public'::regnamespace
      and p.proname in ('classify_lines', 'set_line_amount', 'delete_line', 'cancel_transfer',
-                       'cancel_settlement', 'classify_plan', 'set_manual_transfer', 'is_line_linked',
+                       'cancel_settlement', 'classify_plan', 'cancel_plan', 'restore_plan',
+                       'classify_plan_lines', 'set_manual_transfer', 'is_line_linked',
                        'classification_weights', 'weights_equivalent')),
   false,
   'anon executes none of the new functions'
@@ -357,9 +358,10 @@ select is(
    from pg_proc p
    where p.pronamespace = 'public'::regnamespace
      and p.proname in ('classify_lines', 'set_line_amount', 'delete_line', 'cancel_transfer',
-                       'cancel_settlement', 'classify_plan', 'set_manual_transfer')),
+                       'cancel_settlement', 'classify_plan', 'cancel_plan', 'restore_plan',
+                       'set_manual_transfer')),
   true,
-  'authenticated executes the six functions'
+  'authenticated executes the functions of the app'
 );
 select results_eq(
   $$select p.proname::text collate "default", p.prosecdef
@@ -943,7 +945,7 @@ select pg_temp.mark();
 
 select is(
   public.classify_plan(pg_temp.id(501), 1, pg_temp.id(302), pg_temp.custom(1, null, 1)),
-  jsonb_build_object('status', 'ok', 'error', null, 'version', 2, 'classified', 1, 'not_classified', 1),
+  jsonb_build_object('status', 'ok', 'error', null, 'version', 2, 'classified', 1, 'not_classified', 1, 'updated', 0, 'not_updated', 0),
   'Anna classifies the plan with Carla'
 );
 select results_eq(
@@ -963,7 +965,7 @@ select results_eq(
 select is(pg_temp.delta(), 0, 'the plan leaves the count, the installment of March enters it');
 select is(
   public.classify_plan(pg_temp.id(501), 1, pg_temp.id(302), pg_temp.custom(2, null, 2)),
-  jsonb_build_object('status', 'unchanged', 'error', null, 'version', 2, 'classified', 0, 'not_classified', 1),
+  jsonb_build_object('status', 'unchanged', 'error', null, 'version', 2, 'classified', 0, 'not_classified', 1, 'updated', 0, 'not_updated', 0),
   'the same plan again: unchanged'
 );
 select is(
@@ -989,13 +991,109 @@ select is(
   'Bruno does not classify a plan of Anna'
 );
 
--- The count of Anna at the end: 109 (refused in the group), 120 and 121
--- (their manual transfer undone), the funded 124, 126 (not linked), 130
--- (settlement undone), the installment of March (plan with a category),
--- 134, 135 and 136 (transfers refused).
+-- classify_plan with the installments already classified
 
 select pg_temp.login('00000000-0000-4000-8000-00000000000a');
-select is(public.unclassified_count(), 10, 'the count to classify of Anna at the end');
+select is(
+  public.classify_plan(pg_temp.id(501), 2, pg_temp.id(302), pg_temp.custom(1, null, 1), true),
+  jsonb_build_object('status', 'ok', 'error', null, 'version', 3, 'classified', 0, 'not_classified', 1, 'updated', 1, 'not_updated', 0),
+  'the same plan also on the classified ones: May takes it, March still cannot'
+);
+select is(
+  (pg_temp.info(pg_temp.line(142)) ->> 'category_id') || ' ' || (pg_temp.info(pg_temp.line(142)) ->> 'shares'),
+  pg_temp.id(302) || ' a1:-5000,c1:-5000',
+  'category and shares of the plan on May'
+);
+select is(
+  public.classify_plan(pg_temp.id(501), 2, pg_temp.id(302), pg_temp.custom(1, null, 1), true) ->> 'status',
+  'unchanged',
+  'again with the old version: unchanged'
+);
+select is(
+  pg_temp.statuses(public.classify_lines(jsonb_build_array(
+    pg_temp.op(140, 'expense', pg_temp.id(302), pg_temp.payer_only()),
+    pg_temp.op(141, 'expense', pg_temp.id(302), pg_temp.custom(1, null, 1), '{}', true)
+  ))),
+  '["ok", "ok"]'::jsonb,
+  'March classified by hand, the 730 flag of April by hand'
+);
+select is(
+  public.classify_plan(pg_temp.id(501), 2, pg_temp.id(302), pg_temp.custom(1, null, 3), true) ->> 'status',
+  'conflict',
+  'other shares with an old version: conflict'
+);
+select is(
+  public.classify_plan(pg_temp.id(501), 3, pg_temp.id(302), pg_temp.custom(1, null, 3), true),
+  jsonb_build_object('status', 'ok', 'error', null, 'version', 4, 'classified', 0, 'not_classified', 0, 'updated', 2, 'not_updated', 1),
+  'new shares on April and May; March cannot take them and is counted'
+);
+select results_eq(
+  $$select pg_temp.info(pg_temp.line(n)) ->> 'shares', (pg_temp.info(pg_temp.line(n)) ->> 'deductible_730')::boolean
+    from unnest(array[140, 141, 142]) as n order by n$$,
+  $$values ('a1:-10000', false), ('a1:-2500,c1:-7500', true), ('a1:-2500,c1:-7500', false)$$,
+  'March as it was; the same category keeps the 730 flag'
+);
+select is(
+  public.classify_plan(pg_temp.id(501), 4, pg_temp.id(302), pg_temp.custom(1, null, 1)) - 'version',
+  jsonb_build_object('status', 'ok', 'error', null, 'classified', 0, 'not_classified', 0, 'updated', 0, 'not_updated', 0),
+  'without the choice only the plan changes'
+);
+select is(pg_temp.info(pg_temp.line(141)) ->> 'shares', 'a1:-2500,c1:-7500', 'April keeps its shares');
+
+-- cancel_plan and restore_plan
+
+select pg_temp.login('00000000-0000-4000-8000-00000000000b');
+select is(
+  array[public.cancel_plan(pg_temp.id(501), 5) ->> 'error', public.restore_plan(pg_temp.id(502), 1) ->> 'error'],
+  array['not_found', 'not_found'],
+  'Bruno neither undoes nor brings back a plan of Anna'
+);
+select pg_temp.login('00000000-0000-4000-8000-00000000000a');
+select is(
+  array[public.cancel_plan(pg_temp.id(501), 4) ->> 'status', public.restore_plan(pg_temp.id(501), 1) ->> 'status'],
+  array['conflict', 'unchanged'],
+  'an old version: conflict; a plan not deleted is not brought back'
+);
+select pg_temp.mark();
+select is(
+  public.cancel_plan(pg_temp.id(501), 5),
+  jsonb_build_object('status', 'ok', 'error', null, 'version', 6),
+  'Anna undoes the plan'
+);
+select is(public.cancel_plan(pg_temp.id(501), 5) ->> 'status', 'unchanged', 'again: unchanged');
+select results_eq(
+  $$select l.kind, l.category_id, l.installment_plan_id from public.transaction_lines l
+    where l.id in (pg_temp.line(140), pg_temp.line(141), pg_temp.line(142))$$,
+  $$select 'expense', pg_temp.id(302), pg_temp.id(501) from generate_series(1, 3)$$,
+  'the installments classified stay as they are, linked to the plan'
+);
+reset role;
+select pg_temp.movement(143, 'c4', '2031-06-25', -10000, null, pg_temp.id(501));
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-00000000000a');
+select is(pg_temp.delta(), 1, 'a free installment of the deleted plan is to classify on its own');
+select is(public.restore_plan(pg_temp.id(501), 5) ->> 'status', 'conflict', 'brought back with an old version: conflict');
+select is(
+  public.restore_plan(pg_temp.id(501), 6),
+  jsonb_build_object('status', 'ok', 'error', null, 'version', 7, 'classified', 1, 'not_classified', 0),
+  'Anna brings back the plan, the free installment takes it'
+);
+select is(pg_temp.info(pg_temp.line(143)) ->> 'shares', 'a1:-5000,c1:-5000', 'with the weights of the plan');
+select is(pg_temp.delta(), 0, 'and leaves the count');
+select is(
+  public.restore_plan(pg_temp.id(502), 1) - 'version',
+  jsonb_build_object('status', 'ok', 'error', null, 'classified', 0, 'not_classified', 0),
+  'a deleted plan without category comes back to classify'
+);
+select is(pg_temp.delta(), 1, 'and counts one');
+select is(public.cancel_plan(pg_temp.id(502), 2) ->> 'status', 'ok', 'and is undone again');
+
+-- The count of Anna at the end: 109 (refused in the group), 120 and 121
+-- (their manual transfer undone), the funded 124, 126 (not linked), 130
+-- (settlement undone), 134, 135 and 136 (transfers refused).
+
+select pg_temp.login('00000000-0000-4000-8000-00000000000a');
+select is(public.unclassified_count(), 9, 'the count to classify of Anna at the end');
 select lives_ok('select pg_temp.check_deferred()', 'every check holds at the end');
 
 select * from finish();

@@ -49,6 +49,7 @@ class PlanResult {
     required this.result,
     this.classified = 0,
     this.notClassified = 0,
+    this.notUpdated = 0,
   });
 
   /// From the answer of Supabase.
@@ -56,21 +57,27 @@ class PlanResult {
     result: OpResult.fromJson(json),
     classified: json['classified'] as int? ?? 0,
     notClassified: json['not_classified'] as int? ?? 0,
+    notUpdated: json['not_updated'] as int? ?? 0,
   );
 
   final OpResult result;
   final int classified;
   final int notClassified;
 
+  /// The instalments already classified that could not take the plan.
+  final int notUpdated;
+
   @override
   bool operator ==(Object other) =>
       other is PlanResult &&
       other.result == result &&
       other.classified == classified &&
-      other.notClassified == notClassified;
+      other.notClassified == notClassified &&
+      other.notUpdated == notUpdated;
 
   @override
-  int get hashCode => Object.hash(result, classified, notClassified);
+  int get hashCode =>
+      Object.hash(result, classified, notClassified, notUpdated);
 }
 
 /// A new line of `split_line`: the `id` made on the device and its cents,
@@ -207,6 +214,17 @@ abstract interface class ClassificationRemote {
     required int version,
     required String categoryId,
     required Map<String, Object?> shares,
+    bool includeClassified = false,
+  });
+
+  /// `cancel_plan` ("Annulla il piano", E6).
+  Future<OpResult> cancelPlan({required String planId, required int version});
+
+  /// `restore_plan` ("Ripristina il piano", E6): the free instalments take
+  /// the classification of the plan.
+  Future<PlanResult> restorePlan({
+    required String planId,
+    required int version,
   });
 
   /// The funding account of a PayPal account (I13), or none. A refusal

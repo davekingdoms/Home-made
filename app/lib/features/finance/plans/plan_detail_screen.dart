@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:homemade/core/money/money.dart';
 import 'package:homemade/core/money/split_cents.dart';
 import 'package:homemade/design/content_column.dart';
+import 'package:homemade/design/danger_dialog.dart';
 import 'package:homemade/design/share_list.dart';
 import 'package:homemade/features/finance/accounts/account_name.dart';
 import 'package:homemade/features/finance/cache/finance_cache.dart';
@@ -19,6 +20,7 @@ import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/detail/split_sheet.dart';
 import 'package:homemade/features/finance/detail/transaction_detail_screen.dart';
 import 'package:homemade/features/finance/finance_bar.dart';
+import 'package:homemade/features/finance/plans/plan_progress.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_view.dart';
@@ -69,9 +71,43 @@ ShareChoice planShares(FinanceSnapshot snapshot, CachedPlan plan) {
   return CustomShares(weights);
 }
 
-/// Instalment plan detail (E6, `docs/spec/dettaglio.md`), the minimal part
-/// of PR 5.5: the plan, its category and shares with `classify_plan`, the
-/// instalments. Only the plans of the own accounts are in the cache.
+/// Texts of "Annulla il piano" (E6.3).
+const planCancelLabel = 'Annulla il piano';
+const planCancelTitle = 'Annullare il piano?';
+const planCancelText =
+    'Le rate già classificate restano come sono, le altre tornano da '
+    'classificare una per una. Puoi ripristinare il piano da qui o da una '
+    'delle sue rate.';
+const planCancelAction = 'Annulla piano';
+const planCancelledSnack = 'Piano annullato';
+const planRestoreAction = 'Ripristina il piano';
+const planRestoredSnack = 'Piano ripristinato';
+
+/// What the screen says of a cancelled plan.
+const planCancelledText =
+    'Piano annullato: le rate contano come spese qualsiasi e le prossime si '
+    'classificano una per una.';
+
+/// The instalments of [plan] already classified that `classify_plan` can
+/// change: without a transfer, a settlement, an advance or a refund.
+int classifiedInstalments(FinanceSnapshot snapshot, CachedPlan plan) {
+  final refunds = {for (final one in snapshot.repayments) one.lineId};
+  return instalmentsOf(snapshot, plan)
+      .where(
+        (instalment) =>
+            instalment.line.kind != null &&
+            instalment.line.transferId == null &&
+            instalment.line.settlementId == null &&
+            !snapshot.advances.containsKey(instalment.line.id) &&
+            !refunds.contains(instalment.line.id),
+      )
+      .length;
+}
+
+/// Instalment plan detail (E6, `docs/spec/dettaglio.md`): the plan, its
+/// category and shares with `classify_plan`, the instalments arrived and to
+/// come, "Annulla il piano" and the way back. Only the plans of the own
+/// accounts are in the cache.
 /// [fromInbox] when it opened from "Da classificare": the counter, and the
 /// next one after "Classifica". On an expanded window it sits in the pane
 /// of the double pane, without the bar.
@@ -117,6 +153,7 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
     String categoryId,
     ShareChoice shares, {
     required bool inbox,
+    bool includeClassified = false,
   }) async {
     setState(() => _saving = true);
     final outcome = await _controller.direct<PlanResult>(
@@ -132,21 +169,140 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
             version: saved.plans[plan.id]?.version ?? plan.version,
             categoryId: categoryId,
             shares: shares.toJson(),
+            includeClassified: includeClassified,
           ),
       outcome: (answer) => answer.result,
     );
     if (!mounted) return false;
     setState(() => _saving = false);
-    final left = outcome.value?.notClassified ?? 0;
-    final done = inbox
-        ? 'Classificato'
-        : left == 0
-        ? 'Piano classificato'
-        : left == 1
-        ? 'Piano classificato · 1 rata da classificare a parte'
-        : 'Piano classificato · $left rate da classificare a parte';
-    _snack(directMessage(outcome, done: done));
+    _snack(
+      directMessage(
+        outcome,
+        done: inbox
+            ? 'Classificato'
+            : _outcomeText('Piano classificato', outcome.value),
+      ),
+    );
     return outcome.status == DirectStatus.done;
+  }
+
+  /// [done] with the instalments left out: "Piano classificato · 1 rata da
+  /// classificare a parte".
+  static String _outcomeText(String done, PlanResult? result) {
+    String instalments(int count) => count == 1 ? '1 rata' : '$count rate';
+    final left = result?.notClassified ?? 0;
+    final kept = result?.notUpdated ?? 0;
+    return [
+      done,
+      if (left > 0) '${instalments(left)} da classificare a parte',
+      if (kept > 0)
+        '${instalments(kept)} non ${kept == 1 ? 'aggiornata' : 'aggiornate'}',
+    ].join(' · ');
+  }
+
+  /// A change of a classified plan: with instalments already classified it
+  /// asks first whether they change too; closed without an answer, nothing
+  /// changes.
+  Future<void> _change(
+    CachedPlan plan,
+    FinanceSnapshot snapshot,
+    String categoryId,
+    ShareChoice shares, {
+    required String text,
+  }) async {
+    final count = classifiedInstalments(snapshot, plan);
+    var include = false;
+    if (count > 0) {
+      final answer = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(
+            count == 1
+                ? 'Applicare anche alla rata già classificata?'
+                : 'Applicare anche alle $count rate già classificate?',
+          ),
+          content: Text(text),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Solo alle prossime'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(
+                count == 1 ? 'Sì, anche a quella' : 'Sì, anche a quelle',
+              ),
+            ),
+          ],
+        ),
+      );
+      if (answer == null || !mounted) return;
+      include = answer;
+    }
+    await _save(
+      plan,
+      snapshot,
+      categoryId,
+      shares,
+      inbox: false,
+      includeClassified: include,
+    );
+  }
+
+  /// "Annulla il piano", after the confirmation with the red button.
+  Future<void> _cancel(CachedPlan plan, FinanceSnapshot snapshot) async {
+    final confirmed = await confirmDanger(
+      context,
+      title: planCancelTitle,
+      text: planCancelText,
+      action: planCancelAction,
+    );
+    if (!confirmed || !mounted) return;
+    setState(() => _saving = true);
+    final outcome = await _controller.direct<OpResult>(
+      lineIds: {
+        for (final instalment in instalmentsOf(snapshot, plan))
+          instalment.line.id,
+      },
+      stillValid: (saved) => saved.plans.containsKey(plan.id),
+      call: (saved) => ref
+          .read(classificationRemoteProvider)
+          .cancelPlan(
+            planId: plan.id,
+            version: saved.plans[plan.id]?.version ?? plan.version,
+          ),
+      outcome: (result) => result,
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    _snack(directMessage(outcome, done: planCancelledSnack));
+  }
+
+  /// "Ripristina il piano": nothing is lost, no confirmation.
+  Future<void> _restore(CachedPlan plan, FinanceSnapshot snapshot) async {
+    setState(() => _saving = true);
+    final outcome = await _controller.direct<PlanResult>(
+      lineIds: {
+        for (final instalment in instalmentsOf(snapshot, plan))
+          instalment.line.id,
+      },
+      stillValid: (saved) => saved.cancelledPlans.containsKey(plan.id),
+      call: (saved) => ref
+          .read(classificationRemoteProvider)
+          .restorePlan(
+            planId: plan.id,
+            version: saved.cancelledPlans[plan.id]?.version ?? plan.version,
+          ),
+      outcome: (answer) => answer.result,
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    _snack(
+      directMessage(
+        outcome,
+        done: _outcomeText(planRestoredSnack, outcome.value),
+      ),
+    );
   }
 
   Future<void> _chooseCategory(
@@ -168,7 +324,13 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
     if (plan.categoryId == null) {
       setState(() => _categoryId = id);
     } else {
-      await _save(plan, snapshot, id, shares, inbox: false);
+      await _change(
+        plan,
+        snapshot,
+        id,
+        shares,
+        text: 'La nuova categoria vale per le rate future.',
+      );
     }
   }
 
@@ -189,7 +351,13 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
     if (plan.categoryId == null || categoryId == null) {
       setState(() => _shares = choice);
     } else {
-      await _save(plan, snapshot, categoryId, choice, inbox: false);
+      await _change(
+        plan,
+        snapshot,
+        categoryId,
+        choice,
+        text: 'La nuova ripartizione vale per le rate future.',
+      );
     }
   }
 
@@ -271,7 +439,9 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
     final views = ref.watch(transactionsViewControllerProvider);
     final embedded = WindowClass.of(context) == WindowClass.expanded;
     final snapshot = finance.snapshot;
-    final plan = snapshot?.plans[widget.planId];
+    final plan =
+        snapshot?.plans[widget.planId] ??
+        snapshot?.cancelledPlans[widget.planId];
     final offline =
         !finance.reachable || finance.freshness == FinanceFreshness.offline;
 
@@ -306,7 +476,45 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
       );
     }
 
-    final classify = plan != null && !classified
+    final menu = plan == null || snapshot == null || plan.cancelled
+        ? null
+        : PopupMenuButton<void>(
+            tooltip: 'Altre azioni',
+            icon: const Icon(Symbols.more_vert_rounded),
+            enabled: !_saving,
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                enabled: !offline,
+                onTap: () => unawaited(_cancel(plan, snapshot)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(planCancelLabel),
+                    if (offline)
+                      Text(
+                        needsConnection,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          );
+
+    final bottom = plan != null && plan.cancelled
+        ? FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(56),
+            ),
+            onPressed: offline || _saving
+                ? null
+                : () => unawaited(_restore(plan, snapshot!)),
+            child: const Text(planRestoreAction),
+          )
+        : plan != null && !classified
         ? FilledButton(
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(56),
@@ -329,11 +537,14 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
               height: 56,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
-                children: [if (offline) const FinanceStatusChip('Offline')],
+                children: [
+                  if (offline) const FinanceStatusChip('Offline'),
+                  ?menu,
+                ],
               ),
             ),
             Expanded(child: content),
-            if (classify != null)
+            if (bottom != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.xl,
@@ -343,7 +554,7 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
                 ),
                 child: Align(
                   alignment: Alignment.centerRight,
-                  child: SizedBox(width: 200, child: classify),
+                  child: SizedBox(width: 200, child: bottom),
                 ),
               ),
           ],
@@ -379,10 +590,12 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
                             ),
                     ),
                   ),
-                  if (offline)
-                    const FinanceStatusChip('Offline')
-                  else
-                    const SizedBox(width: AppSizes.minTouchTarget + 4),
+                  if (offline) const FinanceStatusChip('Offline'),
+                  if (menu != null)
+                    menu
+                  else if (!offline)
+                    const SizedBox(width: AppSizes.minTouchTarget),
+                  const SizedBox(width: AppSpacing.xxs),
                 ],
               ),
             ),
@@ -390,7 +603,7 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: classify == null
+      bottomNavigationBar: bottom == null
           ? null
           : SafeArea(
               child: Center(
@@ -406,7 +619,7 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
                       AppSpacing.md,
                       AppSpacing.xl,
                     ),
-                    child: classify,
+                    child: bottom,
                   ),
                 ),
               ),
@@ -429,7 +642,16 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
     final count = plan.installmentsCount;
     final arrived = instalmentsOf(snapshot, plan);
     final before = plan.installmentsBeforeStart.clamp(0, count);
-    final paid = (before + arrived.length).clamp(0, count);
+    final progress = PlanProgress.of(
+      plan,
+      arrivedCents: [
+        for (final instalment in arrived) instalment.line.amountCents.abs(),
+      ],
+      lastArrived: arrived.lastOrNull?.transaction.movementDate,
+    );
+    final paid = progress.paid;
+    final toPay = 'Da pagare ${Money(progress.toPayCents).format()}';
+    final showToPay = progress.toPayCents > 0 && !plan.cancelled;
     final beforeStart =
         plan.purchaseDate.compareTo(snapshot.memberStartDate) < 0;
     final account = accountName(snapshot.accounts, plan.accountId);
@@ -501,7 +723,10 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.sm),
                 child: Semantics(
-                  label: '$paid/$count pagate',
+                  label: [
+                    '$paid/$count pagate',
+                    if (showToPay) toPay,
+                  ].join(', '),
                   excludeSemantics: true,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -513,9 +738,21 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
                         borderRadius: BorderRadius.circular(4),
                         backgroundColor: scheme.surfaceContainerHighest,
                       ),
-                      Text(
-                        '$paid/$count pagate',
-                        style: theme.textTheme.bodySmall?.amount,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '$paid/$count pagate',
+                            style: theme.textTheme.bodySmall?.amount,
+                          ),
+                          if (showToPay)
+                            Text(
+                              toPay,
+                              style: theme.textTheme.bodySmall?.amount.copyWith(
+                                color: variant,
+                              ),
+                            ),
+                        ],
                       ),
                     ],
                   ),
@@ -524,83 +761,96 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
             ],
           ),
         ),
-        section('Classificazione del piano'),
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: padding),
-          child: EntryGroup(
-            children: [
-              DetailEntry(
-                icon: Symbols.category_rounded,
-                title: 'Categoria',
-                value: categoryLabel(snapshot, categoryId) ?? 'Da scegliere',
-                strongValue: !classified && categoryId != null,
-                disabledNote: note,
-                onTap: offline || _saving
-                    ? null
-                    : () => unawaited(
-                        _chooseCategory(plan, snapshot, shares, categoryId),
-                      ),
-              ),
-              if (many) ...[
+        if (plan.cancelled)
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              embedded ? padding : AppSpacing.lg,
+              AppSpacing.md,
+              padding,
+              0,
+            ),
+            child: Text(planCancelledText, style: theme.textTheme.bodyMedium),
+          )
+        else ...[
+          section('Classificazione del piano'),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: padding),
+            child: EntryGroup(
+              children: [
                 DetailEntry(
-                  icon: Symbols.group_rounded,
-                  title: 'Ripartizione',
-                  value: sharingLabel(
-                    snapshot,
-                    snapshot.memberId,
-                    cents.keys.toSet(),
-                  ),
-                  strongValue: !classified,
+                  icon: Symbols.category_rounded,
+                  title: 'Categoria',
+                  value: categoryLabel(snapshot, categoryId) ?? 'Da scegliere',
+                  strongValue: !classified && categoryId != null,
                   disabledNote: note,
                   onTap: offline || _saving
                       ? null
                       : () => unawaited(
-                          _chooseShares(plan, snapshot, shares, categoryId),
+                          _chooseCategory(plan, snapshot, shares, categoryId),
                         ),
                 ),
-                // "Mia" has no list, as in the reference of E6.
-                if (cents.length > 1 || !cents.containsKey(snapshot.memberId))
-                  ColoredBox(
-                    color: scheme.surfaceContainerHigh,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        50,
-                        0,
-                        AppSpacing.md,
-                        12,
-                      ),
-                      child: ShareList(
-                        entries: [
-                          for (final id in ordered)
-                            (
-                              name: memberName(snapshot, id),
-                              avatar: avatarName(snapshot, id),
-                              note: id == snapshot.memberId
-                                  ? 'ha pagato'
-                                  : null,
-                              amount: Money(cents[id]!).format(),
-                            ),
-                        ],
+                if (many) ...[
+                  DetailEntry(
+                    icon: Symbols.group_rounded,
+                    title: 'Ripartizione',
+                    value: sharingLabel(
+                      snapshot,
+                      snapshot.memberId,
+                      cents.keys.toSet(),
+                    ),
+                    strongValue: !classified,
+                    disabledNote: note,
+                    onTap: offline || _saving
+                        ? null
+                        : () => unawaited(
+                            _chooseShares(plan, snapshot, shares, categoryId),
+                          ),
+                  ),
+                  // "Mia" has no list, as in the reference of E6.
+                  if (cents.length > 1 || !cents.containsKey(snapshot.memberId))
+                    ColoredBox(
+                      color: scheme.surfaceContainerHigh,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          50,
+                          0,
+                          AppSpacing.md,
+                          12,
+                        ),
+                        child: ShareList(
+                          entries: [
+                            for (final id in ordered)
+                              (
+                                name: memberName(snapshot, id),
+                                avatar: avatarName(snapshot, id),
+                                note: id == snapshot.memberId
+                                    ? 'ha pagato'
+                                    : null,
+                                amount: Money(cents[id]!).format(),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
+                ],
               ],
-            ],
-          ),
-        ),
-        if (classified)
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              padding + AppSpacing.xs,
-              AppSpacing.xs,
-              padding,
-              0,
-            ),
-            child: Text(
-              'Vale per le prossime rate e per quelle ancora da classificare.',
-              style: theme.textTheme.bodySmall?.copyWith(color: variant),
             ),
           ),
+          if (classified)
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                padding + AppSpacing.xs,
+                AppSpacing.xs,
+                padding,
+                0,
+              ),
+              child: Text(
+                'Vale per le prossime rate e per quelle ancora da '
+                'classificare.',
+                style: theme.textTheme.bodySmall?.copyWith(color: variant),
+              ),
+            ),
+        ],
         section('Rate'),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: padding),
@@ -623,6 +873,14 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
                       GoRouter.of(context)
                           .go(detailPath(instalment.transaction.id)),
                 ),
+              if (!plan.cancelled)
+                for (final next in progress.upcoming)
+                  _InstalmentRow(
+                    title: 'Rata ${next.number}/$count',
+                    date: 'prevista ~${shortDayText(next.date)}',
+                    amount: Money(-next.cents).format(),
+                    upcoming: true,
+                  ),
             ],
           ),
         ),
@@ -633,13 +891,15 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
 
 /// An instalment: "Rata 2/3", the date with its label, the amount; the
 /// ones before the start date have neither date nor amount and do not
-/// open.
+/// open; the ones to come ([upcoming]) are an estimate, in
+/// `onSurfaceVariant`.
 class _InstalmentRow extends StatelessWidget {
   const new({
     required this.title,
     this.date,
     this.amount,
     this.label,
+    this.upcoming = false,
     this.onTap,
   });
 
@@ -647,6 +907,7 @@ class _InstalmentRow extends StatelessWidget {
   final String? date;
   final String? amount;
   final String? label;
+  final bool upcoming;
   final VoidCallback? onTap;
 
   @override
@@ -675,7 +936,12 @@ class _InstalmentRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 2,
                     children: [
-                      Text(title, style: theme.textTheme.bodyLarge),
+                      Text(
+                        title,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: upcoming ? variant : null,
+                        ),
+                      ),
                       Wrap(
                         spacing: AppSpacing.xs,
                         crossAxisAlignment: WrapCrossAlignment.center,
@@ -710,7 +976,12 @@ class _InstalmentRow extends StatelessWidget {
                   ),
                 ),
                 if (amount case final amount?)
-                  Text(amount, style: theme.textTheme.titleMedium?.listAmount),
+                  Text(
+                    amount,
+                    style: theme.textTheme.titleMedium?.listAmount.copyWith(
+                      color: upcoming ? variant : null,
+                    ),
+                  ),
                 if (onTap != null)
                   Icon(Symbols.chevron_right_rounded, size: 22, color: variant)
                 else
