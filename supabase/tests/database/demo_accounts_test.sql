@@ -513,7 +513,8 @@ select set_eq(
     'installment_plans', 'installment_plan_shares', 'transactions', 'transaction_lines',
     'line_shares', 'line_tags', 'transfers', 'default_share_sets', 'default_share_weights',
     'settlements', 'initial_balances', 'piggy_banks', 'piggy_bank_members',
-    'piggy_bank_entries', 'contacts', 'advances', 'advance_repayments', 'pets'
+    'piggy_bank_entries', 'contacts', 'advances', 'advance_repayments', 'pets',
+    'notification_changes'
   ],
   'the tables that point to a household, directly or not, are the ones delete_my_demo_account empties'
 );
