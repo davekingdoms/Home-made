@@ -14,7 +14,8 @@ import 'package:material_ui/material_ui.dart';
 
 /// The notes at the end of I11.
 const notificationsNote =
-    'Valgono su tutti i tuoi dispositivi. Sulla schermata di blocco Android '
+    'Valgono su tutti i tuoi dispositivi. Non ricevi mai notifiche per le '
+    'tue azioni. Sulla schermata di blocco Android '
     'può mostrare solo «Nuova notifica», se nelle sue impostazioni nascondi '
     'i contenuti sensibili.';
 const notificationsDeviceNote =
@@ -70,6 +71,11 @@ class NotificationsScreen extends ConsumerWidget {
                   key: ValueKey('notifications-${group.name}'),
                   icon: switch (group) {
                     NotificationGroup.movements => Symbols.receipt_long_rounded,
+                    NotificationGroup.shared => Symbols.group_rounded,
+                    NotificationGroup.settlements => Symbols.balance_rounded,
+                    NotificationGroup.banks => Symbols.account_balance_rounded,
+                    NotificationGroup.household => Symbols.home_rounded,
+                    NotificationGroup.categories => Symbols.category_rounded,
                     NotificationGroup.updates => Symbols.system_update_rounded,
                   },
                   title: group.title,

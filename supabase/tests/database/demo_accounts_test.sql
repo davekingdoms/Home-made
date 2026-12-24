@@ -539,6 +539,7 @@ select set_eq(
     'line_shares', 'line_tags', 'transfers', 'default_share_sets', 'default_share_weights',
     'settlements', 'initial_balances', 'piggy_banks', 'piggy_bank_members',
     'piggy_bank_entries', 'contacts', 'advances', 'advance_repayments', 'pets',
+    'notification_changes',
     'investments', 'investment_operations', 'investment_prices', 'investment_plans',
     'investment_plan_skips'
   ],

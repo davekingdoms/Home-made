@@ -103,7 +103,7 @@ Deno.test("notify: one message for each device, then sent", async () => {
       title: "5 nuovi movimenti",
       body: "Tocca per classificarli.",
     },
-    data: { link: "/finance/transactions" },
+    data: { link: "/finance/transactions?view=inbox" },
     android: {
       priority: "HIGH",
       ttl: "86400s",
@@ -227,5 +227,178 @@ Deno.test("texts: one movement, a new version", () => {
       channel: "updates",
       link: "https://example.com/app",
     },
+  );
+});
+
+Deno.test("texts: what the other members do", () => {
+  const transaction = "00000000-0000-4000-8000-0000000000a1";
+  const cases: [string, Record<string, unknown>, string, string][] = [
+    [
+      "share_added",
+      { cents: 4120, payee: "Bar Finto", transaction },
+      "Anna ti ha aggiunto a una spesa: Bar Finto, tua quota 41,20 €",
+      `/finance/transactions/${transaction}`,
+    ],
+    [
+      "share_added",
+      { cents: 123450, income: true, transaction },
+      "Anna ti ha aggiunto a un'entrata: tua quota 1.234,50 €",
+      `/finance/transactions/${transaction}`,
+    ],
+    [
+      "share_added",
+      { count: 12 },
+      "Anna ti ha aggiunto a 12 spese.",
+      "/finance/transactions",
+    ],
+    [
+      "share_added",
+      { count: 2, mixed: true },
+      "Anna ti ha aggiunto a 2 movimenti.",
+      "/finance/transactions",
+    ],
+    [
+      "share_removed",
+      { date: "2031-11-18" },
+      "Anna ti ha tolto da una spesa del 18 nov.",
+      "/finance/transactions",
+    ],
+    [
+      "share_removed",
+      { date: "2031-11-08" },
+      "Anna ti ha tolto da una spesa dell'8 nov.",
+      "/finance/transactions",
+    ],
+    [
+      "share_changed",
+      { cents: 3000, payee: "Bar Finto", transaction },
+      "Anna ha cambiato la tua quota di Bar Finto: ora 30,00 €",
+      `/finance/transactions/${transaction}`,
+    ],
+    [
+      "expense_entered",
+      { cents: 5890, payee: "Tende Finte", transaction },
+      "Anna ha inserito una tua spesa: Tende Finte, 58,90 €",
+      `/finance/transactions/${transaction}`,
+    ],
+    [
+      "settlement_paid",
+      { cents: 5000 },
+      "Anna ha segnato un pagamento a te: 50,00 €",
+      "/finance/summary/balances",
+    ],
+    [
+      "settlement_received",
+      { cents: 5000 },
+      "Anna ha segnato come ricevuto il tuo pagamento di 50,00 €",
+      "/finance/summary/balances",
+    ],
+    [
+      "settlement_changed",
+      { cents: 4500, date: "2031-01-03" },
+      "Anna ha modificato il pagamento del 3 gen: ora 45,00 €",
+      "/finance/summary/balances",
+    ],
+    [
+      "settlement_changed",
+      { cents: 4500, date: "2031-01-03", new_date: "2031-01-05" },
+      "Anna ha modificato il pagamento del 3 gen: ora 45,00 €, 5 gen",
+      "/finance/summary/balances",
+    ],
+    [
+      "settlement_deleted",
+      { cents: 5000, date: "2031-01-03" },
+      "Anna ha eliminato il pagamento di 50,00 € del 3 gen.",
+      "/finance/summary/balances",
+    ],
+    [
+      "settlement_cancelled",
+      { cents: 2000, date: "2031-01-03", transaction },
+      "Anna ha indicato che il pagamento di 20,00 € del 3 gen non era un conguaglio. Classificalo di nuovo.",
+      `/finance/transactions/${transaction}`,
+    ],
+    [
+      "initial_balance_set",
+      { cents: -15240 },
+      "Anna ha inserito il saldo iniziale: il tuo è −152,40 €",
+      "/finance/summary/balances",
+    ],
+    [
+      "initial_balance_none",
+      { cents: 0 },
+      "Anna ha indicato che non c'è nessun saldo da riportare.",
+      "/finance/summary/balances",
+    ],
+    [
+      "member_joined",
+      {},
+      "Anna ora fa parte della casa. Le quote predefinite sono uguali per tutti.",
+      "/settings/shares",
+    ],
+    [
+      "member_left",
+      {},
+      "Anna ha lasciato la casa.",
+      "/settings/household",
+    ],
+    [
+      "default_shares_changed",
+      { date: "2031-02-01" },
+      "Anna ha cambiato le quote predefinite dal 1° feb.",
+      "/settings/shares",
+    ],
+    [
+      "household_renamed",
+      { name: "Casa nuova" },
+      "Anna ha rinominato la casa in «Casa nuova».",
+      "/settings/household",
+    ],
+    [
+      "category_renamed",
+      { name: "Film", old_name: "Cinema" },
+      "Anna ha rinominato «Cinema» in «Film».",
+      "/settings/finance/categories",
+    ],
+    [
+      "category_shared",
+      { name: "Film" },
+      "Anna ha reso condivisa «Film».",
+      "/settings/finance/categories",
+    ],
+    [
+      "tag_merged",
+      { name: "mare", into: "vacanze" },
+      "Anna ha unito il tag «mare» in «vacanze».",
+      "/settings/finance/tags",
+    ],
+    [
+      "tag_archived",
+      { count: 3 },
+      "Anna ha archiviato 3 tag.",
+      "/settings/finance/tags",
+    ],
+  ];
+  for (const [kind, data, body, link] of cases) {
+    const text = textOf(kind, { actor: "Anna", count: 1, ...data });
+    assertEquals([text?.body, text?.link], [body, link]);
+  }
+  assertEquals(textOf("share_added", { actor: "Anna", count: 1 }), null);
+  assertEquals(textOf("altro", { actor: "Anna", count: 1 }), null);
+});
+
+Deno.test("texts: the consents of the banks", () => {
+  const body = (kind: string, days?: number) =>
+    textOf(kind, { bank: "Banca Finta", days })?.body;
+  assertEquals(
+    body("consent_expiring", 7),
+    "Il consenso di Banca Finta scade tra 7 giorni. Rinnovalo per continuare a ricevere i movimenti.",
+  );
+  assertEquals(
+    body("consent_expiring", 1),
+    "Il consenso di Banca Finta scade domani. Rinnovalo per continuare a ricevere i movimenti.",
+  );
+  assertEquals(
+    body("consent_expired"),
+    "Il consenso di Banca Finta è scaduto: i movimenti non arrivano più.",
   );
 });

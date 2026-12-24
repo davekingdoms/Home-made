@@ -88,6 +88,11 @@ class MainActivity : FlutterFragmentActivity() {
         getSystemService(NotificationManager::class.java).createNotificationChannels(
             listOf(
                 "movements" to "Nuovi movimenti",
+                "shared" to "Spese condivise",
+                "settlements" to "Conguagli e saldo iniziale",
+                "banks" to "Banche",
+                "household" to "Casa e membri",
+                "categories" to "Categorie e tag",
                 "updates" to "Aggiornamenti dell'app",
             ).map { (id, name) ->
                 NotificationChannel(id, name, NotificationManager.IMPORTANCE_DEFAULT)
