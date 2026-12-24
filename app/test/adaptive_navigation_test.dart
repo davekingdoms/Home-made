@@ -308,6 +308,8 @@ void main() {
       );
       await tester.tap(find.text('Conti'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(credentialsTitle));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(credentialsTitle));
       await tester.pumpAndSettle();
       expect(find.byType(CredentialsScreen), findsOneWidget);

@@ -278,7 +278,7 @@ const screenCatalog = <ScreenEntry>[
     'I tuoi conti',
     ScreenLevel.section,
     path: '/finance/accounts',
-    opens: ['H2', 'H4', 'H5', 'H6'],
+    opens: ['H2', 'H4', 'H5', 'H6', 'H7', 'H8'],
   ),
 
   // Level 2: details
@@ -357,6 +357,19 @@ const screenCatalog = <ScreenEntry>[
     'La tua applicazione Enable Banking',
     ScreenLevel.detail,
     path: '/finance/accounts/credentials',
+  ),
+  ScreenEntry(
+    'H7',
+    'Dettaglio investimento',
+    ScreenLevel.detail,
+    path: '/finance/accounts/investments/:investmentId',
+  ),
+  ScreenEntry(
+    'H8',
+    'Nuovo investimento',
+    ScreenLevel.detail,
+    path: '/finance/accounts/investments/new',
+    opens: ['H7'],
   ),
 
   // Level 3: bottom sheets

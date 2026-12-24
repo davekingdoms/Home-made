@@ -29,9 +29,10 @@ Il totale dei propri conti e lo stato di ogni banca; agire sui problemi (rinnovo
 ### H1.2 Contenuti, dall'alto
 1. Testa: "I tuoi conti", il totale (displaySmall) e "Aggiornato alle 13:10" (ultima `last_success_at` delle proprie connessioni; "ieri alle 20:10", "il 3 dic" se più vecchia). Con 2 o più membri la riga con l'icona `lock` "Gli altri membri vedono i loro conti.".
 2. **Una card per banca**, in ordine di nome: biscotto 40 in `tertiary` con il logo della banca (da `eb-banks`, letto una volta per sessione) o, senza logo, l'iniziale, nome della banca (titleMedium), **riga di stato** (H1.3) e, se serve, la pillola "Rinnova" o "Riprova"; le note (H1.4); una riga per conto non archiviato con nome, sottotitolo ("Conto corrente · …1234", "Carta di credito · …5678", "PayPal"), saldo mostrato ed etichette "Escluso dal totale" (`visibility_off`) e "Non aggiornato" (`sync_problem`, `avviso`). Tocco → H2.
-3. Card "Conti manuali": Contanti per primo, poi i conti manuali per nome. Tocco → H2.
-4. Bottone principale **"Collega banca"** → H4; bottone tonale **"Conto manuale"** → H5; riga **"La tua applicazione Enable Banking"** con "Impostata" o "Da impostare" → H6; riga "Conti archiviati · 2" se ce ne sono.
-5. **Trascina per aggiornare:** sincronizzazione manuale di tutte le proprie banche attive (sezione "Sincronizzazione manuale").
+3. Card **"Investimenti"**, se ce ne sono, e sotto il totale la riga "Con gli investimenti …"; senza investimenti, in fondo "Aggiungi un investimento" ([`investimenti.md`](investimenti.md), sezione 3).
+4. Card "Conti manuali": Contanti per primo, poi i conti manuali per nome. Tocco → H2.
+5. Bottone principale **"Collega banca"** → H4; bottone tonale **"Conto manuale"** → H5; riga **"La tua applicazione Enable Banking"** con "Impostata" o "Da impostare" → H6; riga "Conti archiviati · 2" se ce ne sono.
+6. **Trascina per aggiornare:** sincronizzazione manuale di tutte le proprie banche attive (sezione "Sincronizzazione manuale").
 
 ### H1.3 Riga di stato della banca
 Letta da `bank_connections` del proprio membro; il motivo dal codice di `last_error`.

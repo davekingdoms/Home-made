@@ -10,6 +10,8 @@ import 'package:homemade/features/finance/accounts/bank_link_screen.dart';
 import 'package:homemade/features/finance/accounts/credentials_screen.dart';
 import 'package:homemade/features/finance/accounts/manual_account_screen.dart';
 import 'package:homemade/features/finance/detail/transaction_detail_screen.dart';
+import 'package:homemade/features/finance/investments/investment_detail_screen.dart';
+import 'package:homemade/features/finance/investments/investment_form_screen.dart';
 import 'package:homemade/features/finance/manual_entry/movement_texts.dart';
 import 'package:homemade/features/finance/manual_entry/new_movement_screen.dart';
 import 'package:homemade/features/finance/plans/plan_detail_screen.dart';
@@ -63,8 +65,8 @@ void main() {
   final sheets = inventory.where((entry) => entry.isSheet).toList();
 
   group('catalog', () {
-    test('has the 39 screens and 9 sheets of the specification', () {
-      expect(screens, hasLength(39));
+    test('has the 41 screens and 9 sheets of the specification', () {
+      expect(screens, hasLength(41));
       expect(sheets, hasLength(9));
     });
 
@@ -227,6 +229,16 @@ void main() {
             case 'H6':
               expect(find.byType(CredentialsScreen), findsOneWidget);
               expect(find.text(appIdLabel), findsOneWidget);
+              expect(find.byType(NavigationBar), findsNothing);
+              return;
+            case 'H7':
+              // An unknown investment, as from an old link.
+              expect(find.byType(InvestmentDetailScreen), findsOneWidget);
+              expect(find.byType(NavigationBar), findsNothing);
+              return;
+            case 'H8':
+              expect(find.byType(InvestmentFormScreen), findsOneWidget);
+              expect(find.text(newInvestmentTitle), findsOneWidget);
               expect(find.byType(NavigationBar), findsNothing);
               return;
             case 'I13':
