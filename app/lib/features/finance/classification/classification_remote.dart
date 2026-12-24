@@ -331,6 +331,38 @@ abstract interface class ClassificationRemote {
   /// a shared one has the same name.
   Future<void> shareCategory(String id);
 
+  /// Changes a category (I6): its name, its macro, the 730 of the new
+  /// classifications, or personal to shared. Throws
+  /// [DuplicateNameException] when a shared one has the name.
+  Future<void> updateCategory(
+    String id, {
+    String? name,
+    String? parentId,
+    bool? deductible,
+    bool share = false,
+  });
+
+  /// `archive_category` (I6): with its subcategories, or back. Throws
+  /// [DuplicateNameException] when a shared one took the name meanwhile.
+  Future<void> archiveCategory(String id, {required bool archived});
+
+  /// `merge_categories` (I6): the lines of [from] go to [into], and [from]
+  /// is archived.
+  Future<void> mergeCategories({required String from, required String into});
+
+  /// Changes a tag (I7): its name, archived or not, or personal to shared.
+  /// Throws [DuplicateNameException] when a shared one has the name.
+  Future<void> updateTag(
+    String id, {
+    String? name,
+    bool? archived,
+    bool share = false,
+  });
+
+  /// `merge_tags` (I7): the lines of [from] take [into], and [from] is
+  /// archived.
+  Future<void> mergeTags({required String from, required String into});
+
   /// Inserts a tag with the id made on the device. Throws
   /// [DuplicateNameException] when the name is already used.
   Future<void> insertTag({

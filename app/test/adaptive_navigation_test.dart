@@ -365,10 +365,10 @@ void main() {
     testWidgets('a placeholder screen', (tester) async {
       await pumpApp(
         tester,
-        location: '/settings/finance/categories',
+        location: '/finance/summary/savings',
         window: _wide,
       );
-      expect(find.text(screenByCode('I6').label), findsOneWidget);
+      expect(find.text(screenByCode('C4').label), findsOneWidget);
       expectCentred(tester, Offset.zero & _wide);
     });
 
