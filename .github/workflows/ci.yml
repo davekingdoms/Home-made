@@ -92,6 +92,11 @@ jobs:
         if: steps.find.outputs.migrations != '0' || steps.find.outputs.tests != '0'
         with:
           version: latest
+      # The ports of config.toml are in the range Linux gives to outgoing
+      # connections: without this, an image download can take one of them.
+      - name: Reserve the ports of Supabase
+        if: steps.find.outputs.migrations != '0' || steps.find.outputs.tests != '0'
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329 > /dev/null
       - name: Start the local database with the migrations
         if: steps.find.outputs.migrations != '0' || steps.find.outputs.tests != '0'
         # Only errors in the log: the output lists the local keys.

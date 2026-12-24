@@ -11,9 +11,17 @@ abstract interface class SystemSettings {
   /// none. It never throws: a failure does nothing.
   Future<void> openSecuritySettings();
 
+  /// Opens the settings of Android for the notifications of the app. It
+  /// never throws: a failure does nothing.
+  Future<void> openNotificationSettings();
+
   /// The version name of the installed app ("1.0.0"); null when it cannot
   /// be read. It never throws.
   Future<String?> appVersion();
+
+  /// The build number of the installed app; null when it cannot be read.
+  /// It never throws.
+  Future<int?> appBuild();
 
   /// Whether the system can cover the app in the recent apps without
   /// blocking screenshots: Android 13 and later. It never throws.
@@ -35,6 +43,13 @@ class ChannelSystemSettings implements SystemSettings {
   @override
   Future<void> openSecuritySettings() =>
       _call<void>('openSecuritySettings', null);
+
+  @override
+  Future<void> openNotificationSettings() =>
+      _call<void>('openNotificationSettings', null);
+
+  @override
+  Future<int?> appBuild() => _call<int>('appBuild', null);
 
   @override
   Future<String?> appVersion() => _call<String>('appVersion', null);

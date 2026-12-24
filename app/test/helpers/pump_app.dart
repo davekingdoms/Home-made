@@ -6,6 +6,7 @@ import 'package:homemade/app.dart';
 import 'package:homemade/core/config/app_config.dart';
 import 'package:homemade/core/links/link_opener.dart';
 import 'package:homemade/core/links/text_sharer.dart';
+import 'package:homemade/core/push/push_messaging.dart';
 import 'package:homemade/core/router/app_router.dart';
 import 'package:homemade/core/shortcuts/app_shortcuts.dart';
 import 'package:homemade/core/storage/local_store.dart';
@@ -32,6 +33,7 @@ import 'package:homemade/features/hub/sky/hub_weather.dart';
 import 'package:homemade/features/location/city_list.dart';
 import 'package:homemade/features/location/location_access.dart';
 import 'package:homemade/features/news/news.dart';
+import 'package:homemade/features/notifications/app_release.dart';
 import 'package:homemade/features/pets/pets_repository.dart';
 import 'package:homemade/features/settings/account_settings_repository.dart';
 import 'package:homemade/features/settings/household_settings_repository.dart';
@@ -97,7 +99,8 @@ void usePhoneWindow() {
 /// [financeDatabases] to caches in memory. [banks] defaults to invented
 /// banks with no own connection nor application, [keyPicker] to a picker
 /// that gives an invented key. [weather] defaults to a clear sky,
-/// [news] to an app without news.
+/// [news] to an app without news, [push] to a build without notifications,
+/// [releases] to no version of the app.
 Future<GoRouter> pumpApp(
   WidgetTester tester, {
   String location = '/',
@@ -133,6 +136,8 @@ Future<GoRouter> pumpApp(
   FakeAppShortcuts? shortcuts,
   TransferSuggestionRepository? transferSuggestions,
   WeatherRepository? weather,
+  PushMessaging? push,
+  AppReleaseRepository? releases,
   List<NewsEntry> news = const [],
 }) async {
   if (window != null) setWindow(tester, window);
@@ -182,6 +187,12 @@ Future<GoRouter> pumpApp(
         wallClockProvider.overrideWithValue(() => now),
       weatherRepositoryProvider.overrideWithValue(
         weather ?? FakeWeatherRepository(),
+      ),
+      pushMessagingProvider.overrideWithValue(
+        push ?? FakePushMessaging(configured: false),
+      ),
+      appReleaseRepositoryProvider.overrideWithValue(
+        releases ?? FakeAppReleaseRepository(),
       ),
       newsProvider.overrideWithValue(news),
       localStoreProvider.overrideWithValue(store ?? MemoryLocalStore()),

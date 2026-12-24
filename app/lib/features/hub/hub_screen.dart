@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:homemade/core/links/link_opener.dart';
 import 'package:homemade/core/router/screen_catalog.dart';
 import 'package:homemade/core/system/system_settings.dart';
 import 'package:homemade/design/hub_header.dart';
@@ -18,6 +19,7 @@ import 'package:homemade/features/hub/hub_notices_sheet.dart';
 import 'package:homemade/features/hub/hub_view.dart';
 import 'package:homemade/features/hub/sky/hub_sky.dart';
 import 'package:homemade/features/hub/sky/hub_weather.dart';
+import 'package:homemade/features/notifications/app_release.dart';
 import 'package:homemade/features/pets/pets_repository.dart';
 import 'package:homemade/features/settings/preferences_store.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
@@ -54,6 +56,7 @@ class _HubScreenState extends ConsumerState<HubScreen> {
     _lifecycle = AppLifecycleListener(
       onShow: () {
         _updateToday();
+        unawaited(ref.read(newAppReleaseProvider.notifier).refresh());
         unawaited(ref.read(hubSkyProvider.notifier).refresh());
       },
     );
@@ -83,6 +86,7 @@ class _HubScreenState extends ConsumerState<HubScreen> {
         unawaited(ref.read(hubControllerProvider.notifier).refresh());
         // The cache of the finances is updated when the hub opens too.
         unawaited(ref.read(financeControllerProvider.notifier).refresh());
+        unawaited(ref.read(newAppReleaseProvider.notifier).refresh());
         // The sky is checked only when the hub comes into view.
         unawaited(ref.read(hubSkyProvider.notifier).refresh());
         // The dog too: someone else in the household may have changed it.
@@ -171,6 +175,10 @@ class _HubScreenState extends ConsumerState<HubScreen> {
               ).then((_) => ref.read(hubControllerProvider.notifier).refresh()),
             ),
             renewBank: (id) => context.go(renewPath(id)),
+            release: ref.watch(newAppReleaseProvider),
+            openRelease: (url) => unawaited(ref.read(linkOpenerProvider)(url)),
+            dismissRelease: () =>
+                unawaited(ref.read(newAppReleaseProvider.notifier).dismiss()),
           ),
           onShowNotices: () => unawaited(showHubNoticesSheet(context)),
           houseLabels: ref.watch(hubLabelsProvider),

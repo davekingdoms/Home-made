@@ -37,13 +37,22 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
-    number: 12,
+    number: 13,
     version: '0.6.0',
     icon: Symbols.currency_exchange_rounded,
     title: 'PayPal in valuta estera',
     text:
         'Un pagamento in dollari, sterline o franchi prende il costo in euro '
         'dell’addebito in banca.',
+  ),
+  NewsEntry(
+    number: 12,
+    version: '0.6.0',
+    icon: Symbols.notifications_rounded,
+    title: 'Notifiche',
+    text:
+        'Home-made ti avvisa dei nuovi movimenti e delle nuove versioni. '
+        'Scegli quali ricevere in Impostazioni.',
   ),
   NewsEntry(
     number: 11,

@@ -7,9 +7,10 @@
 # and checks the migrations, then stops without changes.
 #
 # Order: configuration, group casa, APK, migrations (dry run), [stop on a dry
-# run], push, comparison, functions, distribution. A missing key, signing file
-# or group stops the run before the build and the database; the app never
-# reaches the phones before its migrations and functions.
+# run], push, comparison, functions, distribution, announcement
+# in the app. A missing key, signing file or group stops the run before the
+# build and the database; the app never reaches the phones before its
+# migrations and functions.
 #
 # The repository is public: the secrets live in the "prod" environment; the
 # project ref and URL, the Firebase project number, project ID and service
@@ -92,6 +93,7 @@ jobs:
       - name: Write the configuration and the signing files
         env:
           APP_ENV_JSON_BASE64: ${{ secrets.APP_ENV_JSON_BASE64 }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -111,6 +113,12 @@ jobs:
             sed -E 's#^[[:space:]]+##; s#[[:space:]]+$##; s#^[A-Za-z][A-Za-z0-9+.-]*://##; s#[/?\#].*$##; s#^.*@##; s#:[0-9]*$##' || true)
           if [ -n "$host" ]; then
             echo "::add-mask::$host"
+          fi
+          # Push notifications (app/android/app/build.gradle.kts). Without the
+          # secret the app works without them.
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ] &&
+            ! echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > "$PRIVATE_DIR/google-services.json" 2> /dev/null; then
+            : > "$PRIVATE_DIR/google-services.json"
           fi
           if ! echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$PRIVATE_DIR/upload-keystore.jks" 2> /dev/null; then
             : > "$PRIVATE_DIR/upload-keystore.jks"
@@ -177,6 +185,14 @@ jobs:
               problem "FIREBASE_SERVICE_ACCOUNT_BASE64 lacks $key."
             fi
           done
+          google="$PRIVATE_DIR/google-services.json"
+          if [ ! -e "$google" ]; then
+            echo "::warning::GOOGLE_SERVICES_JSON_BASE64 is missing: the app is built without push notifications."
+          elif ! jq -e '(.project_info | (.project_id and .project_number)) and
+              any(.client[]; .client_info.android_client_info.package_name == "io.github.davekingdoms.homemade"
+                and .client_info.mobilesdk_app_id and .api_key[0].current_key)' "$google" > /dev/null 2>&1; then
+            problem "GOOGLE_SERVICES_JSON_BASE64 is not the google-services.json of the app io.github.davekingdoms.homemade."
+          fi
           if [ "$problems" -ne 0 ]; then
             exit 1
           fi
@@ -408,6 +424,32 @@ jobs:
             echo "Distribution failed:"
             grep -v -i -E '[a-z]+://' "$log" | tail -n 20 || true
             exit 1
+          fi
+
+      # The hub tells about the new version and a push notification follows
+      # (docs/spec/notifiche.md). The page to install it from is the one that
+      # firebase-tools gives to the testers, never printed. The APK is
+      # already on its way: a failure here is a warning, not a failed release.
+      - name: Announce the version in the app
+        if: env.DRY_RUN != 'true'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          sql="$RUNNER_TEMP/release-announce.sql"
+          name=$(sed -n -E 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)(\+[0-9]+)?$/\1/p' app/pubspec.yaml)
+          url=$(grep -o -E 'https://appdistribution\.firebase\.google\.com/testerapps/[A-Za-z0-9:_%/-]+' \
+            "$RUNNER_TEMP/release-distribute.log" | head -n 1 || true)
+          if [ -z "$url" ]; then
+            echo "::warning::The page to install the version from is not in the answer of firebase-tools: announced without it."
+          fi
+          printf "insert into public.app_releases (build, name, url) values (%d, '%s', nullif('%s', '')) on conflict (build) do nothing;\n" \
+            "$BUILD_NUMBER" "$name" "$url" > "$sql"
+          if supabase db query --remote --yes --file "$sql" > "$RUNNER_TEMP/release-announce.log" 2>&1; then
+            echo "Version $name (build $BUILD_NUMBER) announced in the app."
+          else
+            echo "::warning::Version $name (build $BUILD_NUMBER) sent, but not announced in the app."
           fi
 
       - name: Remove the link, the private files and the APK

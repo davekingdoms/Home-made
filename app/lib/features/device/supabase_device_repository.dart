@@ -39,6 +39,12 @@ class SupabaseDeviceRepository implements DeviceRepository {
   }
 
   @override
+  Future<void> setAddress(String id, String? address) => _client.rpc<void>(
+    'set_device_token',
+    params: {'device_id': id, 'token': address},
+  );
+
+  @override
   Future<void> delete(String id) async {
     await _client.from('devices').delete().eq('id', id);
   }
