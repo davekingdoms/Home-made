@@ -126,7 +126,7 @@ RLS: **select** i membri attivi della casa (senza `token_hash`: permesso sulle c
 | `user_id` | uuid | |
 | `platform` | text | `android` (in futuro `ios`) |
 | `name` | text null | modello, per l'elenco dei dispositivi |
-| `fcm_token` | text null | arriva con le notifiche push |
+| `fcm_token` | text null | indirizzo per le notifiche push (Firebase Installation ID), di un dispositivo solo; lo scrive `set_device_token(device_id, token)` del proprietario (`device_not_found`, `invalid_token`) |
 | `preferences` | jsonb | predefinito `{}`; **vince su quelle dell'account** per le stesse chiavi |
 | `last_seen_at` | timestamptz | |
 | comuni | | |
@@ -576,7 +576,7 @@ RLS: tutto solo il proprietario; il riconoscimento dei conguagli la legge solo l
 
 ## 12. Fuori da questo schema
 
-- **Notifiche:** tabella e funzioni con le notifiche push.
+- **Notifiche push:** `notifications` (coda, nessun accesso dall'app) e `app_releases` (lettura per chi ha l'accesso), con le loro funzioni, in [`notifiche.md`](notifiche.md), sezione 4.
 - **Sincronizzazione della cache:** come l'app scopre le righe che non può più vedere (per esempio un membro tolto da una spesa), con la coda offline.
 - **Funzioni di sincronizzazione bancaria** (importazione, abbinamenti, giroconti automatici, conguagli PayPal, piani a rate): Edge Functions con la service role; qui solo le tabelle e i vincoli. Regole in [`sincronizzazione.md`](sincronizzazione.md).
 - **Lasciare la casa, rimozione di un membro, eliminazione dell'account; modifica della data di inizio della casa:** funzioni con le impostazioni.

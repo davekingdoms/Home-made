@@ -65,6 +65,7 @@ Ogni commit segue [Conventional Commits](https://www.conventionalcommits.org/) e
 | `app/lib/core/display/` | Orientamento: solo verticale sui telefoni (lato corto del display sotto i 600 dp), libero sui tablet |
 | `app/lib/core/links/` | Apertura delle pagine web nel browser (`url_launcher`), sostituibile nei test |
 | `app/lib/core/money/` | `Money`: importo in centesimi interi e valuta ISO 4217, formato italiano |
+| `app/lib/core/push/` | Notifiche push con Firebase Cloud Messaging, sostituibili nei test |
 | `app/lib/core/remote/` | Errori delle richieste a Supabase: connessione o risposta d'errore, codice per i log |
 | `app/lib/core/router/` | Router (go_router), redirect dello stato dell'avvio, catalogo delle schermate e dei fogli, fogli dal basso con una rotta (`SheetPage`) |
 | `app/lib/core/shortcuts/` | Scorciatoie dell'icona dell'app (`quick_actions`), sostituibili nei test |
@@ -82,11 +83,12 @@ Ogni commit segue [Conventional Commits](https://www.conventionalcommits.org/) e
 | `app/lib/features/hub/` | Hub (B1), con il cane della casa che cammina (`hub_dog.dart`); in `sky/` l'ora e il meteo del cielo della casa: posizione del sole, luogo del cielo dalla scelta di A11 (sul server solo arrotondato, per il meteo), meteo dalla Edge Function `weather` |
 | `app/lib/features/finance/` | Sezione Finanze: `cache` (cache drift delle finanze, un database per account, cancellato all'uscita), `summary`, `transactions` (D1 e doppio pannello), `manual_entry`, `analytics`, `accounts` |
 | `app/lib/features/news/` | Novità dopo un aggiornamento (`docs/spec/novita.md`): elenco delle voci (`news.dart`), pagina dopo lo sblocco e I12.1 |
+| `app/lib/features/notifications/` | Notifiche push (`docs/spec/notifiche.md`): permesso e indirizzo del dispositivo, tocco, nuova versione dell'app per l'avviso dell'hub |
 | `app/lib/features/pets/` | Animali della casa (`pets`): specie, razze con i loro mantelli, repository |
-| `app/lib/features/settings/` | Impostazioni (I1–I13): elenco (I1), Account (I2, nome), Aspetto (I3, anche le etichette e il cielo della casa dell'hub, con Posizione I3.1), Casa e membri (I4, con Animali di casa I4.1), Quote predefinite (I5), Rubrica (I8), Sicurezza (I9: blocco automatico, app recenti), Info (I12), PayPal (I13: PayPal.Me, email PayPal, conto di addebito), preferenze dell'account (`PreferencesStore`) |
+| `app/lib/features/settings/` | Impostazioni (I1–I13): elenco (I1), Account (I2, nome), Aspetto (I3, anche le etichette e il cielo della casa dell'hub, con Posizione I3.1), Casa e membri (I4, con Animali di casa I4.1), Quote predefinite (I5), Rubrica (I8), Categorie e Tag (I6, I7), Sicurezza (I9: blocco automatico, app recenti), Notifiche (I11), Info (I12), PayPal (I13: PayPal.Me, email PayPal, conto di addebito), preferenze dell'account (`PreferencesStore`) |
 | `app/lib/features/dev/` | Indice delle schermate e catalogo dei componenti (`/dev/components`), temporanei |
 | `app/test/` | Test dell'app; in `test/golden/` i golden test dei componenti (tag `golden`), con le immagini in `test/golden/goldens/` |
-| `supabase/` | Configurazione locale di Supabase; migrazioni, test pgTAP ed Edge Functions (`eb-*` per le banche, `weather` per il meteo del cielo) |
+| `supabase/` | Configurazione locale di Supabase; migrazioni, test pgTAP ed Edge Functions (`eb-*` per le banche, `weather` per il meteo del cielo, `notify` per le notifiche push) |
 | `.github/` | Workflow (`ci.yml` per le pull request, `goldens.yml` per le immagini dei golden test, `distribute.yml` per le build di prova, `deploy-dev.yml` per migrazioni ed Edge Functions su `dev`), azione comune `actions/flutter-setup`, template della pull request, Dependabot |
 
 Rotte, livelli e tasto indietro: `docs/spec/navigazione.md`. Ogni schermata nuova si aggiunge prima al catalogo (`app/lib/core/router/screen_catalog.dart`).
@@ -132,7 +134,7 @@ La build release richiede `private/key.properties` e il keystore; le build debug
 
 **Deploy su `dev`:** il workflow "Deploy to dev" (`deploy-dev.yml`), avviato a mano sul branch da provare, porta su `dev` le migrazioni e le Edge Functions del branch; predefinita la prova (`dry_run`: elenca le migrazioni da portare, senza modifiche). Usa i secrets `SUPABASE_*` dell'environment `dev`, con un token limitato a `dev`. Sostituisce `supabase link` e `db push` dal PC.
 
-**Rilascio:** il workflow "Release" (`release.yml`, environment `prod`) controlla la configurazione, le chiavi della firma e il gruppo `casa`, costruisce l'APK firmato del flavor `prod` (build 1000 + numero dell'esecuzione, versione da `pubspec.yaml`), porta su `prod` migrazioni ed Edge Functions e solo dopo manda l'APK con Firebase App Distribution al gruppo `casa`. Si avvia a mano da `main`, prima con la prova (`dry_run`, predefinita: costruisce l'APK senza distribuirlo e controlla solo le migrazioni) e poi senza; un tag `v*` rilascia senza prova. L'APK non diventa mai un artifact.
+**Rilascio:** il workflow "Release" (`release.yml`, environment `prod`) controlla la configurazione, le chiavi della firma e il gruppo `casa`, costruisce l'APK firmato del flavor `prod` (build 1000 + numero dell'esecuzione, versione da `pubspec.yaml`), porta su `prod` migrazioni ed Edge Functions e solo dopo manda l'APK con Firebase App Distribution al gruppo `casa` e annuncia la versione nell'app (`app_releases`). Si avvia a mano da `main`, prima con la prova (`dry_run`, predefinita: costruisce l'APK senza distribuirlo e controlla solo le migrazioni) e poi senza; un tag `v*` rilascia senza prova. L'APK non diventa mai un artifact.
 
 Nei workflow: niente `pull_request_target`, niente segreti nei job delle pull request, nessun artifact, nei log solo esiti.
 

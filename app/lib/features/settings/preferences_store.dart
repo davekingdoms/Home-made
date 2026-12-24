@@ -127,6 +127,9 @@ class PreferencesStore extends ChangeNotifier
   void chooseThemeMode(ThemeMode themeMode) =>
       _choose(PreferenceKeys.theme, themeMode.name);
 
+  void chooseNotifications(NotificationGroup group, {required bool on}) =>
+      _choose(group.key, on ? 'on' : 'off');
+
   /// Hides the item [item] of "Per iniziare" for the user.
   void dismissOnboarding(String item) {
     final items = {..._value.onboardingDismissed, item}.toList()..sort();

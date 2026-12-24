@@ -15,7 +15,8 @@ enum HubNoticeKind {
   syncFailed('Errore', Symbols.error_rounded),
   consentExpired('Errore', Symbols.error_rounded),
   screenLock('Avviso', Symbols.lock_rounded),
-  consentExpiring('Avviso', Symbols.event_upcoming_rounded);
+  consentExpiring('Avviso', Symbols.event_upcoming_rounded),
+  appRelease('Avviso', Symbols.system_update_rounded);
 
   new(this.label, this.icon);
 
@@ -37,6 +38,7 @@ class HubNoticeData {
     this.onTap,
     this.actionLabel,
     this.onAction,
+    this.onDismiss,
   }) : assert(
          (actionLabel == null) == (onAction == null),
          'The action needs both its label and its callback',
@@ -51,11 +53,14 @@ class HubNoticeData {
 
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// Hides the notice: the "×" at its end, only for what is not a problem.
+  final VoidCallback? onDismiss;
 }
 
 /// A notice of the hub (`docs/spec/hub.md`): icon, title, subtitle and an
-/// optional pill. A tap on the pill is its action, anywhere else the one of
-/// the notice.
+/// optional pill or "×". A tap on the pill is its action, anywhere else the
+/// one of the notice.
 ///
 /// In the hub each text takes one line ([FittedLine]) and the height depends
 /// on the size of the text only ([heightOf]); [expanded], in the sheet, the
@@ -139,9 +144,11 @@ class HubNotice extends StatelessWidget {
                             Icon(
                               kind.icon,
                               size: _iconSize,
-                              color: kind._isError
-                                  ? scheme.error
-                                  : context.appColors.avviso,
+                              color: switch (kind) {
+                                HubNoticeKind.appRelease => scheme.primary,
+                                _ when kind._isError => scheme.error,
+                                _ => context.appColors.avviso,
+                              },
                             ),
                             Expanded(
                               child: Column(
@@ -168,6 +175,13 @@ class HubNotice extends StatelessWidget {
                     ),
                     onPressed: notice.onAction,
                     child: Text(actionLabel),
+                  ),
+                if (notice.onDismiss case final onDismiss?)
+                  IconButton(
+                    tooltip: 'Nascondi',
+                    onPressed: onDismiss,
+                    icon: const Icon(Symbols.close_rounded),
+                    color: scheme.onSurfaceVariant,
                   ),
               ],
             ),

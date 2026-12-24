@@ -55,8 +55,8 @@ void main() {
       expect(find.text('Persone esterne per gli anticipi'), findsOneWidget);
       expect(find.text('Condivise e personali'), findsOneWidget);
       expect(find.text('Condivisi e personali'), findsOneWidget);
-      // Not built yet: no row opens a placeholder.
-      expect(find.text('Notifiche'), findsNothing);
+      expect(find.text('Notifiche'), findsOneWidget);
+      expect(find.text('Tutte attive'), findsOneWidget);
     });
 
     testWidgets('says when no bank and no PayPal.Me are there', (tester) async {

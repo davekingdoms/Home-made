@@ -1,5 +1,7 @@
 package io.github.davekingdoms.homemade
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
@@ -16,6 +18,7 @@ class MainActivity : FlutterFragmentActivity() {
         // "Nascondi il contenuto tra le app recenti" (I9) is on by default:
         // the app covers itself before Dart reads the choice of the device.
         setHideRecents(true)
+        createNotificationChannels()
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -29,6 +32,11 @@ class MainActivity : FlutterFragmentActivity() {
                         } else {
                             result.error("unavailable", null, null)
                         }
+                    "openNotificationSettings" -> {
+                        openNotificationSettings()
+                        result.success(null)
+                    }
+                    "appBuild" -> result.success(versionCode())
                     "appVersion" -> result.success(versionName())
                     "canHideRecents" -> result.success(canHideRecents())
                     "setHideRecents" -> {
@@ -40,9 +48,11 @@ class MainActivity : FlutterFragmentActivity() {
             }
     }
 
-    private fun open(action: String): Boolean =
+    private fun open(action: String): Boolean = open(Intent(action))
+
+    private fun open(intent: Intent): Boolean =
         try {
-            startActivity(Intent(action))
+            startActivity(intent)
             true
         } catch (_: ActivityNotFoundException) {
             false
@@ -56,6 +66,44 @@ class MainActivity : FlutterFragmentActivity() {
         } catch (_: Exception) {
             null
         }
+
+    private fun versionCode(): Long? =
+        try {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            }
+        } catch (_: Exception) {
+            null
+        }
+
+    // One channel for each switch of I11 (docs/spec/notifiche.md): the ids
+    // are the ones the notify function sends. Creating them again only
+    // updates the names.
+    private fun createNotificationChannels() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        getSystemService(NotificationManager::class.java).createNotificationChannels(
+            listOf(
+                "movements" to "Nuovi movimenti",
+                "updates" to "Aggiornamenti dell'app",
+            ).map { (id, name) ->
+                NotificationChannel(id, name, NotificationManager.IMPORTANCE_DEFAULT)
+            },
+        )
+    }
+
+    private fun openNotificationSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val intent =
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            if (open(intent)) return
+        }
+        open(Settings.ACTION_SETTINGS)
+    }
 
     // setRecentsScreenshotEnabled covers the thumbnail without blocking the
     // screenshots, unlike FLAG_SECURE: only from Android 13.
