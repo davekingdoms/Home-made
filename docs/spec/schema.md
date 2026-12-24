@@ -427,6 +427,7 @@ Se cambia l'importo di una riga, i centesimi si ricalcolano con gli stessi pesi.
 | Categorie e tag condivisi | tutti i membri attivi; personali solo il proprietario |
 | Salvadanaio e versamenti | i membri del salvadanaio; mai i saldi dei conti |
 | Anticipi | come la riga da cui nascono |
+| Investimenti, operazioni, prezzi e PAC | solo il proprietario |
 
 Nessuna tabella espone il totale di una transazione a chi non ne è il proprietario.
 
@@ -559,7 +560,7 @@ I numeri dell'hub, con **una sola definizione** per l'hub, il badge di Movimenti
 `id`, `user_id`, `email` (minuscolo, **unica**: una persona per email), `source` (`linked_account`, `manual`), comuni.
 RLS: tutto solo il proprietario; il riconoscimento dei conguagli la legge solo lato server.
 
-## 11. Salvadanai e anticipi
+## 11. Salvadanai, anticipi e investimenti
 
 - **`piggy_banks`:** `id`, `household_id`, `name`, `target_cents` null, `created_by_member_id`, `archived_at`, comuni.
 - **`piggy_bank_members`:** (`piggy_bank_id`, `member_id`).
@@ -574,6 +575,25 @@ RLS: tutto solo il proprietario; il riconoscimento dei conguagli la legge solo l
 - **Vincoli, controllati a fine transazione** per le righe e i movimenti non eliminati, anche dal server: una riga ha `kind = 'advance'` se e solo se ha un anticipo aperto (`written_off_at` null), un'uscita in EUR con `expected_cents` = tutta la riga (`invalid_advance`); la riga di un rimborso ha `kind = 'refund'` ed è un'entrata in EUR con `amount_cents` = tutta la riga (`invalid_refund`); i rimborsi non superano l'anticipo (`refund_exceeds_residual`); un anticipo con `written_off_at` non ha rimborsi e non ne prende (`advance_not_open`); una riga con rimborsi non si elimina (`line_linked`). Ogni rimborso blocca l'anticipo mentre si salva e ne fa salire la `version`. Le quote di un rimborso, e di un anticipo con rimborsi, non cambiano nemmeno con `set_line_shares` (`line_linked`). Un rimborso lo collega e lo scollega solo chi l'ha ricevuto; la persona nuova di un anticipo è della rubrica di chi la cambia (`contact_not_valid`).
 - **Centesimi dei rimborsi:** i rimborsi di un anticipo hanno insieme, per ogni membro, i centesimi che avrebbe la riga dell'anticipo per quel totale (`split_cents`, a parità prima chi l'ha pagata); ogni rimborso prende la differenza dagli altri e, se uno si annulla, la prende il più grande tra i rimasti. A rimborsi completi non resta nessun centesimo nei saldi: il centesimo che non si divide lo paga in più una o più persone, come in ogni riga.
 - Il rimborso eredita le quote della riga originale quando si collega all'anticipo; ogni membro di quelle quote è un membro attivo della casa (`member_not_eligible`). Aperto, parziale o chiuso si ricava dai rimborsi. RLS: come la riga dell'anticipo; collega anticipi e rimborsi chi può modificare le righe coinvolte, con un contatto della propria rubrica.
+
+**Investimenti** ([`investimenti.md`](investimenti.md)): inseriti a mano, solo EUR; quote in **milionesimi** e prezzi in **milionesimi di euro**, interi (i prodotti si calcolano in `numeric`).
+- **`investments`:** `id`, `household_id`, `owner_member_id`, `name`, `isin` null (cifra di controllo verificata, unico per proprietario anche se archiviato), `asset_class` (`equity`, `bond`, `balanced`, `money_market`, `other`), `archived_at`, comuni.
+- **`investment_operations`:** `id`, `investment_id`, `kind` (`opening`, `buy`, `sell`, `income`), `operation_date`, `quantity` (null per una cedola, e per un acquisto con le quote da inserire), `amount_cents` (costo totale, pagato con le commissioni, incassato netto), `fees_cents` (solo `buy`), `line_id` null e unico, `plan_id` null, `link_origin` (`manual`, `auto`), `deleted_at`, comuni. Una sola `opening` non eliminata. Dopo ogni modifica un trigger ricontrolla tutta la storia: `not_enough_quantity`, `operation_before_opening`.
+- **`investment_prices`:** (`investment_id`, `price_date`), `price`, `source` (`manual`, `auto`), `confirmed_at` (null = automatico in attesa del proprietario: non si usa), comuni.
+- **`investment_plans`** (PAC): `id`, `investment_id`, `account_id`, `amount_cents`, `fees_cents`, `every_months` (1, 2, 3, 6, 12), `day_of_month`, `start_date`, `end_date`, `auto_link`, `suspended_at`, `closed_at`, comuni; uno solo non chiuso per investimento. **`investment_plan_skips`:** (`plan_id`, `due_date`), `line_id` null: versamenti saltati o scollegati. Per ora nessuna funzione scrive `line_id`, `plan_id`, i piani e i salti.
+- RLS: legge solo il proprietario (`is_investment_owner()`); l'app non scrive nelle tabelle, solo con le funzioni. Le chiavi esterne verso casa, membro, conto e investimento cancellano a cascata.
+
+| Funzione | Cosa fa | Errori |
+|---|---|---|
+| `investment_position(investment_id, until)` | Quote, costo, versamenti senza quote e realizzato dopo le operazioni fino a un giorno (null = tutte). Security invoker. | sollevato: `not_enough_quantity` (mai con i dati salvati: lo usa il trigger) |
+| `my_investments(today)` | Una riga per investimento di chi chiama, anche archiviato: quote, prezzo medio, costo, ultimo prezzo, valore, guadagno, guadagno dell'anno (null senza il prezzo del 31 dicembre), realizzato, peso (null se archiviato). Percentuali in punti base. `today` è il giorno del dispositivo: decide l'anno. Security invoker. | — |
+| `my_investments_total()` | Una riga: valore, costo e guadagno dei non archiviati, e il patrimonio (`my_accounts_total()` + valore). Security invoker. | — |
+| `save_investment(investment)` | H8 e "Modifica": `{id, version, name, isin, asset_class, archived}`; per uno nuovo (`version` null) anche `opening` = `{id, operation_date, quantity, amount_cents}` e `prices` = `[{price_date, price}]`. Security definer. | sollevato: `invalid_investment`; nell'esito: `member_not_eligible`, `not_found`, `isin_not_valid`, `isin_taken`, `operation_in_future`, `price_in_future` |
+| `save_investment_operation(operation)` | Nuova (`version` null) o modificata: `{id, version, investment_id, kind, operation_date, quantity, amount_cents, fees_cents, price}`; investimento e tipo non cambiano. `price` = prezzo di quel giorno, salvato se il giorno non ne ha già uno a mano. Security definer. | sollevato: `invalid_operation`; nell'esito: `not_found`, `operation_in_future`, `opening_exists`, `operation_before_opening`, `not_enough_quantity` |
+| `delete_investment_operation(operation_id, version)` | Eliminazione logica. Security definer. | `not_found`, `not_enough_quantity` |
+| `save_investment_prices(prices)` | Da 1 a 200 `{investment_id, price_date, price}`, tutti o nessuno; `price` null elimina il prezzo di quel giorno. Quello a mano sostituisce l'automatico. `version` sempre null. Security definer. | sollevato: `invalid_prices`; nell'esito: `not_found`, `price_in_future` |
+
+Esito `{status, error, version}` come le funzioni della classificazione; un id nuovo salvato due volte dà `unchanged`. Date fino a domani (un giorno di tolleranza per i fusi).
 
 ## 12. Fuori da questo schema
 
@@ -644,6 +664,13 @@ Utenti inventati: **Anna**, **Bruno**, **Carla**; "Casa di prova" con 1, 2 e 3 m
 - `member_balances()` con tre membri su un caso calcolato a mano: spese condivise, una spesa "Per Carla", un'entrata condivisa, un anticipo con il rimborso, un conguaglio, il saldo iniziale; **somma zero**.
 - Saldo iniziale: somma diversa da zero rifiutata; "Nessun saldo da riportare" salvato come zeri; escluso un membro entrato dopo la data di inizio della casa.
 - Salvadanaio condiviso: i membri vedono i versamenti, non i conti; un non membro non vede il salvadanaio.
+
+**Investimenti** (`investments_test.sql`; Anna, Bruno e Carla in "Casa di prova", Dario da solo)
+- ISIN con la cifra di controllo; l'app legge le tabelle e non le scrive.
+- Numeri calcolati a mano: costo medio con una vendita, versamento senza quote, cedola esclusa, guadagno dell'anno con e senza il prezzo del 31 dicembre, posizione iniziale datata nell'anno, comprato nell'anno, senza prezzo, vendita di tutte le quote senza resti, pesi, patrimonio con `my_accounts_total()` invariato, archiviato fuori dal totale.
+- Storia sempre valida: vendita oltre le quote, acquisto passato ridotto, spostato o eliminato, operazione prima della posizione iniziale, seconda posizione iniziale.
+- Ripetizioni `unchanged`, `conflict`, forme sbagliate, date future; prezzo a mano che sostituisce l'automatico, automatico in attesa non usato.
+- Bruno e Carla non vedono e non cambiano niente di Anna; lo stesso ISIN per due membri è ammesso.
 
 **Numeri dell'hub** (Anna e Bruno in "Casa di prova", Carla che entra dopo; Dario prima senza casa, poi da solo nella sua)
 - Permessi: `execute` ad `authenticated`, negato ad `anon`; `unclassified_count()`, `my_accounts()` e `my_accounts_total()` security invoker, `my_spending_by_month()` security definer.
