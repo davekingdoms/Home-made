@@ -8,7 +8,7 @@ Pages pubblica **questa cartella così com'è**: nessuna build, nessuna dipenden
 
 | File | Cosa fa |
 |---|---|
-| `bank-link/index.html` | Pagina di ritorno (percorso `/bank-link/`, anche `/dev/bank-link/`): mostra l'esito del collegamento e il tasto "Torna a Home-made". Senza JavaScript, `<noscript>` mostra il testo generico. Stile e script con percorsi assoluti |
+| `bank-link/index.html` | Pagina di ritorno (percorso `/bank-link/`, anche `/dev/bank-link/`): mostra l'esito del collegamento, il tasto "Torna a Home-made" e, se l'app non si apre, l'invito ad aprirla dall'icona. Senza JavaScript, `<noscript>` mostra il testo generico. Stile e script con percorsi assoluti |
 | `bank-link/app.js` | Legge `esito` e `codice` dall'indirizzo, sceglie titolo e testo dalla tabella `TEXTS` in cima al file, prepara il link del tasto per l'app dell'ambiente (`APPS`) e toglie la query dall'indirizzo (`history.replaceState`) |
 | `bank-link/style.css` | Stile: ruoli colore della palette Teal di [`docs/spec/stile.md`](../../docs/spec/stile.md), tema chiaro e scuro, carattere di sistema |
 | `privacy/index.html` | Informativa privacy provvisoria (percorso `/privacy/`, versione `p1`), per le prove tra i membri della casa; l'app la apre da A3 (`PAGES_BASE_URL` + `/privacy/`). Pagina statica, senza script |
@@ -18,7 +18,7 @@ Pages pubblica **questa cartella così com'è**: nessuna build, nessuna dipenden
 | `invite/style.css` | Stile della pagina degli inviti: gli stessi ruoli colore e lo stesso carattere dell'informativa |
 | `guida/enable-banking/index.html` | Guida (percorso `/guida/enable-banking/`): come creare la propria applicazione Enable Banking e impostarla nell'app. Pagina statica, senza script; l'indirizzo di ritorno da registrare lo mostra l'app, non la guida |
 | `guida/enable-banking/style.css` | Stile della guida: quello dell'informativa, con gli elenchi numerati |
-| `_redirects` | `/dev/invite/` (link dell'app `dev`) riscritto su `/invite/`, `/dev/bank-link/` (ritorno di `dev`) e i percorsi dell'app `…/bank-link/app/` riscritti su `/bank-link/`, con stato 200: l'indirizzo, la query e il frammento restano |
+| `_redirects` | `/dev/invite/` (link dell'app `dev`) riscritto su `/invite/`, `/dev/bank-link/` (ritorno di `dev`) riscritto su `/bank-link/`, con stato 200: l'indirizzo, la query e il frammento restano |
 | `index.html` | Radice minima con il solo nome dell'app |
 | `robots.txt` | Nessuna pagina da indicizzare |
 | `_headers` | Intestazioni di sicurezza (CSP, niente referrer, niente frame), `no-store` per `/bank-link/` e `/dev/bank-link/`, tipo JSON per `assetlinks.json` |
@@ -39,7 +39,8 @@ Il link d'invito (`https://<progetto>.pages.dev/invite/#t=<token>&c=<codice>`, `
 
 - I valori dell'indirizzo servono **solo come chiavi** della tabella `TEXTS`: non finiscono mai nella pagina. Esito o codice sconosciuto, mancante, ripetuto o malformato → testo generico, senza il valore.
 - Il codice ("Codice: …") compare solo negli errori, per i codici noti, preso dalla tabella. Testi: schermata H4.5 della specifica dei conti.
-- **Tasto "Torna a Home-made"**, in tutti i casi: un intent di Android (`intent://<host><prefisso>app/?esito=…&codice=…#Intent;scheme=https;package=…;S.browser_fallback_url=…;end`) con il pacchetto del flavor scelto dal percorso (`/dev/bank-link/` → `io.github.davekingdoms.homemade.dev`, altrimenti `io.github.davekingdoms.homemade`). L'app lo riceve con l'intent-filter del percorso `…/bank-link/app/`; nel link solo esito e codice presi dalla tabella, mai valori dell'indirizzo. Senza l'app il browser torna alla pagina, senza query. Un intent con il pacchetto apre l'app anche da una pagina dello stesso dominio, dove un App Link semplice resterebbe nel browser (**da verificare** sul telefono con la PR dell'app).
+- **Tasto "Torna a Home-made"**, in tutti i casi: un intent di Android con uno **schema proprio dell'app**, il pacchetto del flavor (`intent://bank-link/app/?esito=…&codice=…#Intent;scheme=<pacchetto>;package=<pacchetto>;S.browser_fallback_url=…;end`), scelto dal percorso (`/dev/bank-link/` → `io.github.davekingdoms.homemade.dev`, altrimenti `io.github.davekingdoms.homemade`). L'app lo riceve con l'intent-filter `<pacchetto>://bank-link/app`; nel link solo esito e codice presi dalla tabella, mai valori dell'indirizzo. Lo schema non dipende dall'host della pagina, a differenza del primo intent su `https` (PR 7.2), che sul telefono non apriva l'app.
+- **Se l'app non si apre:** senza l'app il browser torna alla pagina con lo stesso esito e `app=assente`; se la pagina resta in vista 2 secondi dopo il tocco (per esempio dentro il browser dell'app della banca, che ignora gli intent), compare lo stesso testo: "Se Home-made non si apre, aprila dall'icona sul telefono: lo stato del collegamento lo trovi lì." L'app, al ritorno in primo piano, rilegge comunque lo stato del collegamento (H4.3).
 - Nessuna chiamata di rete, niente `localStorage` né cookie, nessun log.
 - I testi sono provvisori: si cambiano in `TEXTS`; il testo generico è anche nel blocco `<noscript>` di `bank-link/index.html`.
 - Le intestazioni di `_headers` vietano script e stili inline (`'unsafe-inline'` non c'è): stili solo in `style.css`, script solo in `app.js`.
@@ -57,7 +58,8 @@ Wrangler serve la cartella come Pages, intestazioni di `_headers` comprese (di s
 - `/bank-link/?esito=ok`
 - `/bank-link/?esito=annullato&codice=link_cancelled`
 - `/bank-link/?esito=errore&codice=link_expired` (e `link_rejected`, `link_no_accounts`, `link_failed`)
-- `/dev/bank-link/?esito=ok`: il link del tasto ha il pacchetto `.dev` e il percorso `/dev/bank-link/app/`
+- `/dev/bank-link/?esito=ok`: il link del tasto ha schema e pacchetto `.dev`
+- `/bank-link/?esito=ok&app=assente`: sotto il tasto compare il testo per aprire l'app dall'icona; dopo il caricamento l'indirizzo è solo `/bank-link/`
 - `/bank-link/?esito=errore&codice=<script>`, `/bank-link/?esito=boh`, `/bank-link/` senza parametri
 - tema chiaro e scuro, larghezza 320 px; nella console nessun errore CSP; dopo il caricamento l'indirizzo è solo `/bank-link/`
 - `/privacy/` e `/guida/enable-banking/`: tema chiaro e scuro, larghezza 320 px, nessun errore CSP

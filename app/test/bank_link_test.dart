@@ -16,14 +16,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'helpers/bank_fakes.dart';
 import 'helpers/pump_app.dart';
 
-const _prod = BankLinkReturns(
-  pagesBaseUrl: 'https://example.pages.dev',
-  flavor: null,
-);
-const _dev = BankLinkReturns(
-  pagesBaseUrl: 'https://example.pages.dev',
-  flavor: 'dev',
-);
+const _prod = BankLinkReturns(flavor: null);
+const _dev = BankLinkReturns(flavor: 'dev');
 
 /// A phone window tall enough for the whole form.
 const _tall = Size(400, 1000);
@@ -59,39 +53,46 @@ const _private = 'PRIVATE';
 
 void main() {
   group('the return link', () {
-    test('has the path of its flavor', () {
-      expect(_prod.path, '/bank-link/app');
-      expect(_dev.path, '/dev/bank-link/app');
+    test('has the scheme of its flavor', () {
+      expect(_prod.scheme, 'io.github.davekingdoms.homemade');
+      expect(_dev.scheme, 'io.github.davekingdoms.homemade.dev');
+      const prod = 'io.github.davekingdoms.homemade';
+      const dev = 'io.github.davekingdoms.homemade.dev';
+      expect(_prod.matches(Uri.parse('$prod://bank-link/app/')), isTrue);
       expect(
-        _prod.matches(Uri.parse('https://example.pages.dev/bank-link/app/')),
+        _prod.matches(Uri.parse('$prod://bank-link/app?esito=ok')),
         isTrue,
       );
-      expect(_prod.matches(Uri.parse('/bank-link/app?esito=ok')), isTrue);
-      expect(_prod.matches(Uri.parse('/dev/bank-link/app/')), isFalse);
-      expect(_dev.matches(Uri.parse('/dev/bank-link/app/')), isTrue);
+      expect(_prod.matches(Uri.parse('$dev://bank-link/app/')), isFalse);
+      expect(_dev.matches(Uri.parse('$dev://bank-link/app/')), isTrue);
+      expect(_prod.matches(Uri.parse('$prod://other/app/')), isFalse);
+      expect(_prod.matches(Uri.parse('$prod://bank-link/')), isFalse);
       expect(
-        _prod.matches(Uri.parse('https://other.example/bank-link/app/')),
+        _prod.matches(Uri.parse('https://example.pages.dev/bank-link/app/')),
         isFalse,
       );
-      expect(_prod.matches(Uri.parse('/bank-link/')), isFalse);
+      expect(_prod.matches(Uri.parse('/bank-link/app/')), isFalse);
+      expect(
+        _prod.link('esito=ok'),
+        Uri.parse('$prod://bank-link/app/?esito=ok'),
+      );
     });
 
     test('reads the outcomes of the return page', () {
-      BankLinkOutcome read(String query) =>
-          _prod.read(Uri.parse('/bank-link/app/$query'));
+      BankLinkOutcome read(String query) => _prod.read(_prod.link(query));
       expect(
-        read('?esito=ok'),
+        read('esito=ok'),
         const BankLinkOutcome(BankLinkOutcomeKind.linked),
       );
       expect(
-        read('?esito=annullato&codice=link_cancelled'),
+        read('esito=annullato&codice=link_cancelled'),
         const BankLinkOutcome(
           BankLinkOutcomeKind.cancelled,
           code: 'link_cancelled',
         ),
       );
       expect(
-        read('?esito=errore&codice=link_no_accounts'),
+        read('esito=errore&codice=link_no_accounts'),
         const BankLinkOutcome(
           BankLinkOutcomeKind.failed,
           code: 'link_no_accounts',
@@ -101,7 +102,7 @@ void main() {
 
     test('reads an error whose code the page dropped', () {
       expect(
-        _prod.read(Uri.parse('/bank-link/app/?esito=errore')),
+        _prod.read(_prod.link('esito=errore')),
         const BankLinkOutcome(BankLinkOutcomeKind.failed),
       );
     });
@@ -109,14 +110,14 @@ void main() {
     test('takes nothing it does not know', () {
       for (final query in [
         '',
-        '?esito=ok&codice=link_failed',
-        '?esito=errore&codice=altro',
-        '?esito=ok&esito=ok',
-        '?esito=ok&id=1',
-        '?esito=boh',
+        'esito=ok&codice=link_failed',
+        'esito=errore&codice=altro',
+        'esito=ok&esito=ok',
+        'esito=ok&id=1',
+        'esito=boh',
       ]) {
         expect(
-          _prod.read(Uri.parse('/bank-link/app/$query')),
+          _prod.read(_prod.link(query)),
           BankLinkOutcome.unknown,
           reason: query,
         );
@@ -444,7 +445,7 @@ void main() {
           ],
         ),
       ];
-      router.go('/bank-link/app/?esito=ok');
+      router.go(_prod.link('esito=ok').toString());
       await tester.pumpAndSettle();
       expect(router.location, bankLinkPath);
       expect(find.text(linkedTitle('Banca Beta')), findsOneWidget);
@@ -457,7 +458,7 @@ void main() {
 
     testWidgets('shows a failed return with its code', (tester) async {
       final router = await pumpApp(tester);
-      router.go('/bank-link/app/?esito=errore&codice=link_no_accounts');
+      router.go(_prod.link('esito=errore&codice=link_no_accounts').toString());
       await tester.pumpAndSettle();
       expect(find.text('Nessun conto autorizzato'), findsOneWidget);
       expect(find.text(codeText('link_no_accounts')), findsOneWidget);
