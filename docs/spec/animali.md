@@ -4,7 +4,7 @@ Il modulo degli animali della casa, nella sua parte di base (dalla PR 12.4a): l'
 
 ## 1. Regole
 
-- **Gli animali sono della casa:** ogni membro attivo li vede, li aggiunge, li modifica e li elimina. Nessuna notifica agli altri membri finché le notifiche non esistono.
+- **Gli animali sono della casa:** ogni membro attivo li vede, li aggiunge, li modifica e li elimina. Nessuna notifica agli altri membri.
 - **Specie:** Cane, Gatto, Altro.
 - **Razza, solo per i cani:** ogni razza ha **un disegno suo e solo i suoi colori**, fedeli alla razza; mai un cane generico ricolorato. Per ora c'è solo il **Labrador**; un cane di un'altra razza è "Altra razza". Gatti e "Altro" non hanno razza per ora.
 - **Mantello:** solo con una razza disegnata, tra i colori di quella razza. Labrador: **Miele**, **Nero**, **Marrone** (giallo, nero e fegato dello standard FCI n. 122).

@@ -10,6 +10,20 @@ enum NotificationGroup {
     'Nuovi movimenti',
     'Quando gli aggiornamenti automatici ne trovano',
   ),
+  shared(
+    'Spese condivise',
+    'Quando ti aggiungono, ti tolgono o cambiano la tua quota',
+  ),
+  settlements(
+    'Conguagli e saldo iniziale',
+    'Pagamenti segnati, ricevuti, modificati o eliminati',
+  ),
+  banks('Banche', 'Consenso in scadenza o scaduto'),
+  household(
+    'Casa e membri',
+    'Ingressi, uscite, quote predefinite e nome della casa',
+  ),
+  categories('Categorie e tag', 'Modifiche a quelli condivisi'),
   updates("Aggiornamenti dell'app", "Quando c'è una versione da installare");
 
   new(this.title, this.description);

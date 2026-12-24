@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 15,
+    version: '0.6.0',
+    icon: Symbols.group_rounded,
+    title: 'Notifiche della casa',
+    text:
+        'Ti avvisano di spese condivise, conguagli, consensi in scadenza e '
+        'modifiche alla casa.',
+  ),
+  NewsEntry(
     number: 14,
     version: '0.6.0',
     icon: Symbols.trending_up_rounded,
