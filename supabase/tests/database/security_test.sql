@@ -58,7 +58,9 @@ select set_eq(
     'write_off_advance', 'expense_category_error',
     'is_investment_owner', 'scaled_ratio', 'investment_position', 'my_investments', 'my_investments_total',
     'save_investment', 'save_investment_operation', 'delete_investment_operation',
-    'save_investment_prices'
+    'save_investment_prices', 'my_investment_plans', 'my_plan_payments', 'my_open_operations',
+    'investment_line_candidates', 'link_investment_operation', 'unlink_investment_operation',
+    'save_investment_plan', 'delete_investment_plan', 'skip_plan_payment'
   ],
   'the app calls only the support and RPC functions'
 );
