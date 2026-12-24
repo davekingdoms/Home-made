@@ -121,12 +121,37 @@ void main() {
   });
 
   group('a tap', () {
+    testWidgets('on what the others did opens its screen', (tester) async {
+      final push = FakePushMessaging();
+      final router = await pumpApp(tester, push: push);
+      for (final path in [
+        '/finance/transactions',
+        '/finance/summary/balances',
+        '/finance/accounts',
+        '/settings/household',
+        '/settings/shares',
+        '/settings/finance/categories',
+        '/settings/finance/tags',
+      ]) {
+        final view = _container(tester)
+            .read(transactionsViewControllerProvider)
+            .view;
+        push.opened.add(path);
+        await tester.pumpAndSettle();
+        expect(router.location, path);
+        expect(
+          _container(tester).read(transactionsViewControllerProvider).view,
+          view,
+        );
+      }
+    });
+
     testWidgets('on the new movements opens the ones to classify', (
       tester,
     ) async {
       final router = await pumpApp(
         tester,
-        push: FakePushMessaging(link: '/finance/transactions'),
+        push: FakePushMessaging(link: '/finance/transactions?view=inbox'),
       );
       expect(router.location, '/finance/transactions');
       expect(
@@ -252,7 +277,7 @@ void main() {
         router.routerDelegate.currentConfiguration.last.matchedLocation,
         path,
       );
-      expect(find.byType(Switch), findsNWidgets(2));
+      expect(find.byType(Switch), findsNWidgets(7));
       await tester.tap(find.text('Nuovi movimenti'));
       await tester.pumpAndSettle();
       expect(preferences.account['notifications.movements'], 'off');
@@ -289,7 +314,7 @@ void main() {
       expect(notificationsSubtitle(const {}, allowed: true), 'Tutte attive');
       expect(
         notificationsSubtitle(NotificationGroup.values.toSet(), allowed: true),
-        '2 spente',
+        '7 spente',
       );
       expect(
         notificationsSubtitle(const {}, allowed: false),
