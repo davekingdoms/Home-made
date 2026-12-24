@@ -16,7 +16,7 @@
 
       <article class="card" aria-labelledby="title">
         <h1 id="title" class="title">Informativa privacy</h1>
-        <p class="version">Versione p1 · provvisoria</p>
+        <p class="version">Versione p2 · provvisoria</p>
 
         <p class="lead">
           Questa è un'informativa provvisoria, per le prove di Home-made tra i
@@ -32,13 +32,20 @@
             della casa.
           </li>
           <li>
+            <strong>Foto del profilo:</strong> se al posto della foto di Google
+            ne scegli una tua, l'app ne conserva solo la parte ritagliata, senza
+            i dati del file originale come luogo e data. Viene cancellata quando
+            la cambi o torni alla foto di Google o all'iniziale del nome.
+          </li>
+          <li>
             <strong>Conti collegati:</strong> movimenti e saldi dei conti che
             scegli di collegare, letti tramite il servizio di accesso ai conti
             dopo che hai dato l'autorizzazione alla tua banca.
           </li>
           <li>
             <strong>Dati inseriti nell'app:</strong> movimenti, categorie, quote,
-            conguagli e impostazioni.
+            conguagli, investimenti, nome PayPal.Me, email usate su PayPal e
+            impostazioni.
           </li>
           <li>
             <strong>Dispositivo:</strong> un identificativo generato
@@ -47,8 +54,17 @@
             esci dall'account.
           </li>
           <li>
-            <strong>Posizione:</strong> nessuna posizione viene salvata sui
-            server.
+            <strong>Notifiche:</strong> se le permetti, un indirizzo del
+            dispositivo per mandargliele; viene cancellato quando esci
+            dall'account. Il testo può contenere, per esempio, il nome di un altro
+            membro, quello della tua banca o di una categoria, l'esercente e
+            l'importo di una spesa condivisa o di un conguaglio.
+          </li>
+          <li>
+            <strong>Posizione:</strong> se scegli la posizione o una città per
+            il cielo della casa, il punto resta sul dispositivo; per il meteo
+            parte arrotondato a circa 10 km, senza il tuo nome, e non viene
+            salvato sui server.
           </li>
         </ul>
 
@@ -61,11 +77,23 @@
 
         <h2>Chi li vede</h2>
         <p>
-          Gli altri membri della casa vedono il tuo nome, la tua foto e le parti
-          dei movimenti che li riguardano, secondo le regole di visibilità
-          dell'app. I dati sono conservati presso i fornitori dei servizi cloud
-          che l'app usa per il database e per l'accesso ai conti.
+          Gli altri membri della casa vedono il tuo nome, la tua foto, il tuo
+          nome PayPal.Me e le parti dei movimenti che li riguardano, secondo le
+          regole di visibilità dell'app. I dati passano dai fornitori dei servizi
+          cloud che l'app usa:
         </p>
+        <ul>
+          <li><strong>Supabase:</strong> database e foto del profilo;</li>
+          <li><strong>Google:</strong> accesso all'app;</li>
+          <li>
+            <strong>Firebase, di Google:</strong> consegna delle notifiche, con
+            il loro testo;
+          </li>
+          <li><strong>Enable Banking:</strong> accesso ai conti collegati;</li>
+          <li>
+            <strong>MET Norway:</strong> meteo, solo con il punto arrotondato.
+          </li>
+        </ul>
 
         <h2>Domande e cancellazione</h2>
         <p>
