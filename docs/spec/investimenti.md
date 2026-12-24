@@ -2,7 +2,7 @@
 
 Card **Investimenti** in H1, schermate **H7 Dettaglio investimento** e **H8 Nuovo investimento**, fogli "Aggiorna i prezzi", "Acquisto", "Vendita" e "Cedola", piani di accumulo (PAC). Tabelle in [`schema.md`](schema.md), sezione 11; conti in [`conti.md`](conti.md); dettaglio del movimento in [`dettaglio.md`](dettaglio.md). Esempi inventati: Anna, Bruno, Carla; "Fondo Alfa"; importi e date di fantasia.
 
-**Quando arriva cosa.** PR INV.1: tabelle, permessi, calcoli e funzioni di questa pagina, senza schermate. INV.2: card in H1, H7, H8 e fogli. INV.3: collegamento con i movimenti e PAC. INV.4: prezzo automatico, solo se una fonte dà prezzi giusti e si può usare.
+**Quando arriva cosa.** PR INV.1: tabelle, permessi, calcoli e funzioni di questa pagina, senza schermate. INV.2: card in H1, H7, H8 e fogli. INV.3: collegamento con i movimenti e PAC, prima il server e poi le schermate. INV.4: prezzo automatico, solo se una fonte dà prezzi giusti e si può usare.
 
 ## 0. Regole comuni
 
@@ -78,17 +78,31 @@ Percentuali in punti base (20,90% = 2090).
 
 - L'addebito di un acquisto è un **Risparmio** collegato all'investimento, non un giroconto; l'accredito di una vendita è un Risparmio in entrata. Una cedola è un'**Entrata**, categoria Rendimenti.
 - Il collegamento è con la **riga** del movimento: un addebito unico per due investimenti si divide in righe.
-- L'app **propone** l'abbinamento (stesso importo, data tra 5 giorni prima e 10 dopo) e non lo fa da sola, tranne con un PAC. Si scollega sempre: il movimento resta Risparmio e l'operazione resta dov'è.
+- L'app **propone** l'abbinamento (stesso importo, data tra 5 giorni prima e 10 dopo) e non lo fa da sola, tranne con un PAC. Si scollega sempre: il movimento resta Risparmio e l'operazione resta dov'è, e l'app non glielo propone più.
 - **Da E1:** con il tipo Risparmio compare "Investimento"; scelto l'investimento si apre "Acquisto" (o "Vendita" per un'entrata) già compilato.
+
+**Quali movimenti:** righe in EUR di un proprio conto, con **lo stesso importo** dell'operazione, senza altri collegamenti e non rate. Per un acquisto o una vendita: da classificare, Risparmio, o già Spesa (Entrata per una vendita) **solo di chi ha pagato**; una riga condivisa non si propone, perché collegarla cambierebbe quello che devono gli altri. Per una cedola: da classificare o Entrata. Collegando:
+- acquisto e vendita: la riga diventa Risparmio, senza categoria né tag, solo di chi ha pagato;
+- cedola: una riga da classificare diventa Entrata nella categoria condivisa "Rendimenti"; una già classificata resta com'è. Se quella categoria non c'è più, prima si classifica il movimento.
+
+**Finché è collegata** la riga non si riclassifica, non si divide e non cambia importo ("Annulla prima il collegamento"), e l'importo dell'operazione non cambia; data, quote e commissioni sì. Un movimento manuale collegato si può eliminare: l'operazione resta, scollegata. Eliminando un'operazione il movimento resta Risparmio.
 
 ## 5. Piani di accumulo, PAC (INV.3)
 
 - **Un PAC attivo per investimento.** L'app riconosce i versamenti, non li esegue. Dati: importo, commissioni, cadenza (1, 2, 3, 6 o 12 mesi), giorno, conto, primo versamento, ultimo facoltativo. Giorno 29–31: nei mesi corti l'ultimo giorno.
 - **In H7:** menu ⋮ "Aggiungi un PAC"; poi "PAC · 50,00 € al mese", "Prossimo il 10 lug", con "Modifica", "Sospendi" ed "Elimina" (le operazioni restano). Cambiando importo o cadenza il piano si chiude e se ne apre uno nuovo: lo storico resta giusto.
-- **Riconoscimento:** uscita del conto scelto, importo uguale, data da 3 giorni prima a 7 dopo quella prevista, riga non classificata e senza collegamenti. Un solo candidato: diventa Risparmio e crea l'acquisto, con l'etichetta "Automatico"; più candidati, o una riga già classificata a mano: l'app propone. Un interruttore spegne il collegamento automatico.
-- **Quote:** sempre confermate a mano. In H7 "Quote da inserire" con "Completa"; stima = (importo − commissioni) ÷ ultimo prezzo, se il prezzo ha al più 10 giorni.
-- **"Scollega"** toglie l'operazione e riporta il movimento da classificare; l'app non lo ricollega.
+- **Riconoscimento:** uscita del conto scelto, importo uguale, data da 3 giorni prima a 7 dopo quella prevista, riga non classificata e senza collegamenti. Un solo candidato: diventa Risparmio e crea l'acquisto, con l'etichetta "Automatico"; più candidati, o una riga già classificata a mano: l'app propone. Un interruttore spegne il collegamento automatico. Regole complete in [`sincronizzazione.md`](sincronizzazione.md), 7.6.
+- **Quote:** sempre confermate a mano. In H7 "Quote da inserire" con "Completa"; stima = (importo − commissioni) ÷ prezzo confermato più vicino alla data del versamento, se dista al più 10 giorni.
+- **"Scollega"** toglie l'operazione e riporta il movimento da classificare; l'app non lo ricollega più. Il versamento torna aperto: se arriva il movimento giusto si riconosce quello, altrimenti si salta. Vale lo stesso eliminando l'operazione.
 - **Versamento non trovato** 10 giorni dopo la data: in H7 "Versamento del 10 lug non trovato" con "Inserisci a mano" e "Salta". Nessuna notifica. Conto non collegato alla banca: a ogni data H7 propone "Inserisci a mano".
+
+**Quali versamenti:** le date del piano dal primo versamento, mai prima della posizione iniziale né della data di inizio del membro. Un versamento è **fatto** quando ha un acquisto, automatico, scelto tra le proposte o inserito a mano; un acquisto a mano con l'importo del piano e la data tra 3 giorni prima e 7 dopo quella prevista vale come quel versamento, anche se c'era già prima del piano: così non si conta due volte.
+
+**Modifiche al piano:**
+- senza versamenti fatti o saltati il piano si modifica e basta;
+- poi, cambiando importo, commissioni, cadenza, giorno, conto o primo versamento, il piano si chiude il giorno prima del **primo versamento nuovo**, che è dopo l'ultimo già fatto o saltato; i versamenti del vecchio ancora in arrivo si riconoscono con il vecchio importo;
+- ultimo versamento, collegamento automatico e sospensione si cambiano sempre sullo stesso piano;
+- **sospeso:** nessun versamento dal giorno della sospensione; "Riprendi" salta quelli del periodo. Archiviare l'investimento sospende il piano, che resta sospeso anche dopo "Ripristina".
 
 ## 6. Prezzo automatico (INV.4)
 
