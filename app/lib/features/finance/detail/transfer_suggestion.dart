@@ -11,49 +11,71 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 part 'transfer_suggestion.g.dart';
 
-/// A charge to PayPal classified by hand that looks like a transfer
-/// (`docs/spec/sincronizzazione.md`, 7.5): the line to turn into a
-/// transfer, the PayPal account and the payment it funds.
+/// A charge to PayPal classified by hand (`docs/spec/sincronizzazione.md`,
+/// 7.5): the line to turn into a transfer, the PayPal account and, when
+/// there is only one, the payment it funds. With the payment it looks like
+/// a transfer, and the app suggests it.
 @immutable
 class TransferSuggestion {
   const new({
     required this.transactionId,
     required this.lineId,
-    required this.paypalAccountId,
-    required this.fundedTransactionId,
-    required this.fundedDate,
-    required this.fundedAmountCents,
+    required this.lineVersion,
+    required this.chargeDate,
+    required this.chargeAmountCents,
     required this.currency,
+    required this.paypalAccountId,
+    this.fundedTransactionId,
     this.fundedCounterparty,
+    this.fundedDate,
   });
 
-  /// From an item of `paypal_transfer_suggestions`.
+  /// From an item of `paypal_charges`.
   factory fromJson(Map<String, Object?> json) => TransferSuggestion(
     transactionId: json['transaction_id']! as String,
     lineId: json['line_id']! as String,
-    paypalAccountId: json['paypal_account_id']! as String,
-    fundedTransactionId: json['funded_transaction_id']! as String,
-    fundedCounterparty: json['funded_counterparty'] as String?,
-    fundedDate: DateTime.parse(json['funded_date']! as String),
-    fundedAmountCents: json['funded_amount_cents']! as int,
+    lineVersion: json['line_version']! as int,
+    chargeDate: DateTime.parse(json['charge_date']! as String),
+    chargeAmountCents: json['charge_amount_cents']! as int,
     currency: json['currency']! as String,
+    paypalAccountId: json['paypal_account_id']! as String,
+    fundedTransactionId: json['funded_transaction_id'] as String?,
+    fundedCounterparty: json['funded_counterparty'] as String?,
+    fundedDate: switch (json['funded_date']) {
+      final String date => DateTime.parse(date),
+      _ => null,
+    },
   );
 
   final String transactionId;
   final String lineId;
-  final String paypalAccountId;
-  final String fundedTransactionId;
-  final String? fundedCounterparty;
-  final DateTime fundedDate;
+  final int lineVersion;
+  final DateTime chargeDate;
 
-  /// Signed: an outflow.
-  final int fundedAmountCents;
+  /// Signed: an outflow. The payment has the same amount.
+  final int chargeAmountCents;
   final String currency;
+  final String paypalAccountId;
+
+  /// The payment; null when none, or more than one, fits.
+  final String? fundedTransactionId;
+  final String? fundedCounterparty;
+  final DateTime? fundedDate;
+
+  bool get hasPayment => fundedTransactionId != null;
+
+  /// An item of `convert_paypal_charges`.
+  Map<String, Object?> toCharge() => {
+    'line_id': lineId,
+    'version': lineVersion,
+    'paypal_account_id': paypalAccountId,
+    'funded_transaction_id': fundedTransactionId,
+  };
 }
 
 /// The suggestions and the dismissal on Supabase.
 abstract interface class TransferSuggestionRepository {
-  /// `paypal_transfer_suggestions(today)`, newest charge first.
+  /// `paypal_charges(today)`, newest charge first.
   Future<List<TransferSuggestion>> read(DateTime today);
 
   /// `dismiss_transfer_suggestion`: false when the movement is not found.
@@ -83,7 +105,7 @@ class SupabaseTransferSuggestionRepository
   Future<List<TransferSuggestion>> read(DateTime today) async {
     final rows = await _client
         .rpc<Object?>(
-          'paypal_transfer_suggestions',
+          'paypal_charges',
           params: {'today': isoDate(dateOnly(today))},
         )
         .retry(enabled: false);
@@ -110,7 +132,8 @@ class SupabaseTransferSuggestionRepository
 TransferSuggestionRepository transferSuggestionRepository(Ref ref) =>
     const NoTransferSuggestions();
 
-/// The suggestions of the signed-in member; empty without an answer. Read
+/// The charges to PayPal of the signed-in member classified by hand, with
+/// their payment or without; empty without an answer. Read
 /// again after a confirmation or a dismissal (invalidated).
 @riverpod
 Future<List<TransferSuggestion>> transferSuggestions(Ref ref) async {
@@ -123,17 +146,20 @@ Future<List<TransferSuggestion>> transferSuggestions(Ref ref) async {
   }
 }
 
-/// "1 addebito sembra un giroconto verso PayPal".
+/// "1 addebito verso PayPal classificato come spesa": the notice of C1.
 String suggestionsTitle(int count) => count == 1
-    ? '1 addebito sembra un giroconto verso PayPal'
-    : '$count addebiti sembrano giroconti verso PayPal';
+    ? '1 addebito verso PayPal classificato come spesa'
+    : '$count addebiti verso PayPal classificati come spese';
+
+const suggestionsSubtitle = 'Con PayPal collegato conterebbero due volte';
 
 /// "Negozio di prova · 8 mar · 32,00 €".
 String suggestionPayment(TransferSuggestion suggestion, DateTime today) => [
   ?suggestion.fundedCounterparty,
-  formatItalianDayInYear(suggestion.fundedDate, today),
+  if (suggestion.fundedDate case final date?)
+    formatItalianDayInYear(date, today),
   Money(
-    suggestion.fundedAmountCents,
+    suggestion.chargeAmountCents,
     currency: suggestion.currency,
   ).abs().format(),
 ].join(' · ');
@@ -143,13 +169,15 @@ const suggestionConfirm = 'Trasforma in giroconto';
 const suggestionDismiss = 'No, è una spesa';
 const suggestionConfirmText =
     'Il movimento diventa un giroconto verso PayPal, collegato al '
-    'pagamento. Categoria, tag e ripartizione si tolgono.';
+    'pagamento. Categoria, quote e tag passano al pagamento, se è ancora da '
+    'classificare.';
 const suggestionDone = 'Giroconto creato';
 const suggestionDismissed = 'Ok, resta una spesa';
 const suggestionFailed = 'Non è stato possibile creare il giroconto. Riprova.';
 
-/// "Trasforma in giroconto": the confirmation, then `set_manual_transfer`
-/// with the PayPal account and the payment. The text of the snackbar.
+/// "Trasforma in giroconto": the confirmation, then
+/// `convert_paypal_charges` with the PayPal account and the payment. The
+/// text of the snackbar.
 Future<String?> confirmSuggestion(
   BuildContext context,
   WidgetRef ref,
@@ -179,14 +207,10 @@ Future<String?> confirmSuggestion(
   try {
     final result = await ref
         .read(financeControllerProvider.notifier)
-        .setManualTransfer(
-          lineId: suggestion.lineId,
-          otherAccountId: suggestion.paypalAccountId,
-          fundedTransactionId: suggestion.fundedTransactionId,
-        );
+        .convertPaypalCharges([suggestion.toCharge()]);
     text = switch (result) {
       null => 'Serve la connessione',
-      final r when r.saved => suggestionDone,
+      final r when r.converted > 0 => suggestionDone,
       final r => transferRefusalTexts[r.error] ?? suggestionFailed,
     };
   } on Object {

@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(16);
+select plan(28);
 
 create function pg_temp.login(user_id uuid)
 returns void
@@ -256,6 +256,139 @@ select is(
    where t.out_transaction_id = pg_temp.tx(201) and t.deleted_at is null),
   pg_temp.tx(202),
   'funding the payment'
+);
+
+-- The whole list and the conversion.
+-- 215: an old charge without a payment, before the 45 days; 216, a payment
+-- of PayPal even older. 217: a charge before any movement of PayPal.
+select pg_temp.movement(216, 'c4', '2031-03-02', -100, null, 'Bar Prova');
+select pg_temp.movement(215, 'c2', '2031-03-03', -5500,
+  'SDD A : PAYPAL EUROPE S.A.R.L. ET CIE S.C.A 1000000000006/PAYPAL ADDEBITO SDD NUMERO 0000000006', null);
+select pg_temp.classify(215);
+select pg_temp.movement(217, 'c2', '2031-03-01', -6600,
+  'SDD A : PAYPAL EUROPE S.A.R.L. ET CIE S.C.A 1000000000007/PAYPAL ADDEBITO SDD NUMERO 0000000007', null);
+select pg_temp.classify(217);
+-- 218 → 219: shared, with a category, a tag and the 730 flag.
+insert into public.categories (id, household_id, scope, kind, name) values
+  (pg_temp.tx(901), '00000000-0000-4000-8000-0000000000f1', 'shared', 'expense', 'Categoria di prova');
+insert into public.tags (id, household_id, scope, owner_member_id, name) values
+  (pg_temp.tx(902), '00000000-0000-4000-8000-0000000000f1', 'shared', null,
+   'etichetta di prova');
+select pg_temp.movement(218, 'c2', '2031-03-19', -1001,
+  'SDD A : PAYPAL EUROPE S.A.R.L. ET CIE S.C.A 1000000000008/PAYPAL ADDEBITO SDD NUMERO 0000000008', null);
+select pg_temp.movement(219, 'c4', '2031-03-18', -1001, null, 'Cartoleria Esempio');
+update public.transaction_lines l
+set kind = 'expense', category_id = pg_temp.tx(901), deductible_730 = true
+where l.transaction_id = pg_temp.tx(218);
+delete from public.line_shares s
+using public.transaction_lines l
+where l.id = s.line_id and l.transaction_id = pg_temp.tx(218);
+insert into public.line_shares (line_id, member_id, household_id, weight, amount_cents)
+select l.id, m.id, l.household_id, 1,
+       case when m.id = l.paid_by_member_id then -501 else -500 end
+from public.transaction_lines l
+cross join public.members m
+where l.transaction_id = pg_temp.tx(218);
+insert into public.line_tags (line_id, tag_id)
+select l.id, pg_temp.tx(902) from public.transaction_lines l where l.transaction_id = pg_temp.tx(218);
+
+create function pg_temp.item(n int, funded int, version_shift int default 0)
+returns jsonb
+language sql
+security definer
+as $$
+  select jsonb_build_object(
+    'line_id', l.id, 'version', l.version + item.version_shift,
+    'paypal_account_id', pg_temp.acc('c4'),
+    'funded_transaction_id', pg_temp.tx(item.funded)
+  )
+  from public.transaction_lines l
+  where l.transaction_id = pg_temp.tx(item.n) and l.deleted_at is null
+$$;
+grant execute on function pg_temp.item(int, int, int) to authenticated;
+
+select ok(
+  not has_function_privilege('anon', 'public.paypal_charges(date)', 'execute')
+    and not has_function_privilege('anon', 'public.convert_paypal_charges(jsonb)', 'execute'),
+  'list and conversion: not for anon'
+);
+
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-00000000000a');
+select results_eq(
+  $$ select (e.value ->> 'transaction_id')::uuid, (e.value ->> 'funded_transaction_id')::uuid
+     from jsonb_array_elements(public.paypal_charges('2031-06-20')) with ordinality as e (value, ord)
+     order by e.ord $$,
+  $$ values (pg_temp.tx(218), pg_temp.tx(219)), (pg_temp.tx(210), null::uuid),
+            (pg_temp.tx(203), null), (pg_temp.tx(215), null) $$,
+  'every charge since PayPal is there, with its payment when unique; not the dismissed one'
+);
+select is(pg_temp.suggested('2031-03-20'), array[pg_temp.tx(218)], 'the suggestions: only with a payment');
+select throws_ok(
+  $$ select public.convert_paypal_charges('[{"line_id": "x"}]') $$,
+  'P0001', 'invalid_charges', 'the shape is checked'
+);
+
+select pg_temp.login('00000000-0000-4000-8000-00000000000b');
+select is(
+  public.convert_paypal_charges(jsonb_build_array(pg_temp.item(218, 219))),
+  '{"converted": 0, "moved": 0, "failed": 1, "error": "not_found"}'::jsonb,
+  'Bruno, who shares the expense, cannot convert the charge of Anna'
+);
+
+select pg_temp.login('00000000-0000-4000-8000-00000000000a');
+select is(
+  public.convert_paypal_charges(jsonb_build_array(
+    pg_temp.item(210, null, 5), pg_temp.item(218, 219), pg_temp.item(215, null)
+  )),
+  '{"converted": 2, "moved": 1, "failed": 1, "error": "conflict"}'::jsonb,
+  'one refused does not stop the others'
+);
+reset role;
+select results_eq(
+  $$ select l.kind, l.category_id, l.deductible_730 from public.transaction_lines l
+     where l.transaction_id = pg_temp.tx(219) $$,
+  $$ values ('expense', pg_temp.tx(901), true) $$,
+  'the payment takes kind, category and 730 flag'
+);
+select results_eq(
+  $$ select s.member_id, s.amount_cents from public.line_shares s
+     join public.transaction_lines l on l.id = s.line_id
+     where l.transaction_id = pg_temp.tx(219) order by 1 $$,
+  $$ values ('00000000-0000-4000-8000-0000000000a1'::uuid, -501::bigint),
+            ('00000000-0000-4000-8000-0000000000b1'::uuid, -500::bigint) $$,
+  'the shares'
+);
+select results_eq(
+  $$ select l.transaction_id from public.line_tags lt
+     join public.transaction_lines l on l.id = lt.line_id where lt.tag_id = pg_temp.tx(902) $$,
+  $$ values (pg_temp.tx(219)) $$,
+  'and the tags, which leave the charge'
+);
+select results_eq(
+  $$ select l.kind, l.category_id, (select count(*) from public.line_shares s where s.line_id = l.id)
+     from public.transaction_lines l where l.transaction_id = pg_temp.tx(218) $$,
+  $$ values ('transfer', null::uuid, 1::bigint) $$,
+  'the charge is a transfer'
+);
+
+-- A payment already classified keeps its own.
+select pg_temp.movement(220, 'c2', '2031-03-20', -1200,
+  'SDD A : PAYPAL EUROPE S.A.R.L. ET CIE S.C.A 1000000000009/PAYPAL ADDEBITO SDD NUMERO 0000000009', null);
+select pg_temp.movement(221, 'c4', '2031-03-20', -1200, null, 'Vivaio Esempio');
+update public.transaction_lines l set kind = 'expense', category_id = pg_temp.tx(901)
+where l.transaction_id = pg_temp.tx(220);
+update public.transaction_lines l set kind = 'saving' where l.transaction_id = pg_temp.tx(221);
+set local role authenticated;
+select is(
+  public.convert_paypal_charges(jsonb_build_array(pg_temp.item(220, 221))),
+  '{"converted": 1, "moved": 0, "failed": 0, "error": null}'::jsonb,
+  'converted, nothing moved'
+);
+reset role;
+select is(
+  (select l.kind from public.transaction_lines l where l.transaction_id = pg_temp.tx(221)),
+  'saving', 'the payment keeps its classification'
 );
 
 select * from finish();

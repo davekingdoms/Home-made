@@ -788,6 +788,18 @@ class FinanceController extends _$FinanceController {
     return result;
   });
 
+  /// "Trasforma in giroconto" and "Trasforma N addebiti"
+  /// (`convert_paypal_charges`): never in the queue, tried once; then the
+  /// cache is updated. Null without an answer.
+  Future<PaypalConversion?> convertPaypalCharges(
+    List<Map<String, Object?>> charges,
+  ) => _online(
+    () => ref
+        .read(classificationRemoteProvider)
+        .convertPaypalCharges(charges)
+        .timeout(ClassificationQueue.timeout),
+  );
+
   /// A settlement by hand (`set_manual_settlement`, E5.3): never in the
   /// queue. A conflict reads the line again and tries once more; then the
   /// cache is updated. Null without an answer.
