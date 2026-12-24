@@ -57,13 +57,18 @@ List<CachedCategory> recentCategories(
   return recent;
 }
 
-int _byPosition(CachedCategory a, CachedCategory b) {
+/// The order of the categories in a list: the position, then the name.
+int byCategoryPosition(CachedCategory a, CachedCategory b) {
   final byPosition = a.position.compareTo(b.position);
   return byPosition != 0 ? byPosition : a.name.compareTo(b.name);
 }
 
+/// The action that makes a category, in E2 and in I6.
+const newCategoryLabel = 'Nuova categoria';
+
 /// Opens E2 for a line of [kind]; [shared] when the line has the share of
-/// another member. The id chosen, or null.
+/// another member. The id chosen, or null. I6 opens it as [title], without
+/// the categories of [excluded].
 Future<String?> showCategorySheet(
   BuildContext context, {
   required FinanceSnapshot snapshot,
@@ -71,6 +76,8 @@ Future<String?> showCategorySheet(
   required bool shared,
   required String subtitle,
   String? selected,
+  String title = 'Categoria',
+  Set<String> excluded = const {},
 }) => showDetailSheet<String>(
   context,
   (context) => _CategorySheet(
@@ -79,6 +86,8 @@ Future<String?> showCategorySheet(
     shared: shared,
     subtitle: subtitle,
     selected: selected,
+    title: title,
+    excluded: excluded,
   ),
   fullHeight: true,
 );
@@ -89,6 +98,8 @@ class _CategorySheet extends ConsumerStatefulWidget {
     required this.kind,
     required this.shared,
     required this.subtitle,
+    required this.title,
+    required this.excluded,
     this.selected,
   });
 
@@ -97,6 +108,8 @@ class _CategorySheet extends ConsumerStatefulWidget {
   final bool shared;
   final String subtitle;
   final String? selected;
+  final String title;
+  final Set<String> excluded;
 
   @override
   ConsumerState<_CategorySheet> createState() => _CategorySheetState();
@@ -129,35 +142,44 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
     final reachable = ref.watch(
       financeControllerProvider.select((state) => state.reachable),
     );
-    bool allowed(CachedCategory category) => categoryAllowed(
-      snapshot,
-      category,
-      kind: widget.kind,
-      shared: widget.shared,
-    );
+    bool allowed(CachedCategory category) =>
+        !widget.excluded.contains(category.id) &&
+        categoryAllowed(
+          snapshot,
+          category,
+          kind: widget.kind,
+          shared: widget.shared,
+        );
     final macros = [
       for (final category in snapshot.categories.values)
         if (category.parentId == null &&
             category.kind == widget.kind &&
             !category.archived)
           category,
-    ]..sort(_byPosition);
+    ]..sort(byCategoryPosition);
     List<CachedCategory> childrenOf(String macro) => [
       for (final category in snapshot.categories.values)
         if (category.parentId == macro && allowed(category)) category,
-    ]..sort(_byPosition);
+    ]..sort(byCategoryPosition);
+    // The incomes are on one level: "Varie" is chosen as it is, also with
+    // Differenza di cassa under it.
+    final flat = widget.kind == 'income';
     final query = _search.text.trim().toLowerCase();
-    final recent = recentCategories(
-      snapshot,
-      kind: widget.kind,
-      shared: widget.shared,
-    );
+    final recent = [
+      for (final category in recentCategories(
+        snapshot,
+        kind: widget.kind,
+        shared: widget.shared,
+      ))
+        if (allowed(category)) category,
+    ];
 
     final List<Widget> rows;
     if (query.isNotEmpty) {
       rows = [
         for (final macro in macros) ...[
-          if (childrenOf(macro.id).isEmpty &&
+          if (allowed(macro) &&
+              (flat || childrenOf(macro.id).isEmpty) &&
               macro.name.toLowerCase().contains(query))
             _CategoryRow(
               label: macro.name,
@@ -171,6 +193,25 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
                 selected: child.id == widget.selected,
                 onTap: () => _choose(child.id),
               ),
+        ],
+      ];
+    } else if (flat) {
+      rows = [
+        for (final macro in macros) ...[
+          if (allowed(macro))
+            _MacroRow(
+              macro: macro,
+              count: 0,
+              selected: macro.id == widget.selected,
+              onTap: () => _choose(macro.id),
+            ),
+          for (final child in childrenOf(macro.id))
+            _CategoryRow(
+              label: child.name,
+              indent: true,
+              selected: child.id == widget.selected,
+              onTap: () => _choose(child.id),
+            ),
         ],
       ];
     } else {
@@ -212,7 +253,7 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
         AppSpacing.xl,
       ),
       children: [
-        SheetTitle('Categoria', subtitle: widget.subtitle),
+        SheetTitle(widget.title, subtitle: widget.subtitle),
         const SizedBox(height: AppSpacing.md),
         SearchBar(
           controller: _search,
@@ -252,21 +293,23 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
         ],
         if (rows.isNotEmpty) EntryGroup(children: rows),
         const SizedBox(height: AppSpacing.xs),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: reachable
-                ? () => unawaited(_newCategory(snapshot, macros))
-                : null,
-            icon: const Icon(Symbols.add_rounded),
-            label: Text(
-              reachable
-                  ? 'Nuova categoria'
-                  : 'Nuova categoria · '
-                        'Serve la connessione',
+        // Not while merging: a new name is "Rinomina".
+        if (widget.excluded.isEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: reachable
+                  ? () => unawaited(_newCategory(snapshot, macros))
+                  : null,
+              icon: const Icon(Symbols.add_rounded),
+              label: Text(
+                reachable
+                    ? 'Nuova categoria'
+                    : 'Nuova categoria · '
+                          'Serve la connessione',
+              ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -277,7 +320,7 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
   ) async {
     final id = await showDialog<String>(
       context: context,
-      builder: (context) => _NewCategoryDialog(
+      builder: (context) => NewCategoryDialog(
         macros: macros,
         kind: widget.kind,
         personalAllowed: !widget.shared,
@@ -429,13 +472,14 @@ class _CategoryRow extends StatelessWidget {
 }
 
 /// "Nuova categoria": the name, the macro (one of [macros], or a new one,
-/// always shared) and shared or personal. It pops the id of the category
-/// made.
-class _NewCategoryDialog extends ConsumerStatefulWidget {
+/// always shared) and shared or personal. An income is on one level: the
+/// name alone, always shared. It pops the id of the category made.
+class NewCategoryDialog extends ConsumerStatefulWidget {
   const new({
     required this.macros,
     required this.kind,
     required this.personalAllowed,
+    super.key,
   });
 
   final List<CachedCategory> macros;
@@ -445,10 +489,10 @@ class _NewCategoryDialog extends ConsumerStatefulWidget {
   final bool personalAllowed;
 
   @override
-  ConsumerState<_NewCategoryDialog> createState() => _NewCategoryDialogState();
+  ConsumerState<NewCategoryDialog> createState() => _NewCategoryDialogState();
 }
 
-class _NewCategoryDialogState extends ConsumerState<_NewCategoryDialog> {
+class _NewCategoryDialogState extends ConsumerState<NewCategoryDialog> {
   final _name = TextEditingController();
   final _macroName = TextEditingController();
 
@@ -467,9 +511,11 @@ class _NewCategoryDialogState extends ConsumerState<_NewCategoryDialog> {
     super.dispose();
   }
 
+  bool get _income => widget.kind == 'income';
+
   bool get _ready =>
       _name.text.trim().isNotEmpty &&
-      (_macro != null || _macroName.text.trim().isNotEmpty);
+      (_income || _macro != null || _macroName.text.trim().isNotEmpty);
 
   Future<void> _save() async {
     setState(() {
@@ -477,8 +523,8 @@ class _NewCategoryDialogState extends ConsumerState<_NewCategoryDialog> {
       _error = null;
     });
     final id = const Uuid().v4();
-    final newMacro = _macro == null;
-    final parent = _macro ?? const Uuid().v4();
+    final newMacro = !_income && _macro == null;
+    final parent = _income ? null : _macro ?? const Uuid().v4();
     final result = await ref
         .read(financeControllerProvider.notifier)
         .createCategory(
@@ -515,7 +561,7 @@ class _NewCategoryDialogState extends ConsumerState<_NewCategoryDialog> {
   Widget build(BuildContext context) {
     final newMacro = _macro == null;
     return AlertDialog(
-      title: const Text('Nuova categoria'),
+      title: const Text(newCategoryLabel),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -526,27 +572,32 @@ class _NewCategoryDialogState extends ConsumerState<_NewCategoryDialog> {
               controller: _name,
               autofocus: true,
               textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(labelText: 'Nome', errorText: _error),
+              decoration: InputDecoration(
+                labelText: 'Nome',
+                helperText: _income ? 'La vedono tutti i membri' : null,
+                errorText: _error,
+              ),
               onChanged: (_) => setState(() => _error = null),
             ),
-            DropdownMenu<String>(
-              expandedInsets: EdgeInsets.zero,
-              label: const Text('Macrocategoria'),
-              initialSelection: _macro ?? _newMacro,
-              onSelected: (value) => setState(() {
-                _macro = value == _newMacro ? null : value;
-                if (_macro == null) _personal = false;
-              }),
-              dropdownMenuEntries: [
-                for (final macro in widget.macros)
-                  DropdownMenuEntry(value: macro.id, label: macro.name),
-                const DropdownMenuEntry(
-                  value: _newMacro,
-                  label: 'Nuova macrocategoria',
-                ),
-              ],
-            ),
-            if (newMacro)
+            if (!_income)
+              DropdownMenu<String>(
+                expandedInsets: EdgeInsets.zero,
+                label: const Text('Macrocategoria'),
+                initialSelection: _macro ?? _newMacro,
+                onSelected: (value) => setState(() {
+                  _macro = value == _newMacro ? null : value;
+                  if (_macro == null) _personal = false;
+                }),
+                dropdownMenuEntries: [
+                  for (final macro in widget.macros)
+                    DropdownMenuEntry(value: macro.id, label: macro.name),
+                  const DropdownMenuEntry(
+                    value: _newMacro,
+                    label: 'Nuova macrocategoria',
+                  ),
+                ],
+              ),
+            if (newMacro && !_income)
               TextField(
                 controller: _macroName,
                 textCapitalization: TextCapitalization.sentences,
@@ -556,19 +607,20 @@ class _NewCategoryDialogState extends ConsumerState<_NewCategoryDialog> {
                 ),
                 onChanged: (_) => setState(() {}),
               ),
-            SegmentedButton<bool>(
-              segments: [
-                const ButtonSegment(value: false, label: Text('Condivisa')),
-                ButtonSegment(
-                  value: true,
-                  label: const Text('Personale'),
-                  enabled: widget.personalAllowed && !newMacro,
-                ),
-              ],
-              selected: {_personal},
-              onSelectionChanged: (value) =>
-                  setState(() => _personal = value.single),
-            ),
+            if (!_income)
+              SegmentedButton<bool>(
+                segments: [
+                  const ButtonSegment(value: false, label: Text('Condivisa')),
+                  ButtonSegment(
+                    value: true,
+                    label: const Text('Personale'),
+                    enabled: widget.personalAllowed && !newMacro,
+                  ),
+                ],
+                selected: {_personal},
+                onSelectionChanged: (value) =>
+                    setState(() => _personal = value.single),
+              ),
           ],
         ),
       ),
@@ -739,7 +791,7 @@ class _CategoryFilterSheetState extends State<CategoryFilterSheet> {
   List<CachedCategory> _children(String macro) => [
     for (final child in _categories.values)
       if (child.parentId == macro && !child.archived) child,
-  ]..sort(_byPosition);
+  ]..sort(byCategoryPosition);
 
   /// True, false, or null when half ticked.
   bool? _macroValue(CachedCategory macro) {
@@ -763,11 +815,11 @@ class _CategoryFilterSheetState extends State<CategoryFilterSheet> {
             category.kind == kind &&
             !category.archived)
           category,
-    ]..sort(_byPosition);
+    ]..sort(byCategoryPosition);
     final archived = [
       for (final category in _categories.values)
         if (category.archived) category,
-    ]..sort(_byPosition);
+    ]..sort(byCategoryPosition);
     String path(CachedCategory category) =>
         categoryLabel(widget.snapshot, category.id) ?? category.name;
 

@@ -53,8 +53,8 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | I4 | Casa e membri | `/settings/household` | I1 |
 | I4.1 | Animali di casa | `/settings/household/pets` | I4: "Animali di casa" ([`animali.md`](animali.md), sezione 2) |
 | I5 | Quote predefinite | `/settings/shares` | I1 (sopra I1) |
-| I6 | Categorie | `/settings/finance/categories` | indice delle schermate (segnaposto; `/settings/finance` non è una schermata e rimanda a I1) |
-| I7 | Tag | `/settings/finance/tags` | indice delle schermate (segnaposto) |
+| I6 | Categorie | `/settings/finance/categories` | I1 (sopra I1; `/settings/finance` non è una schermata e rimanda a I1) |
+| I7 | Tag | `/settings/finance/tags` | I1 (sopra I1) |
 | I8 | Rubrica persone esterne | `/settings/finance/people` | I1 (sopra I1) |
 | I13 | PayPal | `/settings/finance/paypal` | I1 (sopra I1) |
 | I9 | Sicurezza | `/settings/security` | I1 |

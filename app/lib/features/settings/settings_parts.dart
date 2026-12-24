@@ -35,6 +35,24 @@ class SettingsPage extends StatelessWidget {
   );
 }
 
+/// A screen of the settings whose data are still to be read.
+class SettingsLoading extends StatelessWidget {
+  const new(this.title, {super.key});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => SettingsPage(
+    title: title,
+    children: const [
+      Padding(
+        padding: EdgeInsets.all(AppSpacing.xl),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+    ],
+  );
+}
+
 /// The title of a group of settings.
 class SettingsGroupTitle extends StatelessWidget {
   const new(this.text, {super.key});

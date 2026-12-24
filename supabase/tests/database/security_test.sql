@@ -43,6 +43,7 @@ select set_eq(
     'is_account_owner', 'can_see_transaction', 'can_see_line', 'can_edit_line',
     'can_see_installment_plan', 'set_line_shares', 'split_line',
     'default_shares_at', 'set_default_shares', 'merge_categories',
+    'archive_category', 'merge_tags',
     'set_initial_balances', 'member_balances', 'is_piggy_bank_member',
     'delete_my_demo_account', 'unclassified_count', 'my_spending_by_month',
     'my_accounts', 'my_accounts_total', 'is_line_linked', 'classification_weights',
