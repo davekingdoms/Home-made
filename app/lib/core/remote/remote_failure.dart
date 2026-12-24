@@ -18,6 +18,10 @@ enum RemoteFailure {
   static RemoteFailure of(Object error) => switch (error) {
     AuthRetryableFetchException() => connection,
     PostgrestException() || AuthException() => server,
+    // Without an answer the code is the name of the failure.
+    StorageException(:final statusCode)
+        when int.tryParse(statusCode ?? '') != null =>
+      server,
     _ => connection,
   };
 }
@@ -29,6 +33,7 @@ String remoteErrorCode(Object error) => switch (error) {
   PostgrestException(:final code) => 'postgrest ${code ?? 'no code'}',
   AuthException(:final statusCode, :final code) =>
     'auth status $statusCode, code $code',
+  StorageException(:final statusCode) => 'storage ${statusCode ?? 'no code'}',
   TimeoutException() => 'timeout',
   SocketException() => 'socket',
   _ => 'no answer',

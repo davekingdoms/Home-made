@@ -2,7 +2,7 @@
 
 Specifica delle Impostazioni, aperte dall'avatar dell'hub. Rotte e tasto indietro in [`navigazione.md`](navigazione.md); stile in [`stile.md`](stile.md). Esempi inventati: membri Anna, Bruno e Carla, "Casa Esempio".
 
-Stato: nel codice I1, I2 (senza foto e senza "Elimina account"), I3 con I3.1, I4 (senza "Lascia la casa") con I4.1, I5, I6, I7, I8, I9, I11, I12 e I13. Le altre sezioni sono riassunte in fondo e si specificano con le loro pull request.
+Stato: nel codice I1, I2 (senza "Elimina account"), I3 con I3.1, I4 (senza "Lascia la casa") con I4.1, I5, I6, I7, I8, I9, I11, I12 e I13. Le altre sezioni sono riassunte in fondo e si specificano con le loro pull request.
 
 ## 0. Regole comuni
 
@@ -37,14 +37,20 @@ Barra "Impostazioni" con l'indietro (torna all'hub). Tre gruppi con un titolo e 
 
 ## I2 — Account
 
-- **Foto** grande al centro (foto di Google o iniziale sul biscotto). La scelta della foto ("Cambia") arriva con l'avatar.
+- **Foto** grande al centro sul biscotto, con sotto **"Cambia"**: il tocco sulla foto o su "Cambia" apre il foglio **"Foto del profilo"**, con la spunta sulla scelta attuale:
+  - **"Foto di Google"** ("Dall'account Google"), solo se l'account ne ha una;
+  - **"Foto tua"** ("Scegli una foto dal dispositivo"): il selettore di foto del sistema, che dà all'app solo la foto scelta (nessun permesso), poi **"Ritaglia"**;
+  - **"Iniziale"** ("La prima lettera del tuo nome").
+- La scelta si salva subito in `profiles` ([`schema.md`](schema.md)); poi l'hub la rilegge. Esito: "Foto salvata"; senza rete "Serve la connessione"; altro errore "Foto non salvata. Riprova."; un file che non si apre "Questa foto non si può aprire.". Il cambio non manda notifiche.
+- **"Ritaglia"**, a tutto schermo e senza rotta (senza la foto appena scelta non c'è niente da mostrare): la foto sotto un cerchio, "Sposta e ingrandisci con due dita." (fino a 5 volte; il cerchio resta sempre dentro la foto; con il lettore di schermo si ingrandisce e si riduce come un cursore), "Annulla" e **"Usa la foto"**. Si carica solo il quadrato attorno al cerchio, JPEG di 512 × 512 senza i dati del file originale (luogo, data, dispositivo).
+- La foto si vede nell'hub, in I1, I2 e I4 e nel foglio del conguaglio (C5); altrove l'iniziale. Se non si carica, l'iniziale.
 - Card con **Nome** e **Email**:
   - **Nome:** sottotitolo il nome attuale, icona della matita; apre il dialogo "Nome" con il campo (1–80 caratteri, spazi ai lati tolti, aiuto "Gli altri membri della casa ti vedono con questo nome."), "Annulla" e "Salva". Vuoto: "Scrivi un nome.". Il nome va in `profiles.display_name` (policy del proprietario); poi l'hub lo rilegge. Esito: "Nome salvato"; senza rete "Serve la connessione"; altro errore "Nome non salvato. Riprova.".
   - **Email:** sola lettura, "anna@esempio.test · Accesso con Google". Nessun cambio di password: l'accesso è solo con Google.
 - Nota sotto la card: "Gli altri membri della casa ti vedono con questo nome e questa foto."
 - **"Esci"**, tasto contornato rosso con l'icona, con la conferma di [`accesso.md`](accesso.md) (sezione 1). Un account demo ha anche "Elimina account demo" (sezione 12).
 - Il cambio del nome non manda notifiche agli altri membri.
-- **In arrivo:** "Elimina account" in fondo, tasto di testo rosso (con l'uscita dalla casa); scelta della foto (Google, foto propria ritagliata, iniziale).
+- **In arrivo:** "Elimina account" in fondo, tasto di testo rosso (con l'uscita dalla casa); cancellerà anche i file della foto.
 
 ## I4 — Casa e membri
 
@@ -138,7 +144,7 @@ Quali notifiche ricevere ([`notifiche.md`](notifiche.md)). Valori dell'account: 
 
 - **Versione:** il nome della versione dell'app installata ("1.0.0"; nella build `dev` "1.0.0 · dev"), letto da Android.
 - **Novità** (I12.1): "Cosa è cambiato, versione per versione"; apre l'elenco di tutte le novità ([`novita.md`](novita.md)).
-- **Informativa privacy:** "Letta il 2 mar 2031 · versione p1" (da `user_settings`); apre la pagina dell'informativa su Pages nel browser.
+- **Informativa privacy:** "Letta il 2 mar 2031 · versione p2" (da `user_settings`); apre la pagina dell'informativa su Pages nel browser.
 - **Licenze:** "Carattere, nomi delle città, meteo e librerie"; apre la pagina delle licenze di Flutter (`LicenseRegistry`): SIL Open Font License di Google Sans Flex, GeoNames (CC BY 4.0), MET Norway (CC BY 4.0: "Dati meteo: MET Norway (api.met.no), Locationforecast 2.0.", con il link alla licenza) e le librerie.
 - Nota: "Licenze: SIL Open Font License (Google Sans Flex), GeoNames (CC BY 4.0), MET Norway (CC BY 4.0) e le librerie dell'app."
 

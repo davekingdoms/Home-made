@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:homemade/core/push/push_messaging.dart';
 import 'package:homemade/core/storage/local_store.dart';
@@ -20,6 +21,8 @@ import 'package:homemade/features/location/location_choice.dart';
 import 'package:homemade/features/notifications/app_release.dart';
 import 'package:homemade/features/pets/pet.dart';
 import 'package:homemade/features/pets/pets_repository.dart';
+import 'package:homemade/features/profile_photo/profile_photo.dart';
+import 'package:homemade/features/profile_photo/profile_photo_repository.dart';
 import 'package:homemade/features/settings/account_settings_repository.dart';
 import 'package:homemade/features/settings/household_settings_repository.dart';
 import 'package:homemade/features/settings/paypal_repository.dart';
@@ -145,6 +148,8 @@ typedef FirstAccessSave = ({
   String userId,
   String? displayName,
   String? avatarUrl,
+  ProfilePhotoSource avatarSource,
+  String? avatarPath,
   String noticeVersion,
   bool isDemo,
 });
@@ -194,6 +199,8 @@ class FakeAccountRepository implements AccountRepository {
     required DateTime readAt,
     String? displayName,
     String? avatarUrl,
+    ProfilePhotoSource avatarSource = ProfilePhotoSource.google,
+    String? avatarPath,
     bool isDemo = false,
   }) async {
     await saveGate?.future;
@@ -203,6 +210,8 @@ class FakeAccountRepository implements AccountRepository {
       userId: userId,
       displayName: displayName,
       avatarUrl: avatarUrl,
+      avatarSource: avatarSource,
+      avatarPath: avatarPath,
       noticeVersion: noticeVersion,
       isDemo: isDemo,
     ));
@@ -1193,6 +1202,35 @@ class FakeAccountSettingsRepository implements AccountSettingsRepository {
     if (error case final error?) throw error;
     savedNames.add(name);
   }
+}
+
+/// [ProfilePhotoRepository] in memory.
+class FakeProfilePhotoRepository implements ProfilePhotoRepository {
+  /// When set, every write throws it.
+  Exception? error;
+
+  final uploads = <Uint8List>[];
+  final choices = <ProfilePhotoChoice>[];
+
+  /// The files, by path.
+  final files = <String, Uint8List>{};
+
+  @override
+  Future<String> upload(Uint8List jpeg) async {
+    if (error case final error?) throw error;
+    uploads.add(jpeg);
+    return 'user-anna/${uploads.length}.jpg';
+  }
+
+  @override
+  Future<void> save(ProfilePhotoChoice choice) async {
+    if (error case final error?) throw error;
+    choices.add(choice);
+  }
+
+  @override
+  Future<Uint8List> download(String path) async =>
+      files[path] ?? (throw Exception('not found'));
 }
 
 /// Invented members of "Casa Esempio": Anna, the own one, and Bruno.

@@ -1,3 +1,5 @@
+import 'package:homemade/features/profile_photo/profile_photo.dart';
+import 'package:homemade/features/profile_photo/supabase_profile_photo_repository.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -54,6 +56,8 @@ class SupabaseAccountRepository implements AccountRepository {
     required DateTime readAt,
     String? displayName,
     String? avatarUrl,
+    ProfilePhotoSource avatarSource = ProfilePhotoSource.google,
+    String? avatarPath,
     bool isDemo = false,
   }) async {
     // The profile comes first: user_settings refers to it. Both writes can
@@ -65,6 +69,8 @@ class SupabaseAccountRepository implements AccountRepository {
         'id': userId,
         'display_name': displayName,
         'avatar_url': avatarUrl,
+        'avatar_source': avatarSource.name,
+        'avatar_path': avatarPath,
         if (isDemo) 'is_demo': true,
       });
     }
@@ -73,10 +79,18 @@ class SupabaseAccountRepository implements AccountRepository {
       'privacy_notice_version': noticeVersion,
       'privacy_notice_read_at': readAt.toUtc().toIso8601String(),
     });
+    // A photo uploaded by a try that failed may be left.
+    if (displayName != null) {
+      await deleteUnusedPhotos(_client, userId, keep: avatarPath);
+    }
   }
 
   @override
   Future<void> deleteDemoAccount() async {
+    // The files do not go with the rows of the account: they go first, while
+    // the user can still delete them.
+    final userId = _client.auth.currentUser?.id;
+    if (userId != null) await deleteOwnPhotos(_client, userId);
     await _client.rpc<Object?>('delete_my_demo_account');
   }
 }

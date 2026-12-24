@@ -14,6 +14,7 @@ import 'package:homemade/features/household/invite_link.dart';
 import 'package:homemade/features/household/pending_invite.dart';
 import 'package:homemade/features/location/location_choice.dart';
 import 'package:homemade/features/news/news.dart';
+import 'package:homemade/features/profile_photo/profile_photo.dart';
 import 'package:homemade/features/settings/preferences_store.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/startup_state.dart';
@@ -293,7 +294,12 @@ class StartupGate extends ChangeNotifier
   /// saves only the version of the notice read.
   ///
   /// It throws when the save fails: A3 tells the user and stays.
-  Future<void> saveFirstAccess({String? displayName, String? avatarUrl}) async {
+  Future<void> saveFirstAccess({
+    String? displayName,
+    String? avatarUrl,
+    ProfilePhotoSource avatarSource = ProfilePhotoSource.google,
+    String? avatarPath,
+  }) async {
     final userId = _userId;
     final status = _status;
     if (userId == null || status == null) return;
@@ -302,6 +308,8 @@ class StartupGate extends ChangeNotifier
       userId: userId,
       displayName: displayName,
       avatarUrl: avatarUrl,
+      avatarSource: avatarSource,
+      avatarPath: avatarPath,
       noticeVersion: privacyNoticeVersion,
       readAt: _now(),
       isDemo: demo,

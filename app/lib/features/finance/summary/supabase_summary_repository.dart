@@ -5,6 +5,7 @@ import 'package:homemade/features/finance/classification/classification_remote.d
 import 'package:homemade/features/finance/summary/summary_repository.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/hub/bank_problems.dart';
+import 'package:homemade/features/profile_photo/profile_photo.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// [SummaryRepository] on the tables and the read functions of
@@ -37,7 +38,7 @@ class SupabaseSummaryRepository implements SummaryRepository {
           .select(
             'id, start_date, left_at, joined_at, '
             'profile:profiles!members_user_id_fkey'
-            '(display_name, avatar_url, paypal_me)',
+            '(display_name, $profilePhotoColumns, paypal_me)',
           )
           .order('joined_at')
           .retry(enabled: false),
@@ -105,7 +106,7 @@ class SupabaseSummaryRepository implements SummaryRepository {
             active: leftAt == null,
             startDate: _date(date),
             name: profile is Map ? profile['display_name'] as String? : null,
-            avatarUrl: profile is Map ? profile['avatar_url'] as String? : null,
+            avatarUrl: profile is Map ? profilePhotoUrl(profile) : null,
             paypalMe: profile is Map ? profile['paypal_me'] as String? : null,
           ),
         );

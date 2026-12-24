@@ -154,7 +154,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               key: const ValueKey('settings-account'),
               leading: AccountPhoto(
                 name: name,
-                url: data?.avatarUrl ?? user?.avatarUrl,
+                url: data?.avatarUrl,
                 size: AppSizes.listAvatar,
               ),
               title: name,

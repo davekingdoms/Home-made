@@ -4,11 +4,13 @@ import 'dart:developer' as developer;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:homemade/core/remote/remote_failure.dart';
 import 'package:homemade/core/router/screen_catalog.dart';
-import 'package:homemade/design/account_photo.dart';
 import 'package:homemade/features/auth/auth_repository.dart';
 import 'package:homemade/features/auth/delete_demo_account.dart';
 import 'package:homemade/features/auth/sign_out.dart';
 import 'package:homemade/features/hub/hub_controller.dart';
+import 'package:homemade/features/profile_photo/profile_photo.dart';
+import 'package:homemade/features/profile_photo/profile_photo_picker.dart';
+import 'package:homemade/features/profile_photo/profile_photo_repository.dart';
 import 'package:homemade/features/settings/account_settings_repository.dart';
 import 'package:homemade/features/settings/settings_parts.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
@@ -27,11 +29,11 @@ const nameHelp = 'Gli altri membri della casa ti vedono con questo nome.';
 /// The error of an empty name.
 const emptyNameError = 'Scrivi un nome.';
 
-/// Account (I2): the photo, the name (changed with a dialog, only with the
-/// network), the email of the Google account, read only, and "Esci" with
-/// its confirmation. A demo account also has "Elimina account demo"
-/// (`docs/spec/accesso.md`, section 12). The choice of the photo and
-/// "Elimina account" come later (`docs/spec/impostazioni.md`, I2).
+/// Account (I2): the photo and the name (changed only with the network), the
+/// email of the Google account, read only, and "Esci" with its confirmation.
+/// A demo account also has "Elimina account demo" (`docs/spec/accesso.md`,
+/// section 12). "Elimina account" comes later (`docs/spec/impostazioni.md`,
+/// I2).
 class AccountScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -52,6 +54,48 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     ref,
     onDeleting: (deleting) => setState(() => _deleting = deleting),
   );
+
+  /// The photo saved in this visit, until the hub reads it again.
+  ProfilePhotoChoice? _savedPhoto;
+  bool _savingPhoto = false;
+
+  Future<void> _changePhoto(
+    ProfilePhotoSource current,
+    String? googleUrl,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final choice = await askProfilePhoto(
+      context,
+      ref,
+      current: current,
+      googleUrl: googleUrl,
+    );
+    if (choice == null || !mounted) return;
+    setState(() => _savingPhoto = true);
+    String message;
+    try {
+      await ref.read(profilePhotoRepositoryProvider).save(choice);
+      if (mounted) {
+        setState(() => _savedPhoto = choice);
+        unawaited(ref.read(hubControllerProvider.notifier).refresh());
+      }
+      message = 'Foto salvata';
+    } on Object catch (error) {
+      developer.log(
+        'save photo failed: ${remoteErrorCode(error)}',
+        name: 'settings',
+      );
+      message = RemoteFailure.of(error) == RemoteFailure.connection
+          ? 'Serve la connessione'
+          : 'Foto non salvata. Riprova.';
+    }
+    if (mounted) setState(() => _savingPhoto = false);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
+  }
 
   Future<void> _editName(String current) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -99,6 +143,12 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     final name =
         _savedName ?? data?.displayName ?? gate.displayName ?? user?.name ?? '';
     final email = user?.email;
+    final photoUrl = switch (_savedPhoto) {
+      GooglePhotoChoice(:final url) => url,
+      OwnPhotoChoice() || InitialPhotoChoice() => null,
+      null => data?.avatarUrl,
+    };
+    final photoSource = _savedPhoto?.source ?? ProfilePhotoSource.of(photoUrl);
     final errorStyle = OutlinedButton.styleFrom(
       foregroundColor: scheme.error,
       minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
@@ -108,11 +158,17 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       children: [
         const SizedBox(height: AppSpacing.md),
         Center(
-          child: AccountPhoto(
+          child: ProfilePhotoButton(
             name: name,
-            url: data?.avatarUrl ?? user?.avatarUrl,
-            size: 96,
-            style: theme.textTheme.displaySmall,
+            url: photoUrl,
+            bytes: switch (_savedPhoto) {
+              OwnPhotoChoice(:final bytes) => bytes,
+              _ => null,
+            },
+            saving: _savingPhoto,
+            onPressed: _deleting || _savingPhoto
+                ? null
+                : () => unawaited(_changePhoto(photoSource, user?.avatarUrl)),
           ),
         ),
         const SizedBox(height: AppSpacing.xl),
