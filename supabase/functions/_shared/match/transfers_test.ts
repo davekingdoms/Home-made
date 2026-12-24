@@ -106,6 +106,7 @@ async function syntheticMovements(): Promise<CandidateMovement[]> {
           free: true,
           in_transfer: false,
           cancelled: false,
+          convertible: false,
         });
       }
     }
@@ -324,6 +325,7 @@ function movement(
     free: true,
     in_transfer: false,
     cancelled: false,
+    convertible: false,
     ...fields,
   };
 }
@@ -652,6 +654,76 @@ Deno.test("to PayPal: a payment of a greater amount only with the funding accoun
       movement("p2", PAYPAL, "2031-03-11", -3000),
       movement("p3", PAYPAL, "2031-03-09", -3000),
     ]),
+    [transfer(CACC, funded, "a")],
+  );
+});
+
+Deno.test("to PayPal: a payment in another currency, with a plausible cost and as the only candidate", () => {
+  const funded = { ...PAYPAL, funding_account_id: CACC.id };
+  const debit = movement("a", CACC, "2031-03-12", -9200, TO_PAYPAL);
+  const abroad = (
+    id: string,
+    amount: number,
+    fields: Partial<CandidateMovement> = {},
+  ) =>
+    movement(id, PAYPAL, "2031-03-10", amount, {
+      currency: "USD",
+      convertible: true,
+      ...fields,
+    });
+  const alone = [transfer(CACC, PAYPAL, "a")];
+  // 100 dollars for 92 euro; also pounds and francs, and any account.
+  for (
+    const payment of [
+      abroad("p", -10000),
+      abroad("p", -10000, { free: false }),
+      abroad("p", -8000, { currency: "GBP" }),
+      abroad("p", -9000, { currency: "CHF" }),
+      abroad("p", -10000, { movement_date: "2031-03-05" }),
+      abroad("p", -10000, { movement_date: "2031-03-12" }),
+    ]
+  ) {
+    assertEquals(match([CACC, PAYPAL], [debit, payment]), [
+      transfer(CACC, PAYPAL, "a", null, "p"),
+    ]);
+  }
+  for (
+    const payment of [
+      // Not plausible: 0.74 and 1.15 euro for a dollar; an unknown currency.
+      abroad("p", -12500),
+      abroad("p", -8000),
+      abroad("p", -10000, { currency: "SEK" }),
+      abroad("p", 10000),
+      abroad("p", -10000, { convertible: false }),
+      abroad("p", -10000, { in_transfer: true }),
+      abroad("p", -10000, { cancelled: true }),
+      abroad("p", -10000, { movement_date: "2031-03-04" }),
+      abroad("p", -10000, { movement_date: "2031-03-13" }),
+    ]
+  ) {
+    assertEquals(match([CACC, PAYPAL], [debit, payment]), alone);
+  }
+  // Two candidates, or one for two charges: none.
+  assertEquals(
+    match([CACC, PAYPAL], [debit, abroad("p", -10000), abroad("q", -10500)]),
+    alone,
+  );
+  assertEquals(
+    match([CACC, PAYPAL], [
+      debit,
+      movement("b", CACC, "2031-03-12", -9000, TO_PAYPAL),
+      abroad("p", -10000),
+    ]),
+    [transfer(CACC, PAYPAL, "a"), transfer(CACC, PAYPAL, "b")],
+  );
+  // The same amount in euro wins; a greater one is on a par.
+  const euro = (amount: number) => movement("e", PAYPAL, "2031-03-10", amount);
+  assertEquals(
+    match([CACC, funded], [debit, abroad("p", -10000), euro(-9200)]),
+    [transfer(CACC, funded, "a", null, "e")],
+  );
+  assertEquals(
+    match([CACC, funded], [debit, abroad("p", -10000), euro(-9900)]),
     [transfer(CACC, funded, "a")],
   );
 });
