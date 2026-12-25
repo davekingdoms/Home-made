@@ -181,8 +181,8 @@ select results_eq(
   $$values ('00000000-0000-4000-8000-00000000000b'::uuid, '{"url": "https://example.com/app", "version": "0.7.0"}'::jsonb)$$,
   'everyone with a token hears of a new version'
 );
-insert into public.app_releases (build, name) values (1009, '0.6.9');
-select is((select count(*)::int from public.notifications), 1, 'not of an older one');
+insert into public.app_releases (build, name) values (1009, '0.6.9 (1009)');
+select is((select count(*)::int from public.notifications), 1, 'not of an older one, named with its build');
 select throws_ok(
   $$insert into public.app_releases (build, name) values (1011, 'ultima')$$,
   '23514', null, 'the name is a version'
