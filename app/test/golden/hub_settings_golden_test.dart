@@ -1,6 +1,8 @@
 @Tags(['golden'])
 library;
 
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homemade/design/hub_notice.dart';
 import 'package:homemade/features/auth/unlock_shield.dart';
@@ -9,8 +11,12 @@ import 'package:homemade/features/hub/hub_notices_sheet.dart';
 import 'package:homemade/features/news/news.dart';
 import 'package:homemade/features/news/news_screen.dart';
 import 'package:homemade/features/pets/pet.dart';
+import 'package:homemade/features/profile_photo/photo_crop_screen.dart';
+import 'package:homemade/features/profile_photo/photo_picker.dart';
+import 'package:homemade/features/profile_photo/profile_photo_picker.dart';
 import 'package:homemade/features/settings/appearance_screen.dart';
 import 'package:homemade/features/settings/pets_screen.dart';
+import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/design_harness.dart';
@@ -18,6 +24,15 @@ import '../helpers/fakes.dart';
 import '../helpers/finance_fakes.dart';
 import '../helpers/news_fakes.dart';
 import '../helpers/pump_app.dart';
+
+/// An invented landscape photo: a gradient.
+Uint8List _picture() {
+  final image = img.Image(width: 640, height: 400);
+  for (final pixel in image) {
+    pixel.setRgb(pixel.x * 255 ~/ 640, pixel.y * 255 ~/ 400, 160);
+  }
+  return img.encodePng(image);
+}
 
 /// The sheet of the notices (B2) and the settings (I1–I5, I9, I12) on
 /// a phone, in Teal, one pixel per dp.
@@ -40,6 +55,7 @@ void main() {
     FakePetsRepository? pets,
     FakeFinanceRemote? finance,
     List<NewsEntry> news = const [],
+    PhotoPicker? photoPicker,
     Future<void> Function(WidgetTester tester)? then,
   }) {
     testWidgets(name, (tester) async {
@@ -59,7 +75,7 @@ void main() {
         lock: FakeDeviceLock(secure: secure, unlocks: true),
         paypal: FakePaypalRepository(paypalMe: 'AnnaEsempio'),
         accountSettings: FakeAccountSettingsRepository(
-          notice: (version: 'p1', readAt: DateTime(2031, 11, 23, 10)),
+          notice: (version: 'p2', readAt: DateTime(2031, 11, 23, 10)),
         ),
         preferences: FakePreferencesRepository(
           account: {'appearance.theme': theme, 'hub.labels': labels},
@@ -69,6 +85,7 @@ void main() {
         pets: pets,
         finance: finance,
         news: news,
+        photoPicker: photoPicker,
         now: DateTime(2031, 12, 6, 9, 40),
         // A city: the sky of the morning.
         store: MemoryLocalStore(location: testCityChoice),
@@ -110,6 +127,38 @@ void main() {
   screen('i1_light', location: '/settings', theme: 'light', secure: true);
   screen('i1_text_200', location: '/settings', textScale: 2, secure: true);
   screen('i2_dark', location: '/settings/account', secure: true);
+  screen(
+    'i2_photo_sheet_dark',
+    location: '/settings/account',
+    secure: true,
+    then: (tester) async {
+      await tester.tap(find.text(changePhotoLabel));
+      await tester.pumpAndSettle();
+    },
+  );
+  screen(
+    'i2_photo_crop_dark',
+    location: '/settings/account',
+    secure: true,
+    photoPicker: () async => _picture(),
+    then: (tester) async {
+      await tester.tap(find.text(changePhotoLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Foto tua'));
+      for (
+        var i = 0;
+        i < 100 && !tester.any(find.byType(PhotoCropScreen));
+        i++
+      ) {
+        // The engine decodes the photo in the real time.
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pumpAndSettle();
+    },
+  );
   screen('i9_dark', location: '/settings/security', secure: true);
   screen('i9_no_lock', location: '/settings/security');
   screen('i12_dark', location: '/settings/info', secure: true);

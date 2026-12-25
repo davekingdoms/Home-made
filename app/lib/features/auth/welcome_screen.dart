@@ -5,10 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:homemade/core/config/app_config.dart';
 import 'package:homemade/core/links/link_opener.dart';
 import 'package:homemade/core/remote/remote_failure.dart';
-import 'package:homemade/design/account_photo.dart';
 import 'package:homemade/design/content_column.dart';
 import 'package:homemade/features/auth/auth_repository.dart';
 import 'package:homemade/features/auth/sign_out.dart';
+import 'package:homemade/features/profile_photo/profile_photo.dart';
+import 'package:homemade/features/profile_photo/profile_photo_picker.dart';
+import 'package:homemade/features/profile_photo/profile_photo_repository.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:homemade/theme/app_colors.dart';
@@ -54,10 +56,10 @@ bool isValidDisplayName(String name) {
 }
 
 /// First access (A3, `docs/spec/accesso.md`, section 4): "Il tuo profilo"
-/// with the photo and the name of the Google account, the card of the
-/// checkbox of the privacy notice and "Continua" at the bottom. With a new
-/// version of the notice and the profile already saved, "Informativa
-/// aggiornata" with the card of the checkbox only.
+/// with the photo and the name of the Google account, both to change, the
+/// card of the checkbox of the privacy notice and "Continua" at the bottom.
+/// With a new version of the notice and the profile already saved,
+/// "Informativa aggiornata" with the card of the checkbox only.
 class WelcomeScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -79,6 +81,12 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   bool _noticeRead = false;
   bool _saving = false;
 
+  /// The photo chosen here, if not the one of Google.
+  ProfilePhotoChoice? _photo;
+
+  /// The file of [_photo], once uploaded: a retry does not upload it again.
+  String? _photoPath;
+
   @override
   void initState() {
     super.initState();
@@ -97,14 +105,38 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     unawaited(ref.read(linkOpenerProvider)(uri));
   }
 
+  ProfilePhotoSource get _photoSource =>
+      _photo?.source ?? ProfilePhotoSource.of(_user?.avatarUrl);
+
+  Future<void> _choosePhoto() async {
+    final choice = await askProfilePhoto(
+      context,
+      ref,
+      current: _photoSource,
+      googleUrl: _user?.avatarUrl,
+    );
+    if (choice == null || !mounted) return;
+    setState(() {
+      _photo = choice;
+      _photoPath = null;
+    });
+  }
+
   Future<void> _continue({required bool noticeOnly}) async {
     setState(() => _saving = true);
     try {
+      if (_photo case OwnPhotoChoice(:final bytes) when !noticeOnly) {
+        _photoPath ??= await ref
+            .read(profilePhotoRepositoryProvider)
+            .upload(bytes);
+      }
       await ref
           .read(startupGateProvider)
           .saveFirstAccess(
             displayName: noticeOnly ? null : _name.text.trim(),
             avatarUrl: noticeOnly ? null : _user?.avatarUrl,
+            avatarSource: _photo?.source ?? ProfilePhotoSource.google,
+            avatarPath: _photoPath,
           );
       // The router leaves this screen: the indicator stays until then.
     } on Object catch (error) {
@@ -155,12 +187,16 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
               ),
               if (!noticeOnly) ...[
                 Center(
-                  child: AccountPhoto(
+                  child: ProfilePhotoButton(
                     name: _name.text.trim(),
-                    url: _user?.avatarUrl,
-                    // Twice the avatar of the hub.
-                    size: AppSizes.hubAvatar * 2,
-                    style: Theme.of(context).textTheme.displaySmall,
+                    url: _photoSource == ProfilePhotoSource.google
+                        ? _user?.avatarUrl
+                        : null,
+                    bytes: switch (_photo) {
+                      OwnPhotoChoice(:final bytes) => bytes,
+                      _ => null,
+                    },
+                    onPressed: _saving ? null : () => unawaited(_choosePhoto()),
                   ),
                 ),
                 TextField(
