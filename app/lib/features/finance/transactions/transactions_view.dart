@@ -121,6 +121,18 @@ class TransactionsViewController extends _$TransactionsViewController {
     );
   }
 
+  /// The account [accountId] was deleted (H2): no filter keeps it.
+  void forgetAccount(String accountId) {
+    state = state.copyWith(
+      filters: {
+        for (final MapEntry(key: view, value: filters) in state.filters.entries)
+          view: filters.copyWith(
+            accountIds: {...filters.accountIds}..remove(accountId),
+          ),
+      },
+    );
+  }
+
   /// "Vedi tutti" of H2: "Tutti" with every day and only the account
   /// [accountId], in place of the filters of "Tutti".
   void openForAccount(String accountId) {

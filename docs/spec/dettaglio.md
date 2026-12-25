@@ -104,6 +104,8 @@ Solo il proprietario.
 ### E1.10 Conferma con tasto rosso
 Dialogo M3: titolo (headlineSmall), testo (bodyMedium), eventuale casella; "Annulla" come bottone di testo e tasto d'azione in `error`/`onError`; variante bloccata con il motivo in `error` e il tasto disattivato. Per azioni distruttive o difficili da annullare ([`stile.md`](stile.md)).
 
+**"Elimina" di un movimento manuale** sta nel menu ⋮ e anche in fondo a E1, sotto le righe: tasto contornato in `error` con `delete`, disattivato con la stessa nota della voce del menu ("Serve la connessione", "Togli prima l'anticipo"). I movimenti delle banche non si eliminano.
+
 ### E1.11 Annullare un abbinamento (PR 5.5 e iterazione 6)
 Dal menu ⋮, con la conferma con tasto rosso; l'abbinamento annullato non si ricrea in automatico.
 - **Giroconto** (PR 5.5), da E1 di un movimento con una riga in un giroconto, anche il lato senza la riga dell'altro conto, e dal giroconto aperto dalla voce Collegamenti di un pagamento PayPal: **"Non è un giroconto"** per un giroconto automatico, **"Annulla il giroconto"** per uno fatto a mano. Conferma: titolo uguale alla voce, **"I due movimenti tornano da classificare e non verranno più abbinati in automatico."**, tasto **"Annulla giroconto"**. `cancel_transfer` con la versione del giroconto (azione diretta, sezione 1); esito **"Giroconto annullato"**; E1 resta e si aggiorna (le righe tornano da classificare); `not_found` "il giroconto non c'è più".
