@@ -9,9 +9,13 @@ import 'package:homemade/features/finance/accounts/bank_link_return.dart';
 import 'package:homemade/features/finance/accounts/bank_link_screen.dart';
 import 'package:homemade/features/finance/accounts/manual_account_screen.dart';
 import 'package:homemade/features/finance/accounts/manual_sync.dart';
+import 'package:homemade/features/finance/classification/classification_remote.dart';
+import 'package:homemade/features/finance/manual_entry/movement_texts.dart'
+    show deleteLabel;
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers/bank_fakes.dart';
+import 'helpers/finance_fakes.dart';
 import 'helpers/pump_app.dart';
 
 /// A phone window tall enough for the whole screen.
@@ -429,6 +433,144 @@ void main() {
       await tester.tap(find.text(saveLabel));
       await tester.pumpAndSettle();
       expect(banks.changes.last.$2.name, 'Banca Alfa …0001');
+    });
+
+    /// Movements on the manual card: two, one of them shared with Bruno.
+    FakeFinanceRemote cardMovements() {
+      final finance = FakeFinanceRemote();
+      for (final id in ['t1', 't2']) {
+        finance.addMovement(
+          transactionOf(
+            id,
+            cents: -1000,
+            date: '2031-03-02',
+            accountId: 'm1',
+            source: 'manual',
+          ),
+          kind: 'expense',
+          categoryId: groceryId,
+        );
+      }
+      finance.shares.add(shareOf('line-t1', brunoId, -500));
+      return finance;
+    }
+
+    Future<void> askToDelete(WidgetTester tester) async {
+      await tester.tap(find.byType(PopupMenuButton<VoidCallback>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(deleteLabel));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('deletes a manual account, saying what goes with it', (
+      tester,
+    ) async {
+      final banks = _banks();
+      final router = await pumpApp(
+        tester,
+        location: accountPath('m1'),
+        banks: banks,
+        finance: cardMovements(),
+        now: _now,
+        window: _tall,
+      );
+      await askToDelete(tester);
+      expect(find.text(deleteAccountTitle), findsOneWidget);
+      expect(
+        find.text(deleteAccountText(movements: 2, shared: 1)),
+        findsOneWidget,
+      );
+      await tester.tap(find.text(cancelLabel));
+      await tester.pumpAndSettle();
+      expect(banks.deletedAccounts, isEmpty);
+
+      await askToDelete(tester);
+      await tester.tap(find.widgetWithText(FilledButton, deleteLabel));
+      await tester.pumpAndSettle();
+      expect(banks.deletedAccounts, [('m1', 1)]);
+      expect(router.location, accountsPath);
+      expect(find.text(deletedAccountSnack), findsOneWidget);
+      expect(find.text('Carta di prova'), findsNothing);
+    });
+
+    testWidgets('stays on the account when it is not deleted', (tester) async {
+      final banks = _banks()
+        ..deleteAnswer = const OpResult(
+          status: 'error',
+          error: 'account_has_advances',
+        );
+      final router = await pumpApp(
+        tester,
+        location: accountPath('m1'),
+        banks: banks,
+        finance: cardMovements(),
+        now: _now,
+        window: _tall,
+      );
+      Future<void> tryAgain() async {
+        await askToDelete(tester);
+        await tester.tap(find.widgetWithText(FilledButton, deleteLabel));
+        await tester.pumpAndSettle();
+      }
+
+      await tryAgain();
+      expect(
+        find.text(
+          'Togli prima gli anticipi dei suoi movimenti e i loro rimborsi',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Carta di prova'), findsOneWidget);
+
+      // Changed elsewhere: one try only.
+      banks
+        ..deletedAccounts.clear()
+        ..deleteAnswer = const OpResult(status: 'conflict', version: 2);
+      await tryAgain();
+      expect(find.text('Modificato altrove: riprova'), findsOneWidget);
+      expect(banks.deletedAccounts, hasLength(1));
+
+      banks.errors['deleteManualAccount'] = noAnswer;
+      await tryAgain();
+      expect(find.text(needsConnectionText), findsOneWidget);
+      expect(router.location, accountPath('m1'));
+    });
+
+    testWidgets('a bank account and the cash are not deleted', (tester) async {
+      final router = await pumpApp(
+        tester,
+        location: accountPath('a1'),
+        banks: _banks(),
+        now: _now,
+        window: _tall,
+      );
+      await tester.tap(find.byType(PopupMenuButton<VoidCallback>));
+      await tester.pumpAndSettle();
+      expect(find.text(archiveLabel), findsOneWidget);
+      expect(find.text(deleteLabel), findsNothing);
+      await tester.tapAt(const Offset(5, 700));
+      await tester.pumpAndSettle();
+      router.go(accountPath('cash'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PopupMenuButton<VoidCallback>), findsNothing);
+    });
+
+    test('the text of the confirmation follows the movements', () {
+      expect(
+        deleteAccountText(movements: 0),
+        'Il conto non ha movimenti. Non si può tornare indietro.',
+      );
+      expect(
+        deleteAccountText(movements: 12, shared: 4),
+        'Spariscono il conto e i suoi 12 movimenti. 4 sono condivisi: cambia '
+        'anche il saldo tra i membri. I suoi giroconti si annullano. Non si '
+        'può tornare indietro: per tenere lo storico usa «Archivia».',
+      );
+      expect(
+        deleteAccountText(archived: true),
+        contains('tutti i suoi movimenti'),
+      );
+      expect(deleteAccountText(archived: true), endsWith('archiviato.'));
     });
 
     testWidgets('archives an account and takes it back', (tester) async {

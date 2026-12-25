@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:homemade/core/remote/remote_failure.dart';
+import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -555,6 +556,10 @@ abstract interface class BankLinkRepository {
     required ManualAccountType type,
     int? openingBalanceCents,
   });
+
+  /// Deletes the own manual account [id] with its movements
+  /// (`delete_manual_account`), if it is still at [version].
+  Future<OpResult> deleteManualAccount(String id, {required int version});
 }
 
 @Riverpod(keepAlive: true)

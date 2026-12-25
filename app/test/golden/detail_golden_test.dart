@@ -461,6 +461,35 @@ void main() {
     );
   });
 
+  testWidgets('a manual movement, with the button to delete it', (
+    tester,
+  ) async {
+    final finance = _remote();
+    finance.transactions['tm'] = transactionOf(
+      'tm',
+      cents: -6240,
+      date: _date,
+      counterparty: 'Alimentari Uno',
+      accountId: null,
+      source: 'manual',
+    );
+    _line(
+      finance,
+      'l1',
+      transaction: 'tm',
+      cents: -6240,
+      category: 'grocery',
+      shares: {annaId: -3120, brunoId: -3120},
+    );
+    await pump(tester, finance, '$transactionsPath/tm');
+    await tester.drag(find.byType(ListView).last, const Offset(0, -800));
+    await tester.pumpAndSettle();
+    await expectLater(
+      screen(),
+      matchesGoldenFile('goldens/detail_manual_phone_dark.png'),
+    );
+  });
+
   /// E3 on Cibo › Spesa, 62,40 € shared with Bruno.
   Future<void> openSplit(WidgetTester tester, FakeFinanceRemote finance) async {
     finance.transactions['tm'] = transactionOf(
