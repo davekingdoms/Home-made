@@ -261,7 +261,9 @@ void main() {
         readAt: DateTime.utc(2030, 3, 1, 9),
       );
 
-      final [profile, settings] = requests;
+      final [profile, settings, files] = requests;
+      // The photos of the tries before it.
+      expect(files.url.path, '/storage/v1/object/list/avatars');
       expect(profile.url.path, '/rest/v1/profiles');
       expect(
         profile.headers['Prefer'],
@@ -271,6 +273,8 @@ void main() {
         'id': _userId,
         'display_name': 'Anna',
         'avatar_url': 'https://example.com/anna.png',
+        'avatar_source': 'google',
+        'avatar_path': null,
       });
       expect(settings.url.path, '/rest/v1/user_settings');
       expect(jsonDecode(settings.body), {
@@ -296,6 +300,8 @@ void main() {
         'id': _userId,
         'display_name': 'Anna',
         'avatar_url': null,
+        'avatar_source': 'google',
+        'avatar_path': null,
         'is_demo': true,
       });
     });

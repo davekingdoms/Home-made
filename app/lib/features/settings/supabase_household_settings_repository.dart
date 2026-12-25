@@ -1,5 +1,6 @@
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/household/household_repository.dart';
+import 'package:homemade/features/profile_photo/profile_photo.dart';
 import 'package:homemade/features/settings/household_settings_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -30,7 +31,8 @@ class SupabaseHouseholdSettingsRepository
           .from('members')
           .select(
             'id, start_date, joined_at, '
-            'profile:profiles!members_user_id_fkey(display_name, avatar_url)',
+            'profile:profiles!members_user_id_fkey'
+            '(display_name, $profilePhotoColumns)',
           )
           .isFilter('left_at', null)
           .retry(enabled: false),
@@ -67,7 +69,8 @@ class SupabaseHouseholdSettingsRepository
               _ => null,
             },
             avatarUrl: switch (row) {
-              {'profile': {'avatar_url': final String url}} => url,
+              {'profile': final Map<Object?, Object?> profile} =>
+                profilePhotoUrl(profile),
               _ => null,
             },
             startDate: dateOnly(DateTime.parse(start)),

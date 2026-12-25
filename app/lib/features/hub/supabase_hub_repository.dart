@@ -2,6 +2,7 @@ import 'package:homemade/features/finance/summary/payment_plan.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/hub/bank_problems.dart';
 import 'package:homemade/features/hub/hub_repository.dart';
+import 'package:homemade/features/profile_photo/profile_photo.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// [HubRepository] on the tables and the read functions of
@@ -82,12 +83,11 @@ class SupabaseHubRepository implements HubRepository {
     )) {
       {
         'start_date': final String date,
-        'profile': {
-          'display_name': final String displayName,
-          'avatar_url': final String? avatarUrl,
-        },
+        'profile':
+            {'display_name': final String displayName} &&
+            final Map<Object?, Object?> profile,
       } =>
-        (_date(date), displayName, avatarUrl),
+        (_date(date), displayName, profilePhotoUrl(profile)),
       _ => throw StateError('no member for the signed-in user'),
     };
     final accountRows = accounts! as List<Object?>;
@@ -142,7 +142,8 @@ class SupabaseHubRepository implements HubRepository {
       .from('members')
       .select(
         'id, start_date, '
-        'profile:profiles!members_user_id_fkey(display_name, avatar_url)',
+        'profile:profiles!members_user_id_fkey'
+        '(display_name, $profilePhotoColumns)',
       )
       .isFilter('left_at', null)
       .retry(enabled: false);

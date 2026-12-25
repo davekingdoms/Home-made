@@ -9,6 +9,8 @@ import 'package:homemade/features/auth/sign_out.dart';
 import 'package:homemade/features/auth/welcome_screen.dart';
 import 'package:homemade/features/household/household_choice_screen.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
+import 'package:homemade/features/profile_photo/profile_photo.dart';
+import 'package:homemade/features/profile_photo/profile_photo_picker.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:homemade/theme/dimens.dart';
@@ -157,6 +159,8 @@ void main() {
         userId: 'user-anna',
         displayName: 'Anna Maria',
         avatarUrl: 'https://example.com/anna.png',
+        avatarSource: ProfilePhotoSource.google,
+        avatarPath: null,
         noticeVersion: privacyNoticeVersion,
         isDemo: false,
       ));
@@ -353,7 +357,9 @@ void main() {
       final field = tester.getRect(find.byType(TextField));
       expect(field.left, 16);
       expect(field.right, 374);
-      expect(field.top, photo.bottom + AppSpacing.sectionGap);
+      final change = tester.getRect(find.byType(ProfilePhotoButton));
+      expect(change.top, photo.top);
+      expect(field.top, change.bottom + AppSpacing.sectionGap);
       final helper = tester.getRect(find.text(nameHelperText));
       // Under the outline, 56 high, 4 below.
       expect(helper.top, field.top + 56 + AppSpacing.xxs);

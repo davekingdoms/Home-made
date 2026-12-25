@@ -9,6 +9,7 @@ import 'package:homemade/features/device/device_registry.dart';
 import 'package:homemade/features/household/invite_link.dart';
 import 'package:homemade/features/household/pending_invite.dart';
 import 'package:homemade/features/location/location_choice.dart';
+import 'package:homemade/features/profile_photo/profile_photo.dart';
 import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:homemade/features/startup/startup_state.dart';
@@ -333,6 +334,8 @@ void main() {
         userId: anna.id,
         displayName: 'Anna',
         avatarUrl: null,
+        avatarSource: ProfilePhotoSource.google,
+        avatarPath: null,
         noticeVersion: privacyNoticeVersion,
         isDemo: false,
       ));

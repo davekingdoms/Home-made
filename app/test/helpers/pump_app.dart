@@ -36,6 +36,8 @@ import 'package:homemade/features/location/location_access.dart';
 import 'package:homemade/features/news/news.dart';
 import 'package:homemade/features/notifications/app_release.dart';
 import 'package:homemade/features/pets/pets_repository.dart';
+import 'package:homemade/features/profile_photo/photo_picker.dart';
+import 'package:homemade/features/profile_photo/profile_photo_repository.dart';
 import 'package:homemade/features/settings/account_settings_repository.dart';
 import 'package:homemade/features/settings/household_settings_repository.dart';
 import 'package:homemade/features/settings/paypal_repository.dart';
@@ -128,6 +130,8 @@ Future<GoRouter> pumpApp(
   PaypalRepository? paypal,
   AccountSettingsRepository? accountSettings,
   HouseholdSettingsRepository? householdSettings,
+  ProfilePhotoRepository? photos,
+  PhotoPicker? photoPicker,
   PetsRepository? pets,
   SystemSettings? systemSettings,
   FakeFinanceRemote? finance,
@@ -232,6 +236,10 @@ Future<GoRouter> pumpApp(
                   : null,
             ),
       ),
+      profilePhotoRepositoryProvider.overrideWithValue(
+        photos ?? FakeProfilePhotoRepository(),
+      ),
+      photoPickerProvider.overrideWithValue(photoPicker ?? () async => null),
       petsRepositoryProvider.overrideWithValue(pets ?? FakePetsRepository()),
       systemSettingsProvider.overrideWithValue(
         systemSettings ?? FakeSystemSettings(),

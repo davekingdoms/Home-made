@@ -34,6 +34,8 @@ import 'package:homemade/features/notifications/app_release.dart';
 import 'package:homemade/features/notifications/supabase_app_release_repository.dart';
 import 'package:homemade/features/pets/pets_repository.dart';
 import 'package:homemade/features/pets/supabase_pets_repository.dart';
+import 'package:homemade/features/profile_photo/profile_photo_repository.dart';
+import 'package:homemade/features/profile_photo/supabase_profile_photo_repository.dart';
 import 'package:homemade/features/settings/account_settings_repository.dart';
 import 'package:homemade/features/settings/household_settings_repository.dart';
 import 'package:homemade/features/settings/paypal_repository.dart';
@@ -128,6 +130,9 @@ Future<void> main() async {
       ),
       householdSettingsRepositoryProvider.overrideWithValue(
         SupabaseHouseholdSettingsRepository(supabase.client),
+      ),
+      profilePhotoRepositoryProvider.overrideWithValue(
+        SupabaseProfilePhotoRepository(supabase.client),
       ),
       petsRepositoryProvider.overrideWithValue(
         SupabasePetsRepository(supabase.client),

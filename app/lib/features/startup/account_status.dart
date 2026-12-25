@@ -1,13 +1,15 @@
 import 'package:flutter/foundation.dart';
+import 'package:homemade/features/profile_photo/profile_photo.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'account_status.g.dart';
 
 /// Version of the privacy notice the app asks to read (A3).
 ///
-/// `p1` is the first provisional notice, for the trials among the members of
-/// the household. A new version shows A3 again, with the checkbox only.
-const privacyNoticeVersion = 'p1';
+/// `p2` is the second provisional notice, for the trials among the members
+/// of the household: it adds the own photo and the notifications. A new
+/// version shows A3 again, with the checkbox only.
+const privacyNoticeVersion = 'p2';
 
 /// Path of the privacy notice on the Pages site.
 const privacyNoticePath = '/privacy/';
@@ -117,7 +119,9 @@ abstract interface class AccountRepository {
 
   /// Saves the first access (A3) of [userId]: the profile, when
   /// [displayName] is given, then the version of the notice read at
-  /// [readAt]. With [isDemo] the profile is created as a demo account.
+  /// [readAt]. With [isDemo] the profile is created as a demo account. The
+  /// profile shows [avatarSource]: with `upload` the file at [avatarPath],
+  /// already uploaded.
   ///
   /// It throws when Supabase cannot be reached or answers with an error.
   Future<void> saveFirstAccess({
@@ -126,10 +130,13 @@ abstract interface class AccountRepository {
     required DateTime readAt,
     String? displayName,
     String? avatarUrl,
+    ProfilePhotoSource avatarSource = ProfilePhotoSource.google,
+    String? avatarPath,
     bool isDemo = false,
   });
 
-  /// Deletes the demo account of the signed-in user, with the households
+  /// Deletes the demo account of the signed-in user, with its photos, the
+  /// households
   /// left without members and all their data.
   ///
   /// It throws when Supabase cannot be reached or answers with an error.
