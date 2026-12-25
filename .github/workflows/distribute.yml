@@ -102,8 +102,7 @@ jobs:
 
       # The APK must point to dev. The signing keys and the Firebase secrets
       # are checked too, so that a missing one stops the run before the build.
-      # No comparison with a project ref: the dev environment has none. All
-      # the problems in one run; the messages name the keys, never values.
+      # All the problems in one run; the messages name the keys, never values.
       - name: Check the configuration
         env:
           FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
