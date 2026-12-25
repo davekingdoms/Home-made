@@ -19,7 +19,7 @@ Stato: nel codice. In arrivo, con i salvadanai: "Bruno ti ha aggiunto al salvada
 | Tipo (`kind`) | Gruppo | Quando | A chi |
 |---|---|---|---|
 | `new_movements` | `movements` "Nuovi movimenti" | dopo ogni giro programmato (8:30, 13:10 e 20:10 in Italia, [`sincronizzazione.md`](sincronizzazione.md), sezione 10) che ha portato movimenti: **una per giro e per persona**, con tutte le sue banche insieme | il proprietario dei conti |
-| `app_release` | `updates` "Aggiornamenti dell'app" | quando `release.yml` ha mandato la versione al gruppo `casa` | chi ha un dispositivo con le notifiche attive |
+| `app_release` | `updates` "Aggiornamenti dell'app" | quando `release.yml` ha mandato la versione al gruppo `casa` e, su `dev`, quando `distribute.yml` ha mandato una build di prova ai tester | chi ha un dispositivo con le notifiche attive |
 | `share_added`, `share_removed`, `share_changed` | `shared` "Spese condivise" | un altro membro ti aggiunge a una spesa o a un'entrata, ti toglie (anche rendendola personale o eliminandola) o cambia la tua quota | il membro toccato |
 | `expense_entered` | `shared` | un altro membro inserisce a mano una spesa pagata da te, anche senza una tua quota | chi ha pagato |
 | `settlement_paid`, `settlement_received`, `settlement_changed`, `settlement_deleted`, `settlement_cancelled` | `settlements` "Conguagli e saldo iniziale" | pagamento segnato da chi paga o da chi riceve, modificato, eliminato; "Non è un conguaglio" se un movimento era collegato | l'altro dei due membri |
@@ -33,7 +33,7 @@ Stato: nel codice. In arrivo, con i salvadanai: "Bruno ti ha aggiunto al salvada
 - **Saldo iniziale:** avvisa solo chi vede cambiare il proprio importo.
 - **Categoria principale archiviata:** una notifica sola, senza le sue sottocategorie.
 - **Nuovi movimenti:** contano i movimenti delle banche creati durante il giro (esito `ok` o `partial`), non le righe scartate né quelle già presenti. Non contano i movimenti con soli giroconti, che si abbinano da soli. Un aggiornamento a mano o la prima sincronizzazione di un collegamento non mandano niente.
-- **Nuova versione:** solo se la build è la più alta tra quelle annunciate.
+- **Nuova versione:** solo se la build è la più alta tra quelle annunciate. Conta il numero di build, non la versione.
 
 ## 3. Testi
 
@@ -75,7 +75,7 @@ Per un'entrata: "a un'entrata", "una tua entrata", "3 entrate"; spese ed entrate
 - **`notify_bank_consents()`:** job `notify-consents`, 25 minuti dopo il giro del mattino.
 
 - **`notifications`:** la coda, una riga per notifica e persona: `kind`, `data` (solo ciò che serve al testo), `status` (`pending`, `sent`, `no_device`, `failed`), tentativi. L'app non la legge. Si tiene 30 giorni.
-- **`app_releases`:** `build` (numero di build di Android), `name` ("1.1.0"), `url`, `released_at`. La scrive `release.yml` dopo la distribuzione; la leggono tutti gli utenti con l'accesso. Un errore lì è un avviso nel log, non ferma il rilascio.
+- **`app_releases`:** `build` (numero di build di Android), `name` ("1.1.0"), `url`, `released_at`. La scrive `release.yml` dopo la distribuzione e, su `dev`, `distribute.yml` con la build nel nome ("1.1.0 (66)"), perché più build di prova hanno la stessa versione; la leggono tutti gli utenti con l'accesso. Un errore lì è un avviso nel log, non ferma il rilascio.
 - **Job** (`pg_cron`, come quelli delle banche): `notify-movements-morning` e `notify-movements` 5, 15 e 25 minuti dopo ogni giro (`notify_new_movements()`): finché un'altra banca della stessa persona si sta sincronizzando (al più 20 minuti) si aspetta, così la notifica resta una; `notify-pending` ogni 10 minuti, se c'è qualcosa da mandare; `notify-cleanup` ogni domenica; `notify-cleanup-runs` ogni notte, che toglie lo storico dei job più vecchio di 7 giorni.
 - **`sync_runs.notified_at`:** il giro già contato; ogni esecuzione conta una volta sola, e quelle iniziate più di un'ora prima non contano più.
 - **Edge Function `notify`** (`POST` senza parametri): dai job con `x-sync-secret`, o con una chiave segreta in `apikey`; altrimenti `401`. Risponde subito (`202`) e invia dopo, come `eb-sync`. `claim_notifications()` prenota per 5 minuti le notifiche in attesa con i dispositivi di ogni persona; `finish_notification()` le chiude. Riuscita se arriva ad almeno un dispositivo; se nessuno può per ora, resta in coda: al più 5 tentativi, sempre più distanti, e 24 ore. Un dispositivo che Firebase non conosce più (`UNREGISTERED`) perde il suo indirizzo.
