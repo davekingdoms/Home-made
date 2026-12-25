@@ -109,6 +109,7 @@ import {
 } from "./installments.ts";
 import { memberSettlements } from "./settlements.ts";
 import { memberManualMatches, NO_MANUAL } from "./manual.ts";
+import { memberPlanPayments } from "./plans.ts";
 import { memberTransfers } from "./transfers.ts";
 import {
   isoDay,
@@ -556,12 +557,10 @@ async function runSync(work: Work, step: Step): Promise<Outcome> {
  * The matches of the owner (section 7), once a run: the PayPal installment
  * plans (step `plan`, 7.3), the PayPal settlements (step `settle`, 7.2),
  * then the automatic transfers (step `match`, 7.1), then the manual matches
- * (step `manual`, 7.4). A failure leaves only its code in the log and
- * counts 0; a failure of the plans also skips the settlements, the
- * transfers and the manual matches, a failure of the settlements the
- * transfers and the manual matches, a failure of the transfers the manual
- * matches. The accounts keep their outcome; the next run tries again (the
- * window of 45 days covers it).
+ * (step `manual`, 7.4), then the payments of the savings plans (step
+ * `invest`, 7.6). A failure leaves only its code in the log and counts 0,
+ * and skips every step after it. The accounts keep their outcome; the next
+ * run tries again (the window of 45 days covers it).
  */
 async function matches(
   work: Work,
@@ -624,12 +623,14 @@ async function matches(
   // A movement meant for an automatic transfer must not end up merged with
   // a manual one: without the transfers, no manual matches either.
   let manual = NO_MANUAL;
+  let manualDone = false;
   if (transfersDone) {
     try {
       manual = await step(
         "manual",
         () => memberManualMatches(work.db, memberId, today),
       );
+      manualDone = true;
     } catch {
       // Only the code in the log.
     }
@@ -641,6 +642,20 @@ async function matches(
     step: "matched_withdrawals",
     count: manual.withdrawals,
   });
+
+  // The same for the payments of the savings plans.
+  let invested = 0;
+  if (manualDone) {
+    try {
+      invested = await step(
+        "invest",
+        () => memberPlanPayments(work.db, memberId, today),
+      );
+    } catch {
+      // Only the code in the log.
+    }
+  }
+  work.log({ fn: "eb-sync", step: "matched_investments", count: invested });
   return { ...plans, matchedSettlements: linked, matchedTransfers: created };
 }
 
@@ -653,6 +668,7 @@ const MATCHED_STEPS = [
   "matched_manual",
   "merged_manual",
   "matched_withdrawals",
+  "matched_investments",
 ] as const;
 
 async function syncAccount(

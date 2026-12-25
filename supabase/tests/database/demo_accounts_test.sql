@@ -408,14 +408,13 @@ insert into public.investments (id, household_id, owner_member_id, name) values
 insert into public.investment_plans (id, investment_id, account_id, amount_cents, every_months, day_of_month, start_date) values
   ('00000000-0000-4000-8000-0000000d0003', '00000000-0000-4000-8000-0000000d0001',
    pg_temp.cash('00000000-0000-4000-8000-00000000000b'), 500, 1, 10, current_date);
-insert into public.investment_operations (investment_id, kind, operation_date, quantity, amount_cents, line_id, plan_id, link_origin) values
+insert into public.investment_operations (investment_id, kind, operation_date, quantity, amount_cents, line_id, plan_id, plan_due_date, link_origin) values
   ('00000000-0000-4000-8000-0000000d0001', 'buy', current_date, 1000000, 500,
-   pg_temp.line('00000000-0000-4000-8000-000000000105'), '00000000-0000-4000-8000-0000000d0003', 'auto');
+   pg_temp.line('00000000-0000-4000-8000-000000000105'), '00000000-0000-4000-8000-0000000d0003', current_date, 'auto');
 insert into public.investment_prices (investment_id, price_date, price) values
   ('00000000-0000-4000-8000-0000000d0001', current_date, 5000000);
-insert into public.investment_plan_skips (plan_id, due_date, line_id) values
-  ('00000000-0000-4000-8000-0000000d0003', current_date,
-   pg_temp.line('00000000-0000-4000-8000-000000000101'));
+insert into public.investment_plan_skips (plan_id, due_date) values
+  ('00000000-0000-4000-8000-0000000d0003', current_date);
 select lives_ok('select pg_temp.check_deferred()', 'the data of Casa demo hold');
 
 -- The ids of Casa demo, kept to look for its rows after the deletion.
