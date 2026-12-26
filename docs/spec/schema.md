@@ -247,6 +247,7 @@ PK (`account_id`, `currency`, `balance_type`): si tiene l'ultimo valore. Il sald
 | `payload` | jsonb | risposta della banca per quella riga |
 | `transaction_id` | uuid null | movimento creato da questa riga |
 | `fetched_at` | timestamptz | |
+| `missing_since` | timestamptz null | riga senza riferimento che la banca non manda più, da quando; null finché arriva ([`sincronizzazione.md`](sincronizzazione.md), sezione 5) |
 
 **Deduplicazione** come vincolo: unico (`account_id`, `entry_reference`) dove `entry_reference` c'è; altrimenti unico (`account_id`, `dedup_hash`, `dedup_ordinal`). A ogni sincronizzazione, per ogni gruppo di righe identiche nella finestra scaricata, si inseriscono solo gli ordinali oltre quelli già salvati: **una riga uguale a un'altra non si scarta mai**.
 **Diventano movimenti** solo le righe `BOOK` con `movement_date` ≥ data di inizio del membro proprietario del conto. Le righe precedenti, `PDNG`, `RJCT` e `CNCL` restano solo qui. Per PayPal il grezzo parte da circa 90 giorni prima della data di inizio, per trovare gli acquisti a rate precedenti.

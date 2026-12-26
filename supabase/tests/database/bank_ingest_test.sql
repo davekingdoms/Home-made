@@ -669,7 +669,7 @@ select is_empty(
   $$select p.oid::regprocedure
     from pg_proc p
     where p.oid in (
-        'public.ingest_bank_rows(uuid, jsonb)'::regprocedure,
+        'public.ingest_bank_rows(uuid, jsonb, date)'::regprocedure,
         'public.request_bank_sync(uuid, text)'::regprocedure
       )
       and (has_function_privilege('anon', p.oid, 'execute')
@@ -677,7 +677,7 @@ select is_empty(
   'the app and anon execute neither the import nor the request'
 );
 select ok(
-  has_function_privilege('service_role', 'public.ingest_bank_rows(uuid, jsonb)', 'execute')
+  has_function_privilege('service_role', 'public.ingest_bank_rows(uuid, jsonb, date)', 'execute')
     and has_function_privilege('service_role', 'public.request_bank_sync(uuid, text)', 'execute'),
   'the service role executes both'
 );
