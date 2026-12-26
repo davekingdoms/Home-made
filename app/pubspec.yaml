@@ -33,7 +33,9 @@ dependencies:
   local_auth_android: ^2.4.0
   material_symbols_icons: ^4.2960.0
   material_ui: ^1.14.0
-  qr: ^4.0.1
+  path_provider: ^2.1.7
+  pdf: ^3.14.0
+  qr: ^3.0.2
   quick_actions: ^1.1.1
   riverpod_annotation: ^4.0.8
   share_plus: ^13.3.1
