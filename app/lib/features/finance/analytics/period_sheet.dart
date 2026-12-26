@@ -16,10 +16,19 @@ class AnalysisPeriodSheet extends StatefulWidget {
     required this.initial,
     required this.start,
     required this.today,
+    this.kinds = AnalysisPeriodKind.values,
+    this.action = 'Mostra',
     super.key,
   });
 
   final AnalysisPeriod initial;
+
+  /// The kinds to choose from; with one, as the year of a report, there is
+  /// no choice of kind.
+  final List<AnalysisPeriodKind> kinds;
+
+  /// The verb of the button, before the period.
+  final String action;
 
   /// The own start date: nothing before it can be chosen.
   final DateTime start;
@@ -100,18 +109,19 @@ class _AnalysisPeriodSheetState extends State<AnalysisPeriodSheet> {
         spacing: 14,
         children: [
           const SheetTitle('Periodo'),
-          Wrap(
-            spacing: AppSpacing.xs,
-            children: [
-              for (final kind in AnalysisPeriodKind.values)
-                ChoiceChip(
-                  label: Text(kind.label),
-                  showCheckmark: false,
-                  selected: _period.kind == kind,
-                  onSelected: (_) => _chooseKind(kind),
-                ),
-            ],
-          ),
+          if (widget.kinds.length > 1)
+            Wrap(
+              spacing: AppSpacing.xs,
+              children: [
+                for (final kind in widget.kinds)
+                  ChoiceChip(
+                    label: Text(kind.label),
+                    showCheckmark: false,
+                    selected: _period.kind == kind,
+                    onSelected: (_) => _chooseKind(kind),
+                  ),
+              ],
+            ),
           ...switch (_period.kind) {
             AnalysisPeriodKind.month => [_yearRow(context), _months()],
             AnalysisPeriodKind.quarter => [_yearRow(context), _quarters()],
@@ -123,7 +133,7 @@ class _AnalysisPeriodSheetState extends State<AnalysisPeriodSheet> {
               minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
             ),
             onPressed: () => Navigator.of(context).pop(_period),
-            child: Text('Mostra ${_period.inText}'),
+            child: Text('${widget.action} ${_period.inText}'),
           ),
         ],
       ),

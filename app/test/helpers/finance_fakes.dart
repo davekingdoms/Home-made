@@ -289,6 +289,8 @@ FinanceSnapshot snapshotOf({
   Map<String, CachedSettlement> settlements = const {},
   List<CachedAdvance> advances = const [],
   List<CachedRepayment> repayments = const [],
+  List<CachedTag> tags = const [],
+  Map<String, List<String>> lineTags = const {},
 }) {
   final byLine = <String, List<CachedShare>>{};
   for (final share in shares) {
@@ -301,11 +303,11 @@ FinanceSnapshot snapshotOf({
     householdStartDate: startDate,
     lines: lines,
     shares: byLine,
-    lineTags: const {},
+    lineTags: lineTags,
     transactions: {for (final row in transactions) row.id: row},
     accounts: {for (final row in accounts ?? ownAccounts()) row.id: row},
     categories: {for (final row in someCategories()) row.id: row},
-    tags: const {},
+    tags: {for (final row in tags) row.id: row},
     plans: {for (final row in plans) row.id: row},
     planShares: planShares,
     members: {for (final row in members ?? twoMembers()) row.id: row},

@@ -4,8 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homemade/core/remote/remote_failure.dart';
 import 'package:homemade/design/content_column.dart';
-import 'package:homemade/features/finance/accounts/accounts_screen.dart'
-    show offlineText;
 import 'package:homemade/features/finance/accounts/manual_sync.dart';
 import 'package:homemade/features/finance/accounts/sync_snack.dart';
 import 'package:homemade/features/finance/analytics/analysis_cards.dart';
@@ -253,17 +251,7 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
                         case HubFreshness.offline || HubFreshness.notUpdated
                         when state.numbers != null ||
                             state.freshness == HubFreshness.offline)
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Chip(
-                          avatar: const Icon(Symbols.cloud_off_rounded),
-                          label: Text(
-                            state.freshness == HubFreshness.offline
-                                ? offlineText
-                                : 'Non aggiornato',
-                          ),
-                        ),
-                      ),
+                      AnalysisFreshnessChip(state.freshness),
                     ListenableBuilder(
                       listenable: preferences,
                       builder: (context, _) => Column(
@@ -287,23 +275,20 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
     final numbers = state.numbers;
     final spending = state.spending;
     if (overview != null && _today.isBefore(overview.startDate)) {
-      final day = formatItalianDayInYear(overview.startDate, _today);
-      return [
-        _Message(icon: Symbols.event_rounded, title: 'La casa parte il $day'),
-      ];
+      return [NotStartedMessage(start: overview.startDate, today: _today)];
     }
     if (overview == null || numbers == null || spending == null) {
       return switch (state.freshness) {
-        HubFreshness.loading || HubFreshness.fresh => const [_Loading()],
+        HubFreshness.loading || HubFreshness.fresh => const [AnalysisLoading()],
         HubFreshness.offline => const [
-          _Message(
+          AnalysisMessage(
             icon: Symbols.cloud_off_rounded,
             title: analysisOfflineTitle,
             text: analysisOfflineText,
           ),
         ],
         HubFreshness.notUpdated => [
-          _Message(
+          AnalysisMessage(
             icon: Symbols.error_rounded,
             title: analysisErrorText,
             action: FilledButton(
@@ -381,7 +366,7 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
           onPart: _controller.choosePart,
         )
       else
-        _Message(
+        AnalysisMessage(
           icon: Symbols.bar_chart_rounded,
           title: noSpendingText,
           compact: cards.isNotEmpty,
@@ -502,79 +487,6 @@ class _PeriodRow extends StatelessWidget {
       ],
     );
   }
-}
-
-/// A state without numbers: icon, title, text and what to do.
-class _Message extends StatelessWidget {
-  const new({
-    required this.icon,
-    required this.title,
-    this.text,
-    this.action,
-    this.compact = false,
-  });
-
-  final IconData icon;
-  final String title;
-  final String? text;
-  final Widget? action;
-
-  /// With cards under it.
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Semantics(
-      liveRegion: true,
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: AppSpacing.xl,
-          vertical: compact ? AppSpacing.xl : AppSpacing.xxl * 3,
-        ),
-        child: Column(
-          spacing: 10,
-          children: [
-            Icon(icon, size: 48, color: theme.colorScheme.primary),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge,
-            ),
-            if (text case final text?)
-              Text(
-                text,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            if (action case final action?)
-              Padding(padding: const EdgeInsets.only(top: 6), child: action),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The shapes of the first cards, while a period never read arrives.
-class _Loading extends StatelessWidget {
-  const new();
-
-  static const _heights = [216.0, 320.0, 216.0];
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Caricamento',
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpacing.cardGap,
-      children: [
-        for (final height in _heights) Card(child: SizedBox(height: height)),
-      ],
-    ),
-  );
 }
 
 /// "3 movimenti da classificare non sono contati": to Movimenti.

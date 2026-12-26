@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homemade/app.dart';
 import 'package:homemade/core/config/app_config.dart';
+import 'package:homemade/core/links/file_sharer.dart';
 import 'package:homemade/core/links/link_opener.dart';
 import 'package:homemade/core/links/text_sharer.dart';
 import 'package:homemade/core/push/push_messaging.dart';
@@ -21,6 +22,7 @@ import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/finance/accounts/bank_link_return.dart';
 import 'package:homemade/features/finance/accounts/key_file.dart';
 import 'package:homemade/features/finance/analytics/analysis_repository.dart';
+import 'package:homemade/features/finance/analytics/reports_repository.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_remote.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
@@ -53,6 +55,7 @@ import 'fake_auth_repository.dart';
 import 'fakes.dart';
 import 'finance_fakes.dart';
 import 'investment_fakes.dart';
+import 'reports_fakes.dart';
 
 /// Configuration of the tests, with invented addresses.
 const testConfig = AppConfig(
@@ -105,7 +108,8 @@ void usePhoneWindow() {
 /// [financeDatabases] to caches in memory. [banks] defaults to invented
 /// banks with no own connection nor application, [keyPicker] to a picker
 /// that gives an invented key, [investments] to none,
-/// [analysis] to the numbers of [analysisNumbers]. [weather] defaults to
+/// [analysis] to the numbers of [analysisNumbers], [reports] to the ones of
+/// [reportTags] and [reportDeductions]. [weather] defaults to
 /// a clear sky, [news] to an app without news, [push] to a build without
 /// notifications, [releases] to no version of the app.
 Future<GoRouter> pumpApp(
@@ -143,6 +147,8 @@ Future<GoRouter> pumpApp(
   BankLinkRepository? banks,
   InvestmentsRepository? investments,
   AnalysisRepository? analysis,
+  ReportsRepository? reports,
+  FileSharer? fileSharer,
   KeyFilePicker? keyPicker,
   FakeAppShortcuts? shortcuts,
   TransferSuggestionRepository? transferSuggestions,
@@ -182,6 +188,10 @@ Future<GoRouter> pumpApp(
       analysisRepositoryProvider.overrideWithValue(
         analysis ?? FakeAnalysisRepository(),
       ),
+      reportsRepositoryProvider.overrideWithValue(
+        reports ?? FakeReportsRepository(),
+      ),
+      fileSharerProvider.overrideWithValue(fileSharer ?? FakeFileSharer()),
       investmentsRepositoryProvider.overrideWithValue(
         investments ?? FakeInvestmentsRepository(),
       ),

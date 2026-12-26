@@ -134,6 +134,43 @@ class TransactionsViewController extends _$TransactionsViewController {
     ),
   );
 
+  /// A category of a tag (`docs/spec/analisi.md`, G2.1): its expenses in the
+  /// budget with an own share, on every day.
+  void openForTag(String tagId, {required String categoryId}) => _openAll(
+    TransactionFilters(
+      period: const TransactionPeriod.all(),
+      lines: LineFilters(
+        split: const {SplitFilter.personal, SplitFilter.shared},
+        kinds: const {'expense'},
+        categoryIds: {categoryId},
+        tagIds: {tagId},
+        withExcluded: false,
+      ),
+    ),
+  );
+
+  /// A category of the expenses for the 730 of [year] that the member
+  /// [paidBy] paid (G2.2). [own] is whether it is the own member: of the
+  /// others only the shared ones count, not the ones entered for them.
+  void openForDeductions(
+    int year, {
+    required String paidBy,
+    required String categoryId,
+    required bool own,
+  }) => _openAll(
+    TransactionFilters(
+      period: TransactionPeriod.range(DateTime(year), DateTime(year, 12, 31)),
+      lines: LineFilters(
+        split: own ? const {} : const {SplitFilter.shared},
+        paidBy: {paidBy},
+        kinds: const {'expense'},
+        categoryIds: {categoryId},
+        only730: true,
+        withExcluded: false,
+      ),
+    ),
+  );
+
   /// "Vedi i movimenti" of a recurring expense: every movement of
   /// [counterparty], searched in "Tutti".
   void openForCounterparty(String counterparty) => _openAll(

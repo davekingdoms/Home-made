@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 20,
+    version: '0.6.0',
+    icon: Symbols.receipt_rounded,
+    title: 'Report',
+    text:
+        'Da Analisi: il costo di un viaggio, le spese per il 730 e i tuoi '
+        'dati in una tabella o in PDF.',
+  ),
+  NewsEntry(
     number: 19,
     version: '0.6.0',
     icon: Symbols.bar_chart_rounded,

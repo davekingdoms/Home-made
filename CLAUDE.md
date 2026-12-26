@@ -63,7 +63,7 @@ Ogni commit segue [Conventional Commits](https://www.conventionalcommits.org/) e
 |---|---|
 | `app/lib/core/config/` | Configurazione letta da `--dart-define-from-file` (`AppConfig`), flavor della build (`AppFlavor`) e loro coerenza |
 | `app/lib/core/display/` | Orientamento: solo verticale sui telefoni (lato corto del display sotto i 600 dp), libero sui tablet |
-| `app/lib/core/links/` | Apertura delle pagine web nel browser (`url_launcher`), sostituibile nei test |
+| `app/lib/core/links/` | Apertura delle pagine web nel browser (`url_launcher`), testi e file al foglio di condivisione (`share_plus`), sostituibili nei test |
 | `app/lib/core/money/` | `Money`: importo in centesimi interi e valuta ISO 4217, formato italiano |
 | `app/lib/core/push/` | Notifiche push con Firebase Cloud Messaging, sostituibili nei test |
 | `app/lib/core/remote/` | Errori delle richieste a Supabase: connessione o risposta d'errore, codice per i log |
@@ -81,7 +81,7 @@ Ogni commit segue [Conventional Commits](https://www.conventionalcommits.org/) e
 | `app/lib/features/household/` | Crea o entra in una casa, inviti (A7–A10) |
 | `app/lib/features/location/` | Posizione (A11) |
 | `app/lib/features/hub/` | Hub (B1), con il cane della casa che cammina (`hub_dog.dart`); in `sky/` l'ora e il meteo del cielo della casa: posizione del sole, luogo del cielo dalla scelta di A11 (sul server solo arrotondato, per il meteo), meteo dalla Edge Function `weather` |
-| `app/lib/features/finance/` | Sezione Finanze: `cache` (cache drift delle finanze, un database per account, cancellato all'uscita), `summary`, `transactions` (D1 e doppio pannello), `manual_entry`, `analytics` (G1: periodo, numeri, fogli), `accounts`, `investments` (card di H1, H7, H8 e i loro fogli) |
+| `app/lib/features/finance/` | Sezione Finanze: `cache` (cache drift delle finanze, un database per account, cancellato all'uscita), `summary`, `transactions` (D1 e doppio pannello), `manual_entry`, `analytics` (G1: periodo, numeri, fogli; G2: report, CSV e PDF), `accounts`, `investments` (card di H1, H7, H8 e i loro fogli) |
 | `app/lib/features/news/` | Novità dopo un aggiornamento (`docs/spec/novita.md`): elenco delle voci (`news.dart`), pagina dopo lo sblocco e I12.1 |
 | `app/lib/features/notifications/` | Notifiche push (`docs/spec/notifiche.md`): permesso e indirizzo del dispositivo, tocco, nuova versione dell'app per l'avviso dell'hub |
 | `app/lib/features/pets/` | Animali della casa (`pets`): specie, razze con i loro mantelli, repository |

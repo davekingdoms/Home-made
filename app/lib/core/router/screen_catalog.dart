@@ -330,6 +330,21 @@ const screenCatalog = <ScreenEntry>[
     'Report',
     ScreenLevel.detail,
     path: '/finance/analytics/reports',
+    opens: ['G2.1', 'G2.2'],
+  ),
+  ScreenEntry(
+    'G2.1',
+    'Viaggio o etichetta',
+    ScreenLevel.detail,
+    path: '/finance/analytics/reports/tags/:tagId',
+    opens: ['D1'],
+  ),
+  ScreenEntry(
+    'G2.2',
+    'Spese per il 730',
+    ScreenLevel.detail,
+    path: '/finance/analytics/reports/deductions',
+    opens: ['D1'],
   ),
   ScreenEntry(
     'H2',

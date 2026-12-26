@@ -10,6 +10,9 @@ import 'package:homemade/features/finance/accounts/bank_link_screen.dart';
 import 'package:homemade/features/finance/accounts/credentials_screen.dart';
 import 'package:homemade/features/finance/accounts/manual_account_screen.dart';
 import 'package:homemade/features/finance/analytics/analysis_screen.dart';
+import 'package:homemade/features/finance/analytics/deductions_screen.dart';
+import 'package:homemade/features/finance/analytics/reports_screen.dart';
+import 'package:homemade/features/finance/analytics/tag_report_screen.dart';
 import 'package:homemade/features/finance/detail/transaction_detail_screen.dart';
 import 'package:homemade/features/finance/investments/investment_detail_screen.dart';
 import 'package:homemade/features/finance/investments/investment_form_screen.dart';
@@ -66,8 +69,8 @@ void main() {
   final sheets = inventory.where((entry) => entry.isSheet).toList();
 
   group('catalog', () {
-    test('has the 41 screens and 9 sheets of the specification', () {
-      expect(screens, hasLength(41));
+    test('has the 43 screens and 9 sheets of the specification', () {
+      expect(screens, hasLength(43));
       expect(sheets, hasLength(9));
     });
 
@@ -245,6 +248,16 @@ void main() {
             case 'G1':
               expect(find.byType(AnalysisScreen), findsOneWidget);
               expect(find.byType(NavigationBar), findsOneWidget);
+              return;
+            case 'G2':
+              expect(find.byType(ReportsScreen), findsOneWidget);
+              expect(find.byType(NavigationBar), findsNothing);
+              return;
+            case 'G2.1':
+              expect(find.byType(TagReportScreen), findsOneWidget);
+              return;
+            case 'G2.2':
+              expect(find.byType(DeductionsScreen), findsOneWidget);
               return;
             case 'I13':
               expect(find.byType(PaypalSettingsScreen), findsOneWidget);

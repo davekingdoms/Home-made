@@ -15,7 +15,9 @@ import 'package:homemade/features/device/supabase_device_repository.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/finance/accounts/supabase_bank_link_repository.dart';
 import 'package:homemade/features/finance/analytics/analysis_repository.dart';
+import 'package:homemade/features/finance/analytics/reports_repository.dart';
 import 'package:homemade/features/finance/analytics/supabase_analysis_repository.dart';
+import 'package:homemade/features/finance/analytics/supabase_reports_repository.dart';
 import 'package:homemade/features/finance/cache/finance_remote.dart';
 import 'package:homemade/features/finance/cache/supabase_finance_remote.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
@@ -111,6 +113,9 @@ Future<void> main() async {
       ),
       analysisRepositoryProvider.overrideWithValue(
         SupabaseAnalysisRepository(supabase.client),
+      ),
+      reportsRepositoryProvider.overrideWithValue(
+        SupabaseReportsRepository(supabase.client),
       ),
       investmentsRepositoryProvider.overrideWithValue(
         SupabaseInvestmentsRepository(supabase.client),
