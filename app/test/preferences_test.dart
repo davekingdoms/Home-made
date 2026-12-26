@@ -54,6 +54,7 @@ void main() {
       expect(store.value.hubLabels, HubHouseLabels.icons);
       expect(store.value.palette, AppPalette.teal);
       expect(store.value.themeMode, ThemeMode.system);
+      expect(store.value.categoryChart, CategoryChartKind.bars);
     });
 
     test('puts the device over the account', () async {
