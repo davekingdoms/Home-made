@@ -471,6 +471,28 @@ void main() {
     });
   });
 
+  testWidgets('one just added waits for the read, then says if it is missing', (
+    tester,
+  ) async {
+    final piggyBanks = FakePiggyBanksRepository();
+    final router = await _open(tester, piggyBanks);
+    piggyBanks.gate = Completer<void>();
+    router.go(piggyBankPath('vacanze'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text(piggyBankMissingTitle), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    piggyBanks.data = PiggyBanksData(boardBanks());
+    piggyBanks.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(_text('700,00 €'), findsOneWidget);
+
+    piggyBanks.error = TimeoutException('no answer');
+    router.go(piggyBankPath('altro'));
+    await tester.pumpAndSettle();
+    expect(find.text(readPiggyBanksFailedText), findsOneWidget);
+  });
+
   group('E1', () {
     testWidgets('puts a saving in a piggy bank', (tester) async {
       final piggyBanks = FakePiggyBanksRepository(boardBanks());

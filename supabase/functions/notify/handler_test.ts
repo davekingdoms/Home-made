@@ -408,7 +408,7 @@ Deno.test("texts: the analysis and the piggy banks", () => {
     title: "Settembre è chiuso",
     body: "Guarda quanto hai speso e in cosa.",
     channel: "month",
-    link: "/finance/analytics?month=2031-09",
+    link: "/finance/analytics?month=2031-09&view=personal",
   });
   assertEquals(textOf("month_closed", { month: "2031-13" }), null);
   assertEquals(textOf("month_closed", {}), null);

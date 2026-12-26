@@ -83,10 +83,19 @@ class PiggyBankScreen extends ConsumerStatefulWidget {
 class _PiggyBankScreenState extends ConsumerState<PiggyBankScreen> {
   bool _saving = false;
 
+  /// Whether the read of the opening is over: only then a piggy bank that
+  /// is not there, as a new one from a notification, is missing.
+  bool _read = false;
+
   @override
   void initState() {
     super.initState();
-    readPiggyBanks(ref);
+    unawaited(_open());
+  }
+
+  Future<void> _open() async {
+    await readPiggyBanks(ref);
+    if (mounted) setState(() => _read = true);
   }
 
   void _snack(String text) {
@@ -186,7 +195,8 @@ class _PiggyBankScreenState extends ConsumerState<PiggyBankScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: AppSpacing.lg,
-                children: data == null
+                children:
+                    data == null || bank == null && (!_read || state.failed)
                     ? [PiggyBanksMissing(state: state)]
                     : bank == null
                     ? const [

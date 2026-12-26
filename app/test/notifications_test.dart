@@ -7,6 +7,7 @@ import 'package:homemade/features/auth/unlock_screen.dart';
 import 'package:homemade/features/device/device_registry.dart';
 import 'package:homemade/features/finance/analytics/analysis_controller.dart';
 import 'package:homemade/features/finance/analytics/analysis_screen.dart';
+import 'package:homemade/features/finance/analytics/period_sheet.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:homemade/features/finance/transactions/transactions_view.dart';
 import 'package:homemade/features/notifications/app_release.dart';
@@ -166,7 +167,9 @@ void main() {
     testWidgets('on the month that is over opens it in Analisi', (
       tester,
     ) async {
-      final push = FakePushMessaging(link: '/finance/analytics?month=2031-09');
+      final push = FakePushMessaging(
+        link: '/finance/analytics?month=2031-09&view=personal',
+      );
       final router = await pumpApp(
         tester,
         push: push,
@@ -176,14 +179,28 @@ void main() {
           _container(tester).read(analysisControllerProvider);
       expect(router.location, analysisPath);
       expect(state().period.label, 'Settembre 2031');
-      expect(state().view, AnalysisView.shared);
+      expect(state().view, AnalysisView.personal);
 
-      // Another one, with the Analisi already open.
+      // Another one, with the Analisi already open and its sheet above.
+      await tester.tap(find.text('Settembre 2031').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(AnalysisPeriodSheet), findsOneWidget);
       push.opened.add('/finance/analytics?view=personal');
       await tester.pumpAndSettle();
       expect(router.location, analysisPath);
+      expect(find.byType(AnalysisPeriodSheet), findsNothing);
       expect(state().period.label, 'Ottobre 2031');
       expect(state().view, AnalysisView.personal);
+
+      // And with the Report above.
+      router.go(reportsPath);
+      await tester.pumpAndSettle();
+      push.opened.add('/finance/analytics?month=2031-08&view=personal');
+      await tester.pumpAndSettle();
+      expect(router.location, analysisPath);
+      expect(state().period.label, 'Agosto 2031');
+      push.opened.add('/finance/analytics?view=personal');
+      await tester.pumpAndSettle();
 
       // Neither a month to come nor something else.
       for (final month in ['2031-11', '2031-13', 'altro']) {

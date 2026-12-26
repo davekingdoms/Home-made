@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/finance/savings/piggy_bank_model.dart';
 import 'package:homemade/features/finance/savings/piggy_banks_repository.dart';
@@ -83,6 +85,9 @@ class FakePiggyBanksRepository implements PiggyBanksRepository {
 
   PiggyBanksData data;
 
+  /// When set, [read] waits for it.
+  Completer<void>? gate;
+
   /// When set, [read] throws it.
   Exception? error;
 
@@ -108,6 +113,7 @@ class FakePiggyBanksRepository implements PiggyBanksRepository {
   @override
   Future<PiggyBanksData> read(DateTime today) async {
     reads.add(today);
+    await gate?.future;
     if (error case final error?) throw error;
     return data;
   }

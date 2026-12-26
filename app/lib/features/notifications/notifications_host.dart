@@ -124,8 +124,13 @@ class _NotificationsHostState extends ConsumerState<NotificationsHost> {
     }
     // What it opens may be newer than the cache of the device.
     _refresh();
+    final router = ref.read(appRouterProvider);
+    // A sheet or a dialog without a route would stay above what it opens.
+    router.routerDelegate.navigatorKey.currentState?.popUntil(
+      (route) => route is! PopupRoute || route.settings is Page,
+    );
     // The month or the view of the Analysis stay in the address.
-    ref.read(appRouterProvider).go(uri.path == analysisPath ? link : uri.path);
+    router.go(uri.path == analysisPath ? link : uri.path);
   }
 
   /// What the notification tells is already on the server.

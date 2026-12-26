@@ -42,7 +42,7 @@ class _PiggyBanksScreenState extends ConsumerState<PiggyBanksScreen> {
   @override
   void initState() {
     super.initState();
-    readPiggyBanks(ref);
+    unawaited(readPiggyBanks(ref));
   }
 
   void _create() => context.go(newPiggyBankPath);
@@ -172,17 +172,18 @@ class _PiggyBanksScreenState extends ConsumerState<PiggyBanksScreen> {
 }
 
 /// Reads the piggy banks of a screen that opens, and the finances for the
-/// names of the members and of the accounts when they are not there yet.
-void readPiggyBanks(WidgetRef ref) {
-  // After the first frame: a provider does not change while building.
-  unawaited(
-    Future.microtask(ref.read(piggyBanksControllerProvider.notifier).refresh),
-  );
+/// names of the members and of the accounts when they are not there yet; it
+/// ends with the piggy banks.
+Future<void> readPiggyBanks(WidgetRef ref) {
   if (ref.read(financeControllerProvider).snapshot == null) {
     unawaited(
       Future.microtask(ref.read(financeControllerProvider.notifier).refresh),
     );
   }
+  // After the first frame: a provider does not change while building.
+  return Future.microtask(
+    ref.read(piggyBanksControllerProvider.notifier).refresh,
+  );
 }
 
 /// Without piggy banks to show: the wait, or why they are not there.

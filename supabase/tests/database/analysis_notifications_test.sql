@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(29);
+select plan(34);
 
 create function pg_temp.login(name text)
 returns void
@@ -175,6 +175,52 @@ insert into public.user_settings (user_id, preferences)
 values (pg_temp.id('a'), '{"notifications.spending": "off"}')
 on conflict (user_id) do update set preferences = excluded.preferences;
 select is(public.notify_analysis('2025-06-15'), 0, 'not who turned it off');
+
+-- Shared: only the own share. A refund alone is not a month of expenses.
+delete from public.user_settings;
+delete from public.notifications;
+select pg_temp.expense('b', make_date(2025, m, 3), 10000, '91') from generate_series(2, 4) as m;
+select pg_temp.expense('b', '2025-05-03', 20000, '91');
+select pg_temp.login('b');
+select public.set_line_shares(l.id, jsonb_build_array(
+  jsonb_build_object('member_id', pg_temp.id('a1'), 'weight', 1),
+  jsonb_build_object('member_id', pg_temp.id('b1'), 'weight', 1)
+))
+from public.transaction_lines l
+where l.paid_by_member_id = pg_temp.id('b1') and l.amount_cents = -20000;
+select pg_temp.logout();
+select public.notify_analysis('2025-05-20');
+select is_empty(
+  $$select 1 from pg_temp.names() where who = 'Bruno'$$, 'only the own share of a shared expense counts'
+);
+select pg_temp.expense('b', '2025-05-04', 12000, '94');
+update public.transactions t set amount_cents = 500
+  where t.paid_by_member_id = pg_temp.id('b1') and t.movement_date = '2025-02-03';
+select public.notify_analysis('2025-05-21');
+select is_empty(
+  $$select 1 from pg_temp.names() where who = 'Bruno'$$, 'a month with only a refund does not make a usual'
+);
+update public.transactions t set amount_cents = -10000
+  where t.paid_by_member_id = pg_temp.id('b1') and t.movement_date = '2025-02-03';
+select public.notify_analysis('2025-05-22');
+select results_eq(
+  $$select names from pg_temp.names() where who = 'Bruno'$$, $$values ('Cibo finto')$$, 'three months do'
+);
+-- Not who left, nor who started less than three whole months ago.
+delete from public.notifications;
+update public.members set left_at = '2025-05-10' where id = pg_temp.id('b1');
+select public.notify_analysis('2025-05-23');
+select is_empty(
+  $$select 1 from pg_temp.names() where who = 'Bruno'$$, 'not who left'
+);
+update public.members set left_at = null, start_date = '2025-02-10' where id = pg_temp.id('b1');
+select public.notify_analysis('2025-05-24');
+select is_empty(
+  $$select 1 from pg_temp.names() where who = 'Bruno'$$, 'not who has fewer than three whole months'
+);
+update public.members set start_date = '2025-01-15' where id = pg_temp.id('b1');
+delete from public.notifications;
+delete from public.notification_changes;
 
 -- Piggy banks
 select pg_temp.login('Anna');

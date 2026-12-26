@@ -35,7 +35,7 @@ Stato: nel codice.
 - **Quota:** quella di tutto il movimento, anche se è diviso in più parti. Eliminare un movimento a mano condiviso avvisa come "tolto".
 - **Saldo iniziale:** avvisa solo chi vede cambiare il proprio importo.
 - **Categoria principale archiviata:** una notifica sola, senza le sue sottocategorie.
-- **Categoria sopra il solito:** la media è quella dei mesi interi prima, fino a 6 e almeno 3, dalla propria data di inizio. Avvisa quando la spesa del mese fino a oggi la supera di almeno il **20%** e **20 €**: è già sopra la media del mese intero, non solo in anticipo. Solo le macrocategorie con spese in almeno 3 di quei mesi: un viaggio o una spesa una tantum non ha un solito. **Una volta al mese per categoria**; più categorie lo stesso giorno in una notifica sola.
+- **Categoria sopra il solito:** la media è quella dei mesi interi prima, fino a 6 e almeno 3, dalla propria data di inizio. Avvisa quando la spesa del mese fino a oggi la supera di almeno il **20%** e **20 €**: è già sopra la media del mese intero, non solo in anticipo. Solo le macrocategorie con spese in almeno 3 di quei mesi: un viaggio o una spesa una tantum non ha un solito. Un mese con soli resi non conta. **Una volta al mese per categoria**; più categorie lo stesso giorno in una notifica sola.
 - **Nuovi movimenti:** contano i movimenti delle banche creati durante il giro (esito `ok` o `partial`), non le righe scartate né quelle già presenti. Non contano i movimenti con soli giroconti, che si abbinano da soli. Un aggiornamento a mano o la prima sincronizzazione di un collegamento non mandano niente.
 - **Nuova versione:** solo se la build è la più alta tra quelle annunciate. Conta il numero di build, non la versione.
 
@@ -45,7 +45,7 @@ Stato: nel codice.
 |---|---|---|---|
 | `new_movements` | "5 nuovi movimenti" ("1 nuovo movimento") | "Tocca per classificarli." ("Tocca per classificarlo.") | Movimenti, vista "Da classificare" (`?view=inbox`) |
 | `app_release` | "Nuova versione di Home-made" | "La versione 1.1.0 è pronta da installare." | la pagina di Firebase App Distribution, nel browser |
-| `month_closed` | "Settembre è chiuso" | "Guarda quanto hai speso e in cosa." | G1 su quel mese (`?month=2031-09`) |
+| `month_closed` | "Settembre è chiuso" | "Guarda quanto hai speso e in cosa." | G1, "Personale", su quel mese (`?month=2031-09&view=personal`) |
 | `spending_above` | "Categoria sopra il solito" | "«Cibo» ha già superato la tua media mensile." · "«Cibo» e «Casa» hanno già superato la tua media mensile." · con più di tre "4 categorie hanno già superato la tua media mensile." | G1, "Personale", mese in corso (`?view=personal`) |
 
 Quelle su ciò che fanno gli altri (titolo: "Spese condivise", "Conguagli", "Saldo iniziale", "Banche", "Casa e membri", "Categorie", "Tag", "Salvadanai"):

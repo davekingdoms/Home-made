@@ -419,19 +419,23 @@ begin
         and m.user_id is not null
         and b.months >= 3
     ),
-    macros as (
-      select p.user_id, l.macro_id,
-        coalesce(sum(l.own_cents) filter (where l.movement_date >= v_first), 0) as cents,
-        round(
-          coalesce(sum(l.own_cents) filter (where l.movement_date < v_first), 0) / p.months
-        ) as average,
-        count(distinct date_trunc('month', l.movement_date)) filter (where l.movement_date < v_first)
-          as months
+    by_month as (
+      select p.user_id, p.months as whole_months, l.macro_id,
+        date_trunc('month', l.movement_date)::date as month, sum(l.own_cents) as cents
       from people p
       cross join lateral public.analysis_lines(p.id, p.first_day, notify_analysis.today) l
       where l.own_cents is not null
         and l.macro_id is not null
-      group by p.user_id, p.months, l.macro_id
+      group by p.user_id, p.months, l.macro_id, date_trunc('month', l.movement_date)
+    ),
+    macros as (
+      select b.user_id, b.macro_id,
+        coalesce(sum(b.cents) filter (where b.month = v_first), 0) as cents,
+        round(coalesce(sum(b.cents) filter (where b.month < v_first), 0) / b.whole_months) as average,
+        -- Not the ones with only refunds.
+        count(*) filter (where b.month < v_first and b.cents > 0) as months
+      from by_month b
+      group by b.user_id, b.whole_months, b.macro_id
     )
     select a.user_id, count(*) as count,
       jsonb_agg(

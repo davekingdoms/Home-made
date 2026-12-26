@@ -89,7 +89,7 @@ export function textOf(kind: string, data: unknown): NotificationText | null {
         title: `${name} è chiuso`,
         body: "Guarda quanto hai speso e in cosa.",
         channel: "month",
-        link: `${ANALYSIS}?month=${month}`,
+        link: `${ANALYSIS}?month=${month}&view=personal`,
       };
     }
     case "spending_above": {
