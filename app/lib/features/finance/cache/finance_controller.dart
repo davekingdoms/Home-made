@@ -1194,6 +1194,16 @@ class FinanceController extends _$FinanceController {
     return cache == null ? null : await cache.readInvestments();
   }
 
+  /// Keeps the snapshot of the Analysis in the cache of the account.
+  Future<void> saveAnalysis(String json) async =>
+      await (await _open())?.saveAnalysis(json);
+
+  /// The snapshot of the Analysis, or null.
+  Future<String?> readAnalysis() async {
+    final cache = await _open();
+    return cache == null ? null : await cache.readAnalysis();
+  }
+
   /// Saves the snapshot of the Summary, and its number to classify.
   Future<void> saveSummary(String json, {required int unclassified}) async {
     final cache = await _open();

@@ -4,6 +4,7 @@ import 'package:homemade/core/router/covered_back.dart';
 import 'package:homemade/design/fade_through_stack.dart';
 import 'package:homemade/design/section_rail.dart';
 import 'package:homemade/features/finance/accounts/accounts_routes.dart';
+import 'package:homemade/features/finance/analytics/analysis_screen.dart';
 import 'package:homemade/features/finance/analytics/analytics_routes.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/finance_bar.dart';
@@ -12,6 +13,7 @@ import 'package:homemade/features/finance/summary/summary_routes.dart';
 import 'package:homemade/features/finance/transactions/transactions_routes.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_view.dart';
+import 'package:homemade/theme/dimens.dart';
 import 'package:homemade/theme/window_class.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,6 +53,9 @@ const List<_Tab> _tabs = [
 
 /// Index of Movimenti among the tabs.
 const _transactionsTab = 1;
+
+/// Index of Analisi, whose bar has "Report".
+const _analysisTab = 2;
 
 /// The icon of [tab], filled when [selected], with the badge of Movimenti
 /// on both bars: the number to classify, hidden at 0, "99+" from 100
@@ -142,6 +147,18 @@ class FinanceShell extends ConsumerWidget {
                   alignment: AlignmentDirectional.centerStart,
                   child: FinanceBackButton(),
                 ),
+                actions: [
+                  if (index == _analysisTab)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        end: AppSpacing.xxs,
+                      ),
+                      child: TextButton(
+                        onPressed: () => context.go(reportsPath),
+                        child: const Text('Report'),
+                      ),
+                    ),
+                ],
               ),
         // The tabs stay in the same place of the tree, with or without the
         // side bar next to them: when the window changes class their

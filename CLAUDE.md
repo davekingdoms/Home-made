@@ -24,7 +24,7 @@ App Flutter per le finanze di una casa con uno o più membri: movimenti importat
 4. **Importi in centesimi interi**, mai numeri decimali in virgola mobile.
 5. **Niente logica condivisa nell'app.** Le regole che valgono per più membri (quote, conguaglio, visibilità) stanno in Postgres (schema, RLS, funzioni SQL) e nelle Edge Functions.
 6. **Ogni tabella nuova** arriva con le sue policy RLS e i suoi test pgTAP.
-7. **Codice in inglese, testi dell'interfaccia in italiano.** Unica eccezione: i campi di `AppColors` e i token di `lib/theme/tokens.dart` tengono i nomi italiani di `docs/spec/stile.md` (`testoTerziario`, `banda`, `suPrimarioTenue`, `avviso`, `credito`, `debito`, `nastroGiallo`, `nastroNero`).
+7. **Codice in inglese, testi dell'interfaccia in italiano.** Unica eccezione: i campi di `AppColors` e i token di `lib/theme/tokens.dart` tengono i nomi italiani di `docs/spec/stile.md` (`testoTerziario`, `banda`, `suPrimarioTenue`, `avviso`, `credito`, `debito`, `nastroGiallo`, `nastroNero`, `ciambella`).
 8. **Stile solo da `docs/spec/stile.md`:** nelle schermate si usano i ruoli colore, mai codici esadecimali. Dopo ogni modifica ai token: `python tools/contrasti/contrasti.py docs/spec/stile.md`.
 9. **Branch e pull request** (GitHub Flow, sezione sotto). `main` è sempre rilasciabile; il merge solo con la CI verde: i controlli obbligatori sono `gitleaks`, `app`, `golden`, `tokens` e `database` (sezione CI).
 10. **CI:** nei log solo esiti (riuscito, fallito), mai dati; nessun dump o dato come artifact dei workflow.
@@ -81,7 +81,7 @@ Ogni commit segue [Conventional Commits](https://www.conventionalcommits.org/) e
 | `app/lib/features/household/` | Crea o entra in una casa, inviti (A7–A10) |
 | `app/lib/features/location/` | Posizione (A11) |
 | `app/lib/features/hub/` | Hub (B1), con il cane della casa che cammina (`hub_dog.dart`); in `sky/` l'ora e il meteo del cielo della casa: posizione del sole, luogo del cielo dalla scelta di A11 (sul server solo arrotondato, per il meteo), meteo dalla Edge Function `weather` |
-| `app/lib/features/finance/` | Sezione Finanze: `cache` (cache drift delle finanze, un database per account, cancellato all'uscita), `summary`, `transactions` (D1 e doppio pannello), `manual_entry`, `analytics`, `accounts`, `investments` (card di H1, H7, H8 e i loro fogli) |
+| `app/lib/features/finance/` | Sezione Finanze: `cache` (cache drift delle finanze, un database per account, cancellato all'uscita), `summary`, `transactions` (D1 e doppio pannello), `manual_entry`, `analytics` (G1: periodo, numeri, fogli), `accounts`, `investments` (card di H1, H7, H8 e i loro fogli) |
 | `app/lib/features/news/` | Novità dopo un aggiornamento (`docs/spec/novita.md`): elenco delle voci (`news.dart`), pagina dopo lo sblocco e I12.1 |
 | `app/lib/features/notifications/` | Notifiche push (`docs/spec/notifiche.md`): permesso e indirizzo del dispositivo, tocco, nuova versione dell'app per l'avviso dell'hub |
 | `app/lib/features/pets/` | Animali della casa (`pets`): specie, razze con i loro mantelli, repository |

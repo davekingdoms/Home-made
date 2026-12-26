@@ -21,31 +21,45 @@ enum TransactionsView {
 /// The period of a view: every day from the start date, or one month.
 @immutable
 class TransactionPeriod {
-  const new all() : month = null;
+  const new all() : from = null, to = null;
 
-  new month(DateTime day) : month = DateTime(day.year, day.month);
+  new month(DateTime day)
+    : from = DateTime(day.year, day.month),
+      to = DateTime(day.year, day.month + 1, 0);
 
-  /// First day of the month; null for every day.
-  final DateTime? month;
+  /// The days from [from] to [to], both included: a period of the Analysis.
+  const new range(DateTime this.from, DateTime this.to);
 
-  bool get isAll => month == null;
+  /// First and last day; null for every day.
+  final DateTime? from;
+  final DateTime? to;
+
+  bool get isAll => from == null;
+
+  /// First day of the month, when the period is a whole one.
+  DateTime? get month {
+    final from = this.from;
+    return from != null && this == TransactionPeriod.month(from) ? from : null;
+  }
 
   bool contains(DateTime date) {
-    final month = this.month;
-    return month == null ||
-        (date.year == month.year && date.month == month.month);
+    final from = this.from;
+    final to = this.to;
+    if (from == null || to == null) return true;
+    final day = DateTime(date.year, date.month, date.day);
+    return !day.isBefore(from) && !day.isAfter(to);
   }
 
   /// The month before or after, by [months].
   TransactionPeriod shift(int months) =>
-      TransactionPeriod.month(DateTime(month!.year, month!.month + months));
+      TransactionPeriod.month(DateTime(from!.year, from!.month + months));
 
   @override
   bool operator ==(Object other) =>
-      other is TransactionPeriod && other.month == month;
+      other is TransactionPeriod && other.from == from && other.to == to;
 
   @override
-  int get hashCode => month.hashCode;
+  int get hashCode => Object.hash(from, to);
 }
 
 /// The sharing of a line for the filter "Ripartizione" of D2

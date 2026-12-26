@@ -126,6 +126,7 @@ Una sola pagina per l'aspetto dell'app e dell'hub; non c'è una pagina delle imp
   - **"Cielo e meteo"**, interruttore (`partly_cloudy_day`): acceso, il cielo della casa segue l'ora vera e il meteo del luogo ([`stile.md`](stile.md), sezione 9.4); spento, la notte serena della fase 1, senza ora vera, senza meteo e senza leggere la posizione. È acceso se A11 ha scelto la posizione o una città, spento se A11 è stata saltata. Acceso senza un luogo apre Posizione, e lo accende la scelta di un luogo; spento si salva sul dispositivo (chiave `sky.enabled`, valore `off`) e un luogo scelto dopo lo riaccende.
   - **"Posizione"** (`location_on`): "Questo dispositivo", il nome della città o "Nessuna"; apre I3.1.
   - Nota: "Il cielo della casa segue l'ora e il meteo del luogo scelto. Il luogo resta su questo dispositivo: per il meteo arriva al server solo approssimato (circa 10 km), senza essere salvato."
+- **"Analisi"** (dalla 10.2): **"Grafico delle categorie"** (`bar_chart`) con la scelta attuale; apre un foglio con Barre (predefinita), Ciambella con percentuali e Ciambella con importi, che si chiude alla scelta ([`analisi.md`](analisi.md), G1.4). Preferenza `analysis.category_chart` dell'account.
 - La nota del tema dice: "Palette e tema valgono in tutta l'app. Ognuno sceglie i propri: gli altri membri possono usarne altri. Automatico segue il tema del dispositivo. La casa dell'hub non segue il tema: ha il cielo dell'ora e del meteo, o la notte senza Cielo e meteo."
 
 ### 8.1 Posizione (I3.1)

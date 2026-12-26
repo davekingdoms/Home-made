@@ -58,14 +58,8 @@ class Money implements Comparable<Money> {
   /// `1.234,56 €`, `−12,50 €`; with [MoneySign.always] also `+12,50 €`.
   String format({MoneySign sign = MoneySign.negativeOnly}) {
     final absolute = cents.abs();
-    final units = (absolute ~/ 100).toString();
+    final grouped = _grouped(absolute ~/ 100);
     final hundredths = (absolute % 100).toString().padLeft(2, '0');
-
-    final grouped = StringBuffer();
-    for (var i = 0; i < units.length; i++) {
-      if (i > 0 && (units.length - i) % 3 == 0) grouped.write('.');
-      grouped.write(units[i]);
-    }
 
     final String prefix;
     if (isNegative) {
@@ -76,6 +70,24 @@ class Money implements Comparable<Money> {
       prefix = '';
     }
     return '$prefix$grouped,$hundredths$symbolSeparator$symbol';
+  }
+
+  /// The amount to the nearest unit, for the charts and the comparisons:
+  /// `1.235 €`, `−13 €`.
+  String formatRounded() {
+    final units = (cents.abs() + 50) ~/ 100;
+    final prefix = isNegative && units > 0 ? minus : '';
+    return '$prefix${_grouped(units)}$symbolSeparator$symbol';
+  }
+
+  static String _grouped(int value) {
+    final units = value.toString();
+    final grouped = StringBuffer();
+    for (var i = 0; i < units.length; i++) {
+      if (i > 0 && (units.length - i) % 3 == 0) grouped.write('.');
+      grouped.write(units[i]);
+    }
+    return grouped.toString();
   }
 
   @override

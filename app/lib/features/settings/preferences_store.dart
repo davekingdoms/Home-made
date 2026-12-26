@@ -127,6 +127,9 @@ class PreferencesStore extends ChangeNotifier
   void chooseThemeMode(ThemeMode themeMode) =>
       _choose(PreferenceKeys.theme, themeMode.name);
 
+  void chooseCategoryChart(CategoryChartKind kind) =>
+      _choose(PreferenceKeys.categoryChart, kind.name);
+
   void chooseNotifications(NotificationGroup group, {required bool on}) =>
       _choose(group.key, on ? 'on' : 'off');
 

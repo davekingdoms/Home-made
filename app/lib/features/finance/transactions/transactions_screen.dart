@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homemade/core/money/money.dart';
@@ -11,6 +12,7 @@ import 'package:homemade/design/transaction_row.dart';
 import 'package:homemade/features/finance/accounts/account_name.dart';
 import 'package:homemade/features/finance/accounts/manual_sync.dart';
 import 'package:homemade/features/finance/accounts/sync_snack.dart';
+import 'package:homemade/features/finance/analytics/analysis_period.dart';
 import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
@@ -109,6 +111,26 @@ ExpenseTotal? shownTotal(
     memberId: snapshot.memberId,
     startDate: snapshot.memberStartDate,
   );
+}
+
+/// Whether the total row says both numbers: with only the shared lines the
+/// whole total and the own share differ (`docs/spec/movimenti.md`, D1.7).
+bool showsBothTotals(TransactionFilters filters, {required bool many}) =>
+    many && setEquals(filters.lines.split, const {SplitFilter.shared});
+
+/// The text of the total row: "Tua quota: 812,00 €", with one member
+/// "Totale: 812,00 €", with only the shared lines "Totale 412,00 € · Tua
+/// quota 206,00 €".
+String totalLabel(
+  ExpenseTotal total,
+  TransactionFilters filters, {
+  required bool many,
+}) {
+  final own = Money(total.cents).format();
+  if (showsBothTotals(filters, many: many)) {
+    return 'Totale ${Money(total.wholeCents).format()} · Tua quota $own';
+  }
+  return '${many ? 'Tua quota' : 'Totale'}: $own';
 }
 
 /// Query of E1 opened from "Da classificare": the counter and the next one
@@ -567,12 +589,11 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
               0,
             ),
             child: TotalRow(
-              label:
-                  '${manyMembers(snapshot) ? 'Tua quota' : 'Totale'}: '
-                  '${Money(total.cents).format()}',
+              label: totalLabel(total, filters, many: manyMembers(snapshot)),
               count: total.count == 1
                   ? '1 movimento'
                   : '${total.count} movimenti',
+              stacked: showsBothTotals(filters, many: manyMembers(snapshot)),
             ),
           ),
       ],
@@ -864,10 +885,14 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
       );
 }
 
-/// Text of the period chip: "Tutto il periodo", "Novembre", "Novembre 2025".
+/// Text of the period chip: "Tutto il periodo", "Novembre", "Novembre 2025",
+/// or the one of a period that comes from the Analysis: "Luglio – settembre
+/// 2025".
 String periodLabel(TransactionPeriod period, DateTime today) {
+  final (from, to) = (period.from, period.to);
+  if (from == null || to == null) return 'Tutto il periodo';
   final month = period.month;
-  if (month == null) return 'Tutto il periodo';
+  if (month == null) return AnalysisPeriod.of(from, to).label;
   final label = monthLabel(month);
   return month.year == today.year ? label.split(' ').first : label;
 }
@@ -1131,9 +1156,13 @@ class _PeriodSheetState extends State<_PeriodSheet> {
   late TransactionPeriod _period = widget.initial;
 
   /// The month the arrows show.
-  late TransactionPeriod _month = widget.initial.isAll
-      ? TransactionPeriod.month(widget.today)
-      : widget.initial;
+  late TransactionPeriod _month = TransactionPeriod.month(
+    // A period of the Analysis may end after today.
+    switch (widget.initial.to) {
+      final to? when to.isBefore(widget.today) => to,
+      _ => widget.today,
+    },
+  );
 
   void _choose(TransactionPeriod period) {
     setState(() => _period = period);

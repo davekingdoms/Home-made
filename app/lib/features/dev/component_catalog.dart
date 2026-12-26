@@ -1,10 +1,12 @@
 import 'package:homemade/core/money/money.dart';
 import 'package:homemade/design/balance_bar.dart';
+import 'package:homemade/design/category_chart.dart';
 import 'package:homemade/design/chip_arrow_label.dart';
 import 'package:homemade/design/cookie.dart';
 import 'package:homemade/design/danger_dialog.dart';
 import 'package:homemade/design/diagonal_band.dart';
 import 'package:homemade/design/highlight_card.dart';
+import 'package:homemade/design/highlight_segments.dart';
 import 'package:homemade/design/hub_feature_card.dart';
 import 'package:homemade/design/hub_header.dart';
 import 'package:homemade/design/hub_house.dart';
@@ -12,6 +14,7 @@ import 'package:homemade/design/hub_notice.dart';
 import 'package:homemade/design/hub_section_card.dart';
 import 'package:homemade/design/hub_sections.dart';
 import 'package:homemade/design/location_scene.dart';
+import 'package:homemade/design/month_columns.dart';
 import 'package:homemade/design/notice_card.dart';
 import 'package:homemade/design/number_tile.dart';
 import 'package:homemade/design/numeric_keypad.dart';
@@ -99,6 +102,13 @@ const componentCatalog = <CatalogEntry>[
   CatalogEntry('transaction_row', 'Riga movimento', _transactionRow),
   CatalogEntry('selection_bar', 'Barra di selezione', _selectionBar),
   CatalogEntry('total_row', 'Riga di totale', _totalRow),
+  CatalogEntry('category_chart', 'Grafico delle categorie', _categoryChart),
+  CatalogEntry('month_columns', 'Colonne dei mesi', _monthColumns),
+  CatalogEntry(
+    'highlight_segments',
+    'Scelta nella card in evidenza',
+    _highlightSegments,
+  ),
   CatalogEntry('danger_dialog', 'Conferma con tasto rosso', _dangerDialog),
   CatalogEntry('share_list', 'Elenco delle quote', _shareList),
   CatalogEntry(
@@ -1049,6 +1059,80 @@ Widget _totalRow(BuildContext context) => _Variants([
     label: 'Totale: ${const Money(123456).format()}',
     count: '1 movimento',
   ),
+  TotalRow(
+    label:
+        'Totale ${const Money(41200).format()} · '
+        'Tua quota ${const Money(20600).format()}',
+    count: '5 movimenti',
+    stacked: true,
+  ),
+]);
+
+/// Invented categories: name, cents, over the average.
+const _categories = <(String, int, String?)>[
+  ('Casa', 41200, null),
+  ('Cibo', 38640, '60 €'),
+  ('Trasporti', 14820, null),
+  ('Animali', 9650, null),
+  ('Tempo libero', 6400, null),
+  ('Salute', 3800, null),
+  ('Varie', 2190, null),
+];
+
+Widget _categoryChart(BuildContext context) {
+  final total = _categories.fold(0, (sum, category) => sum + category.$2);
+  String percent(int cents) => '${(cents * 100 / total).round()}%';
+  List<CategoryChartEntry> entries({required bool donut}) => [
+    for (final (name, cents, over) in _categories)
+      CategoryChartEntry(
+        name: name,
+        value: cents,
+        text: donut ? percent(cents) : Money(cents).format(),
+        note: over == null ? null : '$over ${donut ? 'in più' : _overAverage}',
+        semanticLabel: '$name, ${Money(cents).format()}, ${percent(cents)}',
+        onTap: _noop,
+      ),
+  ];
+  return _Variants([
+    CategoryChart(
+      entries: entries(donut: false),
+      othersText: const Money(5990).format(),
+    ),
+    CategoryChart(
+      entries: entries(donut: true),
+      donut: true,
+      othersText: percent(5990),
+    ),
+  ]);
+}
+
+const _overAverage = 'più della media';
+
+Widget _monthColumns(BuildContext context) => _Variants([
+  MonthColumns([
+    for (final (label, cents) in const [
+      ('luglio', 168430),
+      ('agosto', 201270),
+      ('settembre al 18', 120200),
+    ])
+      MonthColumn(
+        value: cents,
+        amount: Money(cents).formatRounded(),
+        label: label,
+      ),
+  ]),
+]);
+
+Widget _highlightSegments(BuildContext context) => _Variants([
+  for (final selected in const ['Importo intero', 'La mia parte'])
+    HighlightCard(
+      child: HighlightSegments(
+        values: const ['Importo intero', 'La mia parte'],
+        labelOf: (value) => value,
+        selected: selected,
+        onSelected: (_) {},
+      ),
+    ),
 ]);
 
 Widget _dangerDialog(BuildContext context) => const _Variants([

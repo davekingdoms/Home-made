@@ -5,10 +5,12 @@ import 'package:go_router/go_router.dart';
 import 'package:homemade/core/router/screen_catalog.dart';
 import 'package:homemade/design/hub_house.dart';
 import 'package:homemade/design/palette_radio_tile.dart';
+import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/hub/sky/hub_sky.dart';
 import 'package:homemade/features/hub/sky/hub_weather.dart';
 import 'package:homemade/features/location/location_choice.dart';
 import 'package:homemade/features/settings/location_settings_screen.dart';
+import 'package:homemade/features/settings/preferences.dart';
 import 'package:homemade/features/settings/preferences_store.dart';
 import 'package:homemade/features/settings/settings_parts.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
@@ -20,9 +22,13 @@ import 'package:homemade/theme/tokens.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Title of the choice of the chart of the Analysis.
+const categoryChartTitle = 'Grafico delle categorie';
+
 /// Appearance (I3, `docs/spec/stile.md` and `docs/spec/hub.md`): the
 /// palette and the theme of the whole app, and the labels of the house of
-/// the hub, for this user only; the sky of the house, for this device.
+/// the hub and the chart of the Analysis, for this user only; the sky of the
+/// house, for this device.
 class AppearanceScreen extends ConsumerWidget {
   const new({super.key});
 
@@ -47,6 +53,7 @@ class AppearanceScreen extends ConsumerWidget {
     final controller = ref.read(appearanceControllerProvider.notifier);
     final labels = ref.watch(hubLabelsProvider);
     final gate = ref.watch(startupGateProvider);
+    final preferences = ref.watch(preferencesStoreProvider);
     return SettingsPage(
       title: screenByCode('I3').title,
       children: [
@@ -117,6 +124,20 @@ class AppearanceScreen extends ConsumerWidget {
           ),
         ),
         const SettingsNote(skyNote),
+        const SettingsGroupTitle('Analisi'),
+        ListenableBuilder(
+          listenable: preferences,
+          builder: (context, _) => SettingsCard(
+            children: [
+              SettingsTile(
+                icon: Symbols.bar_chart_rounded,
+                title: categoryChartTitle,
+                subtitle: preferences.value.categoryChart.title,
+                onTap: () => unawaited(_chooseChart(context, preferences)),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -140,11 +161,76 @@ class AppearanceScreen extends ConsumerWidget {
     await sky.refresh();
   }
 
+  Future<void> _chooseChart(
+    BuildContext context,
+    PreferencesStore preferences,
+  ) async {
+    final chosen = await showDetailSheet<CategoryChartKind>(
+      context,
+      (context) => CategoryChartSheet(preferences.value.categoryChart),
+    );
+    if (chosen != null) preferences.chooseCategoryChart(chosen);
+  }
+
   Future<void> _openLocation(BuildContext context, WidgetRef ref) async {
     final sky = ref.read(hubSkyProvider.notifier);
     await context.push(locationSettingsPath);
     // The preview shows the sky of the new choice.
     await sky.refresh();
+  }
+}
+
+/// The sheet "Grafico delle categorie" (`docs/spec/analisi.md`, G1.4): it
+/// pops the one chosen, at once.
+class CategoryChartSheet extends StatelessWidget {
+  const new(this.selected, {super.key});
+
+  final CategoryChartKind selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.surfaceContainerHigh;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          AppSpacing.xl,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 14,
+          children: [
+            const SheetTitle(categoryChartTitle),
+            RadioGroup<CategoryChartKind>(
+              groupValue: selected,
+              onChanged: (kind) => Navigator.of(context).pop(kind ?? selected),
+              child: EntryGroup(
+                children: [
+                  for (final kind in CategoryChartKind.values)
+                    Material(
+                      color: color,
+                      child: RadioListTile<CategoryChartKind>(
+                        value: kind,
+                        // The one chosen closes the sheet too.
+                        toggleable: true,
+                        controlAffinity: ListTileControlAffinity.trailing,
+                        contentPadding: const EdgeInsets.only(
+                          left: AppSpacing.md,
+                          right: AppSpacing.xs,
+                        ),
+                        title: Text(kind.title),
+                        subtitle: Text(kind.description),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

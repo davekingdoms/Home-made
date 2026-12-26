@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 19,
+    version: '0.6.0',
+    icon: Symbols.bar_chart_rounded,
+    title: 'Analisi',
+    text:
+        'Quanto spendi e in cosa, le entrate, le rate e le spese '
+        'ricorrenti, per qualunque periodo.',
+  ),
+  NewsEntry(
     number: 18,
     version: '0.6.0',
     icon: Symbols.event_repeat_rounded,

@@ -6,24 +6,34 @@ import 'package:homemade/features/finance/cache/finance_database.dart';
 /// and, from iteration 6, the Summary (C1.6), with the same rules.
 @immutable
 class ExpenseTotal {
-  const new({required this.cents, required this.count});
+  const new({
+    required this.cents,
+    required this.wholeCents,
+    required this.count,
+  });
 
   /// What the own member spent, as a positive number of cents: a return
   /// (an expense with a positive amount) lowers it.
   final int cents;
+
+  /// The whole of the same lines, whoever pays them.
+  final int wholeCents;
 
   /// The lines summed.
   final int count;
 
   @override
   bool operator ==(Object other) =>
-      other is ExpenseTotal && other.cents == cents && other.count == count;
+      other is ExpenseTotal &&
+      other.cents == cents &&
+      other.wholeCents == wholeCents &&
+      other.count == count;
 
   @override
-  int get hashCode => Object.hash(cents, count);
+  int get hashCode => Object.hash(cents, wholeCents, count);
 
   @override
-  String toString() => 'ExpenseTotal($cents, $count)';
+  String toString() => 'ExpenseTotal($cents, $wholeCents, $count)';
 }
 
 /// The share of [memberId] in [lines] (shares by line id in [shares]) that
@@ -37,6 +47,7 @@ ExpenseTotal expenseTotal(
   required String startDate,
 }) {
   var cents = 0;
+  var wholeCents = 0;
   var count = 0;
   for (final line in lines) {
     if (line.kind != 'expense' ||
@@ -49,7 +60,8 @@ ExpenseTotal expenseTotal(
         .firstOrNull;
     if (own == null) continue;
     cents -= own.amountCents;
+    wholeCents -= line.amountCents;
     count++;
   }
-  return ExpenseTotal(cents: cents, count: count);
+  return ExpenseTotal(cents: cents, wholeCents: wholeCents, count: count);
 }

@@ -128,17 +128,31 @@ class SelectionActionBar extends StatelessWidget {
 }
 
 /// The total row of Transactions (`docs/spec/movimenti.md`, D1.7): "Tua
-/// quota: 812,00 €" and, on the right, "24 movimenti".
+/// quota: 812,00 €" and, on the right, "24 movimenti"; under it when
+/// [stacked], for the longer "Totale 412,00 € · Tua quota 206,00 €".
 class TotalRow extends StatelessWidget {
-  const new({required this.label, required this.count, super.key});
+  const new({
+    required this.label,
+    required this.count,
+    this.stacked = false,
+    super.key,
+  });
 
   final String label;
   final String count;
+  final bool stacked;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final amount = Text(label, style: theme.textTheme.titleMedium?.amount);
+    final number = Text(
+      count,
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: scheme.onSurfaceVariant,
+      ),
+    );
     return Semantics(
       container: true,
       child: DecoratedBox(
@@ -151,22 +165,20 @@ class TotalRow extends StatelessWidget {
             horizontal: AppSpacing.md,
             vertical: AppSpacing.sm,
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            spacing: AppSpacing.sm,
-            children: [
-              Expanded(
-                child: Text(label, style: theme.textTheme.titleMedium?.amount),
-              ),
-              Text(
-                count,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
+          child: stacked
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [amount, number],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  spacing: AppSpacing.sm,
+                  children: [
+                    Expanded(child: amount),
+                    number,
+                  ],
                 ),
-              ),
-            ],
-          ),
         ),
       ),
     );

@@ -16,6 +16,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.debito,
     required this.nastroGiallo,
     required this.nastroNero,
+    required this.ciambella,
     required this.badge,
     required this.onBadge,
   });
@@ -31,6 +32,7 @@ class AppColors extends ThemeExtension<AppColors> {
       debito: t.debito,
       nastroGiallo: tokens.nastroGiallo,
       nastroNero: tokens.nastroNero,
+      ciambella: dark ? tokens.ciambellaScuro : tokens.ciambellaChiaro,
       badge: dark ? tokens.counterBadgeDark : t.error,
       onBadge: dark ? tokens.onCounterBadgeDark : t.onError,
     );
@@ -59,6 +61,9 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color nastroGiallo;
   final Color nastroNero;
 
+  /// The five slices of the category donut, from the largest.
+  final List<Color> ciambella;
+
   /// Counter badge and its text.
   final Color badge;
   final Color onBadge;
@@ -73,6 +78,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? debito,
     Color? nastroGiallo,
     Color? nastroNero,
+    List<Color>? ciambella,
     Color? badge,
     Color? onBadge,
   }) => AppColors(
@@ -84,6 +90,7 @@ class AppColors extends ThemeExtension<AppColors> {
     debito: debito ?? this.debito,
     nastroGiallo: nastroGiallo ?? this.nastroGiallo,
     nastroNero: nastroNero ?? this.nastroNero,
+    ciambella: ciambella ?? this.ciambella,
     badge: badge ?? this.badge,
     onBadge: onBadge ?? this.onBadge,
   );
@@ -100,6 +107,10 @@ class AppColors extends ThemeExtension<AppColors> {
       debito: Color.lerp(debito, other.debito, t)!,
       nastroGiallo: Color.lerp(nastroGiallo, other.nastroGiallo, t)!,
       nastroNero: Color.lerp(nastroNero, other.nastroNero, t)!,
+      ciambella: [
+        for (final (index, color) in ciambella.indexed)
+          Color.lerp(color, other.ciambella[index], t)!,
+      ],
       badge: Color.lerp(badge, other.badge, t)!,
       onBadge: Color.lerp(onBadge, other.onBadge, t)!,
     );

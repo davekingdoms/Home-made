@@ -357,7 +357,11 @@ void main() {
       );
       // 30,00 + 12,50 + 48,00 − 5,00; not the income, not the line for
       // Bruno, not the one out of the budget, not the ones to classify.
-      expect(total, const ExpenseTotal(cents: 8550, count: 4));
+      // Whole: 60,00 + 12,50 + 96,00 − 10,00.
+      expect(
+        total,
+        const ExpenseTotal(cents: 8550, wholeCents: 15850, count: 4),
+      );
     });
 
     test('nothing before the start date', () {
@@ -377,7 +381,7 @@ void main() {
           memberId: annaId,
           startDate: startDate,
         ),
-        const ExpenseTotal(cents: 0, count: 0),
+        const ExpenseTotal(cents: 0, wholeCents: 0, count: 0),
       );
     });
   });
@@ -447,7 +451,10 @@ void main() {
         'Reso Alimentari Uno',
       ]);
       expect(
-        find.text('Tua quota: ${const Money(7300).format()}'),
+        find.text(
+          'Totale ${const Money(14600).format()} · '
+          'Tua quota ${const Money(7300).format()}',
+        ),
         findsOneWidget,
       );
       expect(find.text('3 movimenti'), findsOneWidget);
@@ -457,6 +464,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Filtri · 1'), findsOneWidget);
       expect(_shown(tester), contains('Edicola Sud'));
+      // Not only shared lines: the own share alone.
+      expect(
+        find.text('Tua quota: ${const Money(8550).format()}'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('D2: the number of "Mostra" follows every choice', (

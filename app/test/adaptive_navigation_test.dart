@@ -11,6 +11,7 @@ import 'package:homemade/features/finance/accounts/account_detail_screen.dart';
 import 'package:homemade/features/finance/accounts/accounts_screen.dart';
 import 'package:homemade/features/finance/accounts/bank_link_return.dart';
 import 'package:homemade/features/finance/accounts/credentials_screen.dart';
+import 'package:homemade/features/finance/analytics/analysis_screen.dart';
 import 'package:homemade/features/finance/manual_entry/new_movement_screen.dart';
 import 'package:homemade/features/finance/summary/summary_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
@@ -236,7 +237,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(router.location, '/finance/analytics');
-      expect(find.text('G1 · Analisi'), findsOneWidget);
+      expect(find.byType(AnalysisScreen), findsOneWidget);
     });
 
     testWidgets('back goes to Riepilogo, then to the hub', (tester) async {
@@ -343,7 +344,7 @@ void main() {
       await _resize(tester, const Size(900, 800));
       expect(router.location, '/finance/analytics');
       expect(tester.widget<NavigationRail>(_rail).selectedIndex, 2);
-      expect(find.text('G1 · Analisi'), findsOneWidget);
+      expect(find.byType(AnalysisScreen), findsOneWidget);
       expectSameStates(states, shellStates(tester));
 
       await _resize(tester, const Size(400, 800));

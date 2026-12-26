@@ -35,11 +35,26 @@ enum NotificationGroup {
   String get key => 'notifications.$name';
 }
 
+/// How the Analysis draws the categories (`docs/spec/analisi.md`, G1.4).
+enum CategoryChartKind {
+  bars('Barre', 'Con gli importi'),
+  donutPercent('Ciambella con percentuali', 'Quanto pesa ogni categoria'),
+  donutAmount('Ciambella con importi', 'Quanto hai speso in ogni categoria');
+
+  new(this.title, this.description);
+
+  final String title;
+  final String description;
+
+  bool get isDonut => this != bars;
+}
+
 /// Keys of `preferences` the app knows (`docs/spec/schema.md`).
 abstract final class PreferenceKeys {
   static const hubLabels = 'hub.labels';
   static const palette = 'appearance.palette';
   static const theme = 'appearance.theme';
+  static const categoryChart = 'analysis.category_chart';
 
   /// The items of "Per iniziare" of the Summary hidden with "×", separated
   /// by commas: `bank`, `cash` (`docs/spec/riepilogo-saldi.md`, C1.3).
@@ -49,6 +64,7 @@ abstract final class PreferenceKeys {
     hubLabels,
     palette,
     theme,
+    categoryChart,
     onboardingDismissed,
     for (final group in NotificationGroup.values) group.key,
   ];
@@ -62,6 +78,7 @@ class Preferences {
     this.hubLabels = HubHouseLabels.icons,
     this.palette = AppPalette.teal,
     this.themeMode = ThemeMode.system,
+    this.categoryChart = CategoryChartKind.bars,
     this.onboardingDismissed = const {},
     this.notificationsOff = const {},
   });
@@ -81,6 +98,11 @@ class Preferences {
       ),
       palette: read(PreferenceKeys.palette, AppPalette.values, AppPalette.teal),
       themeMode: read(PreferenceKeys.theme, ThemeMode.values, ThemeMode.system),
+      categoryChart: read(
+        PreferenceKeys.categoryChart,
+        CategoryChartKind.values,
+        CategoryChartKind.bars,
+      ),
       onboardingDismissed: switch (values[PreferenceKeys.onboardingDismissed]) {
         final String items => {
           for (final item in items.split(','))
@@ -100,6 +122,7 @@ class Preferences {
 
   final AppPalette palette;
   final ThemeMode themeMode;
+  final CategoryChartKind categoryChart;
 
   /// The items of "Per iniziare" hidden by the user.
   final Set<String> onboardingDismissed;
@@ -113,6 +136,7 @@ class Preferences {
       other.hubLabels == hubLabels &&
       other.palette == palette &&
       other.themeMode == themeMode &&
+      other.categoryChart == categoryChart &&
       setEquals(other.onboardingDismissed, onboardingDismissed) &&
       setEquals(other.notificationsOff, notificationsOff);
 
@@ -121,6 +145,7 @@ class Preferences {
     hubLabels,
     palette,
     themeMode,
+    categoryChart,
     Object.hashAllUnordered(onboardingDismissed),
     Object.hashAllUnordered(notificationsOff),
   );

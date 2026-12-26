@@ -9,6 +9,9 @@ import 'package:homemade/design/danger_dialog.dart';
 import 'package:homemade/design/share_list.dart';
 import 'package:homemade/design/transaction_row.dart';
 import 'package:homemade/features/finance/accounts/account_name.dart';
+import 'package:homemade/features/finance/analytics/analysis_controller.dart';
+import 'package:homemade/features/finance/analytics/analysis_screen.dart'
+    show setRecurringWithUndo;
 import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
@@ -136,12 +139,26 @@ class _TransactionDetailScreenState
     if (detail == null || snapshot == null) return null;
     // A new movement still on the device has its actions in the view.
     if (isQueued(snapshot, widget.transactionId)) return null;
-    final items = detailMenuItems(detail, snapshot, offline: offline);
+    final items = detailMenuItems(
+      detail,
+      snapshot,
+      offline: offline,
+      recurring: _recurring(detail, snapshot),
+    );
     if (items.isEmpty) return null;
     return DetailMenu(
       items: items,
       onSelected: (action) => unawaited(_run(action, detail, snapshot)),
     );
+  }
+
+  /// Whether the shop of [detail] is recurring, as the Analysis last read it;
+  /// null when it was never read.
+  bool? _recurring(TransactionDetail detail, FinanceSnapshot snapshot) {
+    final shop = recurringCounterparty(detail, snapshot.memberId);
+    return shop == null
+        ? null
+        : ref.read(analysisControllerProvider).overview?.isRecurring(shop);
   }
 
   Future<void> _run(
@@ -179,6 +196,15 @@ class _TransactionDetailScreenState
         await moveToCash(ref, detail, (text, {onUndo}) {
           if (mounted) _snack(text, onUndo: onUndo);
         });
+      case DetailAction.recurring:
+        final shop = recurringCounterparty(detail, snapshot.memberId);
+        if (shop == null) return;
+        await setRecurringWithUndo(
+          ref.read(analysisControllerProvider.notifier),
+          ScaffoldMessenger.of(context),
+          shop,
+          recurring: !(_recurring(detail, snapshot) ?? false),
+        );
       case DetailAction.delete:
         // Once deleted E1 leaves on its own, with "Movimento eliminato".
         await deleteManualMovement(context, ref, detail, (text) {
@@ -191,6 +217,12 @@ class _TransactionDetailScreenState
   void initState() {
     super.initState();
     _events = _controller.events.listen(_onEvent);
+    // The menu says whether the shop is recurring. Not while the tree
+    // builds: the read changes the provider.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(ref.read(analysisControllerProvider.notifier).ensureOverview());
+    });
   }
 
   @override
@@ -848,6 +880,8 @@ class _TransactionDetailScreenState
     );
     final finance = ref.watch(financeControllerProvider);
     final views = ref.watch(transactionsViewControllerProvider);
+    // For the item of the recurring expenses of the menu.
+    ref.watch(analysisControllerProvider.select((state) => state.overview));
     final embedded = WindowClass.of(context) == WindowClass.expanded;
     final snapshot = finance.snapshot;
     final detail = snapshot == null

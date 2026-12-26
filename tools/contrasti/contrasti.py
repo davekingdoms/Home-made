@@ -1,7 +1,8 @@
 """Controllo dei contrasti WCAG AA sui token di docs/spec/stile.md (sezione 2.1).
 
 Uso: python3 tools/contrasti/contrasti.py docs/spec/stile.md
-Legge la tabella dei ruoli e verifica 26 coppie per ciascuna delle sei combinazioni.
+Legge la tabella dei ruoli e verifica 26 coppie per ciascuna delle sei combinazioni,
+più i cinque colori della ciambella sulle card (almeno 3:1).
 Esce con codice 1 se un controllo fallisce (adatto alla CI).
 """
 import re
@@ -56,8 +57,22 @@ def leggi_ruoli(percorso):
     return ruoli
 
 
+def leggi_ciambella(percorso):
+    """I colori della ciambella, uguali per tutte le palette: (scuro, chiaro)."""
+    colori = {}
+    for riga in open(percorso, encoding="utf-8"):
+        m = re.match(r"\|\s*`(ciambella\d)`\s*\|\s*(#[0-9A-Fa-f]{6})\s*\|\s*(#[0-9A-Fa-f]{6})\s*\|", riga)
+        if m:
+            colori[m.group(1)] = (m.group(2), m.group(3))
+    return colori
+
+
 def main():
-    ruoli = leggi_ruoli(sys.argv[1] if len(sys.argv) > 1 else "docs/spec/stile.md")
+    percorso = sys.argv[1] if len(sys.argv) > 1 else "docs/spec/stile.md"
+    ruoli = leggi_ruoli(percorso)
+    ciambella = leggi_ciambella(percorso)
+    if len(ciambella) != 5:
+        sys.exit(f"Colori della ciambella letti: {len(ciambella)}, attesi 5")
     falliti, minimo = 0, (99, None)
     for combo in COMBO:
         for a, b, soglia in COPPIE:
@@ -67,7 +82,15 @@ def main():
             if v < soglia:
                 falliti += 1
                 print(f"NO  {combo}: {a} {ruoli[a][combo]} su {b} {ruoli[b][combo]} = {v:.2f} (minimo {soglia})")
-    print(f"Ruoli letti: {len(ruoli)}; controlli: {len(COPPIE) * len(COMBO)}; falliti: {falliti}")
+        for nome, (scuro, chiaro) in ciambella.items():
+            colore = scuro if combo.endswith("scuro") else chiaro
+            sfondo = ruoli["surfaceContainerLow"][combo]
+            v = contrasto(colore, sfondo)
+            if v < 3:
+                falliti += 1
+                print(f"NO  {combo}: {nome} {colore} su surfaceContainerLow {sfondo} = {v:.2f} (minimo 3)")
+    controlli = (len(COPPIE) + len(ciambella)) * len(COMBO)
+    print(f"Ruoli letti: {len(ruoli)}; controlli: {controlli}; falliti: {falliti}")
     print(f"Margine più basso: {minimo[0]:.2f} ({minimo[1]})")
     sys.exit(1 if falliti else 0)
 
