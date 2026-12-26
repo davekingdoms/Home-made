@@ -60,7 +60,9 @@ select set_eq(
     'save_investment', 'save_investment_operation', 'delete_investment_operation',
     'save_investment_prices', 'my_investment_plans', 'my_plan_payments', 'my_open_operations',
     'investment_line_candidates', 'link_investment_operation', 'unlink_investment_operation',
-    'save_investment_plan', 'delete_investment_plan', 'skip_plan_payment'
+    'save_investment_plan', 'delete_investment_plan', 'skip_plan_payment',
+    'my_analysis', 'my_open_installments', 'my_recurring', 'set_recurring',
+    'my_tag_spending', 'my_deductions'
   ],
   'the app calls only the support and RPC functions'
 );
