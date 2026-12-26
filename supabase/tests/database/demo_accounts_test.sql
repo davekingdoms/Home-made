@@ -399,6 +399,7 @@ insert into public.advance_repayments (advance_id, line_id, amount_cents) values
   ('00000000-0000-4000-8000-000000000602', pg_temp.line('00000000-0000-4000-8000-000000000107'), 1000);
 -- An animal of Casa demo: the household comes from the session.
 insert into public.pets (name, species) values ('Micia', 'cat');
+select public.set_recurring('Bar Finto', true);
 
 reset role;
 -- An investment of Bruno with a purchase of its savings plan.
@@ -485,6 +486,8 @@ as $$
     where piggy_bank_id in (select id from pg_temp.demo_ids where kind = 'piggy_bank')
   union all select 'contacts', count(*) from public.contacts where household_id = (select id from h)
   union all select 'pets', count(*) from public.pets where household_id = (select id from h)
+  union all select 'recurring_choices', count(*) from public.recurring_choices
+    where counterparty_key = 'bar finto'
   union all select 'advances', count(*) from public.advances
     where contact_id in (select id from pg_temp.demo_ids where kind = 'contact')
   union all select 'advance_repayments', count(*) from public.advance_repayments
@@ -541,7 +544,7 @@ select set_eq(
     'piggy_bank_entries', 'contacts', 'advances', 'advance_repayments', 'pets',
     'notification_changes',
     'investments', 'investment_operations', 'investment_prices', 'investment_plans',
-    'investment_plan_skips'
+    'investment_plan_skips', 'recurring_choices'
   ],
   'the tables that point to a household, directly or not, are the ones delete_my_demo_account empties'
 );
