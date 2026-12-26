@@ -27,6 +27,14 @@ import 'package:homemade/features/finance/detail/split_sheet.dart';
 import 'package:homemade/features/finance/detail/tag_sheet.dart';
 import 'package:homemade/features/finance/detail/transfer_suggestion.dart';
 import 'package:homemade/features/finance/finance_bar.dart';
+import 'package:homemade/features/finance/investments/investment_choice_sheet.dart';
+import 'package:homemade/features/finance/investments/investment_detail_screen.dart'
+    show savedInvestmentSnack;
+import 'package:homemade/features/finance/investments/investment_model.dart';
+import 'package:homemade/features/finance/investments/investment_parts.dart';
+import 'package:homemade/features/finance/investments/investments_controller.dart';
+import 'package:homemade/features/finance/investments/movement_link.dart';
+import 'package:homemade/features/finance/investments/operation_sheet.dart';
 import 'package:homemade/features/finance/manual_entry/movement_texts.dart'
     show deleteLabel, deletedSnack, enteredByText, mergedFromText, mergedLabel;
 import 'package:homemade/features/finance/manual_entry/queued_movement_view.dart';
@@ -102,6 +110,11 @@ class _TransactionDetailScreenState
 
   StreamSubscription<QueueEvent>? _events;
   bool _seen = false;
+
+  /// The investments were read for this movement, and one of its links was
+  /// changed here: its new version is not "Aggiornata altrove".
+  bool _investmentsRead = false;
+  bool _investmentChanged = false;
   bool _owner = true;
   bool _leaving = false;
 
@@ -158,6 +171,8 @@ class _TransactionDetailScreenState
         await cancelSettlement(context, ref, detail, settlement, _snack);
       case DetailAction.cancelRefund:
         await cancelRefund(context, ref, detail, _snack);
+      case DetailAction.unlinkInvestment:
+        await _unlinkInvestment(detail);
       case DetailAction.separate:
         await separateMerged(context, ref, detail, snapshot, _snack);
       case DetailAction.moveToCash:
@@ -256,7 +271,9 @@ class _TransactionDetailScreenState
           old[entry.key] != entry.value &&
           !_ownVersions.contains('${entry.key}@${entry.value}'),
     );
-    if (elsewhere) {
+    if (elsewhere && _investmentChanged) {
+      _investmentChanged = false;
+    } else if (elsewhere) {
       _updatedTimer?.cancel();
       setState(() => _updatedElsewhere = true);
       _updatedTimer = Timer(_updatedTime, () {
@@ -699,16 +716,149 @@ class _TransactionDetailScreenState
     await _apply(line, state.copyWith(tagIds: tags));
   }
 
+  /// Reads the investments, once, for a movement that can be linked to one.
+  void _readInvestments(TransactionDetail detail, FinanceSnapshot snapshot) {
+    if (_investmentsRead || !detail.owner) return;
+    final linkable = detail.lines.any(
+      (line) =>
+          const {'saving', 'income'}.contains(_stateFor(line, snapshot).kind),
+    );
+    if (!linkable) return;
+    _investmentsRead = true;
+    unawaited(
+      Future.microtask(
+        ref.read(investmentsControllerProvider.notifier).refresh,
+      ),
+    );
+  }
+
+  MovementCandidate _movementOf(DetailLine line) => MovementCandidate(
+    lineId: line.id,
+    transactionId: line.line.transactionId,
+    date: DateTime.parse(line.line.movementDate),
+  );
+
+  /// "Investimento" of a saving: the purchase or the sale it is, already
+  /// there or to enter.
+  Future<void> _chooseInvestment(
+    DetailLine line,
+    InvestmentsData data,
+    OperationKind kind,
+  ) async {
+    if (line.op != null) {
+      _snack(blockedByChanges);
+      return;
+    }
+    final cents = line.line.amountCents.abs();
+    final movement = _movementOf(line);
+    final choice = await showInvestmentChoice(
+      context,
+      data: data,
+      kind: kind,
+      cents: cents,
+      movement: movement,
+    );
+    if (choice == null || !mounted) return;
+    // A line already saved as a saving stays as it is.
+    _investmentChanged = line.toClassify;
+    final String? refusal;
+    if (choice.operation case final operation?) {
+      final outcome = await linkOperation(ref, operation, movement);
+      refusal = outcome.saved ? null : investmentRefusal(outcome);
+    } else {
+      final saved = await showDetailSheet<bool>(
+        context,
+        (_) => OperationSheet(
+          investment: choice.investment,
+          kind: kind,
+          movement: movement,
+          cents: cents,
+        ),
+      );
+      if (!(saved ?? false)) {
+        _investmentChanged = false;
+        return;
+      }
+      refusal = null;
+    }
+    if (!mounted) return;
+    // Saved without it, with "Nessuno": the line is as it was.
+    final linked =
+        refusal == null &&
+        ref
+                .read(investmentsControllerProvider)
+                .data
+                ?.operationOfLine(line.id) !=
+            null;
+    if (linked) {
+      setState(() => _drafts.remove(line.id));
+    } else {
+      _investmentChanged = false;
+    }
+    _snack(refusal ?? (linked ? linkedSnack : savedInvestmentSnack));
+  }
+
+  /// The one to unlink, when the lines went to more than one investment.
+  Future<InvestmentOperation?> _whichInvestment(
+    List<InvestmentOperation> operations,
+  ) {
+    final data = ref.read(investmentsControllerProvider).data;
+    return showDetailSheet<InvestmentOperation>(
+      context,
+      (context) => InvestmentSheet(
+        children: [
+          const SheetTitle(unlinkInvestmentLabel),
+          EntryGroup(
+            children: [
+              for (final one in operations)
+                RadioRow(
+                  title:
+                      data?.investment(one.investmentId)?.name ??
+                      operationTitle(one.kind),
+                  subtitle: Money(one.amountCents).format(),
+                  selected: false,
+                  onTap: () => Navigator.of(context).pop(one),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// "Scollega dall'investimento" (E1.11).
+  Future<void> _unlinkInvestment(TransactionDetail detail) async {
+    final operations = [for (final line in detail.lines) ?line.investment];
+    final operation = operations.length > 1
+        ? await _whichInvestment(operations)
+        : operations.firstOrNull;
+    if (operation == null || !mounted) return;
+    _investmentChanged = operation.automatic;
+    final outcome = await unlinkOperation(context, ref, operation);
+    if (outcome == null || !outcome.saved) _investmentChanged = false;
+    if (outcome == null || !mounted) return;
+    _snack(outcome.saved ? unlinkedSnack : investmentRefusal(outcome));
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(financeControllerProvider, (_, next) => _onChange(next));
+    final investments = ref.watch(
+      investmentsControllerProvider.select((state) => state.data),
+    );
     final finance = ref.watch(financeControllerProvider);
     final views = ref.watch(transactionsViewControllerProvider);
     final embedded = WindowClass.of(context) == WindowClass.expanded;
     final snapshot = finance.snapshot;
     final detail = snapshot == null
         ? null
-        : detailOf(snapshot, finance.ops, widget.transactionId);
+        : detailOf(
+            snapshot,
+            finance.ops,
+            widget.transactionId,
+            investments: investments,
+          );
+    if (detail != null) _readInvestments(detail, snapshot!);
     if (detail != null && _versions == null) {
       _versions = {for (final line in detail.lines) line.id: line.line.version};
       _seen = true;
@@ -1108,6 +1258,7 @@ class _TransactionDetailScreenState
               ? () => unawaited(_chooseCategory(line, snapshot, e2Subtitle))
               : null,
         ),
+      ?_investmentEntry(detail, line, state, offline: offline),
       if (many && kind != 'transfer' && kind != 'settlement') ...[
         DetailEntry(
           icon: Symbols.group_rounded,
@@ -1317,6 +1468,57 @@ class _TransactionDetailScreenState
             ),
           ),
       ],
+    );
+  }
+
+  /// "Investimento": the one the line is linked to, that a tap opens, or
+  /// for a saving the choice of one; null when it does not apply.
+  Widget? _investmentEntry(
+    TransactionDetail detail,
+    DetailLine line,
+    LineState state, {
+    required bool offline,
+  }) {
+    final data = ref.read(investmentsControllerProvider).data;
+    if (data == null) return null;
+    if (line.investment case final operation?) {
+      return DetailEntry(
+        icon: Symbols.monitoring_rounded,
+        title: investmentChoiceTitle,
+        value:
+            data.investment(operation.investmentId)?.name ??
+            operationTitle(operation.kind),
+        onTap: () => unawaited(
+          GoRouter.of(context)
+              .push<void>(investmentPath(operation.investmentId)),
+        ),
+      );
+    }
+    final transaction = detail.transaction;
+    final kind = line.line.amountCents < 0
+        ? OperationKind.buy
+        : OperationKind.sell;
+    if (state.kind != 'saving' ||
+        line.linked ||
+        transaction?.accountId == null ||
+        transaction?.currency != Money.euro ||
+        line.line.installmentPlanId != null ||
+        investmentsFor(
+          data,
+          kind,
+          line.line.amountCents.abs(),
+          _movementOf(line),
+        ).isEmpty) {
+      return null;
+    }
+    return DetailEntry(
+      icon: Symbols.monitoring_rounded,
+      title: investmentChoiceTitle,
+      value: noMovementChoice,
+      disabledNote: offline ? needsConnection : null,
+      onTap: offline
+          ? null
+          : () => unawaited(_chooseInvestment(line, data, kind)),
     );
   }
 

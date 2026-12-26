@@ -15,8 +15,8 @@ const refusalTexts = {
   'saving_not_personal': 'un risparmio è solo di chi ha pagato',
   'no_members': 'nessun membro nella ripartizione',
   'line_linked':
-      'il movimento è collegato a un giroconto, a un conguaglio o a un '
-      'anticipo',
+      'il movimento è collegato a un giroconto, a un conguaglio, a un '
+      'anticipo o a un investimento',
   'conflict': 'modificato altrove',
   // The direct actions of E1 and E6 (PR 5.5).
   'invalid_parts': 'la prima riga non può restare a zero o cambiare segno',

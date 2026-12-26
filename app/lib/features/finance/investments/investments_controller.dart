@@ -104,13 +104,19 @@ class InvestmentsController extends _$InvestmentsController {
     }
   }
 
-  /// Sends [change] and, whatever the answer, reads the investments again.
+  /// Sends [change] and, whatever the answer, reads the investments again;
+  /// with [movements] it can change the lines of the movements, that are
+  /// read again too.
   Future<SaveOutcome> save(
-    Future<OpResult> Function(InvestmentsRepository repository) change,
-  ) async {
+    Future<OpResult> Function(InvestmentsRepository repository) change, {
+    bool movements = false,
+  }) async {
     try {
       final result = await change(ref.read(investmentsRepositoryProvider))
           .timeout(ClassificationQueue.timeout);
+      if (movements) {
+        unawaited(ref.read(financeControllerProvider.notifier).refresh());
+      }
       await refresh();
       return (
         saved: result.saved,
@@ -134,29 +140,93 @@ class InvestmentsController extends _$InvestmentsController {
     }
   }
 
-  /// Saves [operation], new or changed, with the [price] of its day.
+  /// Saves [operation], new or changed, with the [price] of its day; a new
+  /// one with its movement, or [linkDismissed] when there is none.
   Future<SaveOutcome> saveOperation(
     InvestmentOperation operation, {
     required bool isNew,
     MicroNumber? price,
-  }) => save((repository) async {
+    bool linkDismissed = false,
+  }) => save(movements: isNew && operation.lineId != null, (repository) async {
     final result = await repository.saveOperation(
       operation,
       isNew: isNew,
       price: price,
+      linkDismissed: linkDismissed,
     );
     final version = result.version;
     if (!isNew || result.status != 'unchanged' || version == null) {
       return result;
     }
     // An earlier try had arrived without its answer: what is typed now can
-    // be different, and it is what stays.
-    return await repository.saveOperation(
-      operation.at(version),
+    // be different, and it is what stays, the movement too.
+    final today = dateOnly(ref.read(wallClockProvider)());
+    final stored = (await repository.read(today)).operations
+        .where((one) => one.id == operation.id)
+        .firstOrNull;
+    var current = version;
+    final otherLine = stored != null && stored.lineId != operation.lineId;
+    if (otherLine && stored.lineId != null || linkDismissed) {
+      final unlinked = await repository.unlinkOperation(
+        id: operation.id,
+        version: current,
+      );
+      if (!unlinked.saved) return unlinked;
+      current = unlinked.version ?? current;
+    }
+    final saved = await repository.saveOperation(
+      operation.at(current),
       isNew: false,
       price: price,
     );
+    final lineId = operation.lineId;
+    if (!saved.saved || !otherLine || lineId == null) return saved;
+    return await repository.linkOperation(
+      id: operation.id,
+      version: saved.version ?? current,
+      lineId: lineId,
+    );
   });
+
+  /// Saves [plan], new or changed.
+  Future<SaveOutcome> savePlan(
+    InvestmentPlan plan, {
+    required bool isNew,
+    String? successorId,
+  }) => save((repository) async {
+    final result = await repository.savePlan(
+      plan,
+      isNew: isNew,
+      successorId: successorId,
+    );
+    final version = result.version;
+    if (!isNew || result.status != 'unchanged' || version == null) {
+      return result;
+    }
+    // As for an operation: the last data typed stay.
+    return await repository.savePlan(plan.at(version), isNew: false);
+  });
+
+  /// The movements that can be the one of an operation; none without the
+  /// network: then the app proposes them later.
+  Future<List<MovementCandidate>> candidates({
+    required OperationKind kind,
+    required int amountCents,
+    required DateTime date,
+  }) async {
+    try {
+      return await ref
+          .read(investmentsRepositoryProvider)
+          .lineCandidates(kind: kind, amountCents: amountCents, date: date)
+          .timeout(readTimeout);
+    } on Object catch (error) {
+      developer.log(
+        'candidates failed: ${remoteErrorCode(error)}',
+        name: 'investments',
+      );
+      return const [];
+    }
+  }
 
   Future<void> _saveSnapshot(InvestmentsData data) async {
     try {

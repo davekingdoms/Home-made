@@ -420,15 +420,20 @@ void main() {
       expect(find.text('Costo totale 2.000,00\u00a0€'), findsOneWidget);
       await tester.tap(find.text(completeLabel));
       await tester.pumpAndSettle();
+      expect(find.text(completePurchaseTitle), findsOneWidget);
+      // No price near its day: nothing is estimated.
+      expect(find.text(exactSharesNote), findsOneWidget);
+      expect(_button(tester, confirmSharesLabel).onPressed, isNull);
       await tester.enterText(_field(sharesLabel), '11,9');
       await tester.pump();
-      await tester.tap(find.text(saveOperationLabel(OperationKind.buy)));
+      await tester.tap(find.text(confirmSharesLabel));
       await tester.pumpAndSettle();
       expect(investments.writes.single['new'], false);
       expect(investments.writes.single['id'], 'o2');
       expect(investments.writes.single['shares'], 11900000);
+      expect(investments.writes.single['amount'], 10000);
 
-      await tester.tap(find.text(completeLabel));
+      await tester.tap(find.textContaining('$buyTitle · '));
       await tester.pumpAndSettle();
       await tester.tap(find.text(deleteOperationLabel));
       await tester.pumpAndSettle();

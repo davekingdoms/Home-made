@@ -66,6 +66,9 @@ enum DetailAction {
   /// "Annulla il rimborso" (E1.11).
   cancelRefund,
 
+  /// "Scollega dall'investimento" (E1.11).
+  unlinkInvestment,
+
   /// "Non è la stessa spesa": a movement of the bank merged with a manual
   /// one (`docs/spec/inserimento.md`).
   separate,
@@ -136,6 +139,9 @@ const refundCancelText =
 const refundCancelAction = 'Annulla rimborso';
 const refundCancelledSnack = 'Rimborso annullato';
 
+/// The item that undoes the link with an investment (E1.11).
+const unlinkInvestmentLabel = "Scollega dall'investimento";
+
 /// The items of the menu ⋮ of [detail]; empty for who is only involved, and
 /// then the menu is not there.
 List<DetailMenuItem> detailMenuItems(
@@ -184,6 +190,12 @@ List<DetailMenuItem> detailMenuItems(
       DetailMenuItem(
         DetailAction.cancelRefund,
         refundCancelLabel,
+        note: online,
+      ),
+    if (detail.lines.any((line) => line.investment != null))
+      DetailMenuItem(
+        DetailAction.unlinkInvestment,
+        unlinkInvestmentLabel,
         note: online,
       ),
     if (transaction.source == 'bank' &&

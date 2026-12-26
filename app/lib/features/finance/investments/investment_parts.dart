@@ -20,6 +20,9 @@ const investmentNotSaved = 'Non salvato: riprova';
 const investmentConflict =
     'È cambiato nel frattempo su un altro dispositivo: chiudi e riprova.';
 
+const noDayText = 'Nessuno';
+const clearDayTooltip = 'Togli la data';
+
 /// A price older than this is marked (H1).
 const stalePriceDays = 30;
 
@@ -66,6 +69,22 @@ String investmentRefusal(SaveOutcome outcome) => switch (outcome) {
     'La data è prima della posizione iniziale.',
   (saved: _, key: 'operation_in_future' || 'price_in_future', failure: _) =>
     'La data è nel futuro.',
+  (saved: _, key: 'operation_linked', failure: _) =>
+    'Scollega prima il movimento.',
+  (saved: _, key: 'line_not_linkable', failure: _) =>
+    'Questo movimento non si può più collegare.',
+  (saved: _, key: 'category_required', failure: _) =>
+    'Classifica prima il movimento: la categoria Rendimenti non c’è più.',
+  (saved: _, key: 'payment_not_open', failure: _) =>
+    'Questo versamento è già fatto o saltato.',
+  (saved: _, key: 'account_not_allowed', failure: _) =>
+    'Questo conto non si può usare.',
+  (saved: _, key: 'plan_exists', failure: _) =>
+    'Questo investimento ha già un PAC.',
+  (saved: _, key: 'investment_archived', failure: _) =>
+    "Ripristina prima l'investimento.",
+  (saved: _, key: 'plan_start_not_valid', failure: _) =>
+    'Ci sono già versamenti fatti o saltati: scegli una data dopo.',
   _ => investmentNotSaved,
 };
 
@@ -149,6 +168,7 @@ class NumberField extends StatelessWidget {
     this.euros = false,
     this.suffix,
     this.onChanged,
+    this.enabled = true,
     super.key,
   });
 
@@ -163,9 +183,13 @@ class NumberField extends StatelessWidget {
   final String? suffix;
   final ValueChanged<String>? onChanged;
 
+  /// Off for the amount of a linked operation.
+  final bool enabled;
+
   @override
   Widget build(BuildContext context) => TextField(
     controller: controller,
+    enabled: enabled,
     keyboardType: const TextInputType.numberWithOptions(decimal: true),
     inputFormatters: <TextInputFormatter>[DecimalInput(decimals)],
     style: Theme.of(context).textTheme.bodyLarge?.amount,
@@ -177,31 +201,43 @@ class NumberField extends StatelessWidget {
   );
 }
 
-/// A field with a day, that opens the calendar.
+/// A field with a day, that opens the calendar. With [onCleared] the day
+/// can be missing.
 class DayField extends StatelessWidget {
   const new({
     required this.label,
     required this.date,
     required this.today,
     required this.onChanged,
+    this.first,
+    this.last,
+    this.onCleared,
     super.key,
   });
 
   final String label;
-  final DateTime date;
-
-  /// The last day to choose.
+  final DateTime? date;
   final DateTime today;
+
+  /// The first and the last day to choose; [today] is the last without one.
+  final DateTime? first;
+  final DateTime? last;
 
   /// Null while saving.
   final ValueChanged<DateTime>? onChanged;
+  final VoidCallback? onCleared;
 
   Future<void> _pick(BuildContext context) async {
+    final firstDate = first ?? DateTime(1990);
+    final lastDate = last ?? today;
+    var initial = date ?? today;
+    if (initial.isAfter(lastDate)) initial = lastDate;
+    if (initial.isBefore(firstDate)) initial = firstDate;
     final picked = await showDatePicker(
       context: context,
-      initialDate: date.isAfter(today) ? today : date,
-      firstDate: DateTime(1990),
-      lastDate: today,
+      initialDate: initial,
+      firstDate: firstDate,
+      lastDate: lastDate,
     );
     if (picked != null) {
       onChanged?.call(DateTime(picked.year, picked.month, picked.day));
@@ -217,12 +253,18 @@ class DayField extends StatelessWidget {
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: label,
-          suffixIcon: const Icon(Symbols.calendar_today_rounded),
+          suffixIcon: onCleared == null || date == null
+              ? const Icon(Symbols.calendar_today_rounded)
+              : IconButton(
+                  tooltip: clearDayTooltip,
+                  onPressed: onCleared,
+                  icon: const Icon(Symbols.close_rounded),
+                ),
         ),
-        child: Text(
-          dayMonthYear(date),
-          style: Theme.of(context).textTheme.bodyLarge?.amount,
-        ),
+        child: Text(switch (date) {
+          final date? => dayMonthYear(date),
+          null => noDayText,
+        }, style: Theme.of(context).textTheme.bodyLarge?.amount),
       ),
     ),
   );

@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:homemade/core/money/money.dart';
 import 'package:homemade/design/danger_dialog.dart';
+import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/investments/investment_model.dart';
 import 'package:homemade/features/finance/investments/investment_parts.dart';
 import 'package:homemade/features/finance/investments/investments_controller.dart';
 import 'package:homemade/features/finance/investments/micro_number.dart';
+import 'package:homemade/features/finance/investments/movement_link.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,7 +38,25 @@ const realizedLabel = 'Guadagno realizzato';
 const missingSharesNote =
     'Senza le quote il versamento conta per quanto hai pagato. Puoi '
     'aggiungerle dopo.';
-const sellNote = "Il rientro del capitale non è un'entrata.";
+const sellNote =
+    "Quando arriva l'accredito, l'app ti propone di collegarlo. Il rientro "
+    "del capitale non è un'entrata.";
+const linkedSellNote =
+    "L'accredito diventa Risparmio: il rientro del capitale non è "
+    "un'entrata.";
+const linkedBuyNote =
+    "L'addebito diventa Risparmio: non conta nelle spese. Puoi scollegarlo "
+    'quando vuoi.';
+const completePaymentTitle = 'Completa il versamento';
+const completePurchaseTitle = "Completa l'acquisto";
+const confirmSharesLabel = 'Conferma le quote';
+const estimatedSuffix = 'stimate';
+const estimateNote =
+    "Le quote sono calcolate sull'ultimo prezzo vicino al versamento. Quelle "
+    'esatte sono nella conferma della banca: correggile se sono diverse.';
+const exactSharesNote =
+    'Le quote esatte sono nella conferma della banca. Con il prezzo le '
+    'calcola l’app.';
 const incomeNote = 'Una cedola non entra nel guadagno del fondo.';
 const deleteOperationLabel = 'Elimina';
 const deleteOperationQuestion = "Eliminare l'operazione?";
@@ -61,11 +81,20 @@ String saveOperationLabel(OperationKind kind) => switch (kind) {
 /// one, or [operation] to change or delete. It pops true when something was
 /// saved. The numbers under the fields are a preview, the database computes
 /// the ones that stay.
+///
+/// A new one looks for its movement as soon as there is an amount, and
+/// shows it on top. It can come with a [movement] and its [cents], from E1,
+/// or from a [payment] of a savings plan. With [completing] only the shares
+/// of [operation] are asked.
 class OperationSheet extends ConsumerStatefulWidget {
   const new({
     required this.investment,
     required this.kind,
     this.operation,
+    this.movement,
+    this.cents,
+    this.payment,
+    this.completing = false,
     super.key,
   });
 
@@ -75,25 +104,47 @@ class OperationSheet extends ConsumerStatefulWidget {
   /// Null for a new one.
   final InvestmentOperation? operation;
 
+  /// The movement a new one starts from.
+  final MovementCandidate? movement;
+
+  /// The amount of [movement], positive.
+  final int? cents;
+
+  /// The payment a new purchase is.
+  final PlanPayment? payment;
+  final bool completing;
+
   @override
   ConsumerState<OperationSheet> createState() => _OperationSheetState();
 }
 
 class _OperationSheetState extends ConsumerState<OperationSheet> {
   late final DateTime _today = dateOnly(ref.read(wallClockProvider)());
-  late DateTime _date = widget.operation?.date ?? _today;
+  late final DateTime _firstDate =
+      widget.operation?.date ??
+      widget.movement?.date ??
+      widget.payment?.dueDate ??
+      _today;
+
+  /// The day chosen, or the one of [_movement], or [_firstDate].
+  late DateTime _date = _firstDate;
+
+  /// The version to change: another one once the changes are saved.
+  late int _version = widget.operation?.version ?? 1;
 
   /// The same id when the save goes again: never two operations.
   late final String _id = widget.operation?.id ?? const Uuid().v4();
 
   late final _amount = TextEditingController(
-    text: switch (widget.operation) {
-      final operation? => typedCents(operation.amountCents),
+    text: switch (widget.operation?.amountCents ??
+        widget.cents ??
+        widget.payment?.amountCents) {
+      final cents? => typedCents(cents),
       null => '',
     },
   );
   late final _fees = TextEditingController(
-    text: switch (widget.operation?.feesCents) {
+    text: switch (widget.operation?.feesCents ?? widget.payment?.feesCents) {
       null || 0 => '',
       final fees => typedCents(fees),
     },
@@ -105,11 +156,95 @@ class _OperationSheetState extends ConsumerState<OperationSheet> {
 
   /// Whether the shares come from the price: until they are typed.
   bool _computed = false;
+
+  /// Whether [_price] was typed: an estimate uses the price of another day.
+  bool _priceTyped = false;
   bool _saving = false;
   String? _error;
 
+  /// The movements found, and the one to link with the save.
+  late List<MovementCandidate> _candidates = [?widget.movement];
+  late MovementCandidate? _movement = widget.movement;
+
+  /// "Nessuno": the app does not propose a movement again.
+  bool _dismissed = false;
+  bool _dateChosen = false;
+  Timer? _searchTimer;
+  int _searches = 0;
+
+  /// The wait after the last key before looking for the movement.
+  static const _searchWait = Duration(milliseconds: 400);
+
+  @override
+  void initState() {
+    super.initState();
+    final operation = widget.operation;
+    if (widget.completing && operation != null) {
+      _estimate(operation);
+    } else if (operation?.lineId == null && widget.movement == null) {
+      _search();
+    }
+  }
+
+  /// The shares of a purchase without them, from the price nearest to its
+  /// day.
+  void _estimate(InvestmentOperation operation) {
+    final data = ref.read(investmentsControllerProvider).data;
+    final shares = data?.open[operation.id]?.estimatedShares;
+    if (data == null || shares == null) return;
+    int distance(InvestmentPrice price) =>
+        price.date.difference(operation.date).inHours.abs();
+    final prices = data.pricesOf(operation.investmentId)
+      ..sort((a, b) => distance(a).compareTo(distance(b)));
+    if (prices.isEmpty) return;
+    _price.text = prices.first.price.typed(MicroNumber.priceDecimals);
+    // To the thousandth, as when the price is typed.
+    _shares.text = MicroNumber((shares.micros + 500) ~/ 1000 * 1000)
+        .typed(MicroNumber.shareDecimals);
+    _computed = true;
+  }
+
+  /// Looks for the movement of what is typed, a moment after the last key.
+  void _search() {
+    _searchTimer?.cancel();
+    final search = ++_searches;
+    final cents = _cents;
+    if (widget.kind == OperationKind.opening || cents == null || cents == 0) {
+      _candidates = const [];
+      _movement = null;
+      return;
+    }
+    _searchTimer = Timer(_searchWait, () async {
+      final found = await ref
+          .read(investmentsControllerProvider.notifier)
+          .candidates(
+            kind: widget.kind,
+            amountCents: cents,
+            // Not around the day of the movement found before.
+            date: _dateChosen ? _date : _firstDate,
+          );
+      if (!mounted || search != _searches) return;
+      setState(() {
+        _candidates = found;
+        if (widget.operation != null || _dismissed) return;
+        _choose(
+          found.where((one) => one.lineId == _movement?.lineId).firstOrNull ??
+              found.firstOrNull,
+        );
+      });
+    });
+  }
+
+  /// [movement] goes with the save, and gives its day when none was chosen.
+  void _choose(MovementCandidate? movement) {
+    _movement = movement;
+    _dismissed = movement == null && _candidates.isNotEmpty;
+    if (!_dateChosen) _date = movement?.date ?? _firstDate;
+  }
+
   @override
   void dispose() {
+    _searchTimer?.cancel();
     _amount.dispose();
     _fees.dispose();
     _price.dispose();
@@ -135,6 +270,22 @@ class _OperationSheetState extends ConsumerState<OperationSheet> {
             (_shares.text.isEmpty || _quantity != null),
       OperationKind.income => cents > 0,
     };
+  }
+
+  /// The amount changed: another movement can be the one.
+  void _amountChanged(String text) {
+    if (widget.operation == null) {
+      // The movement found had the amount of before.
+      _candidates = const [];
+      _choose(null);
+      _search();
+    }
+    _changed(text);
+  }
+
+  void _priceChanged(String text) {
+    _priceTyped = true;
+    _changed(text);
   }
 
   /// A field changed: the shares follow the price unless they were typed.
@@ -164,7 +315,10 @@ class _OperationSheetState extends ConsumerState<OperationSheet> {
       shares: widget.kind == OperationKind.income ? null : _quantity,
       amountCents: _cents!,
       feesCents: _feeCents!,
-      version: widget.operation?.version ?? 1,
+      lineId: _movement?.lineId,
+      planId: widget.payment?.planId,
+      planDueDate: widget.payment?.dueDate,
+      version: _version,
     );
     await _send(
       () => ref
@@ -172,10 +326,97 @@ class _OperationSheetState extends ConsumerState<OperationSheet> {
           .saveOperation(
             operation,
             isNew: widget.operation == null,
-            price: MicroNumber.tryParse(_price.text),
+            price: _priceTyped ? MicroNumber.tryParse(_price.text) : null,
+            linkDismissed: _dismissed,
           ),
     );
   }
+
+  /// "Cambia" of the movement of a new one: another one, or none.
+  Future<void> _changeMovement() async {
+    final choice = await showMovementPicker(
+      context,
+      kind: widget.kind,
+      cents: _cents!,
+      candidates: _candidates,
+      selected: _movement,
+      withNone: true,
+    );
+    if (choice == null || !mounted) return;
+    setState(() => _choose(choice.movement));
+  }
+
+  /// "Collega" of one saved: the only movement found, or the one chosen.
+  Future<void> _link(InvestmentOperation operation) async {
+    final movement = _candidates.length == 1
+        ? _candidates.single
+        : (await showMovementPicker(
+            context,
+            kind: widget.kind,
+            cents: operation.amountCents,
+            candidates: _candidates,
+          ))?.movement;
+    if (movement == null || !mounted) return;
+    await _send(
+      () => _afterChanges(
+        operation,
+        (saved) => linkOperation(ref, saved, movement),
+      ),
+    );
+  }
+
+  /// An automatic one goes away: there is nothing to save before.
+  Future<void> _unlink(InvestmentOperation operation) => _send(
+    () => operation.automatic
+        ? unlinkOperation(context, ref, operation)
+        : _afterChanges(
+            operation,
+            (saved) => unlinkOperation(context, ref, saved),
+          ),
+  );
+
+  /// Runs [action] after saving what was typed for [operation]: it closes
+  /// the sheet.
+  Future<SaveOutcome?> _afterChanges(
+    InvestmentOperation operation,
+    Future<SaveOutcome?> Function(InvestmentOperation saved) action,
+  ) async {
+    final typed = InvestmentOperation(
+      id: operation.id,
+      investmentId: operation.investmentId,
+      kind: operation.kind,
+      date: _date,
+      shares: _quantity,
+      amountCents: _cents ?? 0,
+      feesCents: _feeCents ?? 0,
+      version: _version,
+    );
+    final changed =
+        _priceTyped ||
+        typed.date != operation.date ||
+        typed.shares != operation.shares && !_computed ||
+        typed.amountCents != operation.amountCents ||
+        typed.feesCents != operation.feesCents;
+    if (!changed) return await action(operation.at(_version));
+    final outcome = await _controller.saveOperation(
+      typed,
+      isNew: false,
+      price: _priceTyped ? MicroNumber.tryParse(_price.text) : null,
+    );
+    if (!outcome.saved || !mounted) return outcome;
+    final saved = ref
+        .read(investmentsControllerProvider)
+        .data
+        ?.operations
+        .where((one) => one.id == operation.id)
+        .firstOrNull;
+    if (saved == null) return outcome;
+    _version = saved.version;
+    return await action(saved);
+  }
+
+  InvestmentsController get _controller =>
+      ref.read(investmentsControllerProvider.notifier);
 
   Future<void> _delete(InvestmentOperation operation) async {
     final sure = await confirmDanger(
@@ -189,6 +430,7 @@ class _OperationSheetState extends ConsumerState<OperationSheet> {
       () => ref
           .read(investmentsControllerProvider.notifier)
           .save(
+            movements: operation.lineId != null,
             (repository) => repository.deleteOperation(
               id: operation.id,
               version: operation.version,
@@ -197,20 +439,21 @@ class _OperationSheetState extends ConsumerState<OperationSheet> {
     );
   }
 
-  Future<void> _send(Future<SaveOutcome> Function() change) async {
+  /// Runs [change]; null when it was given up.
+  Future<void> _send(Future<SaveOutcome?> Function() change) async {
     setState(() {
       _saving = true;
       _error = null;
     });
     final outcome = await change();
     if (!mounted) return;
-    if (outcome.saved) {
+    if (outcome?.saved ?? false) {
       Navigator.of(context).pop(true);
       return;
     }
     setState(() {
       _saving = false;
-      _error = investmentRefusal(outcome);
+      _error = outcome == null ? null : investmentRefusal(outcome);
     });
   }
 
@@ -226,12 +469,17 @@ class _OperationSheetState extends ConsumerState<OperationSheet> {
           ? null
           : (date) => setState(() {
               _date = date;
+              _dateChosen = true;
               _error = null;
+              // Another day has other movements around it.
+              if (operation == null && widget.movement == null) _search();
             }),
     );
+    if (widget.completing && operation != null) return _complete(operation);
     return InvestmentSheet(
       children: [
         SheetTitle(operationTitle(kind), subtitle: widget.investment.name),
+        ?_movementField(),
         ...switch (kind) {
           OperationKind.buy => _buy(day),
           OperationKind.sell => _sell(day),
@@ -258,7 +506,8 @@ class _OperationSheetState extends ConsumerState<OperationSheet> {
               label: incomeLabel,
               decimals: 2,
               euros: true,
-              onChanged: _changed,
+              enabled: !_amountLocked,
+              onChanged: _amountChanged,
             ),
             const InvestmentNote(incomeNote),
           ],
@@ -277,6 +526,104 @@ class _OperationSheetState extends ConsumerState<OperationSheet> {
     );
   }
 
+  /// The movement and the amount are the same: to change one, "Scollega" or
+  /// "Nessuno" first.
+  bool get _amountLocked =>
+      widget.operation?.lineId != null ||
+      (widget.movement != null && _movement == widget.movement);
+
+  /// The movement linked, or the one found; null without any.
+  Widget? _movementField() {
+    final snapshot = ref.watch(
+      financeControllerProvider.select((state) => state.snapshot),
+    );
+    final kind = widget.kind;
+    final operation = widget.operation;
+    if (operation?.lineId case final lineId?) {
+      final movement = movementOfLine(snapshot, lineId);
+      return MovementField(
+        title: movementTitle(kind, movement?.date ?? operation!.date),
+        text: movementText(
+          snapshot,
+          kind,
+          operation!.amountCents,
+          movement?.transactionId,
+        ),
+        actionLabel: unlinkLabel,
+        onAction: _saving || !_valid
+            ? null
+            : () => unawaited(_unlink(operation)),
+      );
+    }
+    if (_candidates.isEmpty) return null;
+    final shown = _movement ?? (operation == null ? null : _candidates.first);
+    final many = operation != null && _candidates.length > 1;
+    return MovementField(
+      linked: shown != null,
+      title: shown == null
+          ? noMovementText
+          : many
+          ? candidatesText(_candidates.length)
+          : movementTitle(kind, shown.date),
+      text: shown == null
+          ? null
+          : movementText(
+              snapshot,
+              kind,
+              operation?.amountCents ?? _cents ?? 0,
+              many ? null : shown.transactionId,
+            ),
+      actionLabel: operation == null
+          ? changeLabel
+          : many
+          ? chooseLabel
+          : linkLabel,
+      onAction: _saving
+          ? null
+          : operation == null
+          ? () => unawaited(_changeMovement())
+          // The link saves the fields too.
+          : _valid
+          ? () => unawaited(_link(operation))
+          : null,
+    );
+  }
+
+  /// "Completa il versamento": the shares of [operation], estimated.
+  Widget _complete(InvestmentOperation operation) => InvestmentSheet(
+    children: [
+      SheetTitle(
+        operation.planId == null ? completePurchaseTitle : completePaymentTitle,
+        subtitle: widget.investment.name,
+      ),
+      ?_movementField(),
+      FieldPair(
+        NumberField(
+          controller: _price,
+          label: priceLabel,
+          decimals: 6,
+          euros: true,
+          onChanged: _priceChanged,
+        ),
+        NumberField(
+          controller: _shares,
+          label: sharesLabel,
+          decimals: 6,
+          suffix: _computed ? estimatedSuffix : null,
+          onChanged: _sharesTyped,
+        ),
+      ),
+      InvestmentNote(_computed ? estimateNote : exactSharesNote),
+      if (_error case final error?) SheetError(error),
+      FilledButton(
+        onPressed: _quantity != null && !_saving
+            ? () => unawaited(_save())
+            : null,
+        child: const Text(confirmSharesLabel),
+      ),
+    ],
+  );
+
   List<Widget> _buy(Widget day) {
     final shares = _quantity;
     final cents = _cents;
@@ -293,7 +640,8 @@ class _OperationSheetState extends ConsumerState<OperationSheet> {
           label: paidLabel,
           decimals: 2,
           euros: true,
-          onChanged: _changed,
+          enabled: !_amountLocked,
+          onChanged: _amountChanged,
         ),
         NumberField(
           controller: _fees,
@@ -310,7 +658,7 @@ class _OperationSheetState extends ConsumerState<OperationSheet> {
           label: priceLabel,
           decimals: 6,
           euros: true,
-          onChanged: _changed,
+          onChanged: _priceChanged,
         ),
         NumberField(
           controller: _shares,
@@ -329,6 +677,7 @@ class _OperationSheetState extends ConsumerState<OperationSheet> {
             case final average?)
           ValueLine(averageAfterLabel, average.asAveragePrice),
       ],
+      if (_movement != null) const InvestmentNote(linkedBuyNote),
       if (_shares.text.isEmpty) const InvestmentNote(missingSharesNote),
     ];
   }
@@ -377,7 +726,8 @@ class _OperationSheetState extends ConsumerState<OperationSheet> {
         label: receivedLabel,
         decimals: 2,
         euros: true,
-        onChanged: _changed,
+        enabled: !_amountLocked,
+        onChanged: _amountChanged,
       ),
       if (cost != null) ...[
         ValueLine(soldCostLabel, Money(cost).format()),
@@ -387,7 +737,7 @@ class _OperationSheetState extends ConsumerState<OperationSheet> {
           MicroNumber(held - shares!.micros).asShares,
         ),
       ],
-      const InvestmentNote(sellNote),
+      if (isNew) InvestmentNote(_movement == null ? sellNote : linkedSellNote),
     ];
   }
 }
