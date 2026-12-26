@@ -38,7 +38,7 @@ class NewsEntry {
 const newsEntries = <NewsEntry>[
   NewsEntry(
     number: 22,
-    version: '0.6.0',
+    version: '0.7.0',
     icon: Symbols.notifications_rounded,
     title: 'Notifiche sulle spese',
     text:
@@ -47,7 +47,7 @@ const newsEntries = <NewsEntry>[
   ),
   NewsEntry(
     number: 21,
-    version: '0.6.0',
+    version: '0.7.0',
     icon: Symbols.savings_rounded,
     title: 'Salvadanai',
     text:
@@ -56,7 +56,7 @@ const newsEntries = <NewsEntry>[
   ),
   NewsEntry(
     number: 20,
-    version: '0.6.0',
+    version: '0.7.0',
     icon: Symbols.receipt_rounded,
     title: 'Report',
     text:
@@ -65,7 +65,7 @@ const newsEntries = <NewsEntry>[
   ),
   NewsEntry(
     number: 19,
-    version: '0.6.0',
+    version: '0.7.0',
     icon: Symbols.bar_chart_rounded,
     title: 'Analisi',
     text:
