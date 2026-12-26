@@ -58,6 +58,14 @@ List<String> _readStyleSpec() =>
   return (headers: headers, columns: columns);
 }
 
+/// The colours of the category donut of section 2.1, in [brightness].
+List<Color> readDonutColors(Brightness brightness) => [
+  for (final line in _readStyleSpec())
+    if (RegExp(r'^\| `ciambella\d` \| (#\w{6}) \| (#\w{6}) \|').firstMatch(line)
+        case final match?)
+      parseSpecColor(match[brightness == Brightness.dark ? 1 : 2]!),
+];
+
 /// The house roles of section 9.2 (Teal, night), in the order they are
 /// written.
 Map<String, Color> readCasaRoles() {

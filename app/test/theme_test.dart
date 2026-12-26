@@ -51,6 +51,7 @@ void main() {
 
         expect(colors.nastroGiallo, nastroGiallo);
         expect(colors.nastroNero, nastroNero);
+        expect(colors.ciambella, readDonutColors(brightness));
         // Counter badge: fixed in the dark theme, error roles in the light.
         expect(colors.badge, dark ? counterBadgeDark : tokens.error);
         expect(colors.onBadge, dark ? onCounterBadgeDark : tokens.onError);

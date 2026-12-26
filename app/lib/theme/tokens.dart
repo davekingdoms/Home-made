@@ -425,6 +425,24 @@ PaletteTokens tokensOf(AppPalette palette, Brightness brightness) {
 const nastroGiallo = Color(0xFFFFC83D);
 const nastroNero = Color(0xFF1F1F1F);
 
+/// The slices of the category donut (`docs/spec/analisi.md`, G1.4), from the
+/// largest: at least 3:1 on the cards of every palette and told apart by the
+/// colour-blind. "Altre" takes `outline`.
+const ciambellaScuro = <Color>[
+  Color(0xFF338CED),
+  Color(0xFFE76624),
+  Color(0xFF00A888),
+  Color(0xFFD28E05),
+  Color(0xFFE24D8B),
+];
+const ciambellaChiaro = <Color>[
+  Color(0xFF1F6FCF),
+  Color(0xFFC9500F),
+  Color(0xFF008A70),
+  Color(0xFFA87000),
+  Color(0xFFCF3F7F),
+];
+
 /// QR code of the invites: dark modules on white in every theme, which the
 /// cameras read best.
 const qrModule = Color(0xFF161A1A);
