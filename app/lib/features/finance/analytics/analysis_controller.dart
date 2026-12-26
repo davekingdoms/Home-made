@@ -148,10 +148,13 @@ class AnalysisController extends _$AnalysisController {
   AnalysisPeriod _currentMonth() =>
       AnalysisPeriod.month(ref.read(wallClockProvider)());
 
-  /// The screen opens: on the current month.
-  Future<void> open() {
+  /// The screen opens: on the month of [day], when it is over, or on the
+  /// current one.
+  Future<void> open([DateTime? day]) {
     _opened = true;
-    return choosePeriod(_currentMonth());
+    final current = _currentMonth();
+    final month = day == null ? current : AnalysisPeriod.month(day);
+    return choosePeriod(month.from.isAfter(current.from) ? current : month);
   }
 
   Future<void> choosePeriod(AnalysisPeriod period) {

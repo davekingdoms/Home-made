@@ -35,8 +35,13 @@ const analysisPath = '/finance/analytics';
 const reportsPath = '$analysisPath/reports';
 
 /// Analysis (G1, `docs/spec/analisi.md`): the third tab of Finanze.
+///
+/// An address with `month` or `view=personal`, from a notification, opens
+/// there; then it leaves the address of the tab.
 class AnalysisScreen extends ConsumerStatefulWidget {
-  const new({super.key});
+  const new({this.uri, super.key});
+
+  final Uri? uri;
 
   @override
   ConsumerState<AnalysisScreen> createState() => _AnalysisScreenState();
@@ -57,9 +62,30 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
     // Not while the tree builds: the read changes the provider.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      unawaited(_controller.open());
+      if (!_openLink()) unawaited(_controller.open());
       unawaited(_readPiggyBanks());
     });
+  }
+
+  @override
+  void didUpdateWidget(AnalysisScreen old) {
+    super.didUpdateWidget(old);
+    if (old.uri == widget.uri) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _openLink();
+    });
+  }
+
+  /// Opens the month and the view of a notification, if the address has them.
+  bool _openLink() {
+    final query = widget.uri?.queryParameters ?? const {};
+    final month = AnalysisPeriod.monthOf(query['month']);
+    final personal = query['view'] == AnalysisView.personal.name;
+    if (month == null && !personal) return false;
+    if (personal) _controller.chooseView(AnalysisView.personal);
+    unawaited(_controller.open(month));
+    context.go(analysisPath);
+    return true;
   }
 
   Future<void> _readPiggyBanks() =>

@@ -11,7 +11,7 @@ StatefulShellBranch analyticsBranch(GlobalKey<NavigatorState> rootKey) =>
       routes: [
         GoRoute(
           path: 'finance/analytics',
-          builder: (context, state) => const AnalysisScreen(),
+          builder: (context, state) => AnalysisScreen(uri: state.uri),
           routes: [
             GoRoute(
               path: 'reports',

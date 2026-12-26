@@ -72,6 +72,8 @@ class NotificationsScreen extends ConsumerWidget {
                   icon: switch (group) {
                     NotificationGroup.movements => Symbols.receipt_long_rounded,
                     NotificationGroup.shared => Symbols.group_rounded,
+                    NotificationGroup.month => Symbols.calendar_month_rounded,
+                    NotificationGroup.spending => Symbols.trending_up_rounded,
                     NotificationGroup.settlements => Symbols.balance_rounded,
                     NotificationGroup.banks => Symbols.account_balance_rounded,
                     NotificationGroup.household => Symbols.home_rounded,

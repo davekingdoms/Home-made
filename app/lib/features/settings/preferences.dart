@@ -14,6 +14,11 @@ enum NotificationGroup {
     'Spese condivise',
     'Quando ti aggiungono, ti tolgono o cambiano la tua quota',
   ),
+  month('Riassunto del mese', 'Il 1°, quando il mese è chiuso'),
+  spending(
+    'Categoria sopra il solito',
+    'Al massimo una volta al mese per categoria',
+  ),
   settlements(
     'Conguagli e saldo iniziale',
     'Pagamenti segnati, ricevuti, modificati o eliminati',

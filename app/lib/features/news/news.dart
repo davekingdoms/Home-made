@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 22,
+    version: '0.6.0',
+    icon: Symbols.notifications_rounded,
+    title: 'Notifiche sulle spese',
+    text:
+        'Quando un mese è chiuso e quando una categoria supera la tua media. '
+        'Si spengono in Impostazioni, Notifiche.',
+  ),
+  NewsEntry(
     number: 21,
     version: '0.6.0',
     icon: Symbols.savings_rounded,

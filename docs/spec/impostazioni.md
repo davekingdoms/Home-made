@@ -132,6 +132,8 @@ Quali notifiche ricevere ([`notifiche.md`](notifiche.md)). Valori dell'account: 
 - **Un interruttore per gruppo**, tutti accesi all'inizio, in quest'ordine:
   - **Nuovi movimenti** · "Quando gli aggiornamenti automatici ne trovano"
   - **Spese condivise** · "Quando ti aggiungono, ti tolgono o cambiano la tua quota"
+  - **Riassunto del mese** · "Il 1°, quando il mese è chiuso"
+  - **Categoria sopra il solito** · "Al massimo una volta al mese per categoria"
   - **Conguagli e saldo iniziale** · "Pagamenti segnati, ricevuti, modificati o eliminati"
   - **Banche** · "Consenso in scadenza o scaduto"
   - **Casa e membri** · "Ingressi, uscite, quote predefinite e nome della casa"

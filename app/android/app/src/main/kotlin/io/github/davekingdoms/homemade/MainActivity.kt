@@ -89,6 +89,8 @@ class MainActivity : FlutterFragmentActivity() {
             listOf(
                 "movements" to "Nuovi movimenti",
                 "shared" to "Spese condivise",
+                "month" to "Riassunto del mese",
+                "spending" to "Categoria sopra il solito",
                 "settlements" to "Conguagli e saldo iniziale",
                 "banks" to "Banche",
                 "household" to "Casa e membri",

@@ -62,6 +62,13 @@ class AnalysisPeriod {
     return AnalysisPeriod.range(from, to);
   }
 
+  /// The first day of a month as in the links of the notifications,
+  /// "2027-09"; null when it is not one.
+  static DateTime? monthOf(String? text) =>
+      text != null && RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(text)
+      ? DateTime.parse('$text-01')
+      : null;
+
   final AnalysisPeriodKind kind;
 
   /// First and last day, both included.

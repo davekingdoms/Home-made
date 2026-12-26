@@ -5,6 +5,8 @@ import 'package:homemade/design/hub_notice.dart';
 import 'package:homemade/features/auth/device_lock.dart';
 import 'package:homemade/features/auth/unlock_screen.dart';
 import 'package:homemade/features/device/device_registry.dart';
+import 'package:homemade/features/finance/analytics/analysis_controller.dart';
+import 'package:homemade/features/finance/analytics/analysis_screen.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:homemade/features/finance/transactions/transactions_view.dart';
 import 'package:homemade/features/notifications/app_release.dart';
@@ -128,6 +130,7 @@ void main() {
         '/finance/transactions',
         '/finance/summary/balances',
         '/finance/accounts',
+        '/finance/summary/savings/salvadanaio-1',
         '/settings/household',
         '/settings/shares',
         '/settings/finance/categories',
@@ -158,6 +161,36 @@ void main() {
         _container(tester).read(transactionsViewControllerProvider).view,
         TransactionsView.inbox,
       );
+    });
+
+    testWidgets('on the month that is over opens it in Analisi', (
+      tester,
+    ) async {
+      final push = FakePushMessaging(link: '/finance/analytics?month=2031-09');
+      final router = await pumpApp(
+        tester,
+        push: push,
+        now: DateTime(2031, 10, 1, 9),
+      );
+      AnalysisState state() =>
+          _container(tester).read(analysisControllerProvider);
+      expect(router.location, analysisPath);
+      expect(state().period.label, 'Settembre 2031');
+      expect(state().view, AnalysisView.shared);
+
+      // Another one, with the Analisi already open.
+      push.opened.add('/finance/analytics?view=personal');
+      await tester.pumpAndSettle();
+      expect(router.location, analysisPath);
+      expect(state().period.label, 'Ottobre 2031');
+      expect(state().view, AnalysisView.personal);
+
+      // Neither a month to come nor something else.
+      for (final month in ['2031-11', '2031-13', 'altro']) {
+        push.opened.add('/finance/analytics?month=$month');
+        await tester.pumpAndSettle();
+        expect(state().period.label, 'Ottobre 2031');
+      }
     });
 
     testWidgets('on a new version opens where to install it', (tester) async {
@@ -277,7 +310,7 @@ void main() {
         router.routerDelegate.currentConfiguration.last.matchedLocation,
         path,
       );
-      expect(find.byType(Switch), findsNWidgets(7));
+      expect(find.byType(Switch), findsNWidgets(9));
       await tester.tap(find.text('Nuovi movimenti'));
       await tester.pumpAndSettle();
       expect(preferences.account['notifications.movements'], 'off');
@@ -314,7 +347,7 @@ void main() {
       expect(notificationsSubtitle(const {}, allowed: true), 'Tutte attive');
       expect(
         notificationsSubtitle(NotificationGroup.values.toSet(), allowed: true),
-        '7 spente',
+        '9 spente',
       );
       expect(
         notificationsSubtitle(const {}, allowed: false),

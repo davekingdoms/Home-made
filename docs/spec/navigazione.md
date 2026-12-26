@@ -68,7 +68,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 |---|---|---|---|
 | C1 | Riepilogo | `/finance/summary` | card Finanze e casa dell'hub; barra |
 | D1 | Movimenti | `/finance/transactions`; con `?view=all&split=shared` o `?view=all&split=personal` apre Tutti con i filtri del Riepilogo ([`movimenti.md`](movimenti.md), D2.2; dal Riepilogo, [`riepilogo-saldi.md`](riepilogo-saldi.md), C1.6), poi l'indirizzo torna `/finance/transactions` | biscotto dell'hub; barra; Riepilogo; H2 ("Vedi tutti", Tutti con il filtro del conto) |
-| G1 | Analisi | `/finance/analytics` | barra |
+| G1 | Analisi | `/finance/analytics`; con `?month=2031-09` o `?view=personal` (notifiche, [`notifiche.md`](notifiche.md)) apre quel mese o Personale, poi l'indirizzo torna `/finance/analytics` | barra; notifiche |
 | H1 | I tuoi conti | `/finance/accounts` | pillola dell'hub con un membro; barra; saldo del Riepilogo; avvisi delle banche (B1, B2) |
 
 ### Livello 2 — dettagli

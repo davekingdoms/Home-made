@@ -19,7 +19,7 @@ Nel codice con l'iterazione 10, per parti: server (10.1), G1 (10.2), G2 (10.3), 
 **Comune:** numero in alto, categorie, andamento, entrate, rate, ricorrenti, salvadanai condivisi. **Personale:** numero in alto, categorie, andamento, rate, ricorrenti, salvadanai propri. In alto a destra "Report" → G2.
 
 ### G1.1 Periodo
-Si apre sul **mese in corso**. Foglio "Periodo": mese, trimestre, anno, intervallo libero; frecce per il periodo prima e dopo, mai nel futuro né prima della data di inizio.
+Si apre sul **mese in corso**; dalla notifica del mese chiuso su quel mese ([`notifiche.md`](notifiche.md)). Foglio "Periodo": mese, trimestre, anno, intervallo libero; frecce per il periodo prima e dopo, mai nel futuro né prima della data di inizio.
 
 ### G1.2 Numero in alto e confronti
 - In grande **quanto è stato speso**. Sotto, il confronto con la **media dei mesi prima**: fino a 6 mesi interi, dalla data di inizio (un mese iniziato a metà non conta). "82 € in più della media al 18 del mese", "In linea con la media" sotto i 10 €.
