@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homemade/features/device/supabase_device_repository.dart';
+import 'package:homemade/features/finance/analytics/analysis_repository.dart';
+import 'package:homemade/features/finance/analytics/supabase_analysis_repository.dart';
 import 'package:homemade/features/finance/summary/supabase_summary_repository.dart';
 import 'package:homemade/features/household/household_repository.dart';
 import 'package:homemade/features/household/supabase_household_repository.dart';
@@ -950,6 +952,197 @@ void main() {
       expect(byTable['members'], isNot(contains('left_at')));
       expect(byTable['settlements'], containsPair('deleted_at', 'is.null'));
     });
+  });
+
+  group('analysis', () {
+    final numbers = {
+      'whole': {
+        'cents': 41200,
+        'difference_cents': -900,
+        'year_ago_cents': null,
+        'year_difference_cents': null,
+        'months': [
+          {'month': '2031-05-01', 'cents': 30000},
+          {'month': '2031-06-01', 'cents': 41200},
+        ],
+        'categories': [
+          {
+            'id': 'category-1',
+            'name': 'Casa',
+            'cents': 41200,
+            'difference_cents': 1200,
+          },
+        ],
+      },
+      'own': {
+        'cents': 20600,
+        'difference_cents': null,
+        'year_ago_cents': null,
+        'year_difference_cents': null,
+        'months': const <Object?>[],
+        'categories': const <Object?>[],
+      },
+      'personal': {
+        'cents': 25000,
+        'difference_cents': null,
+        'year_ago_cents': 24000,
+        'year_difference_cents': 1000,
+        'months': const <Object?>[],
+        'categories': const <Object?>[],
+      },
+      'income': {
+        'own_cents': 215000,
+        'cents': 398000,
+        'partial': true,
+        'members': [
+          {
+            'member_id': 'member-1',
+            'cents': 215000,
+            'lines': [
+              {
+                'date': '2031-06-05',
+                'counterparty': 'Azienda Prova',
+                'category': 'Stipendio',
+                'cents': 215000,
+              },
+            ],
+          },
+        ],
+      },
+      'left_cents': 190000,
+    };
+
+    Future<http.Response> answers(http.Request request) async =>
+        _json(switch (request.url.pathSegments.last) {
+          'members' => [
+            {
+              'id': 'member-1',
+              'start_date': '2031-03-01',
+              'left_at': null,
+              'joined_at': '2031-02-20T10:00:00+00:00',
+              'profile': {'display_name': 'Anna'},
+            },
+            {
+              'id': 'member-2',
+              'start_date': '2031-03-01',
+              'left_at': '2031-05-01T10:00:00+00:00',
+              'joined_at': '2031-02-21T10:00:00+00:00',
+              'profile': null,
+            },
+          ],
+          'current_member_id' => 'member-1',
+          'unclassified_count' => 3,
+          'my_open_installments' => [
+            {
+              'plan_id': 'plan-1',
+              'merchant': 'Arredi Esempio',
+              'is_owner': true,
+              'shared': true,
+              'paid': 3,
+              'installments_count': 10,
+              'left_cents': 63000,
+              'own_left_cents': 31500,
+              'next_date': '2031-07-05',
+              'next_cents': 9000,
+              'own_next_cents': 4500,
+            },
+          ],
+          'my_recurring' => [
+            {
+              'counterparty': 'Luce Esempio',
+              'shared': true,
+              'cents': 7840,
+              'own_cents': 3920,
+              'every_months': 2,
+              'next_date': '2031-08-03',
+              'manual': false,
+              'charges': [
+                {'date': '2031-06-03', 'cents': 7840, 'own_cents': 3920},
+              ],
+            },
+          ],
+          'recurring_choices' => [
+            {'counterparty_key': 'palestra prova', 'recurring': false},
+          ],
+          'my_analysis' => numbers,
+          'set_recurring' => null,
+          final path => throw StateError(path),
+        });
+
+    test('reads the overview, which comes back from its snapshot', () async {
+      final requests = <http.Request>[];
+      final overview = await SupabaseAnalysisRepository(
+        _client(requests, answers),
+      ).readOverview(DateTime(2031, 6, 18, 9, 40));
+      expect(overview.today, DateTime(2031, 6, 18));
+      expect(overview.alone, isTrue);
+      expect(overview.choices, {'palestra prova': false});
+      expect(overview.isRecurring('Palestra  PROVA'), isFalse);
+      expect(overview.isRecurring('luce esempio'), isTrue);
+      expect(overview.installments.single.nextDate, DateTime(2031, 7, 5));
+      expect(overview.recurring.single.everyMonths, 2);
+      expect(overview.unclassified, 3);
+      final recurring = requests.singleWhere(
+        (request) => request.url.path.endsWith('my_recurring'),
+      );
+      expect(jsonDecode(recurring.body), {'today': '2031-06-18'});
+      final json = overview.toJson();
+      expect(
+        AnalysisOverview.fromJson(
+          jsonDecode(jsonEncode(json)) as Map<String, Object?>,
+        ).toJson(),
+        json,
+      );
+    });
+
+    test('reads the numbers of a period, which come back from their '
+        'snapshot', () async {
+      final requests = <http.Request>[];
+      final read = await SupabaseAnalysisRepository(_client(requests, answers))
+          .readNumbers(
+            DateTime(2031, 6),
+            DateTime(2031, 6, 30),
+            DateTime(2031, 6, 18, 9, 40),
+          );
+      expect(jsonDecode(requests.single.body), {
+        'from_date': '2031-06-01',
+        'to_date': '2031-06-30',
+        'today': '2031-06-18',
+      });
+      expect(read.today, DateTime(2031, 6, 18));
+      expect(read.whole.differenceCents, -900);
+      expect(read.whole.months.last.month, DateTime(2031, 6));
+      expect(read.whole.categories.single.name, 'Casa');
+      expect(read.personal.yearDifferenceCents, 1000);
+      expect(read.income.partial, isTrue);
+      expect(read.income.members.single.lines.single.category, 'Stipendio');
+      expect(read.leftCents, 190000);
+      expect(
+        AnalysisNumbers.fromJson(
+          jsonDecode(jsonEncode(read.toJson())) as Map<String, Object?>,
+        ).toJson(),
+        read.toJson(),
+      );
+    });
+
+    test(
+      'saves whether a shop is recurring, or goes back to the rule',
+      () async {
+        final requests = <http.Request>[];
+        final repository = SupabaseAnalysisRepository(
+          _client(requests, answers),
+        );
+        await repository.setRecurring('Luce Esempio', recurring: false);
+        await repository.setRecurring('Luce Esempio', recurring: null);
+        expect(
+          [for (final request in requests) jsonDecode(request.body)],
+          [
+            {'counterparty': 'Luce Esempio', 'recurring': false},
+            {'counterparty': 'Luce Esempio', 'recurring': null},
+          ],
+        );
+      },
+    );
   });
 
   group('preferences', () {

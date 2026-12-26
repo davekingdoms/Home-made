@@ -1157,7 +1157,11 @@ class _PeriodSheetState extends State<_PeriodSheet> {
 
   /// The month the arrows show.
   late TransactionPeriod _month = TransactionPeriod.month(
-    widget.initial.to ?? widget.today,
+    // A period of the Analysis may end after today.
+    switch (widget.initial.to) {
+      final to? when to.isBefore(widget.today) => to,
+      _ => widget.today,
+    },
   );
 
   void _choose(TransactionPeriod period) {

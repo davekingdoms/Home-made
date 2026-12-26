@@ -20,6 +20,7 @@ import 'package:homemade/features/finance/accounts/bank_link_flow.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/finance/accounts/bank_link_return.dart';
 import 'package:homemade/features/finance/accounts/key_file.dart';
+import 'package:homemade/features/finance/analytics/analysis_repository.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_remote.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
@@ -46,6 +47,7 @@ import 'package:homemade/features/startup/account_status.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'analysis_fakes.dart';
 import 'bank_fakes.dart';
 import 'fake_auth_repository.dart';
 import 'fakes.dart';
@@ -102,7 +104,8 @@ void usePhoneWindow() {
 /// [classification] to writes that change [finance] as Supabase would;
 /// [financeDatabases] to caches in memory. [banks] defaults to invented
 /// banks with no own connection nor application, [keyPicker] to a picker
-/// that gives an invented key, [investments] to none. [weather] defaults to
+/// that gives an invented key, [investments] to none,
+/// [analysis] to the numbers of [analysisNumbers]. [weather] defaults to
 /// a clear sky, [news] to an app without news, [push] to a build without
 /// notifications, [releases] to no version of the app.
 Future<GoRouter> pumpApp(
@@ -139,6 +142,7 @@ Future<GoRouter> pumpApp(
   FinanceDatabaseOpener? financeDatabases,
   BankLinkRepository? banks,
   InvestmentsRepository? investments,
+  AnalysisRepository? analysis,
   KeyFilePicker? keyPicker,
   FakeAppShortcuts? shortcuts,
   TransferSuggestionRepository? transferSuggestions,
@@ -174,6 +178,9 @@ Future<GoRouter> pumpApp(
       ),
       bankLinkRepositoryProvider.overrideWithValue(
         banks ?? FakeBankLinkRepository(),
+      ),
+      analysisRepositoryProvider.overrideWithValue(
+        analysis ?? FakeAnalysisRepository(),
       ),
       investmentsRepositoryProvider.overrideWithValue(
         investments ?? FakeInvestmentsRepository(),

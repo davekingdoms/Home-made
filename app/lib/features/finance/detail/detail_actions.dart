@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:homemade/core/money/money.dart';
 import 'package:homemade/design/danger_dialog.dart';
 import 'package:homemade/design/numeric_keypad.dart';
+import 'package:homemade/features/finance/analytics/analysis_texts.dart'
+    show markRecurringLabel, notRecurringLabel;
 import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
@@ -77,6 +79,10 @@ enum DetailAction {
   /// member (`docs/spec/inserimento.md`, "Pagato da").
   moveToCash,
 
+  /// "Segna come ricorrente" or "Non è ricorrente" of the shop
+  /// (`docs/spec/analisi.md`, G1.8).
+  recurring,
+
   /// "Elimina" of a manual movement (E1.10, `docs/spec/inserimento.md`).
   delete,
 }
@@ -142,12 +148,31 @@ const refundCancelledSnack = 'Rimborso annullato';
 /// The item that undoes the link with an investment (E1.11).
 const unlinkInvestmentLabel = "Scollega dall'investimento";
 
+/// The shop of [detail] that can be marked as recurring: the one of the first
+/// line that the rule looks at, an expense in euro and in the budget with a
+/// share of [memberId], not a return nor an instalment.
+String? recurringCounterparty(TransactionDetail detail, String memberId) {
+  if (detail.transaction?.currency != Money.euro) return null;
+  for (final DetailLine(:line, :shares) in detail.lines) {
+    if (line.kind == 'expense' &&
+        line.amountCents < 0 &&
+        !line.excludedFromBudget &&
+        line.installmentPlanId == null &&
+        shares.any((share) => share.memberId == memberId)) {
+      return line.counterparty;
+    }
+  }
+  return null;
+}
+
 /// The items of the menu ⋮ of [detail]; empty for who is only involved, and
-/// then the menu is not there.
+/// then the menu is not there. [recurring] when its shop is among the
+/// recurring expenses; null when it is not known, without the item.
 List<DetailMenuItem> detailMenuItems(
   TransactionDetail detail,
   FinanceSnapshot snapshot, {
   required bool offline,
+  bool? recurring,
 }) {
   final transaction = detail.transaction;
   if (transaction == null) return const [];
@@ -205,6 +230,13 @@ List<DetailMenuItem> detailMenuItems(
         transaction.accountId == null &&
         transaction.paidByMemberId == snapshot.memberId)
       DetailMenuItem(DetailAction.moveToCash, moveToCashLabel, note: online),
+    if (recurring != null &&
+        recurringCounterparty(detail, snapshot.memberId) != null)
+      DetailMenuItem(
+        DetailAction.recurring,
+        recurring ? notRecurringLabel : markRecurringLabel,
+        note: online,
+      ),
     if (manual &&
         (transaction.paidByMemberId == snapshot.memberId ||
             transaction.enteredByMemberId == snapshot.memberId))

@@ -12,7 +12,7 @@ Nel codice con l'iterazione 10, per parti: server (10.1), G1 (10.2), G2 (10.3), 
 - **Personale:** la propria quota delle condivise più le spese personali, lo stesso numero dell'hub e del Riepilogo.
 - Mai un aggregato delle spese personali degli altri. Nessun budget.
 - **Calcoli nelle funzioni SQL**, in centesimi; l'app li mostra soltanto.
-- **Con un membro:** niente scelta tra Comune e Personale; tutto è Personale.
+- **Con un membro:** niente scelta tra Comune e Personale; tutto è Personale, anche rate e ricorrenti divise con chi è uscito.
 
 ## G1 — Analisi
 
@@ -29,7 +29,7 @@ Si apre sul **mese in corso**. Foglio "Periodo": mese, trimestre, anno, interval
 - **"Ti resta"**, solo in Personale: entrate proprie meno spese. Non compare finché nel periodo non è arrivata un'entrata propria.
 
 ### G1.3 Importo intero o la mia parte (solo Comune)
-- Cambia numero in alto, categorie, andamento, rate e ricorrenti. La prima volta "Importo intero", poi l'ultima scelta fatta sul dispositivo.
+- Cambia numero in alto, categorie, andamento, rate e ricorrenti. La prima volta "Importo intero", poi l'ultima scelta fatta sul dispositivo (`analysis.part`). Con "La mia parte" un piano a rate senza quota propria non compare.
 - **Tocco su una categoria** → Movimenti, Tutti, con periodo, Tipo = Spesa, categoria, Ripartizione = Condivise in Comune, solo nel bilancio. La riga di totale mostra allora "Totale 412,00 € · Tua quota 206,00 €".
 
 ### G1.4 Per categoria
@@ -38,22 +38,22 @@ Si apre sul **mese in corso**. Foglio "Periodo": mese, trimestre, anno, interval
 - Sotto il nome, quando la categoria supera la sua media di almeno 10 €: "60 € più della media".
 
 ### G1.5 Andamento
-"Ultimi 3 mesi": una colonna per mese, l'ultima in evidenza, con il totale dei tre mesi in alto a destra. L'ultimo mese è quello in cui finisce il periodo. Un mese prima della data di inizio non compare.
+"Ultimi 3 mesi": una colonna per mese, l'ultima in evidenza, con il totale dei tre mesi in alto a destra. L'ultimo mese è quello in cui finisce il periodo. Un mese prima della data di inizio non compare; con un mese solo la card non c'è, perché ripeterebbe il numero in alto.
 
 ### G1.6 Entrate (solo Comune)
 - In evidenza **le proprie**, sotto il **totale della casa**: per leggibilità, non per riservatezza.
-- Tocco sul totale → foglio con una riga per persona, chiusa; aperta mostra le singole entrate.
+- Tocco sul totale → foglio con un gruppo per persona, la propria già aperta; aperto mostra le singole entrate.
 - La visibilità è quella di `show_income`: le entrate di chi non le mostra non sono nel totale visto dagli altri. Nota "Comprende solo le entrate di chi le condivide", senza nomi.
 
 ### G1.7 Rate in corso
 - In Comune solo i piani condivisi, in Personale solo quelli tutti propri: mai lo stesso piano due volte.
-- "Ancora da pagare" in cima; per ogni piano esercente, rate pagate sul totale, quanto manca, prossima rata. Tocco → E6, solo per il proprietario. Fuori i piani annullati e finiti; senza piani la card non c'è.
+- "Ancora da pagare" in cima; per ogni piano esercente, rate pagate sul totale, quanto manca, prossima rata. Tocco → E6, solo per il proprietario; da lì indietro va in Movimenti. Fuori i piani annullati e finiti; senza piani la card non c'è.
 
 ### G1.8 Spese ricorrenti
 - Una controparte è ricorrente quando i suoi ultimi addebiti (fino a 4, almeno 3) arrivano a distanza regolare: un mese (26–36 giorni), due (55–67) o tre (84–99). Ogni anno (350–380 giorni) bastano 2 addebiti.
 - Esce dall'elenco quando il prossimo addebito è in ritardo di più di 15 giorni (30 se annuale). Le rate non contano, perché hanno la loro card; quelle di un piano annullato sì.
 - Importo tipico: quello di mezzo degli ultimi 3 addebiti. Prossima data: ultimo addebito più la cadenza ("verso il 3 ottobre"); per una segnata a mano la prima che deve ancora venire. Sta in Comune se l'ultimo addebito è condiviso, altrimenti in Personale.
-- **Correzione a mano:** tocco sulla riga → foglio con gli ultimi addebiti, "Non è ricorrente" e "Vedi i movimenti"; "Segna come ricorrente" nel menu ⋮ di E1. Vale solo per la persona, si disfa allo stesso modo e non cambia nessun totale.
+- **Correzione a mano:** tocco sulla riga → foglio con gli ultimi addebiti, "Non è ricorrente" e "Vedi i movimenti"; "Segna come ricorrente" nel menu ⋮ di E1 (di chi ha il movimento, per una spesa in euro e nel bilancio, con una propria quota, che non è un reso né una rata; se l'esercente è già ricorrente la voce è "Non è ricorrente"). Dopo, uno snackbar con "Annulla", che torna alla scelta di prima. Vale solo per la persona, si disfa allo stesso modo e non cambia nessun totale.
 
 ### G1.9 Storico dei salvadanai
 Per ogni salvadanaio il totale accantonato a fine mese: propri in Personale, condivisi in Comune, ai soli membri del salvadanaio. Con C4 (10.4).
@@ -65,10 +65,10 @@ Per ogni salvadanaio il totale accantonato a fine mese: propri in Personale, con
 - **Esportazione:** tabella CSV con i movimenti del periodo e PDF da stampare (730 o riepilogo dell'anno), con il foglio di condivisione. Solo ciò che la persona vede.
 
 ## Stati
-- **Vuoto:** "Nessuna spesa in questo periodo". **Prima della data di inizio:** "La casa parte il 1° gennaio".
+- **Senza spese nel periodo:** "Nessuna spesa in questo periodo" al posto del numero in alto e delle categorie; le altre card restano se hanno qualcosa da dire. In Personale, con un'entrata già arrivata, resta il numero in alto con "Ti resta". **Prima della data di inizio:** "La casa parte il 1° gennaio".
 - **Caricamento:** segnaposti delle card. **Errore:** "Non riesco a caricare l'analisi" con "Riprova".
 - **Offline:** ultimi numeri letti con il chip "Offline"; un periodo mai aperto: "Serve la connessione". Esportazione disattivata.
-- **Testo al 200% e schermi piccoli:** scorrimento; sotto i 360 dp la ciambella va sopra l'elenco. **Tablet:** colonna centrata di 640 dp.
+- **Testo al 200% e schermi piccoli:** scorrimento; sotto i 360 dp, o con il testo oltre il 130%, la ciambella va sopra l'elenco; con il testo oltre il 130% gli importi vanno sotto i nomi. **Tablet:** colonna centrata di 640 dp.
 
 ## Criteri di accettazione
 1. Il numero di Personale è quello di "Le tue spese" nel Riepilogo per lo stesso mese.

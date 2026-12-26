@@ -158,6 +158,7 @@ abstract final class _Keys {
   static const hub = 'hub';
   static const summary = 'summary';
   static const investments = 'investments';
+  static const analysis = 'analysis';
   static String watermark(String table) => 'watermark.$table';
 }
 
@@ -535,6 +536,12 @@ class FinanceCache {
       (await _entries())[_Keys.investments];
 
   Future<void> saveInvestments(String json) => _put(_Keys.investments, json);
+
+  /// The snapshot of the Analysis, as [saveAnalysis] wrote it; null without
+  /// one.
+  Future<String?> readAnalysis() async => (await _entries())[_Keys.analysis];
+
+  Future<void> saveAnalysis(String json) => _put(_Keys.analysis, json);
 
   /// Removes everything.
   Future<void> clear() => _db.clearAll();

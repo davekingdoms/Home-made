@@ -9,6 +9,7 @@ import 'package:homemade/features/finance/accounts/accounts_screen.dart';
 import 'package:homemade/features/finance/accounts/bank_link_screen.dart';
 import 'package:homemade/features/finance/accounts/credentials_screen.dart';
 import 'package:homemade/features/finance/accounts/manual_account_screen.dart';
+import 'package:homemade/features/finance/analytics/analysis_screen.dart';
 import 'package:homemade/features/finance/detail/transaction_detail_screen.dart';
 import 'package:homemade/features/finance/investments/investment_detail_screen.dart';
 import 'package:homemade/features/finance/investments/investment_form_screen.dart';
@@ -240,6 +241,10 @@ void main() {
               expect(find.byType(InvestmentFormScreen), findsOneWidget);
               expect(find.text(newInvestmentTitle), findsOneWidget);
               expect(find.byType(NavigationBar), findsNothing);
+              return;
+            case 'G1':
+              expect(find.byType(AnalysisScreen), findsOneWidget);
+              expect(find.byType(NavigationBar), findsOneWidget);
               return;
             case 'I13':
               expect(find.byType(PaypalSettingsScreen), findsOneWidget);

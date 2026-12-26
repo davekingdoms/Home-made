@@ -10,6 +10,8 @@ import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'helpers/analysis_fakes.dart';
+import 'helpers/fakes.dart';
 import 'helpers/finance_fakes.dart';
 import 'helpers/pump_app.dart';
 
@@ -84,6 +86,143 @@ void main() {
       expect(find.text('Cambia la data'), findsOneWidget);
       expect(find.text('Non è un giroconto'), findsNothing);
       expect(find.text('Annulla il giroconto'), findsNothing);
+    });
+
+    testWidgets('"Segna come ricorrente", then "Non è ricorrente"', (
+      tester,
+    ) async {
+      final finance = _finances();
+      final analysis = FakeAnalysisRepository();
+      await pumpApp(
+        tester,
+        location: '$transactionsPath/t1',
+        now: _now,
+        finance: finance,
+        analysis: analysis,
+      );
+      await _menu(tester, 'Segna come ricorrente');
+      expect(analysis.choices, [('Alimentari Uno', true)]);
+      expect(find.text('Segnata come ricorrente'), findsOneWidget);
+      await _tap(tester, 'Annulla');
+      expect(analysis.choices.last, ('Alimentari Uno', null));
+
+      await _menu(tester, 'Segna come ricorrente');
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+      await _menu(tester, 'Non è ricorrente');
+      expect(analysis.choices.last, ('Alimentari Uno', false));
+      expect(find.text('Tolta dalle spese ricorrenti'), findsOneWidget);
+      // It was by hand: "Annulla" marks it again.
+      await _tap(tester, 'Annulla');
+      expect(analysis.choices.last, ('Alimentari Uno', true));
+    });
+
+    testWidgets('"Annulla" goes back to an earlier "Non è ricorrente"', (
+      tester,
+    ) async {
+      final analysis = FakeAnalysisRepository(
+        overview: analysisOverview(choices: {'alimentari uno': false}),
+      );
+      await pumpApp(
+        tester,
+        location: '$transactionsPath/t1',
+        now: _now,
+        finance: _finances(),
+        analysis: analysis,
+      );
+      await _menu(tester, 'Segna come ricorrente');
+      await _tap(tester, 'Annulla');
+      expect(analysis.choices, [
+        ('Alimentari Uno', true),
+        ('Alimentari Uno', false),
+      ]);
+    });
+
+    testWidgets('found by the rule, whatever the capitals are', (tester) async {
+      await pumpApp(
+        tester,
+        location: '$transactionsPath/t1',
+        now: _now,
+        finance: _finances(),
+        analysis: FakeAnalysisRepository(
+          overview: analysisOverview(
+            recurring: [
+              analysisRecurring('ALIMENTARI  uno', DateTime(2032), 8240),
+            ],
+          ),
+        ),
+      );
+      await tester.tap(find.byTooltip('Altre azioni'));
+      await tester.pumpAndSettle();
+      expect(find.text('Non è ricorrente'), findsOneWidget);
+    });
+
+    testWidgets('no item when the recurring expenses are not known', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        location: '$transactionsPath/t1',
+        now: _now,
+        finance: _finances(),
+        analysis: FakeAnalysisRepository()..error = serverError,
+      );
+      await tester.tap(find.byTooltip('Altre azioni'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cambia la data'), findsOneWidget);
+      expect(find.text('Segna come ricorrente'), findsNothing);
+    });
+
+    test('only what the rule looks at can be recurring', () {
+      String? shop({
+        int cents = -1000,
+        bool excluded = false,
+        String? planId,
+        String sharedWith = annaId,
+      }) {
+        final snapshot = snapshotOf(
+          lines: [
+            lineOf(
+              'l1',
+              transactionId: 't1',
+              cents: cents,
+              date: '2031-12-05',
+              kind: 'expense',
+              counterparty: 'Alimentari Uno',
+              planId: planId,
+            ).copyWith(excludedFromBudget: excluded),
+          ],
+          transactions: [transactionOf('t1', cents: cents, date: '2031-12-05')],
+          shares: [shareOf('l1', sharedWith, cents)],
+        );
+        return recurringCounterparty(
+          detailOf(snapshot, const [], 't1')!,
+          annaId,
+        );
+      }
+
+      expect(shop(), 'Alimentari Uno');
+      expect(shop(cents: 1000), isNull);
+      expect(shop(excluded: true), isNull);
+      expect(shop(planId: 'p1'), isNull);
+      expect(shop(sharedWith: brunoId), isNull);
+    });
+
+    testWidgets('an income is never recurring', (tester) async {
+      final finance = FakeFinanceRemote(unclassified: 0)
+        ..addMovement(
+          transactionOf(
+            't1',
+            cents: 1000,
+            date: '2031-12-05',
+            counterparty: 'Mercatino Prova',
+          ),
+          kind: 'income',
+        );
+      await _open(tester, finance, FakeClassificationRemote(finance));
+      await tester.tap(find.byTooltip('Altre azioni'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cambia la data'), findsOneWidget);
+      expect(find.text('Segna come ricorrente'), findsNothing);
     });
 
     testWidgets('who is only involved has no menu', (tester) async {
