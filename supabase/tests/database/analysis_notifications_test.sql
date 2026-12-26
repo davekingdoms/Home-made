@@ -231,17 +231,18 @@ select results_eq(
       'actor', 'Anna', 'count', 1, 'name', 'Vacanze', 'piggy_bank', pg_temp.id('701'))$$,
   'who is added to a new one hears of it, not who creates it'
 );
+-- Not the status itself: a bare "ok" would count as a test.
 create function pg_temp.members(variadic letters text[])
-returns text
+returns boolean
 language sql
 as $$
   select public.save_piggy_bank(p.id, p.version, p.name, null, (
     select array_agg(pg_temp.id(l || '1')) from unnest(letters) as l
-  )) ->> 'status'
+  )) ->> 'status' = 'ok'
   from public.piggy_banks p where p.id = pg_temp.id('701')
 $$;
 select pg_temp.login('Anna');
-select is(pg_temp.members('a'), 'ok', 'Bruno is removed');
+select ok(pg_temp.members('a'), 'Bruno is removed');
 select is_empty('select * from pg_temp.flush()', 'and hears nothing');
 select pg_temp.login('Anna');
 select pg_temp.members('a', 'c');
