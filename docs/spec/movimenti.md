@@ -44,7 +44,7 @@ Dall'alto:
 - Per **data della spesa**, dalla più recente; a parità, dalla più recente arrivata.
 - **Intestazioni dei giorni** (titleSmall in `onSurfaceVariant`): "Oggi", "Ieri", poi "lun 4 novembre"; quando l'elenco copre più mesi, prima del primo giorno di ogni mese l'intestazione del mese ("Ottobre 2026").
 - **Niente totale del giorno** (mescolerebbe importi pieni e quote).
-- **Periodo predefinito:** Da classificare = **tutto il periodo** (dalla data di inizio); Tutti = **mese corrente**.
+- **Periodo predefinito:** Da classificare = **tutto il periodo** (dalla data di inizio); Tutti = **mese corrente**. Da una categoria di Analisi ([`analisi.md`](analisi.md), G1.3) arriva il suo periodo, anche di più mesi: il chip dice "Luglio – settembre 2027"; dal chip si torna a un mese o a tutto il periodo.
 
 ### D1.5 Riga movimento
 Componente "Riga movimento" (`ListTile` personalizzato), altezza minima 64, margini 16.
@@ -70,6 +70,7 @@ Componente "Riga movimento" (`ListTile` personalizzato), altezza minima 64, marg
 
 ### D1.7 Riga di totale
 - Compare in Tutti **solo quando il filtro Tipo è soltanto Spesa** (sempre quando si arriva da C1), anche sui risultati della ricerca: **"Tua quota: 812,00 €"** (titleMedium, cifre tabellari) con il numero delle righe sommate ("24 movimenti"). Somma delle **tue quote** sulle righe filtrate di tipo Spesa **nel bilancio** (anche se "Mostra anche fuori dal bilancio" è acceso), dalla tua data di inizio: una Spesa con importo positivo (reso o storno) **abbassa** il totale. Le stesse regole del Riepilogo, con lo stesso calcolo: **il numero è uguale a quello del Riepilogo**.
+- Con il filtro Ripartizione **soltanto Condivise** i numeri sono due, uno sotto l'altro con il testo grande: **"Totale 412,00 € · Tua quota 206,00 €"**. Il totale è l'importo intero delle stesse righe, chiunque le abbia pagate.
 - Con un membro: "Totale: 1.234,56 €".
 
 ### D1.8 Selezione multipla

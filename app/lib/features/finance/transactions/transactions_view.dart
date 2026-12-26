@@ -106,18 +106,49 @@ class TransactionsViewController extends _$TransactionsViewController {
   /// budget, in place of the filters of "Tutti".
   void openFromSummary(SplitFilter split) {
     final today = dateOnly(ref.read(wallClockProvider)());
+    _openAll(
+      TransactionFilters(
+        period: TransactionPeriod.month(today),
+        lines: LineFilters.fromSummary(split),
+      ),
+    );
+  }
+
+  /// A category of the Analysis (`docs/spec/analisi.md`, G1.3): "Tutti" with
+  /// the days from [from] to [to], Spesa, the category and only the lines in
+  /// the budget; only the shared ones from "Comune" ([split]).
+  void openFromAnalysis({
+    required DateTime from,
+    required DateTime to,
+    required String categoryId,
+    SplitFilter? split,
+  }) => _openAll(
+    TransactionFilters(
+      period: TransactionPeriod.range(from, to),
+      lines: LineFilters(
+        split: {?split},
+        kinds: const {'expense'},
+        categoryIds: {categoryId},
+        withExcluded: false,
+      ),
+    ),
+  );
+
+  /// "Vedi i movimenti" of a recurring expense: every movement of
+  /// [counterparty], searched in "Tutti".
+  void openForCounterparty(String counterparty) => _openAll(
+    const TransactionFilters(period: TransactionPeriod.all()),
+    query: counterparty,
+  );
+
+  /// "Tutti" with [filters], in place of the ones it had.
+  void _openAll(TransactionFilters filters, {String? query}) {
     _offsets.remove(TransactionsView.all);
     state = state.copyWith(
       view: TransactionsView.all,
       chosen: () => null,
-      query: () => null,
-      filters: {
-        ...state.filters,
-        TransactionsView.all: TransactionFilters(
-          period: TransactionPeriod.month(today),
-          lines: LineFilters.fromSummary(split),
-        ),
-      },
+      query: () => query,
+      filters: {...state.filters, TransactionsView.all: filters},
     );
   }
 
@@ -135,21 +166,12 @@ class TransactionsViewController extends _$TransactionsViewController {
 
   /// "Vedi tutti" of H2: "Tutti" with every day and only the account
   /// [accountId], in place of the filters of "Tutti".
-  void openForAccount(String accountId) {
-    _offsets.remove(TransactionsView.all);
-    state = state.copyWith(
-      view: TransactionsView.all,
-      chosen: () => null,
-      query: () => null,
-      filters: {
-        ...state.filters,
-        TransactionsView.all: TransactionFilters(
-          period: const TransactionPeriod.all(),
-          accountIds: {accountId},
-        ),
-      },
-    );
-  }
+  void openForAccount(String accountId) => _openAll(
+    TransactionFilters(
+      period: const TransactionPeriod.all(),
+      accountIds: {accountId},
+    ),
+  );
 
   /// Opens the search, or writes the text searched.
   void search(String query) =>
