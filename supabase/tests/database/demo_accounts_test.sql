@@ -341,11 +341,16 @@ insert into public.piggy_bank_members (piggy_bank_id, member_id) values
   ('00000000-0000-4000-8000-000000000801', pg_temp.member('00000000-0000-4000-8000-00000000000b'));
 update public.transaction_lines set kind = 'saving'
   where transaction_id = '00000000-0000-4000-8000-000000000105';
-insert into public.piggy_bank_entries (piggy_bank_id, member_id, account_id, kind, transaction_id, amount_cents, entry_date) values
+insert into public.piggy_bank_entries (
+  piggy_bank_id, member_id, account_id, kind, transaction_id, line_id, amount_cents, entry_date
+) values
   ('00000000-0000-4000-8000-000000000801', pg_temp.member('00000000-0000-4000-8000-00000000000a'),
-   '00000000-0000-4000-8000-0000000000e2', 'virtual', null, 1000, current_date),
+   '00000000-0000-4000-8000-0000000000e2', 'virtual', null, null, 1000, current_date),
   ('00000000-0000-4000-8000-000000000801', pg_temp.member('00000000-0000-4000-8000-00000000000a'),
-   pg_temp.cash('00000000-0000-4000-8000-00000000000a'), 'real', '00000000-0000-4000-8000-000000000105', 500, current_date);
+   pg_temp.cash('00000000-0000-4000-8000-00000000000a'), 'real', '00000000-0000-4000-8000-000000000105',
+   (select l.id from public.transaction_lines l
+    where l.transaction_id = '00000000-0000-4000-8000-000000000105'),
+   500, current_date);
 
 -- What is only of the accounts: settings, devices, PayPal emails, the
 -- credentials of Anna with their secret in Vault.

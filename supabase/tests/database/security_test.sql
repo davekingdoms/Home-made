@@ -45,6 +45,8 @@ select set_eq(
     'default_shares_at', 'set_default_shares', 'merge_categories',
     'archive_category', 'merge_tags', 'set_device_token',
     'set_initial_balances', 'member_balances', 'is_piggy_bank_member',
+    'my_piggy_banks', 'save_piggy_bank', 'archive_piggy_bank', 'save_piggy_bank_entry',
+    'delete_piggy_bank_entry', 'link_saving',
     'delete_my_demo_account', 'unclassified_count', 'my_spending_by_month',
     'my_accounts', 'my_accounts_total', 'delete_manual_account', 'is_line_linked', 'classification_weights',
     'weights_equivalent', 'classify_lines', 'set_line_amount', 'delete_line',
