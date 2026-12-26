@@ -44,6 +44,15 @@ void main() {
       expect(const Money(-1250).format(), isNot(contains('-')));
     });
 
+    test('rounded to the nearest euro, for the charts', () {
+      expect(const Money(0).formatRounded(), euro('0'));
+      expect(const Money(49).formatRounded(), euro('0'));
+      expect(const Money(-49).formatRounded(), euro('0'));
+      expect(const Money(50).formatRounded(), euro('1'));
+      expect(const Money(123450).formatRounded(), euro('1.235'));
+      expect(const Money(-1250).formatRounded(), euro('${minus}13'));
+    });
+
     test('explicit sign, for credits and debts', () {
       const always = MoneySign.always;
       expect(const Money(1250).format(sign: always), euro('+12,50'));
