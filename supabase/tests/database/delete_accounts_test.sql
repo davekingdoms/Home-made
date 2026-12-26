@@ -208,7 +208,7 @@ select public.classify_lines(jsonb_build_array(jsonb_build_object(
   'line_id', pg_temp.line(301), 'version', pg_temp.version(301), 'kind', 'expense',
   'category_id', (select c.id from public.categories c
     where c.household_id = '00000000-0000-4000-8000-0000000000f1'
-      and c.kind = 'expense' and c.parent_id is not null and c.scope = 'shared' order by c.id limit 1),
+      and c.kind = 'expense' and c.parent_id is not null and c.scope = 'shared' order by c.name, c.id limit 1),
   'deductible_730', false, 'excluded_from_budget', false, 'tag_ids', '[]'::jsonb,
   'shares', jsonb_build_object('mode', 'custom', 'weights', jsonb_build_array(
     jsonb_build_object('member_id', pg_temp.m('a1'), 'weight', 1),
