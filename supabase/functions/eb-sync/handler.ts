@@ -766,7 +766,14 @@ async function syncAccount(
 
     const counts = await step(
       "ingest",
-      () => ingest(work.ingestDb, account.id, normalized.rows),
+      () =>
+        ingest(
+          work.ingestDb,
+          account.id,
+          normalized.rows,
+          // A refused row would look like a row taken away by the bank.
+          normalized.invalid === 0 ? download.historyFrom : null,
+        ),
     );
     for (const name of INGEST_COUNTS) {
       work.log({ fn: "eb-sync", step: name, count: counts[name] });
@@ -929,10 +936,12 @@ async function ingest(
   db: Db,
   accountId: string,
   rows: IngestRow[],
+  dateFrom: string | null,
 ): Promise<IngestCounts> {
   const result = await db.rpc("ingest_bank_rows", {
     account_id: accountId,
     rows,
+    date_from: dateFrom,
   });
   const row: unknown = Array.isArray(result) ? result[0] : undefined;
   if (!isRecord(row)) throw new HttpError(500, "internal");
