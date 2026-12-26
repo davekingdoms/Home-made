@@ -1,4 +1,5 @@
 import 'package:homemade/core/money/money.dart';
+import 'package:homemade/design/avatar_stack.dart';
 import 'package:homemade/design/balance_bar.dart';
 import 'package:homemade/design/category_chart.dart';
 import 'package:homemade/design/chip_arrow_label.dart';
@@ -14,6 +15,7 @@ import 'package:homemade/design/hub_notice.dart';
 import 'package:homemade/design/hub_section_card.dart';
 import 'package:homemade/design/hub_sections.dart';
 import 'package:homemade/design/location_scene.dart';
+import 'package:homemade/design/mini_month_columns.dart';
 import 'package:homemade/design/month_columns.dart';
 import 'package:homemade/design/notice_card.dart';
 import 'package:homemade/design/number_tile.dart';
@@ -104,6 +106,12 @@ const componentCatalog = <CatalogEntry>[
   CatalogEntry('total_row', 'Riga di totale', _totalRow),
   CatalogEntry('category_chart', 'Grafico delle categorie', _categoryChart),
   CatalogEntry('month_columns', 'Colonne dei mesi', _monthColumns),
+  CatalogEntry(
+    'mini_month_columns',
+    'Colonne dei mesi piccole',
+    _miniMonthColumns,
+  ),
+  CatalogEntry('avatar_stack', 'Avatar sovrapposti', _avatarStack),
   CatalogEntry(
     'highlight_segments',
     'Scelta nella card in evidenza',
@@ -1121,6 +1129,32 @@ Widget _monthColumns(BuildContext context) => _Variants([
         label: label,
       ),
   ]),
+]);
+
+Widget _miniMonthColumns(BuildContext context) => _Variants([
+  MiniMonthColumns([
+    for (final (label, cents) in const [
+      ('lug', 60000),
+      ('ago', 90000),
+      ('set', 120000),
+    ])
+      MonthColumn(value: cents, amount: Money(cents).format(), label: label),
+  ], semanticLabel: 'Accantonato a fine mese'),
+]);
+
+Widget _avatarStack(BuildContext context) => _Variants([
+  for (final names in const [
+    ['Anna', 'Bruno'],
+    ['Anna', 'Bruno', 'Carla', 'Dario', 'Elena'],
+  ])
+    Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: AvatarStack(
+        names: names,
+        semanticLabel: 'Condiviso',
+        background: Theme.of(context).colorScheme.surface,
+      ),
+    ),
 ]);
 
 Widget _highlightSegments(BuildContext context) => _Variants([

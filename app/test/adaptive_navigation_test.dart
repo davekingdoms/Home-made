@@ -13,6 +13,7 @@ import 'package:homemade/features/finance/accounts/bank_link_return.dart';
 import 'package:homemade/features/finance/accounts/credentials_screen.dart';
 import 'package:homemade/features/finance/analytics/analysis_screen.dart';
 import 'package:homemade/features/finance/manual_entry/new_movement_screen.dart';
+import 'package:homemade/features/finance/savings/piggy_bank_parts.dart';
 import 'package:homemade/features/finance/summary/summary_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
@@ -365,13 +366,13 @@ void main() {
       expect(column.center.dx, closeTo(area.center.dx, 0.5));
     }
 
-    testWidgets('a placeholder screen', (tester) async {
+    testWidgets('the piggy banks', (tester) async {
       await pumpApp(
         tester,
         location: '/finance/summary/savings',
         window: _wide,
       );
-      expect(find.text(screenByCode('C4').label), findsOneWidget);
+      expect(find.text(piggyBanksTitle), findsOneWidget);
       expectCentred(tester, Offset.zero & _wide);
     });
 

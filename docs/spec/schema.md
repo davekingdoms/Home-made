@@ -16,7 +16,7 @@ Le migrazioni stanno in `supabase/migrations/`, i test pgTAP in `supabase/tests/
 - **Eliminazione logica** (`deleted_at`) per movimenti manuali, righe, giroconti, conguagli, piani a rate e voci dei salvadanai. Le righe con `deleted_at` restano visibili a chi le vedeva, così la cache dei dispositivi le toglie; non contano in nessun calcolo.
 - **RLS** attiva su ogni tabella; `anon` non ha nessun permesso. Le funzioni di supporto e quelle che toccano più righe sono `security definer` con `set search_path = ''` e nomi completi (`public.…`). Nelle policy `auth.uid()` si scrive `(select auth.uid())`.
 - **Operazioni su più righe** passano da funzioni (RPC), perché ogni chiamata REST è una transazione a sé e i vincoli sulle somme verrebbero violati a metà.
-- **Insert dall'app su `accounts`, `transactions`, `transaction_lines` e `piggy_banks`:** senza chiedere indietro la riga (niente `RETURNING`, cioè `return=minimal`) e senza `upsert`, perché la policy di select cerca la riga per id e una riga nuova non c'è ancora. L'id è già sul dispositivo; un secondo insert con lo stesso id dà `23505`, cioè la riga è già salvata.
+- **Insert dall'app su `accounts`, `transactions` e `transaction_lines`:** senza chiedere indietro la riga (niente `RETURNING`, cioè `return=minimal`) e senza `upsert`, perché la policy di select cerca la riga per id e una riga nuova non c'è ancora. L'id è già sul dispositivo; un secondo insert con lo stesso id dà `23505`, cioè la riga è già salvata.
 - **Errori delle funzioni:** `raise exception` con codice `P0001` e un messaggio-chiave in inglese (`invite_expired`, `household_full`…), che l'app traduce nei testi delle schermate. **Eccezione:** `invite_preview` e `redeem_invite` non sollevano i propri errori ma restituiscono la chiave nella colonna `error` (null se è andata bene): un errore sollevato annullerebbe anche la riga di `invite_attempts`, e i tentativi falliti, quelli da limitare, non conterebbero mai.
 
 ## 2. Funzioni di supporto
@@ -589,9 +589,16 @@ RLS: tutto solo il proprietario; il riconoscimento dei conguagli la legge solo l
 
 - **`piggy_banks`:** `id`, `household_id`, `name`, `target_cents` null, `created_by_member_id`, `archived_at`, comuni.
 - **`piggy_bank_members`:** (`piggy_bank_id`, `member_id`).
-- **`piggy_bank_entries`:** `id`, `piggy_bank_id`, `member_id`, `account_id` null, `kind` (`virtual` = quota accantonata sullo stesso conto; `real` = movimento di tipo Risparmio, con `transaction_id`), `amount_cents` (negativo = prelievo dal salvadanaio), `entry_date`, `deleted_at`, comuni.
-- RLS: i membri del salvadanaio vedono salvadanaio, membri e versamenti (l'id del conto non dà accesso al conto). Un versamento lo crea solo il membro stesso, sui propri conti.
+- **`piggy_bank_entries`:** `id`, `piggy_bank_id`, `member_id`, `account_id` null, `kind` (`virtual` = quota accantonata sullo stesso conto; `real` = riga di tipo Risparmio, con `transaction_id` e `line_id`), `line_id` (solo e sempre se `real`; una riga sta in un solo salvadanaio), `amount_cents` (negativo = prelievo dal salvadanaio), `entry_date`, `deleted_at`, comuni.
+- RLS: i membri del salvadanaio vedono salvadanaio, membri e versamenti (l'id del conto non dà accesso al conto). `account_id`, `transaction_id` e `line_id` non si leggono dalle tabelle: li dà `my_piggy_banks`, solo sulle proprie voci. Le scritture passano solo dalle funzioni; un versamento lo crea solo il membro stesso, sui propri conti.
 - Chi crea un salvadanaio ne diventa il primo membro; ogni membro del salvadanaio lo rinomina o lo archivia e aggiunge o toglie membri (nessun ruolo). Creatore, membri e autori dei versamenti sono membri attivi della casa, e un versamento è di un membro del salvadanaio, anche dal server (`member_not_eligible`).
+- **La voce segue la riga** (trigger): importo (con il segno opposto) e data cambiano con la riga; se la riga non è più Risparmio, o il movimento si elimina o non è più in euro, la voce si elimina.
+- **Funzioni** (`security definer`, solo per i membri del salvadanaio; esito `{status, error, version}`):
+  - `my_piggy_banks(today)`: i propri salvadanai, anche archiviati, dall'attività più recente, con membri, totale, quanto ha messo ciascuno, voci e totale a fine mese dal primo versamento a oggi;
+  - `save_piggy_bank(piggy_bank_id, version, name, target_cents, member_ids)`: crea (`version` null) o modifica; `piggy_bank_last_member`, `member_not_eligible`;
+  - `archive_piggy_bank(piggy_bank_id, version, archived)`;
+  - `save_piggy_bank_entry(entry_id, version, piggy_bank_id, account_id, amount_cents, entry_date)` e `delete_piggy_bank_entry(entry_id, version)`: solo le proprie voci virtuali; `piggy_bank_archived`, `account_not_allowed`, `entry_in_future`, `not_enough_saved` (si preleva al massimo quello che si è messo);
+  - `link_saving(line_id, piggy_bank_id)`: collega, sposta o (null) scollega una propria riga in euro di tipo Risparmio, o da classificare, che diventa Risparmio; `line_not_linkable`, `piggy_bank_archived` (anche per togliere una riga da un salvadanaio archiviato di cui si fa parte).
 
 **Persone esterne e anticipi:**
 - **`contacts`:** `id`, `household_id`, `owner_member_id`, `name`, `archived_at`, comuni. Rubrica **personale**: solo il proprietario, membro attivo della casa (`member_not_eligible`).

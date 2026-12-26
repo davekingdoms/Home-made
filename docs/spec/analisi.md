@@ -56,7 +56,7 @@ Si apre sul **mese in corso**. Foglio "Periodo": mese, trimestre, anno, interval
 - **Correzione a mano:** tocco sulla riga → foglio con gli ultimi addebiti, "Non è ricorrente" e "Vedi i movimenti"; "Segna come ricorrente" nel menu ⋮ di E1 (di chi ha il movimento, per una spesa in euro e nel bilancio, con una propria quota, che non è un reso né una rata; se l'esercente è già ricorrente la voce è "Non è ricorrente"). Dopo, uno snackbar con "Annulla", che torna alla scelta di prima. Vale solo per la persona, si disfa allo stesso modo e non cambia nessun totale.
 
 ### G1.9 Storico dei salvadanai
-Per ogni salvadanaio il totale accantonato a fine mese: propri in Personale, condivisi in Comune, ai soli membri del salvadanaio. Con C4 (10.4).
+Card in fondo, **"Salvadanai condivisi"** in Comune (quelli con altri membri) e **"I tuoi salvadanai"** in Personale (quelli di un membro solo); da soli in casa tutti, in "I tuoi salvadanai". Per ogni salvadanaio attivo, ai suoi soli membri: nome, totale accantonato alla fine dell'ultimo mese del periodo e le colonne degli ultimi tre mesi ("lug", "ago", "set"), senza importi (li legge TalkBack). Prima della prima voce il salvadanaio non c'è. Tocco → C4.1.
 
 ## G2 — Report
 

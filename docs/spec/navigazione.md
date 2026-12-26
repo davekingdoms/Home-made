@@ -78,6 +78,8 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | C2 | Saldi | `/finance/summary/balances` | pillola dell'hub con due o più membri; C1 (card del conguaglio) |
 | C3 | Dettaglio persona | `/finance/summary/balances/people/:personId` | C2 |
 | C4 | Salvadanai | `/finance/summary/savings` | C1 (card dei salvadanai) |
+| C4.1 | Dettaglio salvadanaio | `/finance/summary/savings/:piggyBankId` | C4; C1; G1; C4.2 dopo il salvataggio (al posto di C4.2) |
+| C4.2 | Nuovo salvadanaio | `/finance/summary/savings/new` | C4; C1 senza salvadanai |
 | E1 | Dettaglio transazione | `/finance/transactions/:transactionId`; con `?from=inbox` quando si apre da Da classificare (contatore e prossimo da classificare, [`dettaglio.md`](dettaglio.md), E1.5) | D1 |
 | E6 | Dettaglio del piano a rate | `/finance/plans/:planId` (con `?from=inbox` da Da classificare) | D1; E1 delle rate (voce Collegamenti) |
 | F2 | Nuovo movimento | `/finance/new/:kind` (`expense`, `income`, `transfer`); con `?edit=<id>` la modifica di un movimento nuovo ancora in coda | tasto "+" di C1 e D1 (e della barra laterale); E1 di un movimento non inviato ("Modifica", "Correggi") |
@@ -91,7 +93,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | H7 | Dettaglio investimento | `/finance/accounts/investments/:investmentId` | H1 (card Investimenti e investimenti archiviati); H8 dopo il salvataggio o con un ISIN già presente (al posto di H8); E1 di un movimento collegato |
 | H8 | Nuovo investimento | `/finance/accounts/investments/new` | H1 ("Aggiungi", "Aggiungi un investimento") |
 
-`/finance/accounts/link`, `/finance/accounts/credentials` e `/finance/accounts/new` si dichiarano prima di `/finance/accounts/:accountId`; `/finance/accounts/investments/new` prima di `/finance/accounts/investments/:investmentId`.
+`/finance/accounts/link`, `/finance/accounts/credentials` e `/finance/accounts/new` si dichiarano prima di `/finance/accounts/:accountId`; `/finance/accounts/investments/new` prima di `/finance/accounts/investments/:investmentId`; `/finance/summary/savings/new` prima di `/finance/summary/savings/:piggyBankId`.
 
 ### Livello 3 — fogli dal basso
 
@@ -109,7 +111,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | C5 | Pagamento | C1 e C2 (riga di pagamento, "Ricevuto"), C2 e C3 (conguaglio dello storico, in modifica); rotta `/finance/summary/pay/:memberId`, con `?mode=received` per "Ricevuto" e `?settlement=<id>` per la modifica di un conguaglio ([`riepilogo-saldi.md`](riepilogo-saldi.md), C5) |
 | C6 | Saldo iniziale tra i membri | C1 ("Per iniziare"), C2 (correzione); rotta `/finance/summary/initial-balance` |
 
-Totale: 43 schermate e 9 fogli (C5 e C6 dall'iterazione 6) (F1 non è un foglio: è la scelta del tipo dentro F2), più il foglio dei tag, il foglio "Classifica N movimenti", il foglio "Trasforma in giroconti" di C1 (senza rotta), i fogli "Dividi in righe", della riga ("Riga 2") e "Addebiti su" di I13 e H2 e il foglio dell'animale di I4.1 senza un codice proprio, e i fogli degli investimenti ("Aggiorna i prezzi", "Acquisto", "Vendita", "Cedola", "Posizione iniziale", "Modifica", "Storico dei prezzi", "Versamento periodico", "Completa il versamento", "Scegli il movimento", e "Investimento" da E1; [`investimenti.md`](investimenti.md)), senza codice né rotta. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
+Totale: 45 schermate e 9 fogli (C5 e C6 dall'iterazione 6) (F1 non è un foglio: è la scelta del tipo dentro F2), più il foglio dei tag, il foglio "Classifica N movimenti", il foglio "Trasforma in giroconti" di C1 (senza rotta), i fogli "Dividi in righe", della riga ("Riga 2") e "Addebiti su" di I13 e H2 e il foglio dell'animale di I4.1 senza un codice proprio, e i fogli degli investimenti ("Aggiorna i prezzi", "Acquisto", "Vendita", "Cedola", "Posizione iniziale", "Modifica", "Storico dei prezzi", "Versamento periodico", "Completa il versamento", "Scegli il movimento", e "Investimento" da E1; [`investimenti.md`](investimenti.md)) e dei salvadanai ("Accantona", "Preleva", "Collega un movimento", "Modifica", e "Salvadanaio" da E1; [`riepilogo-saldi.md`](riepilogo-saldi.md), C4), senza codice né rotta. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
 
 E2, E3, E5, il foglio dei tag, "Classifica N movimenti", "Dividi in righe" e il foglio della riga (dal menu ⋮ e dall'importo delle card di E1, [`dettaglio.md`](dettaglio.md), E1.8) e "Addebiti su" di I13 e H2 e il foglio dell'animale di I4.1 non hanno una rotta (C5 e C6 sì, per tornare al foglio dopo PayPal.Me e dai link: una pagina di go_router che apre un `ModalBottomSheetRoute`); il menu ⋮ di E1 è un menu, il calendario del cambio di data e le conferme con tasto rosso sono dialoghi: sono fogli dal basso (`showModalBottomSheet`) aperti da E1 (o da D1 e D2), e nella classe estesa stanno al centro, larghi al massimo 640 dp (sezione 5).
 

@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 21,
+    version: '0.6.0',
+    icon: Symbols.savings_rounded,
+    title: 'Salvadanai',
+    text:
+        'Dal Riepilogo: metti da parte per un obiettivo, da solo o con altri '
+        'membri della casa.',
+  ),
+  NewsEntry(
     number: 20,
     version: '0.6.0',
     icon: Symbols.receipt_rounded,

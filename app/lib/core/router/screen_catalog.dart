@@ -301,6 +301,21 @@ const screenCatalog = <ScreenEntry>[
     'Salvadanai',
     ScreenLevel.detail,
     path: '/finance/summary/savings',
+    opens: ['C4.1', 'C4.2'],
+  ),
+  ScreenEntry(
+    'C4.1',
+    'Dettaglio salvadanaio',
+    ScreenLevel.detail,
+    path: '/finance/summary/savings/:piggyBankId',
+    opens: ['E1'],
+  ),
+  ScreenEntry(
+    'C4.2',
+    'Nuovo salvadanaio',
+    ScreenLevel.detail,
+    path: '/finance/summary/savings/new',
+    opens: ['C4.1'],
   ),
   ScreenEntry(
     'E1',

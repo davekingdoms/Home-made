@@ -15,6 +15,10 @@ import 'package:homemade/features/finance/analytics/income_sheet.dart';
 import 'package:homemade/features/finance/analytics/period_sheet.dart';
 import 'package:homemade/features/finance/analytics/recurring_sheet.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
+import 'package:homemade/features/finance/savings/piggy_bank_cards.dart';
+import 'package:homemade/features/finance/savings/piggy_bank_model.dart';
+import 'package:homemade/features/finance/savings/piggy_bank_parts.dart';
+import 'package:homemade/features/finance/savings/piggy_banks_controller.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart'
     show planPath, transactionsPath;
@@ -52,9 +56,14 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
     super.initState();
     // Not while the tree builds: the read changes the provider.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_controller.open());
+      if (!mounted) return;
+      unawaited(_controller.open());
+      unawaited(_readPiggyBanks());
     });
   }
+
+  Future<void> _readPiggyBanks() =>
+      ref.read(piggyBanksControllerProvider.notifier).refresh();
 
   @override
   void didChangeDependencies() {
@@ -75,7 +84,10 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
   void _routeChanged() {
     final path = _router?.routerDelegate.currentConfiguration.uri.path;
     final onTop = path == analysisPath;
-    if (onTop && !_onTop && mounted) unawaited(_controller.refresh());
+    if (onTop && !_onTop && mounted) {
+      unawaited(_controller.refresh());
+      unawaited(_readPiggyBanks());
+    }
     _onTop = onTop;
   }
 
@@ -84,6 +96,7 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
     final outcome = await ref.read(manualSyncProvider.notifier).syncAll();
+    unawaited(_readPiggyBanks());
     await _controller.refresh();
     if (outcome != null && mounted) {
       showSyncOutcome(messenger, outcome, router: router, ref: ref);
@@ -314,6 +327,15 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
       for (final expense in overview.recurring)
         if (ofView(shared: expense.shared)) expense,
     ];
+    final savings = [
+      for (final bank
+          in ref.watch(piggyBanksControllerProvider).data?.active ??
+              const <PiggyBank>[])
+        // Before its first entry there is nothing to compare.
+        if (ofView(shared: bank.shared) &&
+            bank.monthsUpTo(state.period.to).isNotEmpty)
+          bank,
+    ];
     final empty = spending.categories.isEmpty;
     final cards = [
       if (!empty) ...[
@@ -353,6 +375,13 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
           onExpense: (expense) => unawaited(
             _openRecurring(expense, ownPart: ownPart, today: overview.today),
           ),
+        ),
+      if (savings.isNotEmpty)
+        PiggyBanksHistoryCard(
+          title: shared ? sharedPiggyBanksTitle : ownPiggyBanksTitle,
+          banks: savings,
+          end: state.period.to,
+          onOpen: (id) => context.go(piggyBankPath(id)),
         ),
     ];
     return [

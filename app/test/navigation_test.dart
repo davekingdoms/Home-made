@@ -19,6 +19,9 @@ import 'package:homemade/features/finance/investments/investment_form_screen.dar
 import 'package:homemade/features/finance/manual_entry/movement_texts.dart';
 import 'package:homemade/features/finance/manual_entry/new_movement_screen.dart';
 import 'package:homemade/features/finance/plans/plan_detail_screen.dart';
+import 'package:homemade/features/finance/savings/piggy_bank_form.dart';
+import 'package:homemade/features/finance/savings/piggy_bank_screen.dart';
+import 'package:homemade/features/finance/savings/piggy_banks_screen.dart';
 import 'package:homemade/features/finance/summary/balances_screen.dart';
 import 'package:homemade/features/finance/summary/person_screen.dart';
 import 'package:homemade/features/finance/summary/summary_screen.dart';
@@ -69,8 +72,8 @@ void main() {
   final sheets = inventory.where((entry) => entry.isSheet).toList();
 
   group('catalog', () {
-    test('has the 43 screens and 9 sheets of the specification', () {
-      expect(screens, hasLength(43));
+    test('has the 45 screens and 9 sheets of the specification', () {
+      expect(screens, hasLength(45));
       expect(sheets, hasLength(9));
     });
 
@@ -243,6 +246,20 @@ void main() {
             case 'H8':
               expect(find.byType(InvestmentFormScreen), findsOneWidget);
               expect(find.text(newInvestmentTitle), findsOneWidget);
+              expect(find.byType(NavigationBar), findsNothing);
+              return;
+            case 'C4':
+              expect(find.byType(PiggyBanksScreen), findsOneWidget);
+              expect(find.byType(NavigationBar), findsNothing);
+              return;
+            case 'C4.1':
+              // An unknown piggy bank, as from an old link.
+              expect(find.byType(PiggyBankScreen), findsOneWidget);
+              expect(find.text(piggyBankMissingTitle), findsOneWidget);
+              expect(find.byType(NavigationBar), findsNothing);
+              return;
+            case 'C4.2':
+              expect(find.byType(PiggyBankFormScreen), findsOneWidget);
               expect(find.byType(NavigationBar), findsNothing);
               return;
             case 'G1':

@@ -41,6 +41,10 @@ import 'package:homemade/features/finance/investments/operation_sheet.dart';
 import 'package:homemade/features/finance/manual_entry/movement_texts.dart'
     show deleteLabel, deletedSnack, enteredByText, mergedFromText, mergedLabel;
 import 'package:homemade/features/finance/manual_entry/queued_movement_view.dart';
+import 'package:homemade/features/finance/savings/link_saving_sheets.dart';
+import 'package:homemade/features/finance/savings/piggy_bank_model.dart';
+import 'package:homemade/features/finance/savings/piggy_bank_parts.dart';
+import 'package:homemade/features/finance/savings/piggy_banks_controller.dart';
 import 'package:homemade/features/finance/summary/settlement_expense.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
@@ -117,6 +121,7 @@ class _TransactionDetailScreenState
   /// The investments were read for this movement, and one of its links was
   /// changed here: its new version is not "Aggiornata altrove".
   bool _investmentsRead = false;
+  bool _piggyBanksRead = false;
   bool _investmentChanged = false;
   bool _owner = true;
   bool _leaving = false;
@@ -830,6 +835,58 @@ class _TransactionDetailScreenState
     _snack(refusal ?? (linked ? linkedSnack : savedInvestmentSnack));
   }
 
+  /// Reads the piggy banks, once, for a movement with a saving.
+  void _readPiggyBanks(TransactionDetail detail, FinanceSnapshot snapshot) {
+    if (_piggyBanksRead ||
+        !detail.owner ||
+        !detail.lines.any(
+          (line) => _stateFor(line, snapshot).kind == 'saving',
+        )) {
+      return;
+    }
+    _piggyBanksRead = true;
+    unawaited(
+      Future.microtask(ref.read(piggyBanksControllerProvider.notifier).refresh),
+    );
+  }
+
+  /// "Salvadanaio" of a saving: the one it goes to, or comes from; a
+  /// movement still to classify becomes a saving with it.
+  Future<void> _choosePiggyBank(
+    DetailLine line,
+    PiggyBanksData data,
+    String title,
+  ) async {
+    if (line.op != null) return _snack(blockedByChanges);
+    final current = data.bankOfLine(line.id);
+    final choice = await showPiggyBankChoice(
+      context,
+      banks: data.active,
+      selected: current?.id,
+      subtitle: '$title · ${signedAmount(line.line.amountCents)}',
+    );
+    if (choice == null || !mounted || choice.bankId == current?.id) return;
+    // The line saved as a saving elsewhere is this change.
+    _investmentChanged = line.toClassify;
+    final outcome = await ref
+        .read(piggyBanksControllerProvider.notifier)
+        .save(
+          movements: line.toClassify,
+          (repository) =>
+              repository.linkSaving(lineId: line.id, bankId: choice.bankId),
+        );
+    if (!outcome.saved) _investmentChanged = false;
+    if (!mounted) return;
+    if (outcome.saved) setState(() => _drafts.remove(line.id));
+    _snack(
+      !outcome.saved
+          ? piggyBankRefusal(outcome)
+          : choice.bankId == null
+          ? unlinkedSnack
+          : linkedSnack,
+    );
+  }
+
   /// The one to unlink, when the lines went to more than one investment.
   Future<InvestmentOperation?> _whichInvestment(
     List<InvestmentOperation> operations,
@@ -892,7 +949,11 @@ class _TransactionDetailScreenState
             widget.transactionId,
             investments: investments,
           );
-    if (detail != null) _readInvestments(detail, snapshot!);
+    ref.watch(piggyBanksControllerProvider.select((state) => state.data));
+    if (detail != null) {
+      _readInvestments(detail, snapshot!);
+      _readPiggyBanks(detail, snapshot);
+    }
     if (detail != null && _versions == null) {
       _versions = {for (final line in detail.lines) line.id: line.line.version};
       _seen = true;
@@ -1292,6 +1353,7 @@ class _TransactionDetailScreenState
               ? () => unawaited(_chooseCategory(line, snapshot, e2Subtitle))
               : null,
         ),
+      ?_piggyBankEntry(detail, line, state, title: title, offline: offline),
       ?_investmentEntry(detail, line, state, offline: offline),
       if (many && kind != 'transfer' && kind != 'settlement') ...[
         DetailEntry(
@@ -1553,6 +1615,37 @@ class _TransactionDetailScreenState
       onTap: offline
           ? null
           : () => unawaited(_chooseInvestment(line, data, kind)),
+    );
+  }
+
+  /// "Salvadanaio" of an own saving in euro: the one it is in, or
+  /// "Nessuno"; null without piggy banks to choose.
+  Widget? _piggyBankEntry(
+    TransactionDetail detail,
+    DetailLine line,
+    LineState state, {
+    required String title,
+    required bool offline,
+  }) {
+    final data = ref.read(piggyBanksControllerProvider).data;
+    final transaction = detail.transaction;
+    if (data == null ||
+        state.kind != 'saving' ||
+        !detail.owner ||
+        transaction?.currency != Money.euro ||
+        line.toClassify && line.line.installmentPlanId != null) {
+      return null;
+    }
+    final current = data.bankOfLine(line.id);
+    if (current == null && data.active.isEmpty) return null;
+    return DetailEntry(
+      icon: Symbols.savings_rounded,
+      title: piggyBankChoiceTitle,
+      value: current?.name ?? noPiggyBankChoice,
+      disabledNote: offline ? needsConnection : null,
+      onTap: offline
+          ? null
+          : () => unawaited(_choosePiggyBank(line, data, title)),
     );
   }
 

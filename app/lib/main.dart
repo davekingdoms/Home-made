@@ -25,6 +25,8 @@ import 'package:homemade/features/finance/classification/supabase_classification
 import 'package:homemade/features/finance/detail/transfer_suggestion.dart';
 import 'package:homemade/features/finance/investments/investments_repository.dart';
 import 'package:homemade/features/finance/investments/supabase_investments_repository.dart';
+import 'package:homemade/features/finance/savings/piggy_banks_repository.dart';
+import 'package:homemade/features/finance/savings/supabase_piggy_banks_repository.dart';
 import 'package:homemade/features/finance/summary/summary_repository.dart';
 import 'package:homemade/features/finance/summary/supabase_summary_repository.dart';
 import 'package:homemade/features/household/household_repository.dart';
@@ -113,6 +115,9 @@ Future<void> main() async {
       ),
       analysisRepositoryProvider.overrideWithValue(
         SupabaseAnalysisRepository(supabase.client),
+      ),
+      piggyBanksRepositoryProvider.overrideWithValue(
+        SupabasePiggyBanksRepository(supabase.client),
       ),
       reportsRepositoryProvider.overrideWithValue(
         SupabaseReportsRepository(supabase.client),

@@ -28,6 +28,7 @@ import 'package:homemade/features/finance/cache/finance_remote.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/finance/detail/transfer_suggestion.dart';
 import 'package:homemade/features/finance/investments/investments_repository.dart';
+import 'package:homemade/features/finance/savings/piggy_banks_repository.dart';
 import 'package:homemade/features/finance/summary/summary_repository.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/household/household_repository.dart';
@@ -56,6 +57,7 @@ import 'fakes.dart';
 import 'finance_fakes.dart';
 import 'investment_fakes.dart';
 import 'reports_fakes.dart';
+import 'savings_fakes.dart';
 
 /// Configuration of the tests, with invented addresses.
 const testConfig = AppConfig(
@@ -148,6 +150,7 @@ Future<GoRouter> pumpApp(
   InvestmentsRepository? investments,
   AnalysisRepository? analysis,
   ReportsRepository? reports,
+  PiggyBanksRepository? piggyBanks,
   FileSharer? fileSharer,
   KeyFilePicker? keyPicker,
   FakeAppShortcuts? shortcuts,
@@ -190,6 +193,9 @@ Future<GoRouter> pumpApp(
       ),
       reportsRepositoryProvider.overrideWithValue(
         reports ?? FakeReportsRepository(),
+      ),
+      piggyBanksRepositoryProvider.overrideWithValue(
+        piggyBanks ?? FakePiggyBanksRepository(),
       ),
       fileSharerProvider.overrideWithValue(fileSharer ?? FakeFileSharer()),
       investmentsRepositoryProvider.overrideWithValue(
