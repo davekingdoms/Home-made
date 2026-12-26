@@ -144,8 +144,11 @@ function setup(options: Setup = {}) {
       status: "active",
     }
     : options.connection;
-  const ingested: { account_id: string; rows: Record<string, unknown>[] }[] =
-    [];
+  const ingested: {
+    account_id: string;
+    rows: Record<string, unknown>[];
+    date_from: unknown;
+  }[] = [];
   const balances: Record<string, unknown>[][] = [];
   const finished: Record<string, unknown>[] = [];
   const logs: LogEntry[] = [];
@@ -216,7 +219,11 @@ function setup(options: Setup = {}) {
       }),
       ingest_bank_rows: (args) => {
         const rows = args.rows as Record<string, unknown>[];
-        ingested.push({ account_id: String(args.account_id), rows });
+        ingested.push({
+          account_id: String(args.account_id),
+          rows,
+          date_from: args.date_from,
+        });
         const booked = rows.filter((row) => row.status === "BOOK").length;
         return [{
           rows_received: rows.length,
@@ -386,6 +393,8 @@ Deno.test("202 at once, then the sync of every account with all its pages (case 
     [CACC.id, 12],
     [CARD.id, 7],
   ]);
+  // The first date downloaded: a row missing after it was taken away.
+  assertEquals(ingested.map((i) => i.date_from), ["2031-03-01", "2031-03-01"]);
   const salary = ingested[0]!.rows.find((row) =>
     row.entry_reference === "0000000000-20310305-0000105-001"
   )!;
@@ -758,6 +767,8 @@ Deno.test("invalid_row: the row is left out and counted, the account is ok", asy
   });
   await call();
   assertEquals(ingested[0]?.rows.length, 7);
+  // A refused row must not look like a row taken away by the bank.
+  assertEquals(ingested[0]?.date_from, null);
   const run = closed(finished);
   assertEquals([run.status, run.errorCode], ["ok", null]);
   assertEquals(run.accounts[0]?.rows_invalid, 8);
