@@ -82,13 +82,13 @@ CachedLine? expenseLine(FinanceSnapshot? snapshot, String? id) {
 /// "5 dic · Negozio di prova · 30,00 €": an expense in the lists of C5.
 String expenseLabel(CachedLine line) => [
   formatShortDate(DateTime.parse(line.movementDate)),
-  ?line.counterparty,
+  ?line.shownName,
   Money(line.amountCents.abs()).format(),
 ].join(' · ');
 
 /// "per Negozio di prova": the expense of a settlement in the history.
 String expenseShortText(CachedLine line) {
   final what =
-      line.counterparty ?? formatShortDate(DateTime.parse(line.movementDate));
+      line.shownName ?? formatShortDate(DateTime.parse(line.movementDate));
   return 'per $what';
 }

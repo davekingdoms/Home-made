@@ -35,6 +35,7 @@ class ManualMovement {
     required this.cents,
     required this.date,
     required this.accountId,
+    this.time,
     this.toAccountId,
     this.pairId,
     this.paidBy,
@@ -52,6 +53,7 @@ class ManualMovement {
       kind: kind,
       cents: json['amount_cents']! as int,
       date: json['movement_date']! as String,
+      time: json['movement_time'] as String?,
       accountId: json['account_id'] as String?,
       toAccountId: json['to_account_id'] as String?,
       pairId: json['pair_id'] as String?,
@@ -79,6 +81,9 @@ class ManualMovement {
 
   /// `YYYY-MM-DD`.
   final String date;
+
+  /// `HH:MM`; null without one.
+  final String? time;
 
   /// The own cash or manual account; null for an expense paid by another
   /// member; the account From of a transfer.
@@ -113,6 +118,7 @@ class ManualMovement {
     'kind': kind.key,
     'amount_cents': cents,
     'movement_date': date,
+    'movement_time': ?time,
     'account_id': accountId,
     if (isTransfer) ...{
       'to_account_id': toAccountId,

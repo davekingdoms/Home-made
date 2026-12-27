@@ -170,6 +170,27 @@ abstract interface class ClassificationRemote {
     required String date,
   });
 
+  /// The name of a movement (E1.2): an update of `transactions.custom_name`,
+  /// as [setMovementDate]. Null brings back the one of the bank.
+  Future<OpResult> setCustomName({
+    required String transactionId,
+    required int version,
+    required String? name,
+  });
+
+  /// The time of a movement (E1.7): an update of
+  /// `transactions.movement_time` to `HH:MM`, or null, as
+  /// [setMovementDate].
+  Future<OpResult> setMovementTime({
+    required String transactionId,
+    required int version,
+    required String? time,
+  });
+
+  /// The note of the line [lineId] (E1.4), written over the one it has;
+  /// null takes it away. The last one wins.
+  Future<void> setLineNote(String lineId, String? note);
+
   /// `save_manual_movement` (F2, `docs/spec/inserimento.md`): [movement]
   /// as `ManualMovement.toJson` writes it. Idempotent for its id: a second
   /// call answers `unchanged`. A refusal comes as an outcome with its key,

@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 26,
+    version: '0.8.0',
+    icon: Symbols.edit_note_rounded,
+    title: 'Nome, nota e ora',
+    text:
+        'Cambia il nome di un movimento e aggiungi una nota. L’ora arriva '
+        'dalla banca, quando c’è, o la scrivi tu.',
+  ),
+  NewsEntry(
     number: 25,
     version: '0.7.1',
     icon: Symbols.keyboard_rounded,

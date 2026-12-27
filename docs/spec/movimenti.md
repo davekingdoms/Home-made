@@ -15,9 +15,9 @@ Specifica della scheda Movimenti (D1), del foglio dei filtri (D2) e del doppio p
 - **Niente suggerimenti né regole automatiche:** ogni movimento si classifica a mano; la riga movimento esiste solo nella variante normale ([`stile.md`](stile.md)).
 - **Visibilità:** in Movimenti compaiono solo le righe in cui sei coinvolto (pagate da te o con una tua quota). Data, controparte e pagatore si leggono dalle copie sulla riga; **mai il totale della transazione** per chi è solo coinvolto. Le transazioni non classificate sono solo del proprietario.
 - **Entrate degli altri membri:** **non compaiono in Movimenti**, nemmeno con l'interruttore "visibili"; si vedono solo in Analisi (iterazione 10).
-- **Data:** tutto si ordina, si raggruppa e si filtra per **data della spesa** (`movement_date`). Compaiono solo righe dalla **propria data di inizio** (le quote prima di quella data non esistono: vincolo dello schema).
+- **Data e ora:** tutto si ordina, si raggruppa e si filtra per **data della spesa** (`movement_date`). Compaiono solo righe dalla **propria data di inizio** (le quote prima di quella data non esistono: vincolo dello schema).
 - **Importi:** cifre tabellari, segno meno tipografico, formato italiano; **entrate (importo positivo) in `credito` con "+"**, **uscite in `onSurface` con "−"** (mai `debito`: non è un debito). Vale anche per giroconti e conguagli secondo il segno.
-- **Schema:** nessuna colonna nuova. Filtri su `transaction_lines` (`kind`, `category_id`, `excluded_from_budget`, `deductible_730`, `movement_date`, `counterparty`, `paid_by_member_id`, collegamenti) e su `line_shares`. La classificazione, da E1 e di gruppo, passa da **una sola funzione atomica** del server (tipo, categoria, quote, tag e flag di una o più righe, con `version`): [`schema.md`](schema.md), dalla migrazione dell'iterazione 5.
+- **Schema:** filtri su `transaction_lines` (`kind`, `category_id`, `excluded_from_budget`, `deductible_730`, `movement_date`, `counterparty`, `paid_by_member_id`, collegamenti) e su `line_shares`. La classificazione, da E1 e di gruppo, passa da **una sola funzione atomica** del server (tipo, categoria, quote, tag e flag di una o più righe, con `version`): [`schema.md`](schema.md), dalla migrazione dell'iterazione 5.
 - **Testo di sistema** fino al 200%, con scorrimento; a 200% la riga va su tre righe di testo (importo sotto il titolo).
 
 ## D1 — Movimenti
@@ -41,7 +41,7 @@ Dall'alto:
 - **Tutti:** l'unità è la **riga**: una transazione divisa in due righe compare come due voci, con la stessa controparte e ognuna con la sua categoria. Così i filtri per ripartizione e la riga di totale lavorano sulle stesse righe del Riepilogo (C1).
 
 ### D1.4 Ordine e raggruppamento
-- Per **data della spesa**, dalla più recente; a parità, dalla più recente arrivata.
+- Per **data della spesa**, dalla più recente; nello stesso giorno per **ora**, dalla più recente, poi i movimenti senza ora, dal più recente arrivato.
 - **Intestazioni dei giorni** (titleSmall in `onSurfaceVariant`): "Oggi", "Ieri", poi "lun 4 novembre"; quando l'elenco copre più mesi, prima del primo giorno di ogni mese l'intestazione del mese ("Ottobre 2026").
 - **Niente totale del giorno** (mescolerebbe importi pieni e quote).
 - **Periodo predefinito:** Da classificare = **tutto il periodo** (dalla data di inizio); Tutti = **mese corrente**. Da una categoria di Analisi ([`analisi.md`](analisi.md), G1.3) arriva il suo periodo, anche di più mesi: il chip dice "Luglio – settembre 2027"; dal chip si torna a un mese o a tutto il periodo.
@@ -50,9 +50,10 @@ Dall'alto:
 Componente "Riga movimento" (`ListTile` personalizzato), altezza minima 64, margini 16.
 - **A sinistra:** cerchio 40 con l'icona della **macrocategoria** su `secondaryContainer`/`onSecondaryContainer`. **Da classificare:** cerchio `surfaceContainerHighest` con `south_west` (entrata) o `north_east` (uscita) in `onSurfaceVariant` (le stesse icone nel cerchio 56 di E1). Giroconto `swap_horiz`, conguaglio `handshake`, piano a rate `calendar_month`, rimborso `undo`, anticipo senza categoria `person_add`.
   - **Icone delle macro** dell'elenco iniziale ([`categorie.md`](categorie.md), sezioni 7 e 8), per nome: Casa `home`, Cibo `restaurant`, Trasporti `directions_car`, Salute `medication`, Persona `person`, Animali `pets`, Tempo libero `local_activity`, Viaggi `flight`, Regali e donazioni `redeem`, Formazione `school`, Finanza `account_balance`, Varie `more_horiz`; entrate: Stipendio `payments`, Rendimenti `trending_up`, Vendite usato `sell`, Regali ricevuti `card_giftcard`. Una macro rinominata o nuova, o un tipo senza categoria, ha `category` (Risparmio senza categoria `savings`).
-- **Al centro:** titolo = **controparte** (bodyLarge, una riga con puntini); senza controparte, nelle proprie transazioni la descrizione della banca, altrimenti "Movimento"; sottotitolo (bodySmall, `onSurfaceVariant`, fino a due righe: il nome del conto va a capo invece di essere tagliato) costruito così:
+- **Al centro:** titolo = **nome scritto da chi ha pagato**, altrimenti **controparte** (bodyLarge, una riga con puntini); senza controparte, nelle proprie transazioni la descrizione della banca, altrimenti "Movimento"; sottotitolo (bodySmall, `onSurfaceVariant`, fino a due righe: il nome del conto va a capo invece di essere tagliato) costruito così:
   - tue righe: **"Categoria · conto"** (es. "Alimentari · Banca Uno"); da classificare: **"Da classificare · conto"**;
   - righe di altri membri in cui hai una quota: **"Categoria · Pagata da Bruno"** (il conto degli altri non si vede mai);
+  - con l'**ora** del movimento, davanti: **"14:05 · Alimentari · Banca Uno"**; senza ora niente;
   - se la riga coinvolge altri membri, una seconda riga: **"Condivisa con Bruno"** (2 membri) / **"Condivisa · 3 membri"** / **"Per Bruno"** (pagata da te senza tua quota; per più membri **"Per 2 membri"**) / **"Per te"** (pagata da un altro, solo tua quota).
   - **Niente avatar né iniziali nella riga**: solo testo; avatar nell'elenco delle quote di E1. Nessun colore per membro.
 - **A destra:** **importo della riga** (bodyLarge 600, cifre tabellari, colore secondo il segno). Sotto, per le righe condivise, **"tua quota 41,20 €"** (bodySmall in `onSurfaceVariant`).
@@ -94,7 +95,7 @@ Componente "Riga movimento" (`ListTile` personalizzato), altezza minima 64, marg
 ### D1.9 Ricerca
 - L'icona Cerca sostituisce titolo e barra con un campo ("Cerca movimenti") e la freccia indietro.
 - I risultati arrivano **250 ms** dopo l'ultimo tasto; il confronto è per sottostringa, **senza maiuscole né accenti**. Il testo cercato non va mai nei log.
-- Cerca in **controparte, titolo** (delle proprie transazioni e dei piani), **nome della categoria e della sua macro, nomi dei tag e importo**; nella **descrizione grezza della banca** solo nelle proprie transazioni.
+- Cerca in **nome, controparte, nota, titolo** (delle proprie transazioni e dei piani), **nome della categoria e della sua macro, nomi dei tag e importo**; nella **descrizione grezza della banca** solo nelle proprie transazioni.
 - **Importo:** un numero intero ("82") trova le righe con parte intera 82 (da 82,00 a 82,99, di entrambi i segni); un numero con la virgola ("82,4", "82,40") l'importo esatto.
 - Cerca in **tutto il periodo** dalla propria data di inizio, ignorando il filtro del mese (il chip Periodo non c'è durante la ricerca); tiene i Conti, i filtri di D2 e la vista (Da classificare o Tutti). Risultati con le stesse intestazioni di giorno e mese, la riga di totale (D1.7) e la selezione (D1.8). Funziona uguale offline.
 - Nessun risultato: "Nessun movimento trovato per «…»".

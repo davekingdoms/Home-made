@@ -143,7 +143,7 @@ con le date in ISO (vuote se mancano), segno `D` o `C`, importo in centesimi **s
 
 ### 6.1 Quali righe diventano movimenti
 - solo `status = 'BOOK'`;
-- `movement_date` ≥ data di inizio del **membro proprietario del conto**: una spesa precedente contabilizzata dopo la data di inizio resta solo nel grezzo;
+- `movement_date` (6.2, anche quella letta dal testo) ≥ data di inizio del **membro proprietario del conto**: una spesa precedente contabilizzata dopo la data di inizio resta solo nel grezzo;
 - importo diverso da zero: una riga `BOOK` da zero resta solo nel grezzo e si conta in `sync_runs.skipped_status`;
 - non è l'acquisto di un piano a rate (sezione 7.3);
 - `PDNG`, `RJCT`, `CNCL` restano solo nel grezzo. Una riga già diventata movimento che più avanti arriva `CNCL` (con lo stesso `entry_reference`) non si tocca: si conta in `sync_runs.booked_then_cancelled`.
@@ -156,7 +156,8 @@ con le date in ISO (vuote se mancano), segno `D` o `C`, importo in centesimi **s
 | `source` | `bank` |
 | `raw_id` | riga del grezzo |
 | `paid_by_member_id` | proprietario del conto (`entered_by_member_id` null) |
-| `movement_date` | data valuta, altrimenti data della transazione, altrimenti data contabile |
+| `movement_date` | la data nel **testo della banca**, se c'è insieme all'ora (sotto); altrimenti data valuta, altrimenti data della transazione, altrimenti data contabile |
+| `movement_time` | l'ora nel testo della banca; null se non c'è |
 | `booking_date` | data contabile |
 | `booking_status` | `booked` |
 | `amount_cents`, `currency` | `transaction_amount`, con il segno da `credit_debit_indicator` (`DBIT` negativo, `CRDT` positivo) |
@@ -165,6 +166,11 @@ con le date in ISO (vuote se mancano), segno `D` o `C`, importo in centesimi **s
 | `counterparty` | controparte normalizzata (6.3) |
 | `counterparty_email` | solo PayPal: email della controparte (creditore sulle uscite, debitore sulle entrate), in minuscolo |
 | `bank_code` | `bank_transaction_code` come `code/sub_code` (es. `PAYMENT/PAYMENT`), o il solo codice |
+
+**Data e ora dal testo** (`bank_text_moment`, SQL): si leggono da `description` solo **insieme**, data e subito dopo l'ora ("DEL 05/03/31 ORE 18.45", "05/03/2031 ora 21:30", "06/03/2031 08:15:59"); con il punto tra ore e minuti serve la parola "ora" o "ore", così un importo non si prende per un'ora. Vale la prima che esiste sul calendario e cade da **10 giorni prima** della data della banca a quella data. Una data senza ora non si usa (può essere di una fattura). `00:00` è l'ora che le banche scrivono quando non la sanno: vale la data, l'ora resta vuota. Se nel testo non c'è niente, valgono le date della banca e nessun'ora. È quello che dà la data dell'acquisto alle carte, che mandano la data contabile. Il grezzo e la deduplicazione tengono la data della banca.
+- Una riga **riscritta** dalla banca (sezione 5) dà l'ora al suo movimento, se non ne ha una.
+- **Movimenti già salvati** (una volta, nella migrazione): prendono l'ora se non l'hanno e la data solo se è ancora quella della banca e nessun membro coinvolto entra nella casa dopo.
+- Chi ha pagato corregge o toglie data e ora in E1 ([`dettaglio.md`](dettaglio.md), E1.7).
 
 Alla creazione il trigger dello schema crea la riga al 100% di chi paga, senza tipo: il movimento è **da classificare**.
 

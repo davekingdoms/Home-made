@@ -536,7 +536,7 @@ class _TransferStepState extends ConsumerState<_TransferStep> {
     );
     String describe(CachedTransaction transaction) => [
       formatShortDate(DateTime.parse(transaction.movementDate)),
-      ?transaction.counterparty,
+      ?transaction.shownName,
       Money(
         transaction.amountCents,
         currency: transaction.currency,

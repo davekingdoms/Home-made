@@ -67,6 +67,7 @@ void _market(FakeFinanceRemote remote, {String id = 'tm', int minute = 50}) =>
         counterparty: 'Alimentari Uno',
         description: 'PAGAMENTO POS ALIMENTARI UNO',
         bookingDate: '2026-11-09',
+        time: '18:45',
         minute: minute,
       ),
     );
@@ -220,6 +221,7 @@ void main() {
       shares: {annaId: -2000},
       position: 2,
     );
+    finance.lineNotes['l1'] = 'Per la cena di sabato: il resto a gennaio';
     await pump(tester, finance, '$transactionsPath/tm', window: _tallPhone);
     await expectLater(
       screen(),

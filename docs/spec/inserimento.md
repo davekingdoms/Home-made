@@ -11,7 +11,7 @@ Schermata **F2 Nuovo movimento** (con la scelta del tipo in alto, che fa da **F1
 - **Conti ammessi:** Contanti e i propri conti manuali; **mai un conto della banca, della carta o di PayPal** (il movimento arriverebbe due volte), tranne come lato "banca" di un giroconto.
 - **Salvataggio atomico** con `save_manual_movement`: transazione, riga già classificata (tipo, categoria, quote, tag) e, per il giroconto, il record in `transfers`. **Idempotente per id:** l'id lo genera il dispositivo, una seconda chiamata con lo stesso id risponde `unchanged` e non crea doppioni (coda offline). Il movimento nasce classificato: non passa da Da classificare.
 - **Eliminazione** logica con `delete_manual_movement`, da E1 (menu ⋮ e tasto "Elimina" in fondo, contornato in `error`, per chi ha pagato o inserito il movimento, solo online) con la conferma con tasto rosso "Eliminare il movimento?" · "Il movimento non conterà più nei conti, nel bilancio e nei saldi." (con un giroconto: "… e il giroconto si annulla.") · "Elimina"; un movimento in un giroconto annulla il giroconto ed elimina anche l'altro lato manuale.
-- **Niente note:** la **Descrizione** facoltativa va in `counterparty` (la vedono anche i membri coinvolti nelle righe).
+- **Descrizione** facoltativa: va in `counterparty` (la vedono anche i membri coinvolti nelle righe). La **nota** non è in F2: si scrive da E1 ([`dettaglio.md`](dettaglio.md), E1.2).
 - **Quote:** E3 riusato tale e quale (Mia, Con tutti, elenco dei membri con spunta e quota; quote predefinite alla data della spesa; centesimi dal server).
 - **Importi:** tastiera numerica del telefono, mai una fatta dall'app (vale per ogni importo e prezzo, componente "Campo importo" di [`stile.md`](stile.md)); tipo `Money`, al massimo 7 cifre di euro e 2 decimali, il punto della tastiera vale come virgola; si scrive sempre in positivo, il segno lo dà il tipo; zero non ammesso.
 - **Testo di sistema** fino al 200%, con scorrimento.
@@ -38,13 +38,14 @@ Schermata **F2 Nuovo movimento** (con la scelta del tipo in alto, che fa da **F1
 | **Pagato da** | con due o più membri, predefinito "Tu" | — | — |
 | **Conto** | Contanti predefinito; foglio con Contanti e i conti manuali | come Spesa | **Da** e **A** |
 | **Data** | oggi; calendario con i limiti di 0 | come Spesa | come Spesa |
+| **Ora** | facoltativa ("Facoltativa"); dialogo con la tastiera numerica, come in E1.7; vuota si toglie | come Spesa | come Spesa, sui due lati |
 | **Tag** | facoltativi (solo condivisi su una spesa condivisa) | facoltativi | — |
 
 5. **In basso, fissi:** "Salva e nuovo" (con contorno) e **"Salva"**; "Salva" disattivato finché mancano importo o categoria (o, per il giroconto, i due conti).
 
 **Non in F2:** "Detraibile 730" (predefinito dalla categoria), "Fuori dal bilancio", "Rimborsabile da terzi" e il tipo Rimborso: si cambiano dopo da E1.
 
-**Dopo il salvataggio:** "Salva" chiude F2 e torna da dove si era, snackbar **"Salvato"**; "Salva e nuovo" tiene tipo, data, conto e "Pagato da", svuota importo, categoria, descrizione, ripartizione (torna Mia) e tag, riapre la tastiera.
+**Dopo il salvataggio:** "Salva" chiude F2 e torna da dove si era, snackbar **"Salvato"**; "Salva e nuovo" tiene tipo, data, conto e "Pagato da", svuota importo, categoria, descrizione, ora, ripartizione (torna Mia) e tag, riapre la tastiera.
 
 **Data e quote nel modulo:** cambiando la data, una ripartizione Mia o Con tutti si ricalcola in silenzio; una personalizzata con un membro non ancora nella casa a quella data mostra in `error` "Bruno entra nella casa il 3 gen: togli la sua quota o scegli un'altra data" e "Salva" si disattiva. Cambiando "Pagato da", i limiti della data diventano quelli di chi paga; una data non più valida torna a oggi con un messaggio sotto il campo.
 
@@ -90,8 +91,8 @@ App Shortcuts di Android: **"Spesa in contanti"** (`/finance/new/expense`) ed **
 
 - **Quando:** dopo ogni sincronizzazione (`sincronizzazione.md` 7.4).
 - **Candidati:** spese manuali senza conto pagate dal proprietario della connessione, non eliminate, mai unite; movimenti importati liberi dei suoi conti, stesso importo e segno, date a ±3 giorni (**da verificare** con i dati veri); solo con un candidato unico da tutte e due le parti.
-- **Unione:** il movimento importato prende tipo, categoria, quote e tag delle righe del manuale; la data resta quella della banca; il manuale si elimina con `merged_into_id`. Non entra in Da classificare.
-- **In E1** dell'importato: etichetta **"Unita"** (icona `merge`) e, per chi ha pagato, "Inserita a mano da Anna · 5 dic" (la data in cui il manuale è stato inserito, `created_at`) tra i collegamenti. L'app legge le unioni con la cache: i manuali con `merged_into_id` e `deleted_at` (li vedono chi li ha inseriti e chi ha pagato), rilette tutte a ogni aggiornamento. Menu ⋮ **"Non è la stessa spesa"** → conferma con tasto rosso "Separare le due spese?" · "La spesa inserita da Anna torna com'era e questo movimento torna da classificare." · "Separa" (`separate_manual_movement`); snackbar "Spese separate". L'unione non si rifà.
+- **Unione:** il movimento importato prende tipo, categoria, quote e tag delle righe del manuale; la data resta quella della banca; prende anche il **nome** scritto a mano, l'**ora** e le **note** del manuale dove non ne ha di suoi; il manuale si elimina con `merged_into_id`. Non entra in Da classificare.
+- **In E1** dell'importato: etichetta **"Unita"** (icona `merge`) e, per chi ha pagato, "Inserita a mano da Anna · 5 dic" (la data in cui il manuale è stato inserito, `created_at`) tra i collegamenti. L'app legge le unioni con la cache: i manuali con `merged_into_id` e `deleted_at` (li vedono chi li ha inseriti e chi ha pagato), rilette tutte a ogni aggiornamento. Menu ⋮ **"Non è la stessa spesa"** → conferma con tasto rosso "Separare le due spese?" · "La spesa inserita da Anna torna com'era e questo movimento torna da classificare." · "Separa" (`separate_manual_movement`); snackbar "Spese separate". Nome e note arrivati con l'unione, se nessuno li ha cambiati, tornano al solo manuale. L'unione non si rifà.
 - **Senza unione:** l'importato va in Da classificare; chi ha pagato elimina il doppione da E1. Nessuna "Unisci" a mano nella fase 1.
 
 ## Data dei movimenti manuali

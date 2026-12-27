@@ -118,6 +118,7 @@ class DetailEntry extends StatelessWidget {
     this.onTap,
     this.strongValue = false,
     this.disabledNote,
+    this.text,
     super.key,
   });
 
@@ -131,6 +132,9 @@ class DetailEntry extends StatelessWidget {
 
   /// Why the entry is off, under its title: "Serve la connessione".
   final String? disabledNote;
+
+  /// A longer text under the title, whole: the note of a line.
+  final String? text;
 
   /// Height of an entry at least.
   static const minHeight = 56.0;
@@ -165,6 +169,8 @@ class DetailEntry extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(title, style: theme.textTheme.bodyLarge),
+                      if (text case final text?)
+                        Text(text, style: theme.textTheme.bodyMedium),
                       if (disabledNote case final note?)
                         Text(
                           note,

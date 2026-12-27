@@ -118,11 +118,12 @@ class _TransactionDetailScreenState
   StreamSubscription<QueueEvent>? _events;
   bool _seen = false;
 
-  /// The investments were read for this movement, and one of its links was
-  /// changed here: its new version is not "Aggiornata altrove".
+  /// The investments were read for this movement; one of its links, its name
+  /// or its time was changed here: its new version is not "Aggiornata
+  /// altrove".
   bool _investmentsRead = false;
   bool _piggyBanksRead = false;
-  bool _investmentChanged = false;
+  bool _changedHere = false;
   bool _owner = true;
   bool _leaving = false;
 
@@ -183,6 +184,8 @@ class _TransactionDetailScreenState
           ref.read(wallClockProvider)(),
           _snack,
         );
+      case DetailAction.time:
+        await _own(() => changeTime(context, ref, detail, _snack));
       case DetailAction.cancelTransfer:
         final transfer = detailTransfer(detail, snapshot);
         if (transfer == null) return;
@@ -217,6 +220,25 @@ class _TransactionDetailScreenState
         });
     }
   }
+
+  /// Runs [change] of the name or of the time: the new version of the lines
+  /// that it brings is the own one.
+  Future<void> _own(Future<bool> Function() change) async {
+    _changedHere = true;
+    final changed = await change();
+    if (!changed) _changedHere = false;
+  }
+
+  Future<void> _rename(TransactionDetail detail, FinanceSnapshot snapshot) =>
+      _own(
+        () => renameMovement(
+          context,
+          ref,
+          detail,
+          original: originalTitle(detail.lines.first.line, snapshot),
+          snack: _snack,
+        ),
+      );
 
   @override
   void initState() {
@@ -308,8 +330,8 @@ class _TransactionDetailScreenState
           old[entry.key] != entry.value &&
           !_ownVersions.contains('${entry.key}@${entry.value}'),
     );
-    if (elsewhere && _investmentChanged) {
-      _investmentChanged = false;
+    if (elsewhere && _changedHere) {
+      _changedHere = false;
     } else if (elsewhere) {
       _updatedTimer?.cancel();
       setState(() => _updatedElsewhere = true);
@@ -798,7 +820,7 @@ class _TransactionDetailScreenState
     );
     if (choice == null || !mounted) return;
     // A line already saved as a saving stays as it is.
-    _investmentChanged = line.toClassify;
+    _changedHere = line.toClassify;
     final String? refusal;
     if (choice.operation case final operation?) {
       final outcome = await linkOperation(ref, operation, movement);
@@ -814,7 +836,7 @@ class _TransactionDetailScreenState
         ),
       );
       if (!(saved ?? false)) {
-        _investmentChanged = false;
+        _changedHere = false;
         return;
       }
       refusal = null;
@@ -831,7 +853,7 @@ class _TransactionDetailScreenState
     if (linked) {
       setState(() => _drafts.remove(line.id));
     } else {
-      _investmentChanged = false;
+      _changedHere = false;
     }
     _snack(refusal ?? (linked ? linkedSnack : savedInvestmentSnack));
   }
@@ -868,7 +890,7 @@ class _TransactionDetailScreenState
     );
     if (choice == null || !mounted || choice.bankId == current?.id) return;
     // The line saved as a saving elsewhere is this change.
-    _investmentChanged = line.toClassify;
+    _changedHere = line.toClassify;
     final outcome = await ref
         .read(piggyBanksControllerProvider.notifier)
         .save(
@@ -876,7 +898,7 @@ class _TransactionDetailScreenState
           (repository) =>
               repository.linkSaving(lineId: line.id, bankId: choice.bankId),
         );
-    if (!outcome.saved) _investmentChanged = false;
+    if (!outcome.saved) _changedHere = false;
     if (!mounted) return;
     if (outcome.saved) setState(() => _drafts.remove(line.id));
     _snack(
@@ -923,9 +945,9 @@ class _TransactionDetailScreenState
         ? await _whichInvestment(operations)
         : operations.firstOrNull;
     if (operation == null || !mounted) return;
-    _investmentChanged = operation.automatic;
+    _changedHere = operation.automatic;
     final outcome = await unlinkOperation(context, ref, operation);
-    if (outcome == null || !outcome.saved) _investmentChanged = false;
+    if (outcome == null || !outcome.saved) _changedHere = false;
     if (outcome == null || !mounted) return;
     _snack(outcome.saved ? unlinkedSnack : investmentRefusal(outcome));
   }
@@ -1142,13 +1164,7 @@ class _TransactionDetailScreenState
     final refusedLine = detail.lines
         .where((line) => refused(line.op) && !_correcting.contains(line.id))
         .firstOrNull;
-    final title =
-        detail.lines.first.line.counterparty ??
-        transaction?.description ??
-        (transaction?.source == 'manual'
-            ? snapshot.categories[detail.lines.first.line.categoryId]?.name
-            : null) ??
-        'Movimento';
+    final title = rowTitle(detail.lines.first.line, snapshot);
     final String heading;
     if (detail.owner) {
       heading = many ? '${detail.lines.length} righe' : 'Classificazione';
@@ -1196,10 +1212,16 @@ class _TransactionDetailScreenState
           ops: finance.ops,
           embedded: embedded,
           updatedElsewhere: _updatedElsewhere,
+          onRename: !detail.owner
+              ? null
+              : _offline
+              ? () => _snack(needsConnection)
+              : () => unawaited(_rename(detail, snapshot)),
         ),
         if (transaction != null &&
             (transaction.description != null ||
-                bookingText(transaction) != null))
+                bookingText(transaction) != null ||
+                bankName(transaction) != null))
           Padding(
             padding: EdgeInsets.fromLTRB(padding, AppSpacing.sm, padding, 0),
             child: _Description(
@@ -1324,6 +1346,7 @@ class _TransactionDetailScreenState
     final merge = line.id == detail.lines.first.id && detail.owner
         ? snapshot.merges[detail.transactionId]
         : null;
+    final noteText = snapshot.lineNotes[line.id];
     final note = plan == null
         ? InstalmentNote.none
         : instalmentNote(snapshot, plan, line.line, line.shares);
@@ -1473,6 +1496,27 @@ class _TransactionDetailScreenState
         )
       else if (instalment)
         const _LinkEntry(text: 'Parte di un piano a rate'),
+      DetailEntry(
+        icon: Symbols.sticky_note_2_rounded,
+        title: noteTitle,
+        value: noteText == null ? 'Nessuna' : '',
+        text: noteText,
+        disabledNote: offline ? needsConnection : null,
+        onTap: offline
+            ? null
+            : () => unawaited(
+                writeNote(
+                  context,
+                  ref,
+                  line.id,
+                  noteText,
+                  _snack,
+                  shared: shares.any(
+                    (share) => share.memberId != snapshot.memberId,
+                  ),
+                ),
+              ),
+      ),
       if (kind == 'expense' || kind == 'advance' && categoryText != null)
         DetailSwitch(
           icon: Symbols.receipt_rounded,
@@ -1739,6 +1783,7 @@ class _Header extends StatelessWidget {
     required this.ops,
     required this.embedded,
     required this.updatedElsewhere,
+    required this.onRename,
   });
 
   final TransactionDetail detail;
@@ -1747,6 +1792,9 @@ class _Header extends StatelessWidget {
   final List<PendingOp> ops;
   final bool embedded;
   final bool updatedElsewhere;
+
+  /// The pencil beside the name; null for who is only involved.
+  final VoidCallback? onRename;
 
   static const circle = 56.0;
 
@@ -1809,15 +1857,37 @@ class _Header extends StatelessWidget {
     final enteredBy = withoutAccount && !otherPayer
         ? transaction?.enteredByMemberId
         : null;
+    final time = detail.lines.first.line.movementTime;
+    final day = [longDate(date), ?time].join(', ');
+    final name = Row(
+      children: [
+        Flexible(
+          child: Text(
+            title,
+            style: theme.textTheme.titleLarge,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        if (onRename case final onRename?)
+          IconButton(
+            tooltip: 'Cambia il nome',
+            iconSize: AppSizes.iconSmall,
+            color: variant,
+            icon: const Icon(Symbols.edit_rounded),
+            onPressed: onRename,
+          ),
+      ],
+    );
     final when = Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 6,
       children: [
         Text(
           otherPayer
-              ? '${longDate(date)} ·'
+              ? '$day ·'
               : [
-                  longDate(date),
+                  day,
                   ?account,
                   if (enteredBy != null && enteredBy != snapshot.memberId)
                     enteredByText(memberName(snapshot, enteredBy)),
@@ -1874,15 +1944,7 @@ class _Header extends StatelessWidget {
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: theme.textTheme.titleLarge,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      when,
-                    ],
+                    children: [name, when],
                   ),
                 ),
                 amount,
@@ -1908,12 +1970,7 @@ class _Header extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: AppSpacing.xs),
             child: ExcludeSemantics(child: icon),
           ),
-          Text(
-            title,
-            style: theme.textTheme.titleLarge,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
+          name,
           amount,
           when,
           ...extra,
@@ -1938,7 +1995,8 @@ class _SmallCookie extends StatelessWidget {
 }
 
 /// "Descrizione della banca", with the booking date when it is another one:
-/// it opens to show the text of the bank.
+/// it opens to show the text of the bank, and the name it gave when who paid
+/// wrote another one.
 class _Description extends StatelessWidget {
   const new({
     required this.transaction,
@@ -1956,6 +2014,7 @@ class _Description extends StatelessWidget {
     final scheme = theme.colorScheme;
     final variant = scheme.onSurfaceVariant;
     final booking = bookingText(transaction);
+    final texts = [?bankName(transaction), ?transaction.description];
     return Semantics(
       expanded: open,
       button: true,
@@ -2017,11 +2076,11 @@ class _Description extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (open && transaction.description != null)
+                if (open && texts.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(32, AppSpacing.xs, 0, 4),
                     child: Text(
-                      transaction.description!,
+                      texts.join('\n'),
                       style: theme.textTheme.bodySmall,
                     ),
                   ),

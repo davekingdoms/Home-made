@@ -54,6 +54,29 @@ void main() {
     expect(await cache.unclassified(), isNull);
   });
 
+  test('keeps the names, the times and the notes', () async {
+    remote
+      ..addMovement(
+        transactionOf(
+          't1',
+          cents: -100,
+          date: '2031-12-05',
+          time: '14:05',
+          customName: 'Colazione',
+        ),
+        lineId: 'l1',
+      )
+      ..lineNotes['l1'] = 'Con gli amici'
+      ..lineNotes['hidden'] = 'Di una riga che non si vede';
+    final first = await update();
+    expect(first.transactions['t1']!.movementTime, '14:05');
+    expect(first.lines.single.shownName, 'Colazione');
+    expect(first.lineNotes, {'l1': 'Con gli amici'});
+
+    remote.lineNotes.clear();
+    expect((await update()).lineNotes, isEmpty);
+  });
+
   test(
     'keeps the people, the advances and their refunds, read whole',
     () async {

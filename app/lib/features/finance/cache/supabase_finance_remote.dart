@@ -18,9 +18,10 @@ class SupabaseFinanceRemote implements FinanceRemote {
 
   static const _lineColumns =
       'id, transaction_id, position, amount_cents, kind, category_id, '
-      'excluded_from_budget, deductible_730, movement_date, counterparty, '
-      'paid_by_member_id, transfer_id, settlement_id, installment_plan_id, '
-      'deleted_at, created_at, updated_at, version';
+      'excluded_from_budget, deductible_730, movement_date, movement_time, '
+      'counterparty, custom_name, paid_by_member_id, transfer_id, '
+      'settlement_id, installment_plan_id, deleted_at, created_at, '
+      'updated_at, version';
 
   @override
   Future<FinanceBasics> readBasics() async {
@@ -227,10 +228,11 @@ class SupabaseFinanceRemote implements FinanceRemote {
     for (final row in await _pages(
       'transactions',
       'id, account_id, source, paid_by_member_id, entered_by_member_id, '
-          'movement_date, '
+          'movement_date, movement_time, '
           'booking_date, amount_cents, currency, original_amount_cents, '
           'original_currency, exchange_rate, description, counterparty, '
-          'installment_plan_id, deleted_at, created_at, updated_at, version',
+          'custom_name, installment_plan_id, deleted_at, '
+          'created_at, updated_at, version',
       (query) => _changed(query.gte('movement_date', from), changedSince),
     ))
       CachedTransaction(
@@ -240,6 +242,7 @@ class SupabaseFinanceRemote implements FinanceRemote {
         paidByMemberId: row['paid_by_member_id']! as String,
         enteredByMemberId: row['entered_by_member_id'] as String?,
         movementDate: row['movement_date']! as String,
+        movementTime: _time(row['movement_time']),
         bookingDate: row['booking_date'] as String?,
         amountCents: row['amount_cents']! as int,
         currency: row['currency']! as String,
@@ -251,6 +254,7 @@ class SupabaseFinanceRemote implements FinanceRemote {
         },
         description: row['description'] as String?,
         counterparty: row['counterparty'] as String?,
+        customName: row['custom_name'] as String?,
         installmentPlanId: row['installment_plan_id'] as String?,
         deletedAt: row['deleted_at'] as String?,
         createdAt: row['created_at']! as String,
@@ -327,6 +331,20 @@ class SupabaseFinanceRemote implements FinanceRemote {
       CachedLineTag(
         lineId: row['line_id']! as String,
         tagId: row['tag_id']! as String,
+      ),
+  ];
+
+  @override
+  Future<List<CachedLineNote>> readLineNotes() async => [
+    for (final row in await _pages(
+      'line_notes',
+      'line_id, note',
+      (query) => query,
+      orderBy: 'line_id',
+    ))
+      CachedLineNote(
+        lineId: row['line_id']! as String,
+        note: row['note']! as String,
       ),
   ];
 
@@ -496,6 +514,9 @@ class SupabaseFinanceRemote implements FinanceRemote {
   static List<Map<String, dynamic>> _rows(Object? rows) =>
       (rows! as List<Object?>).cast<Map<String, dynamic>>();
 
+  /// `HH:MM` of a time of Supabase, `HH:MM:SS`.
+  static String? _time(Object? time) => (time as String?)?.substring(0, 5);
+
   static CachedLine _line(Map<String, dynamic> row) => CachedLine(
     id: row['id']! as String,
     transactionId: row['transaction_id']! as String,
@@ -506,7 +527,9 @@ class SupabaseFinanceRemote implements FinanceRemote {
     excludedFromBudget: row['excluded_from_budget']! as bool,
     deductible730: row['deductible_730']! as bool,
     movementDate: row['movement_date']! as String,
+    movementTime: _time(row['movement_time']),
     counterparty: row['counterparty'] as String?,
+    customName: row['custom_name'] as String?,
     paidByMemberId: row['paid_by_member_id']! as String,
     transferId: row['transfer_id'] as String?,
     settlementId: row['settlement_id'] as String?,

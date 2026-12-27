@@ -105,6 +105,9 @@ abstract interface class FinanceRemote {
   /// Every visible tag of a line.
   Future<List<CachedLineTag>> readLineTags();
 
+  /// Every note of the lines the own member is involved in.
+  Future<List<CachedLineNote>> readLineNotes();
+
   /// The shares of the lines [lineIds]: a line read again after a conflict.
   Future<List<CachedShare>> readSharesOf(List<String> lineIds);
 

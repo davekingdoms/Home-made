@@ -13,8 +13,9 @@ part 'finance_database.g.dart';
 /// Version 7: the expense a settlement refers to. Version 8: the people of
 /// the address book, the advances and their refunds. Version 9: the next
 /// date of the plans and the cancelled ones. Version 10: the category that
-/// took the lines of a merged one.
-const financeCacheVersion = 10;
+/// took the lines of a merged one. Version 11: the names written by hand,
+/// the times and the notes.
+const financeCacheVersion = 11;
 
 /// The first version that keeps [PendingOps] across a change of version.
 const _firstVersionWithPendingOps = 2;
@@ -35,7 +36,13 @@ class CachedLines extends Table {
   BoolColumn get excludedFromBudget => boolean()();
   BoolColumn get deductible730 => boolean()();
   TextColumn get movementDate => text()();
+
+  /// `HH:MM`; null without one.
+  TextColumn get movementTime => text().nullable()();
   TextColumn get counterparty => text().nullable()();
+
+  /// The name written by who paid, in place of [counterparty].
+  TextColumn get customName => text().nullable()();
   TextColumn get paidByMemberId => text()();
   TextColumn get transferId => text().nullable()();
   TextColumn get settlementId => text().nullable()();
@@ -61,6 +68,16 @@ class CachedLineTags extends Table {
 
   @override
   Set<Column<Object>> get primaryKey => {lineId, tagId};
+}
+
+/// Notes of the lines the own member is involved in (`line_notes`).
+@DataClassName('CachedLineNote')
+class CachedLineNotes extends Table {
+  TextColumn get lineId => text()();
+  TextColumn get note => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {lineId};
 }
 
 /// Shares of the visible lines (`line_shares`).
@@ -93,6 +110,9 @@ class CachedTransactions extends Table {
   TextColumn get enteredByMemberId => text().nullable()();
   TextColumn get movementDate => text()();
 
+  /// `HH:MM`; null without one.
+  TextColumn get movementTime => text().nullable()();
+
   /// `YYYY-MM-DD`; null when the bank gave none.
   TextColumn get bookingDate => text().nullable()();
   IntColumn get amountCents => integer()();
@@ -105,6 +125,9 @@ class CachedTransactions extends Table {
   TextColumn get exchangeRate => text().nullable()();
   TextColumn get description => text().nullable()();
   TextColumn get counterparty => text().nullable()();
+
+  /// The name written by who paid, in place of [counterparty].
+  TextColumn get customName => text().nullable()();
   TextColumn get installmentPlanId => text().nullable()();
 
   /// Always null in the cache: a deleted transaction leaves it.
@@ -445,6 +468,7 @@ class CacheEntries extends Table {
   tables: [
     CachedLines,
     CachedLineTags,
+    CachedLineNotes,
     CachedShares,
     CachedTransactions,
     CachedAccounts,
@@ -511,4 +535,14 @@ class FinanceDatabase extends _$FinanceDatabase {
     });
     await customStatement('vacuum');
   }
+}
+
+/// The name a line shows: the one written by who paid, or the bank's.
+extension CachedLineName on CachedLine {
+  String? get shownName => customName ?? counterparty;
+}
+
+/// The name a transaction shows, as [CachedLineName].
+extension CachedTransactionName on CachedTransaction {
+  String? get shownName => customName ?? counterparty;
 }

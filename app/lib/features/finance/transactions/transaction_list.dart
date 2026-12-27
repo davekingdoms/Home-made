@@ -275,6 +275,7 @@ class TransactionItem {
     this.transactionId,
     this.planId,
     this.accountId,
+    this.time,
     this.secondLine,
     this.share,
     this.tags = const [],
@@ -296,6 +297,9 @@ class TransactionItem {
 
   /// Date of the expense.
   final DateTime date;
+
+  /// `HH:MM` of the movement; null without one.
+  final String? time;
 
   /// When it arrived, for the order within a day.
   final DateTime arrivedAt;
@@ -478,10 +482,16 @@ bool involvesOwnMember(CachedLine line, FinanceSnapshot snapshot) {
       );
 }
 
-/// The title of [line]: who it was paid to, or the text of the bank. A
+/// The title of [line]: the name written by who paid, who it was paid to,
+/// or the text of the bank. A
 /// manual movement without a description shows its category
 /// (`docs/spec/inserimento.md`, F2).
-String rowTitle(CachedLine line, FinanceSnapshot snapshot) {
+String rowTitle(CachedLine line, FinanceSnapshot snapshot) =>
+    line.customName ?? originalTitle(line, snapshot);
+
+/// The title of [line] without a name written by hand: what an empty name
+/// brings back (`docs/spec/dettaglio.md`, E1.2).
+String originalTitle(CachedLine line, FinanceSnapshot snapshot) {
   final transaction = snapshot.transactions[line.transactionId];
   return line.counterparty ??
       transaction?.description ??
@@ -655,7 +665,8 @@ const _plain = {
   );
 }
 
-/// Whether [item] is found by [query] (D1.9): the counterparty, the title
+/// Whether [item] is found by [query] (D1.9): the name written by hand,
+/// the note, the counterparty, the title
 /// and the bank description of the own transactions, the merchant of a
 /// plan, the name of the category and of its macro, the names of the tags,
 /// the amount. Who is only involved never searches the description of
@@ -691,7 +702,10 @@ bool matchesSearch(
     category(plan?.categoryId);
   }
   for (final line in item.lines) {
-    texts.add(line.counterparty);
+    texts
+      ..add(line.shownName)
+      ..add(line.counterparty)
+      ..add(snapshot.lineNotes[line.id]);
     category(line.categoryId);
     for (final tag in snapshot.lineTags[line.id] ?? const <String>[]) {
       texts.add(snapshot.tags[tag]?.name);
@@ -755,9 +769,13 @@ String spokenAmount(Money money) {
       : text;
 }
 
+/// From the newest: the day, then the time, then the rows without a time as
+/// they arrived.
 int _newestFirst(TransactionItem a, TransactionItem b) {
   final byDate = b.date.compareTo(a.date);
-  return byDate != 0 ? byDate : b.arrivedAt.compareTo(a.arrivedAt);
+  if (byDate != 0) return byDate;
+  final byTime = (b.time ?? '').compareTo(a.time ?? '');
+  return byTime != 0 ? byTime : b.arrivedAt.compareTo(a.arrivedAt);
 }
 
 DateTime _date(String value) => dateOnly(DateTime.parse(value));
@@ -814,7 +832,7 @@ class _Rows {
       currency: transaction.currency,
     );
     final title =
-        transaction.counterparty ?? transaction.description ?? 'Movimento';
+        transaction.shownName ?? transaction.description ?? 'Movimento';
     final account = _account(transaction.accountId);
     final date = _date(transaction.movementDate);
     final tags = [
@@ -826,13 +844,18 @@ class _Rows {
       transactionId: transaction.id,
       accountId: transaction.accountId,
       date: date,
+      time: transaction.movementTime,
       arrivedAt: DateTime.parse(transaction.createdAt),
       icon: money.isNegative
           ? Symbols.north_east_rounded
           : Symbols.south_west_rounded,
       classified: false,
       title: title,
-      subtitle: ['Da classificare', ?account].join(' · '),
+      subtitle: [
+        ?transaction.movementTime,
+        'Da classificare',
+        ?account,
+      ].join(' · '),
       amount: money.format(sign: MoneySign.always),
       tone: money.isNegative ? AmountTone.expense : AmountTone.income,
       tags: tags,
@@ -845,6 +868,7 @@ class _Rows {
         ?account,
         for (final tag in tags) tag.label,
         formatItalianDayInYear(date, date),
+        if (transaction.movementTime case final time?) 'ore $time',
       ].join(', '),
     );
   }
@@ -976,12 +1000,13 @@ class _Rows {
       ...markTags([?marks[line.id]]),
     ];
     final date = _date(line.movementDate);
-    final subtitle = [what, ?where].join(' · ');
+    final subtitle = [?line.movementTime, what, ?where].join(' · ');
     return TransactionItem(
       key: 'line:${line.id}',
       transactionId: line.transactionId,
       accountId: own ? transaction?.accountId : null,
       date: date,
+      time: line.movementTime,
       arrivedAt: DateTime.parse(line.createdAt),
       icon: kind == null
           ? (money.isNegative
@@ -1013,6 +1038,7 @@ class _Rows {
         if (share != null) 'tua quota ${spokenAmount(share)}',
         for (final tag in tags) tag.label,
         formatItalianDayInYear(date, date),
+        if (line.movementTime case final time?) 'ore $time',
       ].join(', '),
     );
   }

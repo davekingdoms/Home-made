@@ -226,8 +226,8 @@ void main() {
       await _openMenu(tester);
       expect(find.text(moveToCashLabel), findsNothing);
       expect(find.text('Cambia la data'), findsOneWidget);
-      // In the menu and under the lines.
-      expect(find.text(deleteLabel), findsNWidgets(2));
+      // In the menu and, further down, under the lines.
+      expect(find.text(deleteLabel), findsWidgets);
     });
 
     testWidgets('it is deleted from the button under its lines', (
@@ -244,7 +244,11 @@ void main() {
         classification: server,
       );
       final button = find.byKey(const ValueKey('delete-movement'));
-      await tester.ensureVisible(button);
+      await tester.scrollUntilVisible(
+        button,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();

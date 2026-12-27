@@ -261,6 +261,12 @@ String? bookingText(CachedTransaction transaction) {
       '${italianMonth(date).substring(0, 3)}';
 }
 
+/// The name the bank gave to [transaction], when who paid wrote another one.
+String? bankName(CachedTransaction transaction) =>
+    transaction.source == 'bank' && transaction.customName != null
+    ? transaction.counterparty
+    : null;
+
 /// "12,00 USD · cambio 0,92" for a movement in another currency.
 String? exchangeText(CachedTransaction transaction) {
   final currency = transaction.originalCurrency;
