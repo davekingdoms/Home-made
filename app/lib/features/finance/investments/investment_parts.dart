@@ -85,6 +85,13 @@ String investmentRefusal(SaveOutcome outcome) => switch (outcome) {
     "Ripristina prima l'investimento.",
   (saved: _, key: 'plan_start_not_valid', failure: _) =>
     'Ci sono già versamenti fatti o saltati: scegli una data dopo.',
+  (saved: _, key: 'price_unavailable', failure: _) =>
+    'Il sito della società non risponde: riprova più tardi.',
+  (saved: _, key: 'fund_not_found', failure: _) =>
+    "Non trovo questo ISIN sul sito della società: controlla l'ISIN e il "
+        'nome del fondo.',
+  (saved: _, key: 'auto_price_not_allowed', failure: _) =>
+    'Il prezzo automatico non è disponibile per il tuo account.',
   _ => investmentNotSaved,
 };
 

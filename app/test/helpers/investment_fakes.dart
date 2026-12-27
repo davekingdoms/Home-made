@@ -25,6 +25,8 @@ Map<String, Object?> investmentRow({
   int? yearGainBp = 244,
   int realized = 0,
   int? weightBp = 2100,
+  bool automatic = false,
+  Map<String, Object?> auto = const {},
 }) => {
   'id': id,
   'name': name,
@@ -38,7 +40,11 @@ Map<String, Object?> investmentRow({
   'pending_cents': pending,
   'price': price,
   'price_date': priceDate,
-  'price_source': price == null ? null : 'manual',
+  'price_source': price == null
+      ? null
+      : automatic
+      ? 'auto'
+      : 'manual',
   'value_cents': value,
   'gain_cents': value - cost,
   'gain_bp': gainBp,
@@ -46,6 +52,24 @@ Map<String, Object?> investmentRow({
   'year_gain_bp': yearGainBp,
   'realized_cents': realized,
   'weight_bp': weightBp,
+  ...auto,
+};
+
+/// The automatic price of an investment, as `my_auto_prices` answers it.
+Map<String, Object?> autoRow({
+  bool available = true,
+  bool enabled = true,
+  String? checkedAt = '2031-02-12T06:00:00Z',
+  String? error,
+  int? waiting,
+  String? waitingDate,
+}) => {
+  'auto_available': available,
+  'auto_enabled': enabled,
+  'auto_checked_at': enabled ? checkedAt : null,
+  'auto_error': error,
+  'waiting_price': waiting,
+  'waiting_date': waitingDate,
 };
 
 /// The rows of an operation of the investment `f1`.
@@ -387,4 +411,17 @@ class FakeInvestmentsRepository implements InvestmentsRepository {
         '$investmentId ${isoDate(date)} ${price?.micros}',
     ],
   });
+
+  @override
+  Future<OpResult> startAutoPrice(String id) => _write({'auto on': id});
+
+  @override
+  Future<OpResult> stopAutoPrice(String id) => _write({'auto off': id});
+
+  @override
+  Future<OpResult> resolveAutoPrice({
+    required String id,
+    required DateTime date,
+    required bool accepted,
+  }) => _write({'resolve': '$id ${isoDate(date)}', 'accepted': accepted});
 }

@@ -68,6 +68,7 @@ class SupabaseInvestmentsRepository implements InvestmentsRepository {
           .rpc<Object?>('my_plan_payments', params: {'today': isoDate(today)})
           .retry(enabled: false),
       _client.rpc<Object?>('my_open_operations').retry(enabled: false),
+      _client.rpc<Object?>('my_auto_prices').retry(enabled: false),
     ]);
     final [
       investments,
@@ -79,11 +80,13 @@ class SupabaseInvestmentsRepository implements InvestmentsRepository {
       dueDates,
       payments,
       open,
+      autoPrices,
     ] = [
       for (final result in results)
         (result! as List<Object?>).cast<Map<String, Object?>>(),
     ];
     final numbersOf = {for (final row in numbers) row['investment_id']: row};
+    final autoOf = {for (final row in autoPrices) row['investment_id']: row};
     final dueDateOf = {
       for (final row in dueDates) row['plan_id']: row['next_due_date'],
     };
@@ -91,7 +94,8 @@ class SupabaseInvestmentsRepository implements InvestmentsRepository {
       'investments': [
         for (final row in investments)
           // One added between the two reads waits for the next one.
-          if (numbersOf[row['id']] case final numbers?) {...numbers, ...row},
+          if (numbersOf[row['id']] case final numbers?)
+            {...numbers, ...?autoOf[row['id']], ...row},
       ],
       'operations': operations,
       'prices': prices,
@@ -284,6 +288,41 @@ class SupabaseInvestmentsRepository implements InvestmentsRepository {
             },
         ],
       });
+
+  @override
+  Future<OpResult> startAutoPrice(String id) async {
+    try {
+      await _client.functions.invoke(
+        'fund-prices',
+        body: {'investment_id': id},
+      );
+      return const OpResult(status: 'ok');
+    } on FunctionException catch (error) {
+      // An answer of the server: with its key, or without one.
+      return OpResult(
+        status: 'error',
+        error: switch (error.details) {
+          {'error': final String key} => key,
+          _ => null,
+        },
+      );
+    }
+  }
+
+  @override
+  Future<OpResult> stopAutoPrice(String id) =>
+      _call('stop_auto_price', {'investment_id': id});
+
+  @override
+  Future<OpResult> resolveAutoPrice({
+    required String id,
+    required DateTime date,
+    required bool accepted,
+  }) => _call('resolve_auto_price', {
+    'investment_id': id,
+    'price_date': isoDate(date),
+    'accepted': accepted,
+  });
 
   /// Safe to send again: the ids come from the device.
   Future<OpResult> _call(String name, Map<String, Object?> params) async =>

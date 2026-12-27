@@ -75,6 +75,33 @@ void main() {
     );
   });
 
+  testWidgets('H7 with the automatic price', (tester) async {
+    _window(tester);
+    await pumpApp(
+      tester,
+      location: investmentPath('f1'),
+      now: _now,
+      banks: _banks(),
+      investments: FakeInvestmentsRepository(
+        investmentsOf([
+          investmentRow(
+            automatic: true,
+            auto: autoRow(
+              error: 'unavailable',
+              checkedAt: '2031-02-11T12:00:00Z',
+              waiting: 9500000,
+              waitingDate: '2031-02-11',
+            ),
+          ),
+        ]),
+      ),
+    );
+    await expectLater(
+      find.byType(InvestmentDetailScreen),
+      matchesGoldenFile('goldens/investment_auto_price_phone_dark.png'),
+    );
+  });
+
   testWidgets('H8', (tester) async {
     await open(tester, newInvestmentPath);
     final fields = find.byType(TextField);
