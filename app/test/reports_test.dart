@@ -362,10 +362,9 @@ void main() {
         filters(tester),
         const LineFilters(
           paidBy: {'member-anna'},
-          kinds: {'expense'},
+          kinds: {'expense', 'advance'},
           categoryIds: {'cat-veterinario'},
           only730: true,
-          withExcluded: false,
         ),
       );
     });

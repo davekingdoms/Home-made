@@ -6,7 +6,7 @@ Nel codice con l'iterazione 10, per parti: server (10.1), G1 (10.2), G2 (10.3), 
 
 ## 0. Regole comuni
 
-- **Righe contate:** tipo Spesa (e Entrata dove detto), nel bilancio, non eliminate, in EUR, dalla data di inizio di chi guarda. Fuori: giroconti, conguagli, risparmio, anticipi e rimborsi. Un reso classificato come spesa riduce la sua categoria. Le rate contano quando sono addebitate.
+- **Righe contate:** tipo Spesa (e Entrata dove detto), nel bilancio, non eliminate, in EUR, dalla data di inizio di chi guarda. Fuori: giroconti, conguagli, risparmio, anticipi e rimborsi. Le spese per il 730 hanno una regola loro (G2.2). Un reso classificato come spesa riduce la sua categoria. Le rate contano quando sono addebitate.
 - **Da classificare:** non contano; in fondo a G1 "3 movimenti da classificare non sono contati", tocco → Movimenti.
 - **Comune:** le stesse righe di "Condivise" nel Riepilogo e in Movimenti: chi guarda ha una quota ed è coinvolto anche un altro membro. Con tre o più membri i totali cambiano da persona a persona: nota "Solo le spese in cui sei coinvolto".
 - **Personale:** la propria quota delle condivise più le spese personali, lo stesso numero dell'hub e del Riepilogo.
@@ -70,7 +70,8 @@ Tre voci: "Viaggi ed etichette", "Spese per il 730", "Esporta". Si leggono all'a
 ### G2.2 Spese per il 730
 - Per **anno** (frecce, dall'anno della data di inizio a quello in corso), per **chi ha pagato** e per categoria, a **importo intero**. "Pagate da te" è completo; per gli altri "Pagate da Bruno · Solo condivise".
 - Una macrocategoria tutta detraibile (Salute) è una riga sola; le altre per sottocategoria ("Animali › Veterinario"). Con il numero di spese; tocco → Movimenti con le spese di quella riga.
-- Contano le righe della sezione 0 con "Detraibile 730": fuori gli anticipi e le spese fuori dal bilancio.
+- Contano le righe con "Detraibile 730" di tipo Spesa, **anche fuori dal bilancio**, e Anticipo (Rimborsabile da terzi), dalla propria data di inizio.
+- Di un **anticipo** conta la parte **non ancora rimborsata**: "80,00 €", poi "60,00 €" dopo un rimborso di 20,00 €; rimborsato per intero non compare più. In Movimenti la riga resta, con il suo importo intero.
 - Le spese in un'altra valuta compaiono in Movimenti, ma non nei totali (sezione 0).
 - Nota: "Chi può detrarre dipende dal documento e da chi ha pagato: verifica con chi prepara il 730." Tasto "Esporta in PDF" per l'anno mostrato.
 
