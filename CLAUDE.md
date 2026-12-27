@@ -89,7 +89,7 @@ Ogni commit segue [Conventional Commits](https://www.conventionalcommits.org/) e
 | `app/lib/features/settings/` | Impostazioni (I1–I13): elenco (I1), Account (I2, nome e foto), Aspetto (I3, anche le etichette e il cielo della casa dell'hub, con Posizione I3.1), Casa e membri (I4, con Animali di casa I4.1), Quote predefinite (I5), Rubrica (I8), Categorie e Tag (I6, I7), Sicurezza (I9: blocco automatico, app recenti), Notifiche (I11), Info (I12), PayPal (I13: PayPal.Me, email PayPal, conto di addebito), preferenze dell'account (`PreferencesStore`) |
 | `app/lib/features/dev/` | Indice delle schermate e catalogo dei componenti (`/dev/components`), temporanei |
 | `app/test/` | Test dell'app; in `test/golden/` i golden test dei componenti (tag `golden`), con le immagini in `test/golden/goldens/` |
-| `supabase/` | Configurazione locale di Supabase; migrazioni, test pgTAP ed Edge Functions (`eb-*` per le banche, `weather` per il meteo del cielo, `notify` per le notifiche push) |
+| `supabase/` | Configurazione locale di Supabase; migrazioni, test pgTAP ed Edge Functions (`eb-*` per le banche, `weather` per il meteo del cielo, `notify` per le notifiche push, `fund-prices` per il prezzo automatico degli investimenti) |
 | `.github/` | Workflow (`ci.yml` per le pull request, `goldens.yml` per le immagini dei golden test, `distribute.yml` per le build di prova, `deploy-dev.yml` per migrazioni ed Edge Functions su `dev`), azione comune `actions/flutter-setup`, template della pull request, Dependabot |
 
 Rotte, livelli e tasto indietro: `docs/spec/navigazione.md`. Ogni schermata nuova si aggiunge prima al catalogo (`app/lib/core/router/screen_catalog.dart`).

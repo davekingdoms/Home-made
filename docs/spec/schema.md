@@ -612,6 +612,8 @@ RLS: tutto solo il proprietario; il riconoscimento dei conguagli la legge solo l
 - **`investments`:** `id`, `household_id`, `owner_member_id`, `name`, `isin` null (cifra di controllo verificata, unico per proprietario anche se archiviato), `asset_class` (`equity`, `bond`, `balanced`, `money_market`, `other`), `archived_at`, comuni.
 - **`investment_operations`:** `id`, `investment_id`, `kind` (`opening`, `buy`, `sell`, `income`), `operation_date`, `quantity` (null per una cedola, e per un acquisto con le quote da inserire), `amount_cents` (costo totale, pagato con le commissioni, incassato netto), `fees_cents` (solo `buy`), `line_id` null e unico, `plan_id` e `plan_due_date` null (il versamento del PAC che l'acquisto è: uno per data), `link_origin` (`manual`, `auto`), `link_dismissed_at` null (movimento scollegato o rifiutato: non se ne propongono altri), `refused_line_id` null (su un acquisto automatico scollegato: il movimento da non riabbinare), `deleted_at`, comuni. Una sola `opening` non eliminata. Dopo ogni modifica un trigger ricontrolla tutta la storia: `not_enough_quantity`, `operation_before_opening`.
 - **`investment_prices`:** (`investment_id`, `price_date`), `price`, `source` (`manual`, `auto`), `confirmed_at` (null = automatico in attesa del proprietario: non si usa), comuni.
+- **`auto_price_access`:** `user_id`, `created_at`: gli account che possono accendere il prezzo automatico, aggiunti a mano sul server. Nessun accesso dall'app.
+- **`investment_auto_prices`:** `investment_id` (chiave), `source` (`euromobiliare`), `source_ref` (il fondo sul sito), `last_price_date` (giorno dell'ultimo prezzo letto), `checked_at` (ultima lettura riuscita), `error` null (`unavailable`, `fund_missing`), comuni. Nessuna riga = spento. Cambiando l'ISIN la riga si elimina (trigger `investments_stop_auto_price`).
 - **`investment_plans`** (PAC): `id`, `investment_id`, `account_id`, `amount_cents`, `fees_cents`, `every_months` (1, 2, 3, 6, 12), `day_of_month`, `start_date`, `end_date`, `auto_link`, `suspended_at`, `closed_at`, `replaced_by_id` null (il piano che l'ha sostituito; chiuso senza = eliminato), comuni; uno solo non chiuso per investimento. **`investment_plan_skips`:** (`plan_id`, `due_date`): versamenti saltati.
 - **Riga collegata**, controllata a fine transazione anche dal server: non eliminata, in EUR, Risparmio (Entrata per una cedola), con l'importo dell'operazione (`line_linked`); le sue quote non cambiano nemmeno con `set_line_shares`. Archiviando un investimento il suo piano si sospende (trigger `investments_suspend_plan`). Eliminando un movimento manuale l'operazione resta, senza riga (trigger `transactions_unlink_operations`).
 - RLS: legge solo il proprietario (`is_investment_owner()`); l'app non scrive nelle tabelle, solo con le funzioni. Le chiavi esterne verso casa, membro, conto e investimento cancellano a cascata.
@@ -634,8 +636,12 @@ RLS: tutto solo il proprietario; il riconoscimento dei conguagli la legge solo l
 | `my_plan_payments(today)` | I versamenti che aspettano una risposta: `proposed` con i movimenti possibili, `manual` (conto non collegato alla banca), `missing` (oltre 10 giorni). | — |
 | `my_open_operations()` | Le operazioni senza movimento con i movimenti possibili, e gli acquisti senza quote con la stima. | — |
 | `investment_line_candidates(kind, amount_cents, operation_date)` | I movimenti collegabili a un'operazione così, dal più vicino. | — |
+| `my_auto_prices()` | Per ogni investimento di chi chiama: se il prezzo può essere automatico, se lo è, ultima lettura riuscita, errore (anche dopo due giorni senza letture) e prezzo che aspetta. Security definer. | — |
+| `auto_price_request(investment_id)` | Nome e ISIN per accendere il prezzo automatico: la chiama `fund-prices` con il JWT del proprietario. Security definer. | sollevati: `not_found`, `auto_price_not_allowed`, `investment_archived`, `isin_required` |
+| `resolve_auto_price(investment_id, price_date, accepted)` | "Conferma" o "Scarta" del prezzo che aspetta; uno scartato si elimina. `version` sempre null. Security definer. | `not_found` |
+| `stop_auto_price(investment_id)` | Spegne il prezzo automatico; restano i prezzi in uso. `version` sempre null. Security definer. | `not_found` |
 
-Interne: `linkable_lines`, `link_operation_line`, `detach_operation`, `reset_line`, `lock_investment` (lock del membro, poi dell'investimento), `plan_due_dates`, `open_plan_payments`, `attach_plan_purchases`, `is_line_refused`. Solo per il server: `match_investment_plans` ([`sincronizzazione.md`](sincronizzazione.md), 7.6).
+Interne: `linkable_lines`, `link_operation_line`, `detach_operation`, `reset_line`, `lock_investment` (lock del membro, poi dell'investimento), `plan_due_dates`, `open_plan_payments`, `attach_plan_purchases`, `is_line_refused`. Solo per il server: `match_investment_plans` ([`sincronizzazione.md`](sincronizzazione.md), 7.6); per `fund-prices` ([`investimenti.md`](investimenti.md), sezione 6) `auto_prices_to_read`, `start_auto_price` e `record_auto_price`.
 
 Esito `{status, error, version}` come le funzioni della classificazione; un id nuovo salvato due volte dà `unchanged`. Date fino a domani (un giorno di tolleranza per i fusi).
 
@@ -719,6 +725,11 @@ Utenti inventati: **Anna**, **Bruno**, **Carla**; "Casa di prova" con 1, 2 e 3 m
 - Storia sempre valida: vendita oltre le quote, acquisto passato ridotto, spostato o eliminato, operazione prima della posizione iniziale, seconda posizione iniziale.
 - Ripetizioni `unchanged`, `conflict`, forme sbagliate, date future; prezzo a mano che sostituisce l'automatico, automatico in attesa non usato.
 - Bruno e Carla non vedono e non cambiano niente di Anna; lo stesso ISIN per due membri è ammesso.
+
+**Prezzo automatico** (`auto_prices_test.sql`; Anna abilitata, Bruno no)
+- Chi può accenderlo; l'elenco degli account e le funzioni del server chiusi all'app; niente per Bruno.
+- Prezzo salvato, stesso giorno, giorno più vecchio, un altro fondo, prezzo a mano dello stesso giorno; limite del 10%, conferma, scarto senza ritorno, uno solo in attesa.
+- Errore salvato e tolto, giorni senza letture; job; spento, account non più abilitato, ISIN cambiato.
 
 **Investimenti e movimenti, PAC** (`investment_links_test.sql`; Anna e Bruno in "Casa di prova", Dario da solo)
 - Collegamento: movimenti possibili e non (importo, data, di Bruno, già collegati, condivisi), riga di un acquisto, una vendita e una cedola; riga collegata non riclassificata nemmeno con un update diretto; importo bloccato; "Scollega", rifiuto, operazione eliminata, movimento manuale eliminato.
