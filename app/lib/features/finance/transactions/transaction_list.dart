@@ -467,6 +467,30 @@ List<TransactionItem> inboxItems(
 /// How many rows "Da classificare" has on the cache.
 int inboxCount(FinanceSnapshot snapshot) => inboxItems(snapshot).length;
 
+/// Whether the own member of [snapshot] paid [line], has a share of it or
+/// entered it by hand: the lines of "Tutti", and of the export.
+bool involvesOwnMember(CachedLine line, FinanceSnapshot snapshot) {
+  final me = snapshot.memberId;
+  return line.paidByMemberId == me ||
+      snapshot.transactions[line.transactionId]?.enteredByMemberId == me ||
+      (snapshot.shares[line.id] ?? const <CachedShare>[]).any(
+        (share) => share.memberId == me,
+      );
+}
+
+/// The title of [line]: who it was paid to, or the text of the bank. A
+/// manual movement without a description shows its category
+/// (`docs/spec/inserimento.md`, F2).
+String rowTitle(CachedLine line, FinanceSnapshot snapshot) {
+  final transaction = snapshot.transactions[line.transactionId];
+  return line.counterparty ??
+      transaction?.description ??
+      (transaction?.source == 'manual'
+          ? snapshot.categories[line.categoryId]?.name
+          : null) ??
+      'Movimento';
+}
+
 /// The rows of "Tutti" (D1.3): every line the own member paid, has a share
 /// of or entered by hand for another member (`docs/spec/inserimento.md`,
 /// "Pagato da"), and the plans of the own accounts bought from the start
@@ -476,16 +500,10 @@ List<TransactionItem> allItems(
   Map<String, LineMark> marks = const {},
 }) {
   final rows = _Rows(snapshot, marks);
-  final me = snapshot.memberId;
   final start = _date(snapshot.memberStartDate);
   return [
     for (final line in snapshot.lines)
-      if (line.paidByMemberId == me ||
-          snapshot.transactions[line.transactionId]?.enteredByMemberId == me ||
-          (snapshot.shares[line.id] ?? const []).any(
-            (share) => share.memberId == me,
-          ))
-        rows.line(line),
+      if (involvesOwnMember(line, snapshot)) rows.line(line),
     for (final plan in snapshot.plans.values)
       if (!_date(plan.purchaseDate).isBefore(start))
         rows.plan(plan, inbox: false),
@@ -890,13 +908,7 @@ class _Rows {
     );
     final own = line.paidByMemberId == me;
     final category = s.categories[line.categoryId];
-    // A manual movement without a description shows its category
-    // (`docs/spec/inserimento.md`, F2).
-    final title =
-        line.counterparty ??
-        transaction?.description ??
-        (transaction?.source == 'manual' ? category?.name : null) ??
-        'Movimento';
+    final title = rowTitle(line, s);
     final macro = category?.parentId == null
         ? category
         : s.categories[category!.parentId];

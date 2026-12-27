@@ -82,6 +82,15 @@ class AnalysisState {
   );
 }
 
+/// The failure behind an [error] of two parallel reads.
+Object causeOfParallel(Object error) => error is ParallelWaitError
+    ? switch (error.errors) {
+        (final AsyncError first, _) => first.error,
+        (_, final AsyncError second) => second.error,
+        _ => error,
+      }
+    : error;
+
 /// Reads the numbers of the Analysis when it opens or comes back on top
 /// ([refresh]), when the period changes, after a manual sync and when the
 /// app comes back to the foreground; never at intervals.
@@ -139,10 +148,13 @@ class AnalysisController extends _$AnalysisController {
   AnalysisPeriod _currentMonth() =>
       AnalysisPeriod.month(ref.read(wallClockProvider)());
 
-  /// The screen opens: on the current month.
-  Future<void> open() {
+  /// The screen opens: on the month of [day], when it is over, or on the
+  /// current one.
+  Future<void> open([DateTime? day]) {
     _opened = true;
-    return choosePeriod(_currentMonth());
+    final current = _currentMonth();
+    final month = day == null ? current : AnalysisPeriod.month(day);
+    return choosePeriod(month.from.isAfter(current.from) ? current : month);
   }
 
   Future<void> choosePeriod(AnalysisPeriod period) {
@@ -188,7 +200,7 @@ class AnalysisController extends _$AnalysisController {
         numbers: () => numbers,
       );
     } on Object catch (error) {
-      final cause = _causeOf(error);
+      final cause = causeOfParallel(error);
       developer.log('read failed: ${remoteErrorCode(cause)}', name: 'analysis');
       if (read != _read) return;
       final saved = await (_restored ??= _readSnapshot());
@@ -242,15 +254,6 @@ class AnalysisController extends _$AnalysisController {
         .timeout(readTimeout);
     if (state.overview != null) await refresh();
   }
-
-  /// The failure behind an error of parallel reads.
-  static Object _causeOf(Object error) => error is ParallelWaitError
-      ? switch (error.errors) {
-          (final AsyncError first, _) => first.error,
-          (_, final AsyncError second) => second.error,
-          _ => error,
-        }
-      : error;
 
   void _keep(String key, AnalysisNumbers numbers) {
     _periods

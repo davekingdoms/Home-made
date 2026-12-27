@@ -10,12 +10,18 @@ import 'package:homemade/features/finance/accounts/bank_link_screen.dart';
 import 'package:homemade/features/finance/accounts/credentials_screen.dart';
 import 'package:homemade/features/finance/accounts/manual_account_screen.dart';
 import 'package:homemade/features/finance/analytics/analysis_screen.dart';
+import 'package:homemade/features/finance/analytics/deductions_screen.dart';
+import 'package:homemade/features/finance/analytics/reports_screen.dart';
+import 'package:homemade/features/finance/analytics/tag_report_screen.dart';
 import 'package:homemade/features/finance/detail/transaction_detail_screen.dart';
 import 'package:homemade/features/finance/investments/investment_detail_screen.dart';
 import 'package:homemade/features/finance/investments/investment_form_screen.dart';
 import 'package:homemade/features/finance/manual_entry/movement_texts.dart';
 import 'package:homemade/features/finance/manual_entry/new_movement_screen.dart';
 import 'package:homemade/features/finance/plans/plan_detail_screen.dart';
+import 'package:homemade/features/finance/savings/piggy_bank_form.dart';
+import 'package:homemade/features/finance/savings/piggy_bank_screen.dart';
+import 'package:homemade/features/finance/savings/piggy_banks_screen.dart';
 import 'package:homemade/features/finance/summary/balances_screen.dart';
 import 'package:homemade/features/finance/summary/person_screen.dart';
 import 'package:homemade/features/finance/summary/summary_screen.dart';
@@ -66,8 +72,8 @@ void main() {
   final sheets = inventory.where((entry) => entry.isSheet).toList();
 
   group('catalog', () {
-    test('has the 41 screens and 9 sheets of the specification', () {
-      expect(screens, hasLength(41));
+    test('has the 45 screens and 9 sheets of the specification', () {
+      expect(screens, hasLength(45));
       expect(sheets, hasLength(9));
     });
 
@@ -242,9 +248,33 @@ void main() {
               expect(find.text(newInvestmentTitle), findsOneWidget);
               expect(find.byType(NavigationBar), findsNothing);
               return;
+            case 'C4':
+              expect(find.byType(PiggyBanksScreen), findsOneWidget);
+              expect(find.byType(NavigationBar), findsNothing);
+              return;
+            case 'C4.1':
+              // An unknown piggy bank, as from an old link.
+              expect(find.byType(PiggyBankScreen), findsOneWidget);
+              expect(find.text(piggyBankMissingTitle), findsOneWidget);
+              expect(find.byType(NavigationBar), findsNothing);
+              return;
+            case 'C4.2':
+              expect(find.byType(PiggyBankFormScreen), findsOneWidget);
+              expect(find.byType(NavigationBar), findsNothing);
+              return;
             case 'G1':
               expect(find.byType(AnalysisScreen), findsOneWidget);
               expect(find.byType(NavigationBar), findsOneWidget);
+              return;
+            case 'G2':
+              expect(find.byType(ReportsScreen), findsOneWidget);
+              expect(find.byType(NavigationBar), findsNothing);
+              return;
+            case 'G2.1':
+              expect(find.byType(TagReportScreen), findsOneWidget);
+              return;
+            case 'G2.2':
+              expect(find.byType(DeductionsScreen), findsOneWidget);
               return;
             case 'I13':
               expect(find.byType(PaypalSettingsScreen), findsOneWidget);

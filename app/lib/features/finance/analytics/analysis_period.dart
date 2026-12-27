@@ -62,6 +62,13 @@ class AnalysisPeriod {
     return AnalysisPeriod.range(from, to);
   }
 
+  /// The first day of a month as in the links of the notifications,
+  /// "2027-09"; null when it is not one.
+  static DateTime? monthOf(String? text) =>
+      text != null && RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(text)
+      ? DateTime.parse('$text-01')
+      : null;
+
   final AnalysisPeriodKind kind;
 
   /// First and last day, both included.
@@ -148,19 +155,8 @@ class AnalysisPeriod {
     AnalysisPeriodKind.quarter =>
       '${italianMonth(from)} – ${italianMonth(to)} ${from.year}',
     AnalysisPeriodKind.year => '${from.year}',
-    AnalysisPeriodKind.range => _rangeText,
+    AnalysisPeriodKind.range => daysLabel(from, to),
   };
-
-  String get _rangeText {
-    if (isSameDay(from, to)) return formatItalianDate(from);
-    final end = '${_shortDay(to)} ${to.year}';
-    if (from.year != to.year) {
-      return '${_shortDay(from)} ${from.year} – $end';
-    }
-    return from.month == to.month
-        ? '${_dayNumber(from)} – $end'
-        : '${_shortDay(from)} – $end';
-  }
 
   /// What the period is of: "di settembre", "di luglio – settembre", "del
   /// 2027", "dal 5 ago al 18 set".
@@ -185,9 +181,21 @@ class AnalysisPeriod {
   int get hashCode => Object.hash(kind, from, to);
 }
 
-String _dayNumber(DateTime date) => date.day == 1 ? '1°' : '${date.day}';
+/// The days from [from] to [to]: "12–15 ago 2027", "3 mag – 20 lug 2027",
+/// "20 dic 2026 – 8 gen 2027", "12 ago 2027"; [long] with the whole names of
+/// the months.
+String daysLabel(DateTime from, DateTime to, {bool long = false}) {
+  String day(DateTime date) =>
+      '${_dayNumber(date)} ${long ? italianMonth(date) : shortMonth(date)}';
+  final end = '${day(to)} ${to.year}';
+  if (isSameDay(from, to)) return end;
+  if (from.year != to.year) return '${day(from)} ${from.year} – $end';
+  return from.month == to.month
+      ? '${_dayNumber(from)}–$end'
+      : '${day(from)} – $end';
+}
 
-String _shortDay(DateTime date) => '${_dayNumber(date)} ${shortMonth(date)}';
+String _dayNumber(DateTime date) => date.day == 1 ? '1°' : '${date.day}';
 
 /// "set": the month in three letters.
 String shortMonth(DateTime date) => italianMonth(date).substring(0, 3);

@@ -402,3 +402,54 @@ Deno.test("texts: the consents of the banks", () => {
     "Il consenso di Banca Finta è scaduto: i movimenti non arrivano più.",
   );
 });
+
+Deno.test("texts: the analysis and the piggy banks", () => {
+  assertEquals(textOf("month_closed", { month: "2031-09" }), {
+    title: "Settembre è chiuso",
+    body: "Guarda quanto hai speso e in cosa.",
+    channel: "month",
+    link: "/finance/analytics?month=2031-09&view=personal",
+  });
+  assertEquals(textOf("month_closed", { month: "2031-13" }), null);
+  assertEquals(textOf("month_closed", {}), null);
+
+  const above = (...names: string[]) =>
+    textOf("spending_above", { categories: names.map((name) => ({ name })) });
+  assertEquals(above("Cibo"), {
+    title: "Categoria sopra il solito",
+    body: "«Cibo» ha già superato la tua media mensile.",
+    channel: "spending",
+    link: "/finance/analytics?view=personal",
+  });
+  assertEquals(
+    above("Cibo", "Casa", "Viaggi")?.body,
+    "«Cibo», «Casa» e «Viaggi» hanno già superato la tua media mensile.",
+  );
+  assertEquals(
+    above("Cibo", "Casa", "Viaggi", "Salute")?.body,
+    "4 categorie hanno già superato la tua media mensile.",
+  );
+  assertEquals(above(), null);
+  assertEquals(textOf("spending_above", { categories: [{}] }), null);
+
+  const bank = "00000000-0000-4000-8000-0000000000b1";
+  assertEquals(
+    textOf("piggy_bank_added", {
+      actor: "Bruno",
+      count: 1,
+      name: "Vacanze",
+      piggy_bank: bank,
+    }),
+    {
+      title: "Salvadanai",
+      body: "Bruno ti ha aggiunto al salvadanaio «Vacanze».",
+      channel: "shared",
+      link: `/finance/summary/savings/${bank}`,
+    },
+  );
+  const more = textOf("piggy_bank_added", { actor: "Bruno", count: 2 });
+  assertEquals(
+    [more?.body, more?.link],
+    ["Bruno ti ha aggiunto a 2 salvadanai.", "/finance/summary/savings"],
+  );
+});

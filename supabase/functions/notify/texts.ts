@@ -19,6 +19,8 @@ type Data = Record<string, unknown>;
 
 const TRANSACTIONS = "/finance/transactions";
 const BALANCES = "/finance/summary/balances";
+const PIGGY_BANKS = "/finance/summary/savings";
+const ANALYSIS = "/finance/analytics";
 const MONTHS = [
   "gen",
   "feb",
@@ -32,6 +34,21 @@ const MONTHS = [
   "ott",
   "nov",
   "dic",
+];
+
+const MONTH_NAMES = [
+  "Gennaio",
+  "Febbraio",
+  "Marzo",
+  "Aprile",
+  "Maggio",
+  "Giugno",
+  "Luglio",
+  "Agosto",
+  "Settembre",
+  "Ottobre",
+  "Novembre",
+  "Dicembre",
 ];
 
 /** Null for a kind, or for data, that this version does not know. */
@@ -63,6 +80,27 @@ export function textOf(kind: string, data: unknown): NotificationText | null {
     case "consent_expiring":
     case "consent_expired":
       return consentText(kind, data);
+    case "month_closed": {
+      const month = text(data.month);
+      const match = /^\d{4}-(\d{2})$/.exec(month ?? "");
+      const name = MONTH_NAMES[Number(match?.[1]) - 1];
+      if (month === null || name === undefined) return null;
+      return {
+        title: `${name} è chiuso`,
+        body: "Guarda quanto hai speso e in cosa.",
+        channel: "month",
+        link: `${ANALYSIS}?month=${month}&view=personal`,
+      };
+    }
+    case "spending_above": {
+      const body = spendingBody(data);
+      return body === null ? null : {
+        title: "Categoria sopra il solito",
+        body,
+        channel: "spending",
+        link: `${ANALYSIS}?view=personal`,
+      };
+    }
   }
 
   const actor = text(data.actor) ?? "Un membro";
@@ -80,6 +118,19 @@ export function textOf(kind: string, data: unknown): NotificationText | null {
       link: transaction === null
         ? TRANSACTIONS
         : `${TRANSACTIONS}/${transaction}`,
+    };
+  }
+  if (kind === "piggy_bank_added") {
+    const name = text(data.name);
+    const bank = text(data.piggy_bank);
+    if (one && name === null) return null;
+    return {
+      title: "Salvadanai",
+      body: one
+        ? `${actor} ti ha aggiunto al salvadanaio «${name}».`
+        : `${actor} ti ha aggiunto a ${count} salvadanai.`,
+      channel: "shared",
+      link: one && bank !== null ? `${PIGGY_BANKS}/${bank}` : PIGGY_BANKS,
     };
   }
   if (kind.startsWith("settlement_")) {
@@ -330,6 +381,24 @@ function householdText(
         : null;
   }
   return null;
+}
+
+/** The names of the categories, or how many they are when over three. */
+function spendingBody(data: Data): string | null {
+  const names = Array.isArray(data.categories)
+    ? data.categories.map((one) => isRecord(one) ? text(one.name) : null)
+    : [];
+  if (names.length === 0 || names.includes(null)) return null;
+  const quoted = names.map((name) => `«${name}»`);
+  const last = quoted.pop();
+  const who = names.length > 3
+    ? `${names.length} categorie`
+    : quoted.length === 0
+    ? last
+    : `${quoted.join(", ")} e ${last}`;
+  return `${who} ${
+    names.length === 1 ? "ha" : "hanno"
+  } già superato la tua media mensile.`;
 }
 
 function consentText(kind: string, data: Data): NotificationText | null {

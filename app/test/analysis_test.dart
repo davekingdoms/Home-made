@@ -57,12 +57,12 @@ void main() {
       AnalysisPeriod range(DateTime from, DateTime to) =>
           AnalysisPeriod.range(from, to);
       expect(range(DateTime(2027, 8, 5), today).label, '5 ago – 18 set 2027');
-      expect(range(DateTime(2027, 9), today).label, '1° – 18 set 2027');
+      expect(range(DateTime(2027, 9), today).label, '1°–18 set 2027');
       expect(
         range(DateTime(2026, 12, 20), DateTime(2027, 1, 8)).label,
         '20 dic 2026 – 8 gen 2027',
       );
-      expect(range(today, today).label, '18 settembre 2027');
+      expect(range(today, today).label, '18 set 2027');
     });
 
     test('says what it is of, with the elided articles', () {
@@ -383,12 +383,12 @@ void main() {
       await open(tester);
       await _tap(tester, find.text('Settembre 2027'));
       await _tap(tester, find.text('Dal … al …'));
-      expect(find.text('Mostra 1° – 18 set 2027'), findsOneWidget);
+      expect(find.text('Mostra 1°–18 set 2027'), findsOneWidget);
       await _tap(tester, find.text('Dal'));
       expect(find.byType(DatePickerDialog), findsOneWidget);
       await _tap(tester, find.text('5'));
       await _tap(tester, find.text('OK'));
-      await _tap(tester, find.text('Mostra 5 – 18 set 2027'));
+      await _tap(tester, find.text('Mostra 5–18 set 2027'));
       expect(analysis.reads.last, '2027-09-05_2027-09-18');
     });
 

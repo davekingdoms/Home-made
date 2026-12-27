@@ -33,8 +33,9 @@ class _QrCodeBoxState extends State<QrCodeBox> {
   /// The modules of the data, worked out once for each new data.
   late QrImage _image = _encode(widget.data);
 
-  static QrImage _encode(String data) =>
-      QrImage(QrCode(payload: QrPayload.fromString(data)));
+  static QrImage _encode(String data) => QrImage(
+    QrCode.fromData(data: data, errorCorrectLevel: QrErrorCorrectLevel.M),
+  );
 
   @override
   void didUpdateWidget(QrCodeBox oldWidget) {

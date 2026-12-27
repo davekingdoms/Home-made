@@ -37,8 +37,35 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 22,
+    version: '0.7.0',
+    icon: Symbols.notifications_rounded,
+    title: 'Notifiche sulle spese',
+    text:
+        'Quando un mese è chiuso e quando una categoria supera la tua media. '
+        'Si spengono in Impostazioni, Notifiche.',
+  ),
+  NewsEntry(
+    number: 21,
+    version: '0.7.0',
+    icon: Symbols.savings_rounded,
+    title: 'Salvadanai',
+    text:
+        'Dal Riepilogo: metti da parte per un obiettivo, da solo o con altri '
+        'membri della casa.',
+  ),
+  NewsEntry(
+    number: 20,
+    version: '0.7.0',
+    icon: Symbols.receipt_rounded,
+    title: 'Report',
+    text:
+        'Da Analisi: il costo di un viaggio, le spese per il 730 e i tuoi '
+        'dati in una tabella o in PDF.',
+  ),
+  NewsEntry(
     number: 19,
-    version: '0.6.0',
+    version: '0.7.0',
     icon: Symbols.bar_chart_rounded,
     title: 'Analisi',
     text:

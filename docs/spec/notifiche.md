@@ -2,12 +2,12 @@
 
 Specifica delle notifiche: quali, con quali testi, come partono e che cosa fa l'app. La pagina delle scelte è I11 in [`impostazioni.md`](impostazioni.md); l'avviso della nuova versione in [`hub.md`](hub.md), sezione 7. Esempi inventati.
 
-Stato: nel codice. In arrivo, con i salvadanai: "Bruno ti ha aggiunto al salvadanaio «Vacanze»", nel gruppo delle spese condivise.
+Stato: nel codice.
 
 ## 1. Regole
 
 - **Mai a chi fa l'azione**, solo ai membri attivi. Solo in italiano.
-- **Testi:** i nuovi movimenti e la nuova versione non dicono mai importi, banche, esercenti o nomi. Le notifiche su ciò che fanno gli altri membri dicono chi, l'esercente e la **propria** quota o l'importo; chi viene tolto da una spesa ne riceve solo la data. Quelle delle banche dicono il nome della banca, solo al proprietario.
+- **Testi:** i nuovi movimenti, il riassunto del mese e la nuova versione non dicono mai importi, banche, esercenti o nomi; la categoria sopra il solito dice solo il nome della categoria. Le notifiche su ciò che fanno gli altri membri dicono chi, l'esercente e la **propria** quota o l'importo; chi viene tolto da una spesa ne riceve solo la data. Quelle delle banche dicono il nome della banca, solo al proprietario.
 - **Una per autore e tipo:** la prima modifica di un membro apre una finestra di **2 minuti**; alla fine l'altro riceve una notifica per ogni tipo, con il totale se sono più di una ("Anna ti ha aggiunto a 12 spese."). Si confronta com'era prima con com'è adesso: ciò che nel frattempo è stato annullato non si racconta. Chi modifica a sua volta la stessa cosa non riceve più la notifica: sa già com'è.
 - **Solo le azioni di una persona:** sincronizzazioni, job e abbinamenti automatici non avvisano gli altri membri.
 - **Un interruttore per gruppo, sull'account**, tutti accesi all'inizio: chiave `notifications.<gruppo>` di `user_settings.preferences`, `off` o `on` (assente = acceso). Il server non mette in coda quelle spente. Ogni gruppo è anche un **canale Android** con lo stesso nome, così ogni dispositivo lo silenzia da sé.
@@ -24,14 +24,18 @@ Stato: nel codice. In arrivo, con i salvadanai: "Bruno ti ha aggiunto al salvada
 | `expense_entered` | `shared` | un altro membro inserisce a mano una spesa pagata da te, anche senza una tua quota | chi ha pagato |
 | `settlement_paid`, `settlement_received`, `settlement_changed`, `settlement_deleted`, `settlement_cancelled` | `settlements` "Conguagli e saldo iniziale" | pagamento segnato da chi paga o da chi riceve, modificato, eliminato; "Non è un conguaglio" se un movimento era collegato | l'altro dei due membri |
 | `initial_balance_set`, `initial_balance_changed`, `initial_balance_none` | `settlements` | saldo iniziale inserito, corretto o tutto a zero | gli altri membri che partono con la casa |
+| `piggy_bank_added` | `shared` | un altro membro ti aggiunge a un salvadanaio, nuovo o già esistente ([`riepilogo-saldi.md`](riepilogo-saldi.md), C4) | il membro aggiunto |
+| `month_closed` | `month` "Riassunto del mese" | il 1°, dopo il giro del mattino, per il mese appena finito | i membri che nel mese hanno spese in "Personale" ([`analisi.md`](analisi.md)) |
+| `spending_above` | `spending` "Categoria sopra il solito" | dopo il giro del mattino, quando la spesa del mese in una macrocategoria ha già superato la propria media | il membro, sui numeri di "Personale" |
 | `consent_expiring`, `consent_expired` | `banks` "Banche" | dopo il giro del mattino: mancano 7 giorni o meno alla fine del consenso, o è finito (da non più di 7 giorni). Una volta ciascuna; un rinnovo ricomincia da capo | il proprietario |
 | `member_joined`, `member_left`, `default_shares_changed`, `household_renamed` | `household` "Casa e membri" | ingresso, uscita, quote predefinite salvate, nome della casa | gli altri membri |
 | `category_renamed`, `category_archived`, `category_merged`, `category_shared` e gli stessi con `tag_` | `categories` "Categorie e tag" | modifiche a categorie e tag condivisi, o resi condivisi | gli altri membri |
 
-- **Nessuna notifica** per: categoria o tag nuovo o ripristinato, cambio di data o di categoria di una spesa, quota che passa da un movimento a un altro con lo stesso importo nella stessa operazione (per esempio dall'addebito al pagamento PayPal), movimento diviso in parti con la tua quota totale uguale, quote predefinite salvate di nuovo uguali, sincronizzazione non riuscita (avviso nell'hub).
+- **Nessuna notifica** per: categoria o tag nuovo o ripristinato, cambio di data o di categoria di una spesa, quota che passa da un movimento a un altro con lo stesso importo nella stessa operazione (per esempio dall'addebito al pagamento PayPal), movimento diviso in parti con la tua quota totale uguale, quote predefinite salvate di nuovo uguali, uscita da un salvadanaio, sincronizzazione non riuscita (avviso nell'hub).
 - **Quota:** quella di tutto il movimento, anche se è diviso in più parti. Eliminare un movimento a mano condiviso avvisa come "tolto".
 - **Saldo iniziale:** avvisa solo chi vede cambiare il proprio importo.
 - **Categoria principale archiviata:** una notifica sola, senza le sue sottocategorie.
+- **Categoria sopra il solito:** la media è quella dei mesi interi prima, fino a 6 e almeno 3, dalla propria data di inizio. Avvisa quando la spesa del mese fino a oggi la supera di almeno il **20%** e **20 €**: è già sopra la media del mese intero, non solo in anticipo. Solo le macrocategorie con spese in almeno 3 di quei mesi: un viaggio o una spesa una tantum non ha un solito. Un mese con soli resi non conta. **Una volta al mese per categoria**; più categorie lo stesso giorno in una notifica sola.
 - **Nuovi movimenti:** contano i movimenti delle banche creati durante il giro (esito `ok` o `partial`), non le righe scartate né quelle già presenti. Non contano i movimenti con soli giroconti, che si abbinano da soli. Un aggiornamento a mano o la prima sincronizzazione di un collegamento non mandano niente.
 - **Nuova versione:** solo se la build è la più alta tra quelle annunciate. Conta il numero di build, non la versione.
 
@@ -41,8 +45,10 @@ Stato: nel codice. In arrivo, con i salvadanai: "Bruno ti ha aggiunto al salvada
 |---|---|---|---|
 | `new_movements` | "5 nuovi movimenti" ("1 nuovo movimento") | "Tocca per classificarli." ("Tocca per classificarlo.") | Movimenti, vista "Da classificare" (`?view=inbox`) |
 | `app_release` | "Nuova versione di Home-made" | "La versione 1.1.0 è pronta da installare." | la pagina di Firebase App Distribution, nel browser |
+| `month_closed` | "Settembre è chiuso" | "Guarda quanto hai speso e in cosa." | G1, "Personale", su quel mese (`?month=2031-09&view=personal`) |
+| `spending_above` | "Categoria sopra il solito" | "«Cibo» ha già superato la tua media mensile." · "«Cibo» e «Casa» hanno già superato la tua media mensile." · con più di tre "4 categorie hanno già superato la tua media mensile." | G1, "Personale", mese in corso (`?view=personal`) |
 
-Quelle su ciò che fanno gli altri (titolo: "Spese condivise", "Conguagli", "Saldo iniziale", "Banche", "Casa e membri", "Categorie", "Tag"):
+Quelle su ciò che fanno gli altri (titolo: "Spese condivise", "Conguagli", "Saldo iniziale", "Banche", "Casa e membri", "Categorie", "Tag", "Salvadanai"):
 
 | Tipo | Testo | Con più di una | Il tocco apre |
 |---|---|---|---|
@@ -50,6 +56,7 @@ Quelle su ciò che fanno gli altri (titolo: "Spese condivise", "Conguagli", "Sal
 | `share_removed` | "Anna ti ha tolto da una spesa del 18 nov." | "Anna ti ha tolto da 3 spese." | D1 |
 | `share_changed` | "Anna ha cambiato la tua quota di Bar Finto: ora 9,00 €" | "Anna ha cambiato la tua quota di 3 spese." | E1; D1 |
 | `expense_entered` | "Anna ha inserito una tua spesa: Tende Finte, 58,00 €" | "Anna ha inserito 3 tue spese." | E1; D1 |
+| `piggy_bank_added` | "Anna ti ha aggiunto al salvadanaio «Vacanze»." | "Anna ti ha aggiunto a 2 salvadanai." | C4.1; C4 |
 | `settlement_paid` | "Anna ha segnato un pagamento a te: 50,00 €" | "Anna ha segnato 2 pagamenti a te." | C2 |
 | `settlement_received` | "Anna ha segnato come ricevuto il tuo pagamento di 50,00 €" | "Anna ha segnato come ricevuti 2 tuoi pagamenti." | C2 |
 | `settlement_changed` | "Anna ha modificato il pagamento del 3 gen: ora 45,00 €" (con la data nuova, se cambia: ", 5 gen") | "Anna ha modificato 2 pagamenti tra voi." | C2 |
@@ -73,6 +80,7 @@ Per un'entrata: "a un'entrata", "una tua entrata", "3 entrate"; spese ed entrate
 
 - **`notification_changes`:** ciò che un membro ha cambiato negli ultimi minuti: argomento, oggetto, chi deve saperlo, chi l'ha fatto e com'era prima. La scrivono i trigger sulle tabelle, quindi vale da qualunque schermata o funzione. Ogni minuto il job `notify-changes` (`notify_household_changes()`) prende le modifiche che hanno 2 minuti, le confronta con lo stato di adesso e mette in coda le notifiche. L'app non la legge.
 - **`notify_bank_consents()`:** job `notify-consents`, 25 minuti dopo il giro del mattino.
+- **`notify_analysis(today)`:** job `notify-analysis`, insieme ai consensi, con la data italiana: mese chiuso e categorie sopra il solito, con le righe di `analysis_lines` ([`schema.md`](schema.md), sezione 10).
 
 - **`notifications`:** la coda, una riga per notifica e persona: `kind`, `data` (solo ciò che serve al testo), `status` (`pending`, `sent`, `no_device`, `failed`), tentativi. L'app non la legge. Si tiene 30 giorni.
 - **`app_releases`:** `build` (numero di build di Android), `name` ("1.1.0"), `url`, `released_at`. La scrive `release.yml` dopo la distribuzione e, su `dev`, `distribute.yml` con la build nel nome ("1.1.0 (66)"), perché più build di prova hanno la stessa versione; la leggono tutti gli utenti con l'accesso. Un errore lì è un avviso nel log, non ferma il rilascio.
@@ -99,4 +107,6 @@ Per un'entrata: "a un'entrata", "una tua entrata", "3 entrate"; spese ed entrate
 5. "Esci": sul dispositivo non arriva più niente.
 6. Anna classifica 12 spese "Con tutti" in un minuto: Bruno riceve una notifica, "Anna ti ha aggiunto a 12 spese.".
 7. Anna aggiunge Bruno a una spesa e lo toglie subito: nessuna notifica.
-8. Il consenso di Anna scade tra 7 giorni: una notifica ad Anna la mattina, nessuna a Bruno e nessuna il giorno dopo.
+8. Anna spende di solito 100 € al mese in Cibo; il 20 maggio è a 120 €: una notifica ad Anna, nessuna il giorno dopo.
+9. Il 1° ottobre: "Settembre è chiuso" a chi ha spese in settembre; il tocco apre Analisi su settembre.
+10. Il consenso di Anna scade tra 7 giorni: una notifica ad Anna la mattina, nessuna a Bruno e nessuna il giorno dopo.

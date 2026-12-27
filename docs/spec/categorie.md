@@ -91,5 +91,6 @@ Il rimborso del 730 arriva nello stipendio e non è un'entrata a sé. Il rimbors
 
 - Due modi: **quota virtuale** accantonata su un proprio conto (senza movimenti bancari) oppure **movimento reale** di tipo Risparmio verso un altro conto o un investimento, collegato al salvadanaio.
 - Personali o condivisi con membri scelti. Ognuno accantona dai propri conti; i membri del salvadanaio vedono quanto ha messo ciascuno, mai i saldi dei conti.
-- Schema dati: entità salvadanaio con i membri e gli accantonamenti virtuali.
-- Interfaccia: card nel Riepilogo di Finanze e schermata Salvadanai.
+- Con "Preleva" si toglie al massimo quello che si è messo; un movimento reale in entrata si collega sempre, perché quei soldi sono già usciti. Quello che ha messo un membro uscito resta nel totale, e solo lui può riprendersi un proprio movimento, collegandolo altrove.
+- Un movimento Risparmio sta in un solo salvadanaio; un'uscita entra, un'entrata esce.
+- Schema dati: [`schema.md`](schema.md), sezione 11. Interfaccia: card nel Riepilogo e in Analisi, schermata Salvadanai ([`riepilogo-saldi.md`](riepilogo-saldi.md), C4), voce di E1 ([`dettaglio.md`](dettaglio.md), E1.2).

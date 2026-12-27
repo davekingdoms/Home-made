@@ -5,10 +5,14 @@ import 'package:homemade/design/highlight_segments.dart';
 import 'package:homemade/design/month_columns.dart';
 import 'package:homemade/features/finance/accounts/account_parts.dart'
     show dayMonth;
+import 'package:homemade/features/finance/accounts/accounts_screen.dart'
+    show offlineText;
 import 'package:homemade/features/finance/analytics/analysis_controller.dart';
 import 'package:homemade/features/finance/analytics/analysis_period.dart';
 import 'package:homemade/features/finance/analytics/analysis_repository.dart';
 import 'package:homemade/features/finance/analytics/analysis_texts.dart';
+import 'package:homemade/features/household/household_dates.dart';
+import 'package:homemade/features/hub/hub_controller.dart';
 import 'package:homemade/features/settings/preferences.dart';
 import 'package:homemade/theme/app_colors.dart';
 import 'package:homemade/theme/app_text_theme.dart';
@@ -67,26 +71,138 @@ class AnalysisCardTitle extends StatelessWidget {
   );
 }
 
+/// "Offline", or "Non aggiornato" after an error of the server, over the
+/// last numbers read.
+class AnalysisFreshnessChip extends StatelessWidget {
+  const new(this.freshness, {super.key});
+
+  final HubFreshness freshness;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: Chip(
+      avatar: const Icon(Symbols.cloud_off_rounded),
+      label: Text(
+        freshness == HubFreshness.offline ? offlineText : 'Non aggiornato',
+      ),
+    ),
+  );
+}
+
+/// A state without numbers: icon, title, text and what to do.
+class AnalysisMessage extends StatelessWidget {
+  const new({
+    required this.icon,
+    required this.title,
+    this.text,
+    this.action,
+    this.compact = false,
+    super.key,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? text;
+  final Widget? action;
+
+  /// With cards under it.
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      liveRegion: true,
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: AppSpacing.xl,
+          vertical: compact ? AppSpacing.xl : AppSpacing.xxl * 3,
+        ),
+        child: Column(
+          spacing: 10,
+          children: [
+            Icon(icon, size: 48, color: theme.colorScheme.primary),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleLarge,
+            ),
+            if (text case final text?)
+              Text(
+                text,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            if (action case final action?)
+              Padding(padding: const EdgeInsets.only(top: 6), child: action),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "La casa parte il 1° gennaio", before the start date.
+class NotStartedMessage extends StatelessWidget {
+  const new({required this.start, required this.today, super.key});
+
+  final DateTime start;
+  final DateTime today;
+
+  @override
+  Widget build(BuildContext context) => AnalysisMessage(
+    icon: Symbols.event_rounded,
+    title: 'La casa parte il ${formatItalianDayInYear(start, today)}',
+  );
+}
+
+/// The shapes of the first cards, while a period never read arrives.
+class AnalysisLoading extends StatelessWidget {
+  const new({super.key});
+
+  static const _heights = [216.0, 320.0, 216.0];
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Caricamento',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.cardGap,
+      children: [
+        for (final height in _heights) Card(child: SizedBox(height: height)),
+      ],
+    ),
+  );
+}
+
 /// A row of a card: what it is with a line under it, the amount on the
-/// right with one under it.
+/// right with one under it. With an [icon] it has its circle at the start
+/// and, when it opens something, the arrow at the end.
 class AnalysisRow extends StatelessWidget {
   const new({
     required this.title,
-    required this.amount,
+    this.amount,
     this.subtitle,
     this.amountNote,
+    this.icon,
     this.divider = true,
+    this.padding = const EdgeInsets.symmetric(vertical: 6),
     this.onTap,
     super.key,
   });
 
   final String title;
   final String? subtitle;
-  final String amount;
+  final String? amount;
   final String? amountNote;
+  final IconData? icon;
 
   /// The line over the row.
   final bool divider;
+  final EdgeInsets padding;
   final VoidCallback? onTap;
 
   static const _minHeight = 60.0;
@@ -120,10 +236,23 @@ class AnalysisRow extends StatelessWidget {
           : CrossAxisAlignment.end,
       spacing: 2,
       children: [
-        Text(amount, style: theme.textTheme.bodyLarge?.listAmount),
+        if (amount case final amount?)
+          Text(amount, style: theme.textTheme.bodyLarge?.listAmount),
         if (amountNote case final note?) Text(note, style: small),
       ],
     );
+    final texts = large
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [what, howMuch],
+          )
+        : Row(
+            spacing: AppSpacing.sm,
+            children: [
+              Expanded(child: what),
+              howMuch,
+            ],
+          );
     return DecoratedBox(
       decoration: BoxDecoration(
         border: divider
@@ -138,23 +267,48 @@ class AnalysisRow extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: _minHeight),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: large
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [what, howMuch],
-                      )
-                    : Row(
-                        spacing: AppSpacing.sm,
-                        children: [
-                          Expanded(child: what),
-                          howMuch,
-                        ],
-                      ),
+                padding: padding,
+                child: switch (icon) {
+                  null => texts,
+                  final icon => Row(
+                    spacing: 14,
+                    children: [
+                      _IconCircle(icon),
+                      Expanded(child: texts),
+                      if (onTap != null)
+                        Icon(
+                          Symbols.chevron_right_rounded,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                    ],
+                  ),
+                },
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The icon of a row in its circle.
+class _IconCircle extends StatelessWidget {
+  const new(this.icon);
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox.square(
+      dimension: AppSizes.listAvatar,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: const CircleBorder(),
+          color: scheme.secondaryContainer,
+        ),
+        child: Icon(icon, size: 22, color: scheme.onSecondaryContainer),
       ),
     );
   }
@@ -179,7 +333,7 @@ class SpendingHero extends StatelessWidget {
   final ValueChanged<AnalysisPart> onPart;
 
   /// The band of the card, as in the board of G1.
-  static const _band = HighlightBand(
+  static const band = HighlightBand(
     offset: Offset(236, -110),
     size: Size(92, 360),
   );
@@ -192,7 +346,7 @@ class SpendingHero extends StatelessWidget {
       AppSpacing.lg,
       AppSpacing.lg,
     ),
-    band: _band,
+    band: band,
     // Inside the card the text styles of the theme are white.
     child: Builder(builder: _content),
   );
@@ -236,15 +390,7 @@ class SpendingHero extends StatelessWidget {
           ),
         if (shared) ...[
           const SizedBox(height: 14),
-          HighlightSegments(
-            values: AnalysisPart.values,
-            labelOf: (part) => switch (part) {
-              AnalysisPart.whole => 'Importo intero',
-              AnalysisPart.own => 'La mia parte',
-            },
-            selected: state.part,
-            onSelected: onPart,
-          ),
+          AnalysisPartChoice(selected: state.part, onSelected: onPart),
         ] else if (left != null) ...[
           const SizedBox(height: 14),
           DecoratedBox(
@@ -284,6 +430,25 @@ class SpendingHero extends StatelessWidget {
       ],
     );
   }
+}
+
+/// "Importo intero" or "La mia parte" (G1.3), inside a highlight card.
+class AnalysisPartChoice extends StatelessWidget {
+  const new({required this.selected, required this.onSelected, super.key});
+
+  final AnalysisPart selected;
+  final ValueChanged<AnalysisPart> onSelected;
+
+  @override
+  Widget build(BuildContext context) => HighlightSegments(
+    values: AnalysisPart.values,
+    labelOf: (part) => switch (part) {
+      AnalysisPart.whole => 'Importo intero',
+      AnalysisPart.own => 'La mia parte',
+    },
+    selected: selected,
+    onSelected: onSelected,
+  );
 }
 
 /// "Rispetto a un anno fa" (G1.2): only with the same period a year before.

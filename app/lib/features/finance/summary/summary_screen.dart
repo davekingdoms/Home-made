@@ -22,6 +22,9 @@ import 'package:homemade/features/finance/detail/advance_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/detail/transfer_suggestion.dart';
 import 'package:homemade/features/finance/finance_bar.dart';
+import 'package:homemade/features/finance/savings/piggy_bank_cards.dart';
+import 'package:homemade/features/finance/savings/piggy_bank_parts.dart';
+import 'package:homemade/features/finance/savings/piggy_banks_controller.dart';
 import 'package:homemade/features/finance/summary/external_person.dart';
 import 'package:homemade/features/finance/summary/paypal_charges_sheet.dart';
 import 'package:homemade/features/finance/summary/summary_controller.dart';
@@ -105,6 +108,7 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
 
   Future<void> _refresh() {
     ref.invalidate(transferSuggestionsProvider);
+    unawaited(ref.read(piggyBanksControllerProvider.notifier).refresh());
     return ref.read(summaryControllerProvider.notifier).refresh();
   }
 
@@ -216,6 +220,7 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
         if (owed.open) owed,
     ];
     final owedTotal = advances.fold(0, (sum, owed) => sum + owed.owedCents);
+    final savings = ref.watch(piggyBanksControllerProvider);
 
     final List<Widget> children;
     if (data == null) {
@@ -279,6 +284,13 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
               trailing: const Icon(Symbols.chevron_right_rounded),
               onTap: () => _open(balancesPath),
             ),
+          ),
+        if (savings.data case final piggyBanks?)
+          PiggyBanksCard(
+            data: piggyBanks,
+            onAll: () => _open(piggyBanksPath),
+            onOpen: (id) => _open(piggyBankPath(id)),
+            onCreate: savings.offline ? null : () => _open(newPiggyBankPath),
           ),
       ];
     }

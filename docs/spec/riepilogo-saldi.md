@@ -2,7 +2,7 @@
 
 Specifica delle schermate **C1 Riepilogo**, **C2 Saldi**, **C3 Dettaglio persona**, **C4 Salvadanai** e dei fogli **C5 Pagamento** e **C6 Saldo iniziale tra i membri** della sezione Finanze. Rotte in [`navigazione.md`](navigazione.md); tabelle e funzioni in [`schema.md`](schema.md), sezione 10; stile e componenti in [`stile.md`](stile.md). Esempi inventati: membri Anna, Bruno e Carla in "Casa di prova", persone esterne, importi e date di fantasia.
 
-**Quando arriva cosa.** Iterazione 6: C1 (senza la card dei salvadanai), C2, C3 per i membri, C5, C6, conguagli e saldo iniziale, Conguaglio in E5 e "Non è un conguaglio" ([`dettaglio.md`](dettaglio.md), E5.3 ed E1.11), PayPal.Me ed email PayPal in I13. Iterazione 8 (PR 8.3): anticipi e persone esterne in C2 e C3, promemoria, rimborsi, avviso in C1. Iterazione 9: avviso degli addebiti verso PayPal classificati come spese. Iterazione 10: C4 e card dei salvadanai. Iterazione 11: notifiche (saldo iniziale, conguagli, "Non è un conguaglio").
+**Quando arriva cosa.** Iterazione 6: C1 (senza la card dei salvadanai), C2, C3 per i membri, C5, C6, conguagli e saldo iniziale, Conguaglio in E5 e "Non è un conguaglio" ([`dettaglio.md`](dettaglio.md), E5.3 ed E1.11), PayPal.Me ed email PayPal in I13. Iterazione 8 (PR 8.3): anticipi e persone esterne in C2 e C3, promemoria, rimborsi, avviso in C1. Iterazione 9: avviso degli addebiti verso PayPal classificati come spese. Iterazione 10 (PR 10.4): C4, C4.1, C4.2 e card dei salvadanai. Iterazione 11: notifiche (saldo iniziale, conguagli, "Non è un conguaglio").
 
 ## 0. Regole comuni
 
@@ -24,7 +24,7 @@ Prima scheda di Finanze: cosa c'è da fare, quanto devi o ti devono, quanto hai 
 3. **Conguaglio** (solo con almeno due membri);
 4. **Spese del mese**;
 5. **I tuoi conti**;
-6. **Salvadanai** (dall'iterazione 10).
+6. **Salvadanai** (C1.7).
 
 ### C1.2 Avvisi e "Tutto a posto"
 - **Avvisi**, componente Avviso, in ordine di gravità: sincronizzazione non riuscita, consenso scaduto, consenso in scadenza (entro 7 giorni), da classificare, anticipi in sospeso da più di **30 giorni** dalla data della spesa, in cui si è creditori (ultimo, informativo: "1 anticipo in sospeso da più di 30 giorni", "Finanze · Saldi", "Apri" → C2). Raggruppati per tipo come nell'hub ("2 banche"). L'avviso del blocco schermo resta solo nell'hub.
@@ -64,8 +64,8 @@ Solo con almeno due membri. Componente **riga di pagamento** (avatar 40, nome, t
 
 - **Anticipi:** senza la card del conguaglio (un solo membro, o prima della data di inizio) e con almeno un anticipo aperto, sotto i conti la riga **"Anticipi"** · "Marta ti deve 30,00 €" (con più anticipi "Ti devono 45,00 €") → C2.
 
-### C1.7 Card dei salvadanai (iterazione 10)
-- Fino a 3 salvadanai (propri e condivisi in cui si è membri, non archiviati), i più recenti per attività: nome, barra verso l'obiettivo, "X di Y €"; senza obiettivo "X € accantonati". "Vedi tutti" → C4. Vuota: "Metti da parte per un obiettivo" e tasto tonale "Crea un salvadanaio". Fino all'iterazione 10 la card non c'è.
+### C1.7 Card dei salvadanai
+- Fino a 3 salvadanai (propri e condivisi in cui si è membri, non archiviati), i più recenti per attività: nome, barra verso l'obiettivo, "X di Y €"; senza obiettivo "X € accantonati". "Vedi tutti" → C4. Vuota: "Metti da parte per un obiettivo" e tasto tonale "Crea un salvadanaio" (con soli archiviati anche "Vedi tutti"). Tocco su un salvadanaio → C4.1. Se non si sono mai potuti leggere la card non c'è.
 
 ### C1.8 Stati e casi
 - **Caricamento:** card con segnaposto; **offline:** ultimi dati salvati e chip "Offline"; **errore senza dati:** valori "—".
@@ -99,9 +99,33 @@ Situazione completa del conguaglio tra i membri (e, dall'iterazione 8, degli ant
   - **Foglio "Segna come rimborsato":** importo (predefinito e massimo il residuo dell'**intero** anticipo; se è condiviso la nota "Tutto il residuo, non solo la tua parte: il rimborso si divide con Bruno come la spesa."), poi le proprie entrate da abbinare: in euro, da classificare o Entrata, dalla data della spesa in poi, le più recenti prima, cinque alla volta con "Mostra altri". Scegliendone una l'importo diventa il minore tra l'entrata e il residuo; se l'entrata è più grande la riga si divide e il resto resta com'era. "Ricevuto in contanti" chiede la data (oggi; dalla propria data di inizio). Tasto "Conferma", esito "Rimborso segnato".
   - **"Trasforma in spesa":** conferma "Trasformare in spesa?", tasto "Trasforma", esito "Trasformato in spesa". Dopo un rimborso è disattivato, con il motivo, per chi non ha pagato e per le rate. Si annulla da E4 del movimento.
 
-## C4 — Salvadanai (iterazione 10)
+## C4 — Salvadanai
 
-Elenco, creazione, dettaglio, accantonamento virtuale o collegamento di un movimento Risparmio; l'ultimo membro di un salvadanaio non si toglie, si archivia. Dettagli con l'iterazione 10 ([`categorie.md`](categorie.md), salvadanai).
+Regole in [`categorie.md`](categorie.md), sezione 11; tabelle e funzioni in [`schema.md`](schema.md), sezione 11. Rotte: C4 `/finance/summary/savings`, dettaglio C4.1 `/finance/summary/savings/:piggyBankId`, creazione C4.2 `/finance/summary/savings/new`.
+
+**Lettura e modifiche.** I numeri si leggono all'apertura di C1, C4, C4.1 e G1 e dopo ogni modifica, con `my_piggy_banks`; senza rete restano gli ultimi letti, con il chip "Offline", e i tasti sono disattivati. Ogni modifica chiede la rete: non passa dalla coda. I totali sono la somma delle voci, mai un saldo di conto. Importi senza centesimi quando sono zero ("1.200 di 3.000 €").
+
+### C4 Elenco
+- Una card per salvadanaio attivo, prima quello con l'attività più recente: nome, avatar sovrapposti dei membri se è condiviso ("Condiviso con Bruno" per TalkBack), barra verso l'obiettivo, **"1.200 di 3.000 €"**; senza obiettivo niente barra e **"850 € accantonati"**. Tocco → C4.1.
+- In fondo **"Archiviati (1)"**, chiuso. Pulsante **"Nuovo salvadanaio"** → C4.2.
+- **Vuoto:** "Nessun salvadanaio" · "Accantona una parte dei tuoi soldi per un obiettivo: resta sul tuo conto, l'app tiene il conto.", tasto **"Crea un salvadanaio"**.
+
+### C4.1 Dettaglio
+- **Card in alto:** totale, "di 3.000 €" (o "accantonati"), barra; **"Accantona"** e **"Preleva"** affiancati (uno sopra l'altro con il testo molto grande), sotto **"Collega un movimento"**.
+- **"Quanto ha messo ciascuno"**, quando ha messo soldi più di un membro: nome, importo, barra sul totale. Chi è uscito dal salvadanaio resta con quello che ha messo.
+- **"Storico"**, dal più recente: chi, "18 nov · accantonato · Banca Uno" (**accantonato**, **versato** con un movimento, **prelevato**), importo con il segno. Il conto si vede solo sulle proprie voci. Tocco su una propria voce: accantonata → foglio per modificarla o eliminarla; da un movimento → E1.
+- **Menu ⋮:** **"Modifica"** (nome, obiettivo, membri) e **"Archivia"** o **"Ripristina"**. Ogni membro può farlo.
+- **Archiviato:** "Archiviato" e "Ripristina" al posto dei tasti; le voci non si modificano.
+- Un salvadanaio che non c'è più, o di cui non si fa più parte: "Salvadanaio non disponibile".
+
+### C4.2 Nuovo salvadanaio
+- **Nome** (fino a 40 caratteri), **"Obiettivo (facoltativo)"**, **Membri** con almeno due membri nella casa: "Tu" sempre incluso con il lucchetto, gli altri da scegliere; sotto "I membri vedono quanto ha messo ciascuno, mai i saldi dei conti.". Tasto **"Crea"**, poi C4.1.
+- **"Modifica"** è lo stesso modulo in un foglio; togliendo un membro la nota diventa "Chi togli non lo vede più. Quello che ha messo resta nel totale.". L'ultimo membro non si toglie: si archivia.
+
+### Fogli
+- **"Accantona"** e **"Preleva":** importo con il tastierino; **conto** tra i propri (proposto l'ultimo usato in quel salvadanaio, altrimenti il primo di una banca); **data**, mai futura (oggi). Nota "Restano sul tuo conto: il saldo mostrato non cambia.". Si preleva al massimo quello che si è messo: "Hai messo 700,00 €: non puoi togliere di più.". In modifica "Salva" ed "Elimina", con la conferma con tasto rosso.
+- **"Collega un movimento":** i propri movimenti di tipo Risparmio in euro non ancora in un salvadanaio, i più recenti prima, dieci alla volta con "Mostra altri"; l'importo ha il segno che avrà nel salvadanaio (un'uscita entra, un'entrata esce). Un tocco collega. Senza movimenti: "Nessun movimento da collegare: classifica un movimento come Risparmio e lo trovi qui."
+- Da E1 si collega e si scollega con la voce "Salvadanaio" ([`dettaglio.md`](dettaglio.md), E1.2).
 
 ## C5 — Pagamento (foglio)
 

@@ -5,6 +5,8 @@ import 'package:homemade/core/links/link_opener.dart';
 import 'package:homemade/core/push/push_messaging.dart';
 import 'package:homemade/core/router/app_router.dart';
 import 'package:homemade/features/auth/auth_repository.dart';
+import 'package:homemade/features/finance/analytics/analysis_screen.dart'
+    show analysisPath;
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:homemade/features/finance/transactions/transactions_view.dart';
@@ -122,7 +124,13 @@ class _NotificationsHostState extends ConsumerState<NotificationsHost> {
     }
     // What it opens may be newer than the cache of the device.
     _refresh();
-    ref.read(appRouterProvider).go(uri.path);
+    final router = ref.read(appRouterProvider);
+    // A sheet or a dialog without a route would stay above what it opens.
+    router.routerDelegate.navigatorKey.currentState?.popUntil(
+      (route) => route is! PopupRoute || route.settings is Page,
+    );
+    // The month or the view of the Analysis stay in the address.
+    router.go(uri.path == analysisPath ? link : uri.path);
   }
 
   /// What the notification tells is already on the server.

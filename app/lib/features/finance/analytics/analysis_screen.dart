@@ -4,8 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homemade/core/remote/remote_failure.dart';
 import 'package:homemade/design/content_column.dart';
-import 'package:homemade/features/finance/accounts/accounts_screen.dart'
-    show offlineText;
 import 'package:homemade/features/finance/accounts/manual_sync.dart';
 import 'package:homemade/features/finance/accounts/sync_snack.dart';
 import 'package:homemade/features/finance/analytics/analysis_cards.dart';
@@ -17,6 +15,10 @@ import 'package:homemade/features/finance/analytics/income_sheet.dart';
 import 'package:homemade/features/finance/analytics/period_sheet.dart';
 import 'package:homemade/features/finance/analytics/recurring_sheet.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
+import 'package:homemade/features/finance/savings/piggy_bank_cards.dart';
+import 'package:homemade/features/finance/savings/piggy_bank_model.dart';
+import 'package:homemade/features/finance/savings/piggy_bank_parts.dart';
+import 'package:homemade/features/finance/savings/piggy_banks_controller.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart'
     show planPath, transactionsPath;
@@ -33,8 +35,13 @@ const analysisPath = '/finance/analytics';
 const reportsPath = '$analysisPath/reports';
 
 /// Analysis (G1, `docs/spec/analisi.md`): the third tab of Finanze.
+///
+/// An address with `month` or `view=personal`, from a notification, opens
+/// there; then it leaves the address of the tab.
 class AnalysisScreen extends ConsumerStatefulWidget {
-  const new({super.key});
+  const new({this.uri, super.key});
+
+  final Uri? uri;
 
   @override
   ConsumerState<AnalysisScreen> createState() => _AnalysisScreenState();
@@ -54,9 +61,35 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
     super.initState();
     // Not while the tree builds: the read changes the provider.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_controller.open());
+      if (!mounted) return;
+      if (!_openLink()) unawaited(_controller.open());
+      unawaited(_readPiggyBanks());
     });
   }
+
+  @override
+  void didUpdateWidget(AnalysisScreen old) {
+    super.didUpdateWidget(old);
+    if (old.uri == widget.uri) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _openLink();
+    });
+  }
+
+  /// Opens the month and the view of a notification, if the address has them.
+  bool _openLink() {
+    final query = widget.uri?.queryParameters ?? const {};
+    final month = AnalysisPeriod.monthOf(query['month']);
+    final personal = query['view'] == AnalysisView.personal.name;
+    if (month == null && !personal) return false;
+    if (personal) _controller.chooseView(AnalysisView.personal);
+    unawaited(_controller.open(month));
+    context.go(analysisPath);
+    return true;
+  }
+
+  Future<void> _readPiggyBanks() =>
+      ref.read(piggyBanksControllerProvider.notifier).refresh();
 
   @override
   void didChangeDependencies() {
@@ -77,7 +110,10 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
   void _routeChanged() {
     final path = _router?.routerDelegate.currentConfiguration.uri.path;
     final onTop = path == analysisPath;
-    if (onTop && !_onTop && mounted) unawaited(_controller.refresh());
+    if (onTop && !_onTop && mounted) {
+      unawaited(_controller.refresh());
+      unawaited(_readPiggyBanks());
+    }
     _onTop = onTop;
   }
 
@@ -86,6 +122,7 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
     final outcome = await ref.read(manualSyncProvider.notifier).syncAll();
+    unawaited(_readPiggyBanks());
     await _controller.refresh();
     if (outcome != null && mounted) {
       showSyncOutcome(messenger, outcome, router: router, ref: ref);
@@ -253,17 +290,7 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
                         case HubFreshness.offline || HubFreshness.notUpdated
                         when state.numbers != null ||
                             state.freshness == HubFreshness.offline)
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Chip(
-                          avatar: const Icon(Symbols.cloud_off_rounded),
-                          label: Text(
-                            state.freshness == HubFreshness.offline
-                                ? offlineText
-                                : 'Non aggiornato',
-                          ),
-                        ),
-                      ),
+                      AnalysisFreshnessChip(state.freshness),
                     ListenableBuilder(
                       listenable: preferences,
                       builder: (context, _) => Column(
@@ -287,23 +314,20 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
     final numbers = state.numbers;
     final spending = state.spending;
     if (overview != null && _today.isBefore(overview.startDate)) {
-      final day = formatItalianDayInYear(overview.startDate, _today);
-      return [
-        _Message(icon: Symbols.event_rounded, title: 'La casa parte il $day'),
-      ];
+      return [NotStartedMessage(start: overview.startDate, today: _today)];
     }
     if (overview == null || numbers == null || spending == null) {
       return switch (state.freshness) {
-        HubFreshness.loading || HubFreshness.fresh => const [_Loading()],
+        HubFreshness.loading || HubFreshness.fresh => const [AnalysisLoading()],
         HubFreshness.offline => const [
-          _Message(
+          AnalysisMessage(
             icon: Symbols.cloud_off_rounded,
             title: analysisOfflineTitle,
             text: analysisOfflineText,
           ),
         ],
         HubFreshness.notUpdated => [
-          _Message(
+          AnalysisMessage(
             icon: Symbols.error_rounded,
             title: analysisErrorText,
             action: FilledButton(
@@ -328,6 +352,15 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
     final recurring = [
       for (final expense in overview.recurring)
         if (ofView(shared: expense.shared)) expense,
+    ];
+    final savings = [
+      for (final bank
+          in ref.watch(piggyBanksControllerProvider).data?.active ??
+              const <PiggyBank>[])
+        // Before its first entry there is nothing to compare.
+        if (ofView(shared: bank.shared) &&
+            bank.monthsUpTo(state.period.to).isNotEmpty)
+          bank,
     ];
     final empty = spending.categories.isEmpty;
     final cards = [
@@ -369,6 +402,13 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
             _openRecurring(expense, ownPart: ownPart, today: overview.today),
           ),
         ),
+      if (savings.isNotEmpty)
+        PiggyBanksHistoryCard(
+          title: shared ? sharedPiggyBanksTitle : ownPiggyBanksTitle,
+          banks: savings,
+          end: state.period.to,
+          onOpen: (id) => context.go(piggyBankPath(id)),
+        ),
     ];
     return [
       // Without spending what is left still says something.
@@ -381,7 +421,7 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
           onPart: _controller.choosePart,
         )
       else
-        _Message(
+        AnalysisMessage(
           icon: Symbols.bar_chart_rounded,
           title: noSpendingText,
           compact: cards.isNotEmpty,
@@ -502,79 +542,6 @@ class _PeriodRow extends StatelessWidget {
       ],
     );
   }
-}
-
-/// A state without numbers: icon, title, text and what to do.
-class _Message extends StatelessWidget {
-  const new({
-    required this.icon,
-    required this.title,
-    this.text,
-    this.action,
-    this.compact = false,
-  });
-
-  final IconData icon;
-  final String title;
-  final String? text;
-  final Widget? action;
-
-  /// With cards under it.
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Semantics(
-      liveRegion: true,
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: AppSpacing.xl,
-          vertical: compact ? AppSpacing.xl : AppSpacing.xxl * 3,
-        ),
-        child: Column(
-          spacing: 10,
-          children: [
-            Icon(icon, size: 48, color: theme.colorScheme.primary),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge,
-            ),
-            if (text case final text?)
-              Text(
-                text,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            if (action case final action?)
-              Padding(padding: const EdgeInsets.only(top: 6), child: action),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The shapes of the first cards, while a period never read arrives.
-class _Loading extends StatelessWidget {
-  const new();
-
-  static const _heights = [216.0, 320.0, 216.0];
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Caricamento',
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpacing.cardGap,
-      children: [
-        for (final height in _heights) Card(child: SizedBox(height: height)),
-      ],
-    ),
-  );
 }
 
 /// "3 movimenti da classificare non sono contati": to Movimenti.

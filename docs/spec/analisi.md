@@ -19,7 +19,7 @@ Nel codice con l'iterazione 10, per parti: server (10.1), G1 (10.2), G2 (10.3), 
 **Comune:** numero in alto, categorie, andamento, entrate, rate, ricorrenti, salvadanai condivisi. **Personale:** numero in alto, categorie, andamento, rate, ricorrenti, salvadanai propri. In alto a destra "Report" → G2.
 
 ### G1.1 Periodo
-Si apre sul **mese in corso**. Foglio "Periodo": mese, trimestre, anno, intervallo libero; frecce per il periodo prima e dopo, mai nel futuro né prima della data di inizio.
+Si apre sul **mese in corso**; dalla notifica del mese chiuso su quel mese ([`notifiche.md`](notifiche.md)). Foglio "Periodo": mese, trimestre, anno, intervallo libero; frecce per il periodo prima e dopo, mai nel futuro né prima della data di inizio.
 
 ### G1.2 Numero in alto e confronti
 - In grande **quanto è stato speso**. Sotto, il confronto con la **media dei mesi prima**: fino a 6 mesi interi, dalla data di inizio (un mese iniziato a metà non conta). "82 € in più della media al 18 del mese", "In linea con la media" sotto i 10 €.
@@ -56,13 +56,37 @@ Si apre sul **mese in corso**. Foglio "Periodo": mese, trimestre, anno, interval
 - **Correzione a mano:** tocco sulla riga → foglio con gli ultimi addebiti, "Non è ricorrente" e "Vedi i movimenti"; "Segna come ricorrente" nel menu ⋮ di E1 (di chi ha il movimento, per una spesa in euro e nel bilancio, con una propria quota, che non è un reso né una rata; se l'esercente è già ricorrente la voce è "Non è ricorrente"). Dopo, uno snackbar con "Annulla", che torna alla scelta di prima. Vale solo per la persona, si disfa allo stesso modo e non cambia nessun totale.
 
 ### G1.9 Storico dei salvadanai
-Per ogni salvadanaio il totale accantonato a fine mese: propri in Personale, condivisi in Comune, ai soli membri del salvadanaio. Con C4 (10.4).
+Card in fondo, **"Salvadanai condivisi"** in Comune (quelli con altri membri) e **"I tuoi salvadanai"** in Personale (quelli di un membro solo); da soli in casa tutti, in "I tuoi salvadanai". Per ogni salvadanaio attivo, ai suoi soli membri: nome, totale accantonato alla fine dell'ultimo mese del periodo e le colonne degli ultimi tre mesi ("lug", "ago", "set"), senza importi (li legge TalkBack). Prima della prima voce il salvadanaio non c'è. Tocco → C4.1.
 
 ## G2 — Report
 
-- **Viaggi ed etichette:** un tag con totale e categorie, su tutto il periodo del tag. Vale il tasto di G1.3.
-- **Spese per il 730:** per anno, per chi ha pagato e per categoria, a importo intero. "Pagate da te" è completo; per gli altri "Pagate da Bruno · Solo condivise". Nota: "Chi può detrarre dipende dal documento e da chi ha pagato: verifica con chi prepara il 730."
-- **Esportazione:** tabella CSV con i movimenti del periodo e PDF da stampare (730 o riepilogo dell'anno), con il foglio di condivisione. Solo ciò che la persona vede.
+Tre voci: "Viaggi ed etichette", "Spese per il 730", "Esporta". Si leggono all'apertura; senza rete restano gli ultimi numeri letti.
+
+### G2.1 Viaggi ed etichette
+- I tag con almeno una spesa, dall'ultimo usato: nome, primo e ultimo giorno ("12–15 ago 2027"), totale su **tutto il periodo del tag**. **3 visibili**, gli altri con "Tutte le etichette (7)" nello stesso posto.
+- Tocco → il tag: totale e categorie a barre. Vale la scelta di G1.3, anche nell'elenco, che allora dice "La mia parte"; con un membro solo c'è sempre la propria parte.
+- Tocco su una categoria → Movimenti, Tutti, tutto il periodo, con quel tag e quella categoria.
+
+### G2.2 Spese per il 730
+- Per **anno** (frecce, dall'anno della data di inizio a quello in corso), per **chi ha pagato** e per categoria, a **importo intero**. "Pagate da te" è completo; per gli altri "Pagate da Bruno · Solo condivise".
+- Una macrocategoria tutta detraibile (Salute) è una riga sola; le altre per sottocategoria ("Animali › Veterinario"). Con il numero di spese; tocco → Movimenti con le spese di quella riga.
+- Contano le righe della sezione 0 con "Detraibile 730": fuori gli anticipi e le spese fuori dal bilancio.
+- Le spese in un'altra valuta compaiono in Movimenti, ma non nei totali (sezione 0).
+- Nota: "Chi può detrarre dipende dal documento e da chi ha pagato: verifica con chi prepara il 730." Tasto "Esporta in PDF" per l'anno mostrato.
+
+### G2.3 Esportazione
+Foglio "Esporta": cosa, periodo, "Condividi", che apre il foglio di condivisione di Android. **Solo ciò che la persona vede nell'app**, letto di nuovo in quel momento; senza rete è disattivata.
+
+| Cosa | File | Periodo |
+|---|---|---|
+| Movimenti | `movimenti-2027-09.csv` | come in G1.1 |
+| Riepilogo dell'anno | `riepilogo-2027.pdf` | un anno |
+| Spese per il 730 | `spese-730-2027.pdf` | un anno |
+
+- **CSV:** una riga per ogni riga di "Tutti", dalla più vecchia; `;`, virgola nei decimali, UTF-8 con BOM. Colonne: Data, Esercente, Tipo, Categoria, Sottocategoria, Importo, Valuta, Tua quota, Pagato da, Condivisa con, Conto (solo i propri), Tag, Detraibile 730, Fuori dal bilancio. Un testo che comincia con `=`, `+`, `-` o `@` prende un apostrofo davanti, perché non diventi una formula.
+- **PDF:** A4 in bianco e nero, creati sul dispositivo. Riepilogo: spese, entrate, "Ti resta", spese proprie e condivise per categoria. 730: totali di G2.2, con i nomi di chi ha pagato e la nota.
+- Il file sta nella cache privata dell'app solo per la condivisione: si cancella con l'esportazione dopo o con "Esci".
+- Senza dati nel periodo: "Niente da esportare in questo periodo".
 
 ## Stati
 - **Senza spese nel periodo:** "Nessuna spesa in questo periodo" al posto del numero in alto e delle categorie; le altre card restano se hanno qualcosa da dire. In Personale, con un'entrata già arrivata, resta il numero in alto con "Ti resta". **Prima della data di inizio:** "La casa parte il 1° gennaio".
@@ -77,3 +101,5 @@ Per ogni salvadanaio il totale accantonato a fine mese: propri in Personale, con
 4. Bruno spegne "Mostra le mie entrate": per Anna le sue entrate escono dal totale e dal foglio, e compare la nota.
 5. Un piano condiviso compare solo in Comune, uno proprio solo in Personale.
 6. "Non è ricorrente" toglie l'esercente per chi lo tocca, non per gli altri membri.
+7. Una spesa personale di Bruno con il 730 non compare nel report di Anna; una condivisa pagata da Bruno sì, a importo intero.
+8. Il CSV di un mese ha le stesse righe di Movimenti › Tutti, senza i piani a rate e con gli addebiti dei pagamenti PayPal.

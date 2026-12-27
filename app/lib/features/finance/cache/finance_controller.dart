@@ -5,6 +5,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:homemade/core/config/app_flavor.dart';
+import 'package:homemade/core/links/file_sharer.dart';
 import 'package:homemade/core/remote/remote_failure.dart';
 import 'package:homemade/features/auth/auth_repository.dart';
 import 'package:homemade/features/finance/cache/finance_cache.dart';
@@ -1196,12 +1197,32 @@ class FinanceController extends _$FinanceController {
 
   /// Keeps the snapshot of the Analysis in the cache of the account.
   Future<void> saveAnalysis(String json) async =>
-      await (await _open())?.saveAnalysis(json);
+      await _cache?.saveAnalysis(json);
 
   /// The snapshot of the Analysis, or null.
   Future<String?> readAnalysis() async {
     final cache = await _open();
     return cache == null ? null : await cache.readAnalysis();
+  }
+
+  /// Keeps the snapshot of the reports in the cache of the account.
+  Future<void> saveReports(String json) async =>
+      await _cache?.saveReports(json);
+
+  /// The snapshot of the reports, or null.
+  Future<String?> readReports() async {
+    final cache = await _open();
+    return cache == null ? null : await cache.readReports();
+  }
+
+  /// Keeps the snapshot of the piggy banks in the cache of the account.
+  Future<void> savePiggyBanks(String json) async =>
+      await _cache?.savePiggyBanks(json);
+
+  /// The snapshot of the piggy banks, or null.
+  Future<String?> readPiggyBanks() async {
+    final cache = await _open();
+    return cache == null ? null : await cache.readPiggyBanks();
   }
 
   /// Saves the snapshot of the Summary, and its number to classify.
@@ -1237,6 +1258,8 @@ class FinanceController extends _$FinanceController {
       developer.log('erase failed: ${error.runtimeType}', name: 'finance');
     }
     state = const FinanceState();
+    // The exports hold the same movements.
+    await ref.read(fileSharerProvider).clear();
   }
 
   /// The cache of the signed-in account, opened and read if it was not;
