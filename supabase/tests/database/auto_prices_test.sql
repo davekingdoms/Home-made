@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(47);
+select plan(52);
 
 create function pg_temp.login(user_id uuid)
 returns void
@@ -89,7 +89,7 @@ select results_eq(
 );
 select is(
   public.auto_price_request(pg_temp.id('f', 1)),
-  '{"name": "Fondo Azionario Esempio", "isin": "ZZ0000000016"}'::jsonb,
+  '{"name": "Fondo Azionario Esempio", "isin": "ZZ0000000016", "source_ref": null}'::jsonb,
   'Anna can ask for it'
 );
 select throws_ok(
@@ -248,6 +248,9 @@ select is(
 );
 reset role;
 update public.investment_auto_prices set checked_at = now() - interval '3 days';
+alter table public.investments disable trigger investments_touch_row;
+update public.investments set updated_at = now() - interval '9 days';
+alter table public.investments enable trigger investments_touch_row;
 set local role authenticated;
 select is(
   (select auto_error from public.my_auto_prices() where investment_id = pg_temp.id('f', 1)),
@@ -263,9 +266,53 @@ select is(
   (select schedule from cron.job where jobname = 'fund-prices'), '20 19 * * *', 'once a day'
 );
 
+-- Restored after a long time: the next reading is still to come
+
+set local role authenticated;
+select is(
+  public.auto_price_request(pg_temp.id('f', 1)) ->> 'source_ref', 'fondo-esempio-a',
+  'already on, the fund is known'
+);
+reset role;
+-- touch_row writes the time of the transaction.
+update public.investments set archived_at = now() where id = pg_temp.id('f', 1);
+update public.investments set archived_at = null where id = pg_temp.id('f', 1);
+set local role authenticated;
+select is(
+  (select auto_error from public.my_auto_prices() where investment_id = pg_temp.id('f', 1)),
+  null, 'an investment just restored is not a failure'
+);
+
+-- A price typed answers for the one that waits
+
+reset role;
+insert into public.investment_prices (investment_id, price_date, price, source, confirmed_at) values
+  (pg_temp.id('f', 1), current_date, 9000000, 'auto', null);
+insert into public.investment_prices (investment_id, price_date, price) values
+  (pg_temp.id('f', 1), pg_temp.day(9), 5100000);
+select is(
+  (select count(*)::int from public.investment_prices where confirmed_at is null), 1,
+  'not one of an older day'
+);
+insert into public.investment_prices (investment_id, price_date, price) values
+  (pg_temp.id('f', 1), current_date + 1, 5300000);
+select is(
+  (select count(*)::int from public.investment_prices where confirmed_at is null), 0,
+  'one of a later day does'
+);
+delete from public.investment_prices
+where investment_id = pg_temp.id('f', 1) and price_date = current_date + 1;
+
 -- Turning it off
 
 delete from public.auto_price_access;
+set local role authenticated;
+select results_eq(
+  $$select auto_available, auto_enabled, auto_error from public.my_auto_prices()
+    where investment_id = pg_temp.id('f', 1)$$,
+  $$values (false, false, null::text)$$, 'an account no longer enabled sees nothing'
+);
+reset role;
 select is_empty('select * from public.auto_prices_to_read()', 'an account no longer enabled is not read');
 insert into public.auto_price_access (user_id) values (pg_temp.id('a', 0));
 insert into public.investment_prices (investment_id, price_date, price, source, confirmed_at) values
