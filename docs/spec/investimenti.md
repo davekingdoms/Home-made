@@ -112,7 +112,7 @@ Percentuali in punti base (20,90% = 2090).
 
 Il server legge il prezzo una volta al giorno dalla pagina pubblica "valori quota" della società di gestione. Oggi l'unica fonte è Credem Euromobiliare Asset Management: vale per tutti i suoi fondi, non per quelli di altre società. Senza una fonte tutto funziona a mano.
 
-**Chi lo vede.** Solo gli account abilitati sul server, uno per uno, nella tabella `auto_price_access`: la fonte non ha dato un permesso esplicito, quindi non è per tutti. Gli altri non vedono niente. L'elenco si scrive a mano sul progetto e non sta mai nel repository.
+**Chi lo vede.** Solo gli account abilitati sul server, uno per uno, nella tabella `auto_price_access`: la lettura è per uso personale, quindi non è per tutti. Gli altri non vedono niente, nemmeno chi non è più abilitato. L'elenco si scrive a mano sul progetto e non sta mai nel repository.
 
 **In H7**, sotto l'ultimo prezzo, per un investimento con l'ISIN e non archiviato:
 - **"Prezzo automatico"**, un interruttore, spento di base: "Dal sito della società, una volta al giorno". Acceso, "Letto il 12 feb" (l'ultima lettura riuscita).
@@ -123,8 +123,8 @@ Il server legge il prezzo una volta al giorno dalla pagina pubblica "valori quot
 - Spegnendolo i prezzi in uso restano; quello da confermare si elimina. Cambiando l'ISIN si spegne da solo. Un investimento archiviato non si legge.
 
 **Regole:**
-- **Il fondo si riconosce dall'ISIN.** La pagina dei prezzi non lo riporta: il server apre le pagine dei fondi con il nome più simile (al massimo 5) e accetta solo quella con lo stesso ISIN. Poi si legge una sola pagina al giorno, qualunque sia il numero di fondi.
-- Si salva solo un prezzo con una data **più recente dell'ultima letta**: uno eliminato o scartato non torna. Quello scritto a mano per lo stesso giorno vince.
+- **Il fondo si riconosce dall'ISIN.** La pagina dei prezzi non lo riporta: il server apre le pagine dei fondi con il nome più simile (al massimo 5) e accetta solo quella con lo stesso ISIN. Una volta trovato, il nome si può cambiare. Poi si legge una sola pagina al giorno, qualunque sia il numero di fondi.
+- Si salva solo un prezzo con una data **più recente dell'ultima letta**: finché resta acceso, uno eliminato o scartato non torna. Quello scritto a mano per lo stesso giorno vince, e uno scritto per quel giorno o dopo toglie quello che aspetta.
 - Un prezzo che si scarta di **oltre il 10%** dall'ultimo in uso aspetta la conferma del proprietario e intanto non si usa; ne aspetta uno solo, il più recente.
 - Lo storico parte dal giorno in cui si accende: i prezzi passati non si scaricano.
 - Il prezzo ha qualche giorno di ritardo, come sul sito.
@@ -132,5 +132,6 @@ Il server legge il prezzo una volta al giorno dalla pagina pubblica "valori quot
 **Edge Function `fund-prices`** (`POST`, `verify_jwt = false`, controllo proprio):
 - **Dal job** (`x-sync-secret`, o una chiave segreta in `apikey`): legge la pagina e salva l'esito di ogni investimento con `record_auto_price`; risponde `202` e continua con `waitUntil`. Il job `fund-prices` parte ogni giorno alle 19:20 UTC, solo se c'è qualcosa da leggere.
 - **Dal proprietario** (JWT) con `{"investment_id": …}`: accende il prezzo automatico, o lo rilegge. Risposta `{"ok": true, "result": "saved" | "waiting" | "unchanged"}`. Errori: `400 invalid_request`, `401 unauthorized`, `403 member_not_eligible` e `auto_price_not_allowed`, `404 not_found` e `fund_not_found`, `409 isin_required`, `isin_changed` e `investment_archived`, `502 price_unavailable` e `database_unavailable`, `500 internal`.
+- **Tempi:** al massimo 20 secondi per tutta la lettura, meno dei 30 che aspetta l'app; senza risposta l'app rilegge i dati, perché il server può avercela fatta.
 - **La pagina:** una riga vale solo con un fondo, un prezzo in euro e una data valida; lo stesso fondo con due prezzi diversi non vale. Una pagina senza nessun prezzo è un errore. Non si usano le pagine che `robots.txt` esclude (lo storico) e non si aggira un eventuale blocco del sito.
 - **Log:** solo passi, codici e conteggi; mai fondi, ISIN, prezzi o id.
