@@ -1284,8 +1284,8 @@ class _TransactionDetailScreenState
     final offline =
         !finance.reachable || finance.freshness == FinanceFreshness.offline;
     final editable = !line.linked;
-    // An open advance keeps its kind; category and tags change, the shares
-    // until the first refund (E4), with the network.
+    // An open advance keeps its kind; category, tags and 730 change, the
+    // shares until the first refund (E4), with the network.
     final refunds = advance == null
         ? const <CachedRepayment>[]
         : refundsOf(snapshot, advance.id);
@@ -1472,7 +1472,7 @@ class _TransactionDetailScreenState
         )
       else if (instalment)
         const _LinkEntry(text: 'Parte di un piano a rate'),
-      if (kind == 'expense')
+      if (kind == 'expense' || kind == 'advance' && categoryText != null)
         DetailSwitch(
           icon: Symbols.receipt_rounded,
           title: 'Detraibile 730',
@@ -1480,7 +1480,7 @@ class _TransactionDetailScreenState
               state.deductible730 ??
               snapshot.categories[state.categoryId]?.deductible730Default ??
               false,
-          onChanged: editable
+          onChanged: details
               ? (value) => unawaited(
                   _apply(line, state.copyWith(deductible730: () => value)),
                 )

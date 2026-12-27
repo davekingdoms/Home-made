@@ -240,8 +240,8 @@ List<CachedLine> refundCandidates(FinanceSnapshot snapshot, OwedAdvance owed) =>
 }
 
 /// The argument of `save_advance`: the line [lineId] at [version] with the
-/// category, the shares and the tags of [state]; [advanceLineId] when the
-/// line is split.
+/// category, the shares, the tags and the 730 flag of [state] (null: the one
+/// of the category); [advanceLineId] when the line is split.
 Map<String, Object?> advanceJson({
   required String lineId,
   required int version,
@@ -258,6 +258,7 @@ Map<String, Object?> advanceJson({
   'category_id': state.categoryId,
   'shares': state.shares.toJson(),
   'tag_ids': state.tagIds,
+  'deductible_730': state.deductible730,
 };
 
 /// The text of a refusal of the functions of advances and refunds.

@@ -70,7 +70,8 @@ Tre voci: "Viaggi ed etichette", "Spese per il 730", "Esporta". Si leggono all'a
 ### G2.2 Spese per il 730
 - Per **anno** (frecce, dall'anno della data di inizio a quello in corso), per **chi ha pagato** e per categoria, a **importo intero**. "Pagate da te" è completo; per gli altri "Pagate da Bruno · Solo condivise".
 - Una macrocategoria tutta detraibile (Salute) è una riga sola; le altre per sottocategoria ("Animali › Veterinario"). Con il numero di spese; tocco → Movimenti con le spese di quella riga.
-- Contano le righe della sezione 0 con "Detraibile 730": fuori gli anticipi e le spese fuori dal bilancio.
+- Contano le righe con "Detraibile 730" di tipo Spesa, **anche fuori dal bilancio**, e Anticipo (Rimborsabile da terzi), dalla propria data di inizio.
+- Di un **anticipo** conta la parte **non ancora rimborsata**: "80,00 €", poi "60,00 €" dopo un rimborso di 20,00 €; rimborsato per intero non compare più. In Movimenti la riga resta con il suo importo.
 - Le spese in un'altra valuta compaiono in Movimenti, ma non nei totali (sezione 0).
 - Nota: "Chi può detrarre dipende dal documento e da chi ha pagato: verifica con chi prepara il 730." Tasto "Esporta in PDF" per l'anno mostrato.
 
