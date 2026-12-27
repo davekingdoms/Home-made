@@ -160,7 +160,7 @@ class TransactionRow extends StatelessWidget {
         MediaQuery.textScalerOf(context).scale(1) > AppTextScale.hubMax;
     // The arrow of a transfer is an icon: the font of the app has no
     // "→".
-    Widget line(String value) => Text.rich(
+    Widget line(String value, {int maxLines = 1}) => Text.rich(
       TextSpan(
         children: [
           for (final (index, part) in value.split(arrow).indexed) ...[
@@ -178,7 +178,7 @@ class TransactionRow extends StatelessWidget {
         ],
       ),
       style: small,
-      maxLines: stacked ? null : 1,
+      maxLines: stacked ? null : maxLines,
       overflow: stacked ? null : TextOverflow.ellipsis,
     );
 
@@ -192,7 +192,8 @@ class TransactionRow extends StatelessWidget {
           overflow: stacked ? null : TextOverflow.ellipsis,
         ),
         if (stacked) ...[amountText, ?shareText],
-        line(subtitle),
+        // The name of the account goes on a second line, not cut.
+        line(subtitle, maxLines: 2),
         if (secondLine case final second?) line(second),
         if (tags.isNotEmpty)
           Wrap(
