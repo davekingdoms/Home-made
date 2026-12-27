@@ -39,6 +39,24 @@ MicroNumber? _micro(Object? value) =>
 DateTime? _day(Object? value) =>
     value == null ? null : DateTime.parse(value as String);
 
+/// Why the server could not read an automatic price, as it writes it.
+enum AutoPriceError {
+  unavailable('unavailable', 'Non riesco a leggere il prezzo dal sito'),
+  fundMissing('fund_missing', 'Il fondo non è più sul sito');
+
+  new(this.key, this.label);
+
+  final String key;
+  final String label;
+
+  static AutoPriceError? of(Object? key) => key == null
+      ? null
+      : values.firstWhere(
+          (value) => value.key == key,
+          orElse: () => unavailable,
+        );
+}
+
 /// An own investment with its numbers (`my_investments`), all computed by
 /// the database. Amounts are EUR cents, percentages basis points.
 @immutable
@@ -64,10 +82,16 @@ class Investment {
     this.yearGainBp,
     this.realizedCents = 0,
     this.weightBp,
+    this.autoAvailable = false,
+    this.autoPrice = false,
+    this.autoCheckedAt,
+    this.autoError,
+    this.waitingPrice,
+    this.waitingDate,
   });
 
-  /// From the row of `investments` and the one of `my_investments`, in one
-  /// map; the snapshot has the same shape.
+  /// From the rows of `investments`, `my_investments` and `my_auto_prices`,
+  /// in one map; the snapshot has the same shape.
   factory fromJson(Map<String, Object?> json) => Investment(
     id: json['id']! as String,
     name: json['name']! as String,
@@ -92,6 +116,13 @@ class Investment {
     yearGainBp: json['year_gain_bp'] as int?,
     realizedCents: json['realized_cents']! as int,
     weightBp: json['weight_bp'] as int?,
+    // Not in a snapshot saved before the automatic prices.
+    autoAvailable: json['auto_available'] == true,
+    autoPrice: json['auto_enabled'] == true,
+    autoCheckedAt: _day(json['auto_checked_at'])?.toLocal(),
+    autoError: AutoPriceError.of(json['auto_error']),
+    waitingPrice: _micro(json['waiting_price']),
+    waitingDate: _day(json['waiting_date']),
   );
 
   final String id;
@@ -131,6 +162,23 @@ class Investment {
 
   /// The share of accounts and investments; null when it has no meaning.
   final int? weightBp;
+
+  /// The owner can turn on the automatic price of it.
+  final bool autoAvailable;
+
+  /// The server reads its price once a day.
+  final bool autoPrice;
+
+  /// The last reading that worked.
+  final DateTime? autoCheckedAt;
+
+  /// Why the last reading failed; null when it worked.
+  final AutoPriceError? autoError;
+
+  /// An automatic price too far from the last one, with its day: not used
+  /// until the owner confirms it.
+  final MicroNumber? waitingPrice;
+  final DateTime? waitingDate;
 }
 
 /// A movement that can be the one of an operation or of a payment: the

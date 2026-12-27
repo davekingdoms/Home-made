@@ -440,6 +440,9 @@ verify_jwt = false
 [functions.eb-sync]
 verify_jwt = false
 
+[functions.fund-prices]
+verify_jwt = false
+
 [functions.notify]
 verify_jwt = false
 

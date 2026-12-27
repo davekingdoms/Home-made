@@ -421,6 +421,8 @@ insert into public.investment_operations (investment_id, kind, operation_date, q
    pg_temp.line('00000000-0000-4000-8000-000000000105'), '00000000-0000-4000-8000-0000000d0003', current_date, 'auto');
 insert into public.investment_prices (investment_id, price_date, price) values
   ('00000000-0000-4000-8000-0000000d0001', current_date, 5000000);
+insert into public.investment_auto_prices (investment_id, source, source_ref, last_price_date) values
+  ('00000000-0000-4000-8000-0000000d0001', 'euromobiliare', 'fondo-di-prova', current_date);
 insert into public.investment_plan_skips (plan_id, due_date) values
   ('00000000-0000-4000-8000-0000000d0003', current_date);
 select lives_ok('select pg_temp.check_deferred()', 'the data of Casa demo hold');
@@ -506,6 +508,8 @@ as $$
     where investment_id in (select id from pg_temp.demo_ids where kind = 'investment')
   union all select 'investment_prices', count(*) from public.investment_prices
     where investment_id in (select id from pg_temp.demo_ids where kind = 'investment')
+  union all select 'investment_auto_prices', count(*) from public.investment_auto_prices
+    where investment_id in (select id from pg_temp.demo_ids where kind = 'investment')
   union all select 'investment_plans', count(*) from public.investment_plans
     where investment_id in (select id from pg_temp.demo_ids where kind = 'investment')
   union all select 'investment_plan_skips', count(*) from public.investment_plan_skips s
@@ -552,7 +556,8 @@ select set_eq(
     'settlements', 'initial_balances', 'piggy_banks', 'piggy_bank_members',
     'piggy_bank_entries', 'contacts', 'advances', 'advance_repayments', 'pets',
     'notification_changes',
-    'investments', 'investment_operations', 'investment_prices', 'investment_plans',
+    'investments', 'investment_operations', 'investment_prices',
+    'investment_auto_prices', 'investment_plans',
     'investment_plan_skips', 'recurring_choices'
   ],
   'the tables that point to a household, directly or not, are the ones delete_my_demo_account empties'

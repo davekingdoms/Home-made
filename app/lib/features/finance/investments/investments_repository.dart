@@ -86,6 +86,20 @@ abstract interface class InvestmentsRepository {
 
   /// All the [prices] or none.
   Future<OpResult> savePrices(List<PriceEntry> prices);
+
+  /// Turns on the automatic price of the investment [id], or reads it again
+  /// now: the server finds the fund from its ISIN and saves its last price.
+  Future<OpResult> startAutoPrice(String id);
+
+  /// Turns it off: the prices already saved stay.
+  Future<OpResult> stopAutoPrice(String id);
+
+  /// "Conferma" ([accepted]) or "Scarta" of the price of [date] that waits.
+  Future<OpResult> resolveAutoPrice({
+    required String id,
+    required DateTime date,
+    required bool accepted,
+  });
 }
 
 /// The repository of the app. `main` overrides it; tests use a fake.
