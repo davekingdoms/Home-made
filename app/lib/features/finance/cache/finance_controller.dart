@@ -982,6 +982,12 @@ class FinanceController extends _$FinanceController {
             .updateContact(id, archived: archived),
       );
 
+  /// The note of the line [lineId] (E1.4), or none with null: the last one
+  /// wins.
+  Future<OnlineResult> setLineNote(String lineId, String? note) => _write(
+    (_, _) => ref.read(classificationRemoteProvider).setLineNote(lineId, note),
+  );
+
   /// "Unisci doppioni" (I8): the advances of [from] go to [to], then [from]
   /// is archived.
   Future<OnlineResult> mergeContacts({

@@ -116,10 +116,44 @@ class SupabaseClassificationRemote implements ClassificationRemote {
     required String transactionId,
     required int version,
     required String date,
-  }) => _keyed(() async {
+  }) => _updateTransaction(transactionId, version, {'movement_date': date});
+
+  @override
+  Future<OpResult> setCustomName({
+    required String transactionId,
+    required int version,
+    required String? name,
+  }) => _updateTransaction(transactionId, version, {'custom_name': name});
+
+  @override
+  Future<OpResult> setMovementTime({
+    required String transactionId,
+    required int version,
+    required String? time,
+  }) => _updateTransaction(transactionId, version, {'movement_time': time});
+
+  @override
+  Future<void> setLineNote(String lineId, String? note) => note == null
+      ? _client
+            .from('line_notes')
+            .delete()
+            .eq('line_id', lineId)
+            .retry(enabled: false)
+      : _client
+            .from('line_notes')
+            .upsert({'line_id': lineId, 'note': note})
+            .retry(enabled: false);
+
+  /// Writes [values] on the transaction [transactionId], when it is still at
+  /// [version].
+  Future<OpResult> _updateTransaction(
+    String transactionId,
+    int version,
+    Map<String, Object?> values,
+  ) => _keyed(() async {
     final rows = await _client
         .from('transactions')
-        .update({'movement_date': date})
+        .update(values)
         .eq('id', transactionId)
         .eq('version', version)
         .select('version')

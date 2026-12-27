@@ -19,6 +19,7 @@ import 'package:homemade/features/finance/detail/detail_actions.dart'
     show MovementDateDialog, dayOf;
 import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
+import 'package:homemade/features/finance/detail/detail_text_dialog.dart';
 import 'package:homemade/features/finance/detail/refused_notices.dart'
     show appMessengerProvider;
 import 'package:homemade/features/finance/detail/split_sheet.dart';
@@ -80,6 +81,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
   String? _accountId;
   String? _toAccountId;
   late DateTime _date = dateOnly(ref.read(wallClockProvider)());
+  String? _time;
   List<String> _tags = const [];
 
   /// A message under the date: it went back to today.
@@ -116,6 +118,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
     _toAccountId = movement.toAccountId;
     _pairId = movement.pairId ?? _pairId;
     _date = DateTime.parse(movement.date);
+    _time = movement.time;
     _tags = movement.tagIds;
   }
 
@@ -254,6 +257,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
       kind: _kind,
       cents: _cents,
       date: _day,
+      time: _time,
       accountId: transfer ? _accountId : _account(snapshot),
       toAccountId: transfer ? _toAccountId : null,
       pairId: transfer ? _pairId : null,
@@ -460,6 +464,13 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
     });
   }
 
+  Future<void> _chooseTime() async {
+    _amountFocus.unfocus();
+    final text = await askTime(context, _time);
+    if (text == null || !mounted) return;
+    setState(() => _time = text.isEmpty ? null : text);
+  }
+
   Future<void> _chooseTags(FinanceSnapshot snapshot) async {
     _amountFocus.unfocus();
     final chosen = await showTagSheet(
@@ -494,6 +505,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
             _amount.clear();
             _categoryId = null;
             _description = null;
+            _time = null;
             _shares = const PayerOnlyShares();
             _tags = const [];
           });
@@ -676,6 +688,13 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
       strongValue: true,
       onTap: () => unawaited(_chooseDate(snapshot)),
     );
+    final time = DetailEntry(
+      icon: Symbols.schedule_rounded,
+      title: timeTitle,
+      value: _time ?? optionalValue,
+      strongValue: _time != null,
+      onTap: () => unawaited(_chooseTime()),
+    );
     if (_kind == MovementKind.transfer) {
       return [
         DetailEntry(
@@ -693,6 +712,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
           onTap: () => unawaited(_chooseSide(snapshot, from: false)),
         ),
         date,
+        time,
       ];
     }
     final category = categoryLabel(snapshot, _categoryId);
@@ -739,6 +759,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
         onTap: other ? null : () => unawaited(_chooseAccount(snapshot)),
       ),
       date,
+      time,
       DetailEntry(
         icon: Symbols.sell_rounded,
         title: 'Tag',

@@ -32,6 +32,7 @@ class FinanceSnapshot {
     this.advances = const {},
     this.repayments = const [],
     this.cancelledPlans = const {},
+    this.lineNotes = const {},
   });
 
   /// The own member.
@@ -49,6 +50,9 @@ class FinanceSnapshot {
 
   /// Tag ids by line id.
   final Map<String, List<String>> lineTags;
+
+  /// Notes by line id, of the lines the own member is involved in.
+  final Map<String, String> lineNotes;
 
   final Map<String, CachedTransaction> transactions;
   final Map<String, CachedAccount> accounts;
@@ -116,6 +120,7 @@ class FinanceSnapshot {
     lines: lines ?? this.lines,
     shares: shares ?? this.shares,
     lineTags: lineTags ?? this.lineTags,
+    lineNotes: lineNotes,
     transactions: transactions ?? this.transactions,
     accounts: accounts,
     categories: categories,
@@ -234,6 +239,7 @@ class FinanceCache {
         : await remote.readLinesById(missing);
     final shares = await remote.readShares();
     final lineTags = await remote.readLineTags();
+    final lineNotes = await remote.readLineNotes();
 
     await _db.transaction(() async {
       if (full) {
@@ -301,6 +307,10 @@ class FinanceCache {
       await _replace(_db.cachedLineTags, [
         for (final tag in lineTags)
           if (lineIds.contains(tag.lineId)) tag,
+      ]);
+      await _replace(_db.cachedLineNotes, [
+        for (final note in lineNotes)
+          if (lineIds.contains(note.lineId)) note,
       ]);
       // A transaction without a line in the cache says nothing.
       final transactionIds = {
@@ -374,6 +384,10 @@ class FinanceCache {
       lines: await _db.select(_db.cachedLines).get(),
       shares: shares,
       lineTags: lineTags,
+      lineNotes: {
+        for (final row in await _db.select(_db.cachedLineNotes).get())
+          row.lineId: row.note,
+      },
       transactions: {
         for (final row in await _db.select(_db.cachedTransactions).get())
           row.id: row,
@@ -434,7 +448,7 @@ class FinanceCache {
 
   /// Writes [lines] over the cache: the lines read again after a conflict
   /// or an answer of Supabase. A line that is deleted, or missing from what
-  /// was asked ([asked]), leaves with its shares and tags.
+  /// was asked ([asked]), leaves with its shares, tags and note.
   Future<void> putLines(List<CachedLine> lines, {List<String>? asked}) =>
       _db.transaction(() async {
         final arrived = {for (final line in lines) line.id};
@@ -484,7 +498,7 @@ class FinanceCache {
     });
   });
 
-  /// Removes the lines [ids], with their shares and tags.
+  /// Removes the lines [ids], with their shares, tags and notes.
   Future<void> removeLines(List<String> ids) => _db.transaction(() async {
     await (_db.delete(_db.cachedLines)..where((row) => row.id.isIn(ids))).go();
     await (_db.delete(
@@ -492,6 +506,9 @@ class FinanceCache {
     )..where((row) => row.lineId.isIn(ids))).go();
     await (_db.delete(
       _db.cachedLineTags,
+    )..where((row) => row.lineId.isIn(ids))).go();
+    await (_db.delete(
+      _db.cachedLineNotes,
     )..where((row) => row.lineId.isIn(ids))).go();
   });
 

@@ -6,6 +6,7 @@ import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/finance/accounts/cash_count_sheet.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
+import 'package:homemade/features/finance/detail/detail_text_dialog.dart';
 import 'package:homemade/features/finance/manual_entry/movement_texts.dart';
 import 'package:homemade/features/finance/manual_entry/new_movement_screen.dart';
 import 'package:homemade/features/finance/manual_entry/queued_movement_view.dart';
@@ -97,9 +98,35 @@ void main() {
       expect(call['account_id'], _cashId);
       expect(call['category_id'], groceryId);
       expect(call['movement_date'], '2031-12-06');
+      expect(call.containsKey('movement_time'), isFalse);
       expect(call['shares'], {'mode': 'payer_only'});
       expect(find.text(savedSnack), findsOneWidget);
       expect(find.byType(NewMovementScreen), findsNothing);
+    });
+
+    testWidgets('the time is optional, typed with the keyboard', (
+      tester,
+    ) async {
+      final finance = _finances();
+      final server = FakeClassificationRemote(finance);
+      await pumpApp(
+        tester,
+        location: '/finance/new/expense',
+        now: _now,
+        finance: finance,
+        classification: server,
+      );
+      await typeAmount(tester, '5');
+      await _chooseGrocery(tester);
+      await tester.ensureVisible(find.text(timeTitle));
+      await tester.pumpAndSettle();
+      await _tap(tester, timeTitle);
+      await tester.enterText(find.byType(TextField).last, '830');
+      await _tap(tester, 'Salva');
+      expect(find.text('08:30'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, saveLabel));
+      await tester.pumpAndSettle();
+      expect(server.movementCalls.single['movement_time'], '08:30');
     });
 
     testWidgets('"Salva e nuovo" keeps F2 open and empties the amount', (

@@ -170,6 +170,8 @@ CachedTransaction transactionOf(
   String? deletedAt,
   String source = 'bank',
   String? bookingDate,
+  String? time,
+  String? customName,
   int? originalCents,
   String? originalCurrency,
   String? exchangeRate,
@@ -180,6 +182,7 @@ CachedTransaction transactionOf(
   source: source,
   paidByMemberId: paidBy,
   movementDate: date,
+  movementTime: time,
   bookingDate: bookingDate,
   amountCents: cents,
   currency: 'EUR',
@@ -188,6 +191,7 @@ CachedTransaction transactionOf(
   exchangeRate: exchangeRate,
   description: description,
   counterparty: counterparty,
+  customName: customName,
   installmentPlanId: planId,
   deletedAt: deletedAt,
   createdAt: serverTime(minute),
@@ -214,6 +218,8 @@ CachedLine lineOf(
   String? deletedAt,
   int position = 1,
   int version = 1,
+  String? time,
+  String? customName,
 }) => CachedLine(
   id: id,
   transactionId: transactionId,
@@ -224,7 +230,9 @@ CachedLine lineOf(
   excludedFromBudget: excluded,
   deductible730: deductible,
   movementDate: date,
+  movementTime: time,
   counterparty: counterparty,
+  customName: customName,
   paidByMemberId: paidBy,
   transferId: transferId,
   settlementId: settlementId,
@@ -291,6 +299,7 @@ FinanceSnapshot snapshotOf({
   List<CachedRepayment> repayments = const [],
   List<CachedTag> tags = const [],
   Map<String, List<String>> lineTags = const {},
+  Map<String, String> lineNotes = const {},
 }) {
   final byLine = <String, List<CachedShare>>{};
   for (final share in shares) {
@@ -304,6 +313,7 @@ FinanceSnapshot snapshotOf({
     lines: lines,
     shares: byLine,
     lineTags: lineTags,
+    lineNotes: lineNotes,
     transactions: {for (final row in transactions) row.id: row},
     accounts: {for (final row in accounts ?? ownAccounts()) row.id: row},
     categories: {for (final row in someCategories()) row.id: row},
@@ -348,6 +358,9 @@ class FakeFinanceRemote implements FinanceRemote {
   List<CachedShareSet>? shareSets;
   List<CachedShareWeight>? shareWeights;
   final lineTags = <CachedLineTag>[];
+
+  /// The notes, by line.
+  final lineNotes = <String, String>{};
 
   /// Rows by id, deleted ones included: the changes bring them.
   final transactions = <String, CachedTransaction>{};
@@ -405,6 +418,8 @@ class FakeFinanceRemote implements FinanceRemote {
       kind: kind,
       categoryId: categoryId,
       counterparty: transaction.counterparty,
+      time: transaction.movementTime,
+      customName: transaction.customName,
       paidBy: transaction.paidByMemberId,
       planId: transaction.installmentPlanId,
       minute: DateTime.parse(transaction.updatedAt).minute,
@@ -525,6 +540,16 @@ class FakeFinanceRemote implements FinanceRemote {
     return [
       for (final tag in lineTags)
         if (lines[tag.lineId]?.deletedAt == null) tag,
+    ];
+  }
+
+  @override
+  Future<List<CachedLineNote>> readLineNotes() async {
+    _check();
+    return [
+      for (final MapEntry(:key, :value) in lineNotes.entries)
+        if (lines[key]?.deletedAt == null)
+          CachedLineNote(lineId: key, note: value),
     ];
   }
 
@@ -1041,6 +1066,64 @@ class FakeClassificationRemote implements ClassificationRemote {
     return OpResult(status: 'ok', version: transaction.version + 1);
   }
 
+  @override
+  Future<OpResult> setCustomName({
+    required String transactionId,
+    required int version,
+    required String? name,
+  }) => _rewrite(
+    'set_custom_name',
+    {'transaction_id': transactionId, 'version': version, 'name': name},
+    (row) => row.copyWith(customName: Value(name)),
+    (line) => line.copyWith(customName: Value(name)),
+  );
+
+  @override
+  Future<OpResult> setMovementTime({
+    required String transactionId,
+    required int version,
+    required String? time,
+  }) => _rewrite(
+    'set_movement_time',
+    {'transaction_id': transactionId, 'version': version, 'time': time},
+    (row) => row.copyWith(movementTime: Value(time)),
+    (line) => line.copyWith(movementTime: Value(time)),
+  );
+
+  /// An update of a transaction at its version, copied on its lines.
+  Future<OpResult> _rewrite(
+    String name,
+    Map<String, Object?> args,
+    CachedTransaction Function(CachedTransaction row) change,
+    CachedLine Function(CachedLine line) changeLine,
+  ) async {
+    final scripted = await _direct<OpResult>(name, args);
+    if (scripted != null) return scripted;
+    final id = args['transaction_id']! as String;
+    final row = finance.transactions[id]!;
+    if (row.version != args['version']) {
+      return const OpResult(status: 'conflict');
+    }
+    finance.transactions[id] = change(row)
+        .copyWith(version: row.version + 1, updatedAt: _later());
+    for (final line in finance.lines.values.toList()) {
+      if (line.transactionId != id || line.deletedAt != null) continue;
+      finance.lines[line.id] = changeLine(line)
+          .copyWith(version: line.version + 1, updatedAt: _later());
+    }
+    return OpResult(status: 'ok', version: row.version + 1);
+  }
+
+  @override
+  Future<void> setLineNote(String lineId, String? note) async {
+    await _direct<Object>('set_line_note', {'line_id': lineId, 'note': note});
+    if (note == null) {
+      finance.lineNotes.remove(lineId);
+    } else {
+      finance.lineNotes[lineId] = note;
+    }
+  }
+
   /// The arguments of every call of `save_manual_movement`.
   final movementCalls = <Map<String, Object?>>[];
 
@@ -1067,6 +1150,7 @@ class FakeClassificationRemote implements ClassificationRemote {
           cents: -cents,
           date: movement['movement_date']! as String,
           accountId: movement['account_id'] as String?,
+          time: movement['movement_time'] as String?,
           source: 'manual',
           minute: 50,
         ),
@@ -1082,6 +1166,7 @@ class FakeClassificationRemote implements ClassificationRemote {
         accountId: movement['account_id'] as String?,
         paidBy: movement['paid_by_member_id'] as String? ?? annaId,
         counterparty: movement['counterparty'] as String?,
+        time: movement['movement_time'] as String?,
         source: 'manual',
         minute: 50,
       ),

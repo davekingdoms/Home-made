@@ -96,6 +96,99 @@ FinanceSnapshot _of(
 );
 
 void main() {
+  group('names, times and notes', () {
+    final snapshot = snapshotOf(
+      transactions: [
+        transactionOf('t1', cents: -100, date: '2031-12-05', minute: 1),
+        transactionOf(
+          't2',
+          cents: -200,
+          date: '2031-12-05',
+          time: '08:10',
+          minute: 2,
+          counterparty: 'Alimentari Uno',
+          customName: 'Colazione',
+        ),
+        transactionOf('t3', cents: -300, date: '2031-12-05', time: '21:00'),
+        transactionOf('t4', cents: -400, date: '2031-12-05', minute: 9),
+      ],
+      lines: [
+        lineOf(
+          'l1',
+          transactionId: 't1',
+          cents: -100,
+          date: '2031-12-05',
+          minute: 1,
+        ),
+        lineOf(
+          'l2',
+          transactionId: 't2',
+          cents: -200,
+          date: '2031-12-05',
+          time: '08:10',
+          counterparty: 'Alimentari Uno',
+          customName: 'Colazione',
+          kind: 'expense',
+          categoryId: groceryId,
+        ),
+        lineOf(
+          'l3',
+          transactionId: 't3',
+          cents: -300,
+          date: '2031-12-05',
+          time: '21:00',
+        ),
+        lineOf(
+          'l4',
+          transactionId: 't4',
+          cents: -400,
+          date: '2031-12-05',
+          minute: 9,
+        ),
+      ],
+      shares: [
+        for (final (id, cents) in [('l1', -100), ('l2', -200), ('l3', -300)])
+          shareOf(id, annaId, cents),
+      ],
+      lineNotes: {'l1': 'Con gli amici'},
+    );
+
+    test('within a day by time, then the ones without a time', () {
+      expect(allItems(snapshot).map((item) => item.key), [
+        'line:l3',
+        'line:l2',
+        'line:l4',
+        'line:l1',
+      ]);
+      expect(inboxItems(snapshot).map((item) => item.transactionId), [
+        't3',
+        't4',
+        't1',
+      ]);
+    });
+
+    test('the row has the time and the name written by hand', () {
+      final row = allItems(snapshot)[1];
+      expect(row.title, 'Colazione');
+      expect(row.subtitle, '08:10 · Alimentari · Banca Uno');
+      expect(row.semanticLabel, endsWith('ore 08:10'));
+      expect(
+        inboxItems(snapshot).first.subtitle,
+        '21:00 · Da classificare · Banca Uno',
+      );
+    });
+
+    test('the search finds the name, the one of the bank and the note', () {
+      List<String> found(String query) => [
+        for (final item in allItems(snapshot))
+          if (matchesSearch(item, snapshot, query)) item.lines.single.id,
+      ];
+      expect(found('colazione'), ['l2']);
+      expect(found('alimentari uno'), ['l2']);
+      expect(found('amici'), ['l1']);
+    });
+  });
+
   group('Da classificare', () {
     test('has the own transactions with a line without a kind', () {
       final items = inboxItems(

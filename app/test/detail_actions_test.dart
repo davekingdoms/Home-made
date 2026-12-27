@@ -7,6 +7,7 @@ import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/finance/detail/detail_actions.dart';
 import 'package:homemade/features/finance/detail/detail_model.dart';
+import 'package:homemade/features/finance/detail/detail_text_dialog.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -264,12 +265,18 @@ void main() {
       final items = detailMenuItems(detail, snapshot, offline: false);
       expect(
         [for (final item in items) item.label],
-        ['Dividi in righe', 'Cambia la data', 'Non è un giroconto'],
+        [
+          'Dividi in righe',
+          'Cambia la data',
+          "Aggiungi l'ora",
+          'Non è un giroconto',
+        ],
       );
       expect(items.first.note, 'Annulla prima il collegamento');
       expect(items[1].enabled, isTrue);
       final offline = detailMenuItems(detail, snapshot, offline: true);
       expect(offline.skip(1).map((item) => item.note), [
+        needsConnection,
         needsConnection,
         needsConnection,
       ]);
@@ -294,6 +301,179 @@ void main() {
         offline: false,
       );
       expect(instalment.first.note, 'Le rate non si dividono');
+    });
+  });
+
+  group('name, time and note', () {
+    Finder field() => find.byType(TextField);
+
+    testWidgets('who paid changes the name; empty, the one of the bank is '
+        'back', (tester) async {
+      final finance = _finances();
+      final server = FakeClassificationRemote(finance);
+      await _open(tester, finance, server);
+      await tester.tap(find.byTooltip('Cambia il nome'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(field()).controller!.text,
+        'Alimentari Uno',
+      );
+      await tester.enterText(field(), '  Spesa del sabato ');
+      await _tap(tester, 'Salva');
+      expect(finance.transactions['t1']!.customName, 'Spesa del sabato');
+      expect(find.text('Spesa del sabato'), findsOneWidget);
+      expect(find.text(renamedSnack), findsOneWidget);
+      // The new version of the line is the own one.
+      expect(find.text('Aggiornata altrove'), findsNothing);
+      // The name of the bank stays under its text.
+      await _tap(tester, 'Descrizione della banca');
+      expect(find.text('Alimentari Uno'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Cambia il nome'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('«Alimentari Uno»'), findsOneWidget);
+      await tester.enterText(field(), '');
+      await _tap(tester, 'Salva');
+      expect(server.directCalls.last.$2['name'], isNull);
+      expect(finance.transactions['t1']!.customName, isNull);
+      expect(find.text('Descrizione della banca'), findsNothing);
+      expect(find.text('Alimentari Uno'), findsOneWidget);
+    });
+
+    testWidgets('the same name saves nothing', (tester) async {
+      final finance = _finances();
+      final server = FakeClassificationRemote(finance);
+      await _open(tester, finance, server);
+      await tester.tap(find.byTooltip('Cambia il nome'));
+      await tester.pumpAndSettle();
+      await _tap(tester, 'Salva');
+      expect(server.directCalls, isEmpty);
+    });
+
+    testWidgets('"Aggiungi l\'ora": the digits alone, a wrong one refused, '
+        'empty takes it away', (tester) async {
+      final finance = _finances();
+      final server = FakeClassificationRemote(finance);
+      await _open(tester, finance, server);
+      await _menu(tester, "Aggiungi l'ora");
+      expect(
+        tester.widget<TextField>(field()).keyboardType,
+        TextInputType.number,
+      );
+      await tester.enterText(field(), '1475');
+      await _tap(tester, 'Salva');
+      expect(find.text(timeError), findsOneWidget);
+      await tester.enterText(field(), '1405');
+      await _tap(tester, 'Salva');
+      expect(finance.transactions['t1']!.movementTime, '14:05');
+      expect(find.textContaining('2031, 14:05 · Banca Uno'), findsOneWidget);
+
+      await _menu(tester, "Cambia l'ora");
+      await tester.enterText(field(), '');
+      await _tap(tester, 'Salva');
+      expect(finance.transactions['t1']!.movementTime, isNull);
+      expect(find.text('Ora tolta'), findsOneWidget);
+    });
+
+    testWidgets('who is only involved reads the name and the time, and '
+        'writes the note', (tester) async {
+      final finance = FakeFinanceRemote(unclassified: 0);
+      finance.lines['line-b1'] = lineOf(
+        'line-b1',
+        transactionId: 'b1',
+        cents: -4800,
+        date: '2031-12-05',
+        kind: 'expense',
+        categoryId: groceryId,
+        counterparty: 'Spesa Esempio',
+        customName: 'Cena di prova',
+        time: '20:30',
+        paidBy: brunoId,
+      );
+      finance.shares.addAll([
+        shareOf('line-b1', brunoId, -2400),
+        shareOf('line-b1', annaId, -2400),
+      ]);
+      finance.lineNotes['line-b1'] = 'Nota di Bruno';
+      await pumpApp(
+        tester,
+        location: '$transactionsPath/b1',
+        now: _now,
+        finance: finance,
+        classification: FakeClassificationRemote(finance),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Cena di prova'), findsOneWidget);
+      expect(find.text('Spesa Esempio'), findsNothing);
+      expect(find.textContaining('2031, 20:30'), findsOneWidget);
+      expect(find.byTooltip('Cambia il nome'), findsNothing);
+
+      await tester.ensureVisible(find.text(noteTitle));
+      await tester.pumpAndSettle();
+      expect(find.text('Nota di Bruno'), findsOneWidget);
+      await _tap(tester, noteTitle);
+      expect(find.text(noteHelp), findsOneWidget);
+      await tester.enterText(field(), 'Il resto a gennaio');
+      await _tap(tester, 'Salva');
+      expect(finance.lineNotes['line-b1'], 'Il resto a gennaio');
+      expect(find.text('Il resto a gennaio'), findsOneWidget);
+
+      await _tap(tester, noteTitle);
+      await tester.enterText(field(), ' ');
+      await _tap(tester, 'Salva');
+      expect(finance.lineNotes, isEmpty);
+      expect(find.text('Nessuna'), findsOneWidget);
+    });
+
+    testWidgets('a text not saved stays in the dialog, with the reason', (
+      tester,
+    ) async {
+      final finance = _finances();
+      final server = FakeClassificationRemote(finance);
+      await _open(tester, finance, server);
+      await tester.ensureVisible(find.text(noteTitle));
+      await tester.pumpAndSettle();
+      await _tap(tester, noteTitle);
+      await tester.enterText(field(), 'Una nota lunga');
+      server.error = serverError;
+      await _tap(tester, 'Salva');
+      expect(find.text('Una nota lunga'), findsOneWidget);
+      expect(finance.lineNotes, isEmpty);
+      server.error = null;
+      await _tap(tester, 'Salva');
+      expect(finance.lineNotes.values, ['Una nota lunga']);
+      expect(find.byType(DetailTextDialog), findsNothing);
+
+      server.directAnswers['set_custom_name'] = [
+        const OpResult(status: 'error', error: 'not_found'),
+      ];
+      await tester.ensureVisible(find.byTooltip('Cambia il nome'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Cambia il nome'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field(), 'Altro nome');
+      await _tap(tester, 'Salva');
+      expect(find.byType(DetailTextDialog), findsOneWidget);
+      expect(find.text('Altro nome'), findsOneWidget);
+      await _tap(tester, 'Annulla');
+      expect(finance.transactions['t1']!.customName, isNull);
+    });
+
+    test('the colon of a time comes by itself', () {
+      String typed(String text) => const TimeInputFormatter()
+          .formatEditUpdate(
+            TextEditingValue.empty,
+            TextEditingValue(text: text),
+          )
+          .text;
+      expect(typed('9'), '09');
+      expect(typed('1'), '1');
+      expect(typed('14'), '14');
+      expect(typed('140'), '14:0');
+      expect(typed('14:05'), '14:05');
+      expect(typed('14056'), '14:05');
+      expect(typed('830'), '08:30');
+      expect(typed('ore 8'), '08');
     });
   });
 
@@ -431,6 +611,8 @@ void main() {
         ]);
       await _open(tester, finance, server);
       // A change of the line refused by the server: "Non salvato".
+      await tester.ensureVisible(find.byType(Switch).last);
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(Switch).last);
       await tester.pumpAndSettle();
       expect(find.textContaining('Non salvato'), findsWidgets);

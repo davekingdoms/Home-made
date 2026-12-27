@@ -3,6 +3,7 @@ import 'package:homemade/design/danger_dialog.dart';
 import 'package:homemade/features/finance/accounts/account_name.dart';
 import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
+import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/detail/kind_sheet.dart';
 import 'package:homemade/features/finance/investments/investment_model.dart';
@@ -187,7 +188,7 @@ class _MovementPicker extends ConsumerWidget {
     String? who(MovementCandidate candidate) => snapshot?.lines
         .where((line) => line.id == candidate.lineId)
         .firstOrNull
-        ?.counterparty;
+        ?.shownName;
     return InvestmentSheet(
       children: [
         const SheetTitle(pickMovementTitle),

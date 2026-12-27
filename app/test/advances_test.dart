@@ -326,7 +326,12 @@ void main() {
       final server = FakeClassificationRemote(finance);
       await open(tester, finance, 't1', server: server);
       expect(find.text('Fuori dal bilancio'), findsNothing);
-      await tester.ensureVisible(find.byType(Switch));
+      await tester.scrollUntilVisible(
+        find.byType(Switch),
+        100,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(Switch));
       await tester.pumpAndSettle();
       expect(server.calls, isEmpty);

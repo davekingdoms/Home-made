@@ -143,7 +143,7 @@ con le date in ISO (vuote se mancano), segno `D` o `C`, importo in centesimi **s
 
 ### 6.1 Quali righe diventano movimenti
 - solo `status = 'BOOK'`;
-- `movement_date` ≥ data di inizio del **membro proprietario del conto**: una spesa precedente contabilizzata dopo la data di inizio resta solo nel grezzo;
+- `movement_date` (6.2, anche quella letta dal testo) ≥ data di inizio del **membro proprietario del conto**: una spesa precedente contabilizzata dopo la data di inizio resta solo nel grezzo;
 - importo diverso da zero: una riga `BOOK` da zero resta solo nel grezzo e si conta in `sync_runs.skipped_status`;
 - non è l'acquisto di un piano a rate (sezione 7.3);
 - `PDNG`, `RJCT`, `CNCL` restano solo nel grezzo. Una riga già diventata movimento che più avanti arriva `CNCL` (con lo stesso `entry_reference`) non si tocca: si conta in `sync_runs.booked_then_cancelled`.
@@ -156,7 +156,8 @@ con le date in ISO (vuote se mancano), segno `D` o `C`, importo in centesimi **s
 | `source` | `bank` |
 | `raw_id` | riga del grezzo |
 | `paid_by_member_id` | proprietario del conto (`entered_by_member_id` null) |
-| `movement_date` | data valuta, altrimenti data della transazione, altrimenti data contabile |
+| `movement_date` | la data nel **testo della banca**, se c'è insieme all'ora (sotto); altrimenti data valuta, altrimenti data della transazione, altrimenti data contabile |
+| `movement_time` | l'ora nel testo della banca; null se non c'è |
 | `booking_date` | data contabile |
 | `booking_status` | `booked` |
 | `amount_cents`, `currency` | `transaction_amount`, con il segno da `credit_debit_indicator` (`DBIT` negativo, `CRDT` positivo) |
@@ -165,6 +166,12 @@ con le date in ISO (vuote se mancano), segno `D` o `C`, importo in centesimi **s
 | `counterparty` | controparte normalizzata (6.3) |
 | `counterparty_email` | solo PayPal: email della controparte (creditore sulle uscite, debitore sulle entrate), in minuscolo |
 | `bank_code` | `bank_transaction_code` come `code/sub_code` (es. `PAYMENT/PAYMENT`), o il solo codice |
+
+**Data e ora dal testo** (`bank_text_moment`, SQL): si leggono da `description` solo **insieme**, data e subito dopo l'ora ("DEL 05/03/31 ORE 18.45", "05/03/2031 ora 21:30", "06/03/2031 08:15:59"); con il punto tra ore e minuti serve la parola "ora" o "ore", così un importo non si prende per un'ora. Vale la prima che esiste sul calendario e cade da **10 giorni prima** della data della banca a quella data. Una data senza ora non si usa (può essere di una fattura). `00:00` è l'ora che le banche scrivono quando non la sanno: vale la data, l'ora resta vuota. Se nel testo non c'è niente, valgono le date della banca e nessun'ora. È quello che dà la data dell'acquisto alle carte, che mandano la data contabile. Il grezzo e la deduplicazione tengono la data della banca.
+- Una riga **riscritta** dalla banca (sezione 5) dà l'ora al suo movimento, e il giorno se ha ancora la data della banca, solo se il testo di prima non l'aveva: un'ora tolta a mano non torna.
+- Il lato dei Contanti di un prelievo riconosciuto dal codice (7.4) ha la stessa data e la stessa ora.
+- **Movimenti già salvati** (una volta, nella migrazione): prendono l'ora se non l'hanno e la data solo se è ancora quella della banca e nessun membro coinvolto entra nella casa dopo.
+- Chi ha pagato corregge o toglie data e ora in E1 ([`dettaglio.md`](dettaglio.md), E1.7).
 
 Alla creazione il trigger dello schema crea la riga al 100% di chi paga, senza tipo: il movimento è **da classificare**.
 
@@ -267,13 +274,13 @@ Il pagamento PayPal finanziato non si tocca (resta con il suo tipo, anche già c
 
 Regole dell'inserimento manuale (`inserimento.md`): il lato della banca dei giroconti inseriti a mano, l'unione delle spese inserite per un altro membro e il prelievo riconosciuto dal codice. Tutto in Postgres con `apply_manual_matches(member_id, since)` (sezione 9), sotto il lock del membro condiviso dagli abbinamenti; `since` = inizio della finestra di 45 giorni. Prima di scrivere ogni coppia blocca con `for update` le transazioni e le righe e **ricontrolla** le condizioni (l'app può averle cambiate nel frattempo): quello che non vale più si salta. Movimenti della banca **liberi**: una sola riga senza tipo né collegamenti, fuori da un piano, mai in un giroconto o un conguaglio (anche annullati) e mai già usati in un'unione (anche separata). In quest'ordine:
 
-1. **Lato della banca dei giroconti manuali** (prelievo, versamento): un giroconto `manual` non eliminato con un solo lato, manuale e non eliminato, aspetta il movimento del conto della banca del lato vuoto. Si collega un movimento libero di quel conto di **segno opposto** al lato manuale, **stesso importo e valuta**, con data **da 0 a +3 giorni** rispetto al lato manuale; solo con un **candidato unico da tutte e due le parti**. Il movimento prende `kind = 'transfer'` e il giroconto, senza categoria né tag, con la quota del 100% di chi paga: non entra in Da classificare.
+1. **Lato della banca dei giroconti manuali** (prelievo, versamento): un giroconto `manual` non eliminato con un solo lato, manuale e non eliminato, aspetta il movimento del conto della banca del lato vuoto. Si collega un movimento libero di quel conto di **segno opposto** al lato manuale, **stesso importo e valuta**, con data **da 0 a +3 giorni** rispetto al lato manuale (basta che ci cada la data del movimento o quella della banca, se il testo ne dà un'altra); solo con un **candidato unico da tutte e due le parti**. Il movimento prende `kind = 'transfer'` e il giroconto, senza categoria né tag, con la quota del 100% di chi paga: non entra in Da classificare.
 2. **Unione dei manuali senza conto** (spese "Pagato da" un altro membro): movimenti manuali senza conto pagati dal membro, in uscita, non eliminati, mai uniti, con tutte le righe Spesa o Anticipo e senza altri collegamenti, e movimenti liberi dei suoi conti con una connessione, senza la parte `CWDL` nel codice (un prelievo non è una spesa), **stesso importo, segno e valuta**, date a **±3 giorni**; solo con un **candidato unico da tutte e due le parti**. Il movimento della banca prende le righe del manuale (importi, tipo, categoria, flag, tag, pesi; le quote si ricalcolano sui pesi salvati) e i loro anticipi, con i rimborsi; la data resta quella della banca e la sua `version` sale; il manuale si elimina con `merged_into_id` = il movimento della banca. "Non è la stessa spesa" (`separate_manual_movement`) rimette il manuale e riporta il movimento della banca da classificare; l'unione non si rifà.
 3. **Prelievo dal codice** (livello 1 del riconoscimento): un movimento libero in uscita di un conto `bank` o `card` il cui `bank_code` ha la parte `CWDL` (es. `PMNT/CWDL`), dalla data di inizio del membro, diventa un giroconto `auto` verso i suoi Contanti, con il lato dei Contanti creato come movimento manuale (stessa data, importo opposto); **non** se sullo stesso conto c'è un prelievo inserito a mano in attesa dello stesso importo a ±7 giorni (il punto 1 non l'ha collegato perché fuori finestra o alla pari): resta da classificare e si collega da E5, che propone quel prelievo. Un prelievo inserito a mano dopo quello riconosciuto dal codice è rifiutato (`transfer_already_recorded`). "Non è un giroconto" lo annulla ed elimina il lato dei Contanti; non si ricrea. Il livello 2 (testo della descrizione per banca) arriva dopo un prelievo vero letto sui dati; il livello 3 è E5 a mano.
 
 **Quando:** dopo i giroconti (sezione 4). I tre conteggi vanno **solo nel log** (`matched_manual`, `merged_manual`, `matched_withdrawals`), non in `sync_runs`. Un errore lascia l'esito dei conti e degli altri abbinamenti com'è: nel log solo il codice e i conteggi a 0. Un errore nei piani, nei conguagli o nei giroconti salta questo passo, così un movimento destinato a un altro abbinamento non finisce unito a un manuale. Una coppia che non passa un controllo (per esempio un membro con una quota prima della sua data di inizio) si salta e non si conta.
 
-**Da verificare** con i dati veri: la finestra del prelievo (0/+3 giorni, data valuta) e quella dell'unione (±3 giorni).
+**Da verificare** con i dati veri: la finestra del prelievo (0/+3 giorni) e quella dell'unione (±3 giorni).
 
 ### 7.5 Addebiti verso PayPal già classificati
 

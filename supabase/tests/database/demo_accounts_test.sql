@@ -381,6 +381,8 @@ select public.set_line_shares(
     jsonb_build_object('member_id', pg_temp.member('00000000-0000-4000-8000-00000000000b'), 'weight', 1)
   )
 );
+insert into public.line_notes (line_id, note) values
+  (pg_temp.line('00000000-0000-4000-8000-000000000101'), 'Nota di prova');
 insert into public.line_tags (line_id, tag_id) values
   (pg_temp.line('00000000-0000-4000-8000-000000000101'), '00000000-0000-4000-8000-000000000901'),
   (pg_temp.line('00000000-0000-4000-8000-000000000105'), '00000000-0000-4000-8000-000000000902');
@@ -480,6 +482,8 @@ as $$
   union all select 'line_shares', count(*) from public.line_shares where household_id = (select id from h)
   union all select 'line_tags', count(*) from public.line_tags
     where line_id in (select id from pg_temp.demo_ids where kind = 'line')
+  union all select 'line_notes', count(*) from public.line_notes
+    where line_id in (select id from pg_temp.demo_ids where kind = 'line')
   union all select 'transfers', count(*) from public.transfers where household_id = (select id from h)
   union all select 'default_share_sets', count(*) from public.default_share_sets where household_id = (select id from h)
   union all select 'default_share_weights', count(*) from public.default_share_weights
@@ -548,7 +552,7 @@ select set_eq(
     'members', 'invites', 'accounts', 'account_balances', 'bank_raw_transactions',
     'bank_connections', 'bank_link_requests', 'sync_runs', 'categories', 'tags',
     'installment_plans', 'installment_plan_shares', 'transactions', 'transaction_lines',
-    'line_shares', 'line_tags', 'transfers', 'default_share_sets', 'default_share_weights',
+    'line_shares', 'line_tags', 'line_notes', 'transfers', 'default_share_sets', 'default_share_weights',
     'settlements', 'initial_balances', 'piggy_banks', 'piggy_bank_members',
     'piggy_bank_entries', 'contacts', 'advances', 'advance_repayments', 'pets',
     'notification_changes',

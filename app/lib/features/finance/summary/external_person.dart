@@ -10,6 +10,7 @@ import 'package:homemade/features/finance/accounts/accounts_screen.dart'
     show offlineText;
 import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
+import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/detail/advance_model.dart';
 import 'package:homemade/features/finance/detail/category_sheet.dart';
 import 'package:homemade/features/finance/detail/detail_actions.dart';
@@ -54,7 +55,7 @@ String oldAdvancesTitle(int count) => count == 1
 /// prova del 12 nov. Grazie!".
 String reminderText(FinanceSnapshot snapshot, OwedAdvance owed) {
   final what =
-      owed.line.counterparty ??
+      owed.line.shownName ??
       snapshot.transactions[owed.line.transactionId]?.description;
   return 'Ciao ${personName(snapshot, owed.advance)}, ti ricordo i '
       '${Money(owed.owedCents).format()}'

@@ -266,6 +266,7 @@ PK (`account_id`, `currency`, `balance_type`): si tiene l'ultimo valore. Il sald
 | `paid_by_member_id` | uuid | chi ha pagato (o ricevuto, per un'entrata); **uno solo** |
 | `entered_by_member_id` | uuid null | chi l'ha inserita (null per le importate) |
 | `movement_date` | date | data della spesa |
+| `movement_time` | time null | ora della spesa, al minuto: dal testo della banca se c'è ([`sincronizzazione.md`](sincronizzazione.md), 6.2) o scritta a mano; null = non si sa |
 | `booking_date` | date null | |
 | `booking_status` | text | `booked` o `pending` |
 | `amount_cents` | bigint | con segno, ≠ 0 |
@@ -273,6 +274,7 @@ PK (`account_id`, `currency`, `balance_type`): si tiene l'ultimo valore. Il sald
 | `original_amount_cents`, `original_currency`, `exchange_rate` | null | valuta originale e cambio, anche se oggi è sempre euro |
 | `description` | text null | testo della banca |
 | `counterparty` | text null | controparte normalizzata (campo dedicato o estratta dalla descrizione) |
+| `custom_name` | text null | nome scritto da chi ha pagato (1–100 caratteri, senza spazi ai lati), mostrato al posto di `counterparty`, che non cambia: abbinamenti e regole usano sempre quella |
 | `counterparty_email` | text null | email PayPal della controparte, per il riconoscimento dei conguagli |
 | `bank_code` | text null | `bank_transaction_code` |
 | `installment_plan_id` | uuid null | per le rate |
@@ -286,7 +288,7 @@ Vincoli e trigger:
 - `movement_date` ≥ data di inizio di chi ha pagato: **nessun movimento prima della data di inizio**, anche cambiando la data (`movement_before_start_date`);
 - per `source = 'bank'`, `amount_cents`, `currency`, `description`, `account_id` e `raw_id` non cambiano dall'app;
 - alla creazione nasce **una riga** con tutto l'importo e una quota del 100% a chi ha pagato (movimento in inbox); una rata prende la categoria del suo piano;
-- se cambiano `movement_date`, `counterparty` o `paid_by_member_id`, il trigger aggiorna le copie sulle righe;
+- se cambiano `movement_date`, `movement_time`, `counterparty`, `custom_name` o `paid_by_member_id`, il trigger aggiorna le copie sulle righe;
 - se cambia l'importo di una transazione con **una sola riga** non eliminata, la riga lo segue e le quote si ricalcolano con gli stessi pesi; con più righe la modifica è rifiutata (`lines_sum_mismatch`) finché arriva la funzione con l'inserimento manuale.
 
 RLS: tutto con `can_see_transaction`. Chi è solo coinvolto in una riga **non legge mai la transazione**, quindi non vede mai il totale né l'email della controparte. Insert dall'app solo con `source = 'manual'`, senza `merged_into_id` e non eliminato, e solo in due forme: su un proprio conto Contanti o manuale pagato da chi inserisce, oppure **senza conto** come spesa (importo negativo) pagata da un altro membro; `merged_into_id` non cambia dall'app e un manuale unito non torna visibile togliendo `deleted_at` (trigger `restrict_transaction_merge`): si separa solo con `separate_manual_movement`.
@@ -305,7 +307,7 @@ RLS: tutto con `can_see_transaction`. Chi è solo coinvolto in una riga **non le
 | `category_id` | uuid null | |
 | `excluded_from_budget` | bool | |
 | `deductible_730` | bool | predefinito dalla categoria, modificabile |
-| `movement_date`, `counterparty`, `paid_by_member_id` | | **copie** dalla transazione, così chi è coinvolto vede la riga senza leggere la transazione |
+| `movement_date`, `movement_time`, `counterparty`, `custom_name`, `paid_by_member_id` | | **copie** dalla transazione, così chi è coinvolto vede la riga senza leggere la transazione |
 | `transfer_id`, `settlement_id`, `installment_plan_id` | uuid null | collegamenti |
 | `deleted_at` | timestamptz null | |
 | comuni | | |
@@ -324,6 +326,11 @@ RLS:
 - **select** con `can_see_line`;
 - **insert** ed eliminazione solo con `can_see_transaction` (dividere in righe richiede il totale);
 - **update** da chi vede la transazione (tutto) o da chi è coinvolto (solo `kind`, `category_id`, `deductible_730`, `excluded_from_budget`: un trigger rifiuta il resto).
+
+### `line_notes`
+Una nota per riga: `line_id` (PK, → `transaction_lines`), `note` (1–500 caratteri, senza spazi ai lati), `created_at`, `updated_at`. L'ultima scritta vince.
+- RLS: select, insert, update e delete con `can_edit_line`, cioè chi vede la transazione e chi ha una quota sulla riga.
+- È una tabella e non una colonna della riga perché la riga di un'**entrata** la leggono anche gli altri membri (sezione 7): la nota no.
 
 ### `line_shares`
 | Colonna | Tipo | Note |
@@ -373,7 +380,7 @@ Inserimento, eliminazione e unione dei movimenti manuali. Esito come sopra (`{st
 
 | Funzione | Cosa fa | Errori |
 |---|---|---|
-| `save_manual_movement(movement)` | F2: salva una **Spesa**, un'**Entrata** o un **Giroconto** in una transazione. `movement` = `{id, kind, amount_cents, movement_date, account_id, …}`: `id` generato sul dispositivo (**idempotente**: un id già salvato dà `unchanged`), importo positivo (il segno viene dal tipo), data non oltre domani (un giorno di tolleranza per i fusi). Spesa ed Entrata: `account_id` = Contanti o un conto manuale di chi chiama, non archiviato; per una spesa **pagata da un altro membro** (`paid_by_member_id`) nessun conto; `category_id`, `shares`, `tag_ids` come `classify_lines`, che classifica la riga (stesse regole e chiavi); `counterparty` = descrizione facoltativa. Giroconto: `account_id` (Da) e `to_account_id` (A) di chi chiama, diversi, non archiviati, stessa valuta, **almeno uno Contanti o manuale**; un movimento manuale per ogni lato Contanti o manuale (`id` e, se servono due lati, `pair_id`) e il giroconto `manual`, con il lato di un conto della banca vuoto (lo collega `eb-sync`, `sincronizzazione.md` 7.4, o E5). Il movimento nasce classificato. Security invoker. | sollevato: `invalid_movement` (forma); nell'esito: `member_not_eligible`, `payer_not_allowed` (un altro pagatore con un conto o non per una spesa), `account_not_allowed`, `movement_in_future`, `movement_before_start_date`, `transfer_already_recorded` (un prelievo dello stesso importo verso gli stessi Contanti già riconosciuto dal codice della banca, a ±3 giorni) e le chiavi di `classify_lines` |
+| `save_manual_movement(movement)` | F2: salva una **Spesa**, un'**Entrata** o un **Giroconto** in una transazione. `movement` = `{id, kind, amount_cents, movement_date, account_id, …}`: `id` generato sul dispositivo (**idempotente**: un id già salvato dà `unchanged`), importo positivo (il segno viene dal tipo), data non oltre domani (un giorno di tolleranza per i fusi). Spesa ed Entrata: `account_id` = Contanti o un conto manuale di chi chiama, non archiviato; per una spesa **pagata da un altro membro** (`paid_by_member_id`) nessun conto; `category_id`, `shares`, `tag_ids` come `classify_lines`, che classifica la riga (stesse regole e chiavi); `counterparty` = descrizione facoltativa. `movement_time` facoltativa per tutti i tipi, `HH:MM`. Giroconto: `account_id` (Da) e `to_account_id` (A) di chi chiama, diversi, non archiviati, stessa valuta, **almeno uno Contanti o manuale**; un movimento manuale per ogni lato Contanti o manuale (`id` e, se servono due lati, `pair_id`) e il giroconto `manual`, con il lato di un conto della banca vuoto (lo collega `eb-sync`, `sincronizzazione.md` 7.4, o E5). Il movimento nasce classificato. Security invoker. | sollevato: `invalid_movement` (forma); nell'esito: `member_not_eligible`, `payer_not_allowed` (un altro pagatore con un conto o non per una spesa), `account_not_allowed`, `movement_in_future`, `movement_before_start_date`, `transfer_already_recorded` (un prelievo dello stesso importo verso gli stessi Contanti già riconosciuto dal codice della banca, a ±3 giorni) e le chiavi di `classify_lines` |
 | `delete_manual_movement(transaction_id, version)` | E1.10: elimina (`deleted_at`) un movimento manuale che chi chiama vede (uno separato perde `merged_into_id`); uno in un giroconto annulla il giroconto (`cancel_transfer`, che elimina anche l'altro lato manuale); un rimborso si scollega e il suo anticipo si riapre per quell'importo. Già eliminato: `unchanged`. Security invoker. | `not_found`, `line_linked` (conguaglio o anticipo aperto) |
 | `move_manual_to_cash(transaction_id, version)` | "Sposta sui miei Contanti" (F-6): una spesa senza conto pagata da chi chiama, non eliminata, va sui suoi Contanti. Già lì: `unchanged`. Security invoker. | `not_found` (anche per chi l'ha solo inserita), `account_not_allowed` |
 | `separate_manual_movement(transaction_id, version)` | "Non è la stessa spesa" (F-7): `transaction_id` è il movimento della banca, di un conto di chi chiama; il manuale unito torna com'era (non eliminato, `merged_into_id` resta: l'unione non si rifà), il movimento della banca torna a una riga come appena arrivata e la sua `version` sale (sale anche all'unione: una chiamata con la versione letta prima è un conflitto). Già separato: `unchanged`. Security definer: il manuale può averlo inserito un altro membro; chi chiama si controlla con `is_account_owner()`. | `not_found`, `line_linked` |
@@ -428,6 +435,7 @@ Se cambia l'importo di una riga, i centesimi si ricalcolano con gli stessi pesi.
 | Impostazioni dell'account, dispositivi, email PayPal, credenziali | solo il proprietario (credenziali e grezzo: solo il server) |
 | Conti, saldi, connessioni, transazioni | solo il proprietario del conto |
 | Riga e quote | chi ha pagato e chi ha una quota; il proprietario della transazione |
+| Nota di una riga | chi vede la transazione e chi ha una quota sulla riga; mai gli altri, nemmeno per un'entrata visibile |
 | Riga di un'entrata | anche gli altri membri attivi, se chi la riceve ha `show_income = true` e la data della riga è dalla **data di inizio di chi guarda** |
 | Conguaglio | i due membri coinvolti; gli altri ne vedono solo l'effetto sui saldi netti |
 | Saldi netti di tutti i membri | tutti i membri attivi, **solo con `member_balances()`**: nessuna riga in più diventa visibile |
@@ -744,3 +752,4 @@ Utenti inventati: **Anna**, **Bruno**, **Carla**; "Casa di prova" con 1, 2 e 3 m
 - `my_accounts_total()`: tipo preferito, ordine dei tipi con `preferred_balance_type` null, tipo preferito senza saldo in EUR, conto senza saldo, carta negativa, PayPal con EUR e USD, conto escluso dal totale, conto archiviato, contanti con saldo iniziale e transazioni (una eliminata), conto manuale con una transazione in USD, conto manuale in USD, conti di Bruno mai contati, Dario senza casa (0).
 - `my_accounts()` e conti dell'app (`account_settings_test.sql`): righe con i tipi predefiniti e preferiti, data del saldo, contanti con saldo iniziale e transazioni, conto senza saldo in EUR senza riga, conti esclusi e archiviati con la riga ma fuori dal totale, il totale uguale alla somma; conti di Bruno mai letti; conto manuale con `cash_account_type` (`CARD` sì, un altro tipo `23514`), conto della banca dall'app `42501`; rinnovo con meno conti: archiviato dal server con `archived_by_server`, quello archiviato dal proprietario resta suo; il proprietario non ripristina un conto archiviato dal server (`23514`) né cambia il segno (`42501`), ma lo rinomina; un rinnovo che lo restituisce lo riprende con il suo nome.
 - `delete_manual_account` (`delete_accounts_test.sql`): conto con una spesa condivisa, giroconti con una banca e con i Contanti, un conguaglio e un rimborso; saldi prima e dopo; conto archiviato; anticipo aperto, versione vecchia, conto di una banca, Contanti, conto di un altro membro e di un'altra casa rifiutati; ripetizione `unchanged`; conto eliminato non più letto né ripristinabile dall'app.
+- Nome, ora e note (`movement_details_test.sql`): testi della banca con data e ora, con la sola data, con date impossibili, future o troppo vecchie, mezzanotte; importazione con la data e l'ora del testo, acquisto prima della data di inizio, riga riscritta con l'ora; nome e ora scritti da chi ha pagato e letti da chi ha una quota, che non li cambia; nome in `analysis_income`; note scritte e lette solo da chi è coinvolto nella riga, mai da chi vede un'entrata altrui; `movement_time` in `save_manual_movement`; nome, ora e note nell'unione e nella separazione.

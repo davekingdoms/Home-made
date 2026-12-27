@@ -11,6 +11,8 @@ import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/classification/classification_queue.dart';
 import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
+import 'package:homemade/features/finance/detail/detail_text_dialog.dart'
+    show timeTitle;
 import 'package:homemade/features/finance/manual_entry/manual_movement.dart';
 import 'package:homemade/features/finance/manual_entry/movement_texts.dart';
 import 'package:homemade/features/finance/manual_entry/new_movement_screen.dart';
@@ -85,7 +87,7 @@ class QueuedMovementView extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.xxs),
         Text(
-          longDate(DateTime.parse(movement.date)),
+          [longDate(DateTime.parse(movement.date)), ?movement.time].join(', '),
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: scheme.onSurfaceVariant,
@@ -147,6 +149,13 @@ class QueuedMovementView extends ConsumerWidget {
       title: 'Data',
       value: longDate(DateTime.parse(movement.date)),
     );
+    final time = movement.time == null
+        ? null
+        : DetailEntry(
+            icon: Symbols.schedule_rounded,
+            title: timeTitle,
+            value: movement.time!,
+          );
     final accounts = snapshot.accounts;
     if (movement.isTransfer) {
       return [
@@ -161,6 +170,7 @@ class QueuedMovementView extends ConsumerWidget {
           value: accountName(accounts, movement.toAccountId) ?? '',
         ),
         date,
+        ?time,
       ];
     }
     final payer = movement.paidBy ?? snapshot.memberId;
@@ -192,6 +202,7 @@ class QueuedMovementView extends ConsumerWidget {
         value: accountName(accounts, movement.accountId) ?? noAccountValue,
       ),
       date,
+      ?time,
       if (movement.tagIds.isNotEmpty)
         DetailEntry(
           icon: Symbols.sell_rounded,

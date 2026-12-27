@@ -17,6 +17,7 @@ import 'package:homemade/features/finance/classification/refusal_texts.dart';
 import 'package:homemade/features/finance/detail/advance_model.dart';
 import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
+import 'package:homemade/features/finance/detail/detail_text_dialog.dart';
 import 'package:homemade/features/finance/detail/refused_notices.dart'
     show appMessengerProvider;
 import 'package:homemade/features/finance/detail/split_sheet.dart';
@@ -45,6 +46,13 @@ import 'package:uuid/uuid.dart';
 /// "Serve la connessione": the actions of the menu offline (E1.12).
 const needsConnection = 'Serve la connessione';
 
+/// Texts of the name and of the note (E1.2, E1.4).
+const renameTitle = 'Nome del movimento';
+const renamedSnack = 'Nome cambiato';
+const nameRestoredSnack = 'Nome originale';
+const noteTitle = 'Nota';
+const noteHelp = 'La legge e la cambia chi partecipa a questa spesa';
+
 /// Changes of the movement still on the device stop a direct action.
 const blockedByChanges =
     'Prima invia o scarta le modifiche di questo movimento';
@@ -59,6 +67,9 @@ enum DetailAction {
 
   /// "Cambia la data" (E1.7).
   date,
+
+  /// "Aggiungi l'ora" or "Cambia l'ora" (E1.7).
+  time,
 
   /// "Non è un giroconto" or "Annulla il giroconto" (E1.11).
   cancelTransfer,
@@ -200,6 +211,11 @@ List<DetailMenuItem> detailMenuItems(
       'Cambia la data',
       note: manual && transfer != null ? 'Annulla prima il giroconto' : online,
     ),
+    DetailMenuItem(
+      DetailAction.time,
+      transaction.movementTime == null ? "Aggiungi l'ora" : "Cambia l'ora",
+      note: online,
+    ),
     if (transfer != null)
       DetailMenuItem(
         DetailAction.cancelTransfer,
@@ -336,7 +352,7 @@ Future<void> splitFirstLine(
 ) async {
   final first = detail.lines.first.line;
   final title =
-      first.counterparty ?? detail.transaction?.description ?? 'Movimento';
+      first.shownName ?? detail.transaction?.description ?? 'Movimento';
   final total = Money(
     detailAmount(detail),
     currency: detail.transaction?.currency ?? Money.euro,
@@ -958,6 +974,137 @@ Future<void> changeDate(
           : refusalTexts[key] ?? unexpectedRefusal,
     ),
   );
+}
+
+/// Writes one detail of the transaction of [detail] with [write], at its
+/// version as Supabase saved it: why it was not saved, or null.
+Future<String?> _writeDetail(
+  WidgetRef ref,
+  TransactionDetail detail,
+  Future<OpResult> Function(ClassificationRemote remote, int version) write,
+) async {
+  final transaction = detail.transaction!;
+  final outcome = await ref
+      .read(financeControllerProvider.notifier)
+      .direct<OpResult>(
+        lineIds: lineIdsOf(detail),
+        stillValid: (saved) => saved.transactions.containsKey(transaction.id),
+        call: (saved) => write(
+          ref.read(classificationRemoteProvider),
+          saved.transactions[transaction.id]?.version ?? transaction.version,
+        ),
+        outcome: (result) => result,
+      );
+  return outcome.status == DirectStatus.done
+      ? null
+      : directMessage(outcome, done: '');
+}
+
+/// The name of the movement (E1.2): a dialog with the one shown; empty, or
+/// the same as [original], it goes back to [original]. True when it
+/// changed.
+Future<bool> renameMovement(
+  BuildContext context,
+  WidgetRef ref,
+  TransactionDetail detail, {
+  required String original,
+  required void Function(String text) snack,
+}) async {
+  final transaction = detail.transaction!;
+  final current = transaction.customName;
+  String? nameOf(String text) => text.isEmpty || text == original ? null : text;
+  final text = await showDialog<String>(
+    context: context,
+    builder: (context) => DetailTextDialog(
+      title: renameTitle,
+      initial: current ?? original,
+      help: 'Lascia vuoto per tornare a «$original»',
+      maxLength: maxNameLength,
+      onSave: (text) async => nameOf(text) == current
+          ? null
+          : await _writeDetail(
+              ref,
+              detail,
+              (remote, version) => remote.setCustomName(
+                transactionId: transaction.id,
+                version: version,
+                name: nameOf(text),
+              ),
+            ),
+    ),
+  );
+  if (text == null || nameOf(text) == current) return false;
+  snack(nameOf(text) == null ? nameRestoredSnack : renamedSnack);
+  return true;
+}
+
+/// "Aggiungi l'ora", "Cambia l'ora" (E1.7): empty, the time goes. True when
+/// it changed.
+Future<bool> changeTime(
+  BuildContext context,
+  WidgetRef ref,
+  TransactionDetail detail,
+  void Function(String text) snack,
+) async {
+  final transaction = detail.transaction!;
+  final current = transaction.movementTime;
+  final text = await askTime(
+    context,
+    current,
+    onSave: (text) => _writeDetail(
+      ref,
+      detail,
+      (remote, version) => remote.setMovementTime(
+        transactionId: transaction.id,
+        version: version,
+        time: text.isEmpty ? null : text,
+      ),
+    ),
+  );
+  if (text == null || text == (current ?? '')) return false;
+  snack(
+    text.isEmpty
+        ? 'Ora tolta'
+        : current == null
+        ? 'Ora aggiunta'
+        : 'Ora cambiata',
+  );
+  return true;
+}
+
+/// "Nota" of the line [lineId] (E1.4), now [current]: whoever is involved in
+/// the line writes and reads it. Empty, it goes.
+Future<void> writeNote(
+  BuildContext context,
+  WidgetRef ref,
+  String lineId,
+  String? current,
+  void Function(String text) snack, {
+  required bool shared,
+}) async {
+  final text = await showDialog<String>(
+    context: context,
+    builder: (context) => DetailTextDialog(
+      title: noteTitle,
+      initial: current ?? '',
+      help: shared ? noteHelp : null,
+      maxLength: maxNoteLength,
+      multiline: true,
+      keyboard: TextInputType.multiline,
+      onSave: (text) async {
+        final result = await ref
+            .read(financeControllerProvider.notifier)
+            .setLineNote(lineId, text.isEmpty ? null : text);
+        return switch (result) {
+          OnlineResult.done => null,
+          OnlineResult.offline => needsConnection,
+          _ => capitalized(unexpectedRefusal),
+        };
+      },
+    ),
+  );
+  if (text == null || text == (current ?? '')) return;
+  snack(text.isEmpty ? 'Nota tolta' : 'Nota salvata');
 }
 
 /// `YYYY-MM-DD` of [date].

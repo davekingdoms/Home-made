@@ -73,7 +73,7 @@ List<OpenAdvance> openAdvances(FinanceSnapshot snapshot) {
 
 /// The title of the movement of [line], for the entries that name it.
 String lineTitle(FinanceSnapshot snapshot, CachedLine line) =>
-    line.counterparty ??
+    line.shownName ??
     snapshot.transactions[line.transactionId]?.description ??
     'Movimento';
 

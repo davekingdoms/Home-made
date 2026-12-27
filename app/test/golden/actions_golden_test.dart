@@ -174,6 +174,11 @@ void main() {
       parts: const [(id: 'line-tm-2', cents: -2000)],
     );
     await pump(tester, finance, '$transactionsPath/tm');
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('line-amount-Riga 2')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.ensureVisible(
       find.byKey(const ValueKey('line-amount-Riga 2')),
     );

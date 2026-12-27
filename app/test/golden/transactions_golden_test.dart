@@ -83,6 +83,7 @@ FakeFinanceRemote _inbox() {
     String counterparty, {
     String accountId = bankId,
     String? planId,
+    String? time,
   }) => remote.addMovement(
     transactionOf(
       id,
@@ -91,11 +92,12 @@ FakeFinanceRemote _inbox() {
       counterparty: counterparty,
       accountId: accountId,
       planId: planId,
+      time: time,
       minute: minute++,
     ),
   );
   add('t1', 4500, '2031-11-20', 'Bonifico di prova');
-  add('t2', -8240, '2031-11-20', 'Alimentari Uno');
+  add('t2', -8240, '2031-11-20', 'Alimentari Uno', time: '18:45');
   add('t3', -6000, '2031-11-19', 'Distributore Nord', accountId: _contoDue);
   add('t4', -2399, '2031-11-19', 'Negozio Online', accountId: cardId);
   add(
