@@ -120,7 +120,7 @@ Il server legge il prezzo una volta al giorno dalla pagina pubblica "valori quot
 - **Lettura fallita:** riga in `avviso` con "Riprova", che legge subito: "Non riesco a leggere il prezzo dal sito" (il sito non risponde, la pagina è cambiata, o nessuna lettura riuscita da due giorni) o "Il fondo non è più sul sito". Resta l'ultimo prezzo, e si può scriverne uno a mano.
 - **Prezzo da confermare:** "Nuovo prezzo 9,50 € del 12 feb" con "Scarta" e "Conferma".
 - In H1, al posto della data del prezzo: "prezzo non letto" o "prezzo da confermare", in `avviso`.
-- Spegnendolo i prezzi in uso restano; quello da confermare si elimina. Cambiando l'ISIN si spegne da solo. Un investimento archiviato non si legge.
+- Spegnendolo i prezzi in uso restano; quello da confermare si elimina. Cambiando l'ISIN si spegne da solo. Un investimento archiviato non si legge. Dopo "Ripristina" i due giorni senza letture ripartono da zero, così non compare un errore prima della lettura successiva.
 
 **Regole:**
 - **Il fondo si riconosce dall'ISIN.** La pagina dei prezzi non lo riporta: il server apre le pagine dei fondi con il nome più simile (al massimo 5) e accetta solo quella con lo stesso ISIN. Una volta trovato, il nome si può cambiare. Poi si legge una sola pagina al giorno, qualunque sia il numero di fondi.
