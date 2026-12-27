@@ -239,18 +239,19 @@ List<CachedLine> refundCandidates(FinanceSnapshot snapshot, OwedAdvance owed) =>
   );
 }
 
-/// The argument of `save_advance`: the line [lineId] at [version] with the
-/// category, the shares, the tags and the 730 flag of [state] (null: the one
-/// of the category); [advanceLineId] when the line is split.
+/// The argument of `save_advance`: [line] at [version] with the category, the
+/// shares, the tags and the 730 flag of [state]; [advanceLineId] when the line
+/// is split. The flag is null when nobody touched it, so that the server keeps
+/// the one it has, or takes the one of a new category.
 Map<String, Object?> advanceJson({
-  required String lineId,
+  required CachedLine line,
   required int version,
   required String contactId,
   required int expectedCents,
   required LineState state,
   String? advanceLineId,
 }) => {
-  'line_id': lineId,
+  'line_id': line.id,
   'version': version,
   'contact_id': contactId,
   'expected_cents': expectedCents,
@@ -258,7 +259,11 @@ Map<String, Object?> advanceJson({
   'category_id': state.categoryId,
   'shares': state.shares.toJson(),
   'tag_ids': state.tagIds,
-  'deductible_730': state.deductible730,
+  'deductible_730':
+      state.categoryId == line.categoryId &&
+          state.deductible730 == line.deductible730
+      ? null
+      : state.deductible730,
 };
 
 /// The text of a refusal of the functions of advances and refunds.

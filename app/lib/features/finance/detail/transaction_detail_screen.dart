@@ -399,8 +399,9 @@ class _TransactionDetailScreenState
     }
   }
 
-  /// The category, the tags or the shares of an open advance, at once with
-  /// `save_advance` (E4): only with the network. Whether it was saved.
+  /// The category, the tags, the 730 flag or the shares of an open advance,
+  /// at once with `save_advance` (E4): only with the network. Whether it was
+  /// saved.
   Future<bool> _saveAdvance(
     DetailLine line,
     CachedAdvance advance,
@@ -410,7 +411,7 @@ class _TransactionDetailScreenState
       line.id,
       (remote, version) => remote.saveAdvance(
         advanceJson(
-          lineId: line.id,
+          line: line.line,
           version: version,
           contactId: advance.contactId,
           expectedCents: advance.expectedCents,

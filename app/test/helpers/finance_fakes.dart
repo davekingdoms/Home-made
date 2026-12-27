@@ -1444,10 +1444,12 @@ class FakeClassificationRemote implements ClassificationRemote {
     if (newId != null) _splitOff(lineId, newId, -expected);
     final target = newId ?? lineId;
     final categoryId = advance['category_id'] as String?;
+    final before = finance.lines[target]!;
     _change(target, kind: 'advance', categoryId: categoryId);
     finance.lines[target] = finance.lines[target]!.copyWith(
       deductible730:
           advance['deductible_730'] as bool? ??
+          (before.categoryId == categoryId ? before.deductible730 : null) ??
           finance.categories
               .where((one) => one.id == categoryId)
               .firstOrNull

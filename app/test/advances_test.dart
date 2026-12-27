@@ -343,6 +343,15 @@ void main() {
       expect(args['category_id'], groceryId);
       expect(finance.lines['line-t1']!.deductible730, isTrue);
 
+      // Untouched, the server keeps the one it has.
+      await _tap(tester, 'Categoria');
+      await _tap(tester, 'Alimentari');
+      await _tap(tester, 'Ripartizione');
+      await _tap(tester, 'Mia');
+      await _tap(tester, 'Conferma');
+      expect(server.directCalls.last.$2['deductible_730'], isNull);
+      expect(finance.lines['line-t1']!.deductible730, isTrue);
+
       // Another category brings its own.
       await _tap(tester, 'Categoria');
       await _tap(tester, 'Cure finte');
