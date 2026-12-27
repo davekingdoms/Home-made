@@ -980,6 +980,55 @@ create trigger transactions_carry_merged_details
   after update of merged_into_id, deleted_at on public.transactions
   for each row execute function public.carry_merged_details();
 
+-- G1.6, as before, with the name written by who received the income.
+create or replace function public.analysis_income(member_id uuid, from_date date, to_date date)
+returns table (
+  line_id uuid,
+  movement_date date,
+  counterparty text,
+  category_id uuid,
+  share_member_id uuid,
+  cents bigint
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select l.id, l.movement_date, coalesce(l.custom_name, l.counterparty),
+         -- A personal category of another member stays theirs.
+         case
+           when c.scope = 'personal' and c.owner_member_id <> m.id then c.parent_id
+           else c.id
+         end,
+         s.member_id, s.amount_cents
+  from public.members m
+  join public.transaction_lines l on l.household_id = m.household_id
+  join public.transactions t on t.id = l.transaction_id
+  join public.line_shares s on s.line_id = l.id
+  left join public.categories c on c.id = l.category_id
+  where m.id = analysis_income.member_id
+    and l.kind = 'income'
+    and l.deleted_at is null
+    and not l.excluded_from_budget
+    and l.movement_date between greatest(analysis_income.from_date, m.start_date) and analysis_income.to_date
+    and t.deleted_at is null
+    and t.currency = 'EUR'
+    and (
+      l.paid_by_member_id = m.id
+      or exists (
+        select 1 from public.line_shares own
+        where own.line_id = l.id and own.member_id = m.id
+      )
+      or coalesce((
+        select us.show_income
+        from public.members payer
+        join public.user_settings us on us.user_id = payer.user_id
+        where payer.id = l.paid_by_member_id
+      ), true)
+    )
+$$;
+
 -- The movements already saved: the time and the day of their bank rows.
 select public.read_movement_moment(t.id, t.description, r.movement_date)
 from public.transactions t

@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(49);
+select plan(50);
 
 create function pg_temp.login(user_id uuid)
 returns void
@@ -338,6 +338,12 @@ reset role;
 select pg_temp.bank(53, pg_temp.m('c1'), pg_temp.day(-3), 90000);
 update public.transaction_lines l set kind = 'income' where l.transaction_id = pg_temp.id(53);
 insert into public.line_notes (line_id, note) values ((pg_temp.line(53)).id, 'Nota privata');
+update public.transactions t set custom_name = 'Premio di prova' where t.id = pg_temp.id(53);
+select is(
+  (select i.counterparty from public.analysis_income(pg_temp.m('b1'), pg_temp.day(-3), current_date) i),
+  'Premio di prova',
+  'in the Analysis it has the name written by Anna'
+);
 set local role authenticated;
 select pg_temp.login('00000000-0000-4000-8000-00000000000b');
 select is(
