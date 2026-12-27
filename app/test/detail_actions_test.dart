@@ -425,6 +425,40 @@ void main() {
       expect(find.text('Nessuna'), findsOneWidget);
     });
 
+    testWidgets('a text not saved stays in the dialog, with the reason', (
+      tester,
+    ) async {
+      final finance = _finances();
+      final server = FakeClassificationRemote(finance);
+      await _open(tester, finance, server);
+      await tester.ensureVisible(find.text(noteTitle));
+      await tester.pumpAndSettle();
+      await _tap(tester, noteTitle);
+      await tester.enterText(field(), 'Una nota lunga');
+      server.error = serverError;
+      await _tap(tester, 'Salva');
+      expect(find.text('Una nota lunga'), findsOneWidget);
+      expect(finance.lineNotes, isEmpty);
+      server.error = null;
+      await _tap(tester, 'Salva');
+      expect(finance.lineNotes.values, ['Una nota lunga']);
+      expect(find.byType(DetailTextDialog), findsNothing);
+
+      server.directAnswers['set_custom_name'] = [
+        const OpResult(status: 'error', error: 'not_found'),
+      ];
+      await tester.ensureVisible(find.byTooltip('Cambia il nome'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Cambia il nome'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field(), 'Altro nome');
+      await _tap(tester, 'Salva');
+      expect(find.byType(DetailTextDialog), findsOneWidget);
+      expect(find.text('Altro nome'), findsOneWidget);
+      await _tap(tester, 'Annulla');
+      expect(finance.transactions['t1']!.customName, isNull);
+    });
+
     test('the colon of a time comes by itself', () {
       String typed(String text) => const TimeInputFormatter()
           .formatEditUpdate(

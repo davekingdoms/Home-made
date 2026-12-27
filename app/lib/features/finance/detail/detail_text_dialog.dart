@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,7 +17,8 @@ final _time = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
 
 /// A dialog with one text of a movement: its name, a note, its time. It
 /// pops the text without the spaces around it, also empty: the text is
-/// taken away. With [validate] it says why a text is refused, and stays.
+/// taken away. With [validate] it says why a text is refused, and stays; so
+/// with [onSave], which saves the text before the dialog closes.
 class DetailTextDialog extends StatefulWidget {
   const new({
     required this.title,
@@ -27,6 +30,7 @@ class DetailTextDialog extends StatefulWidget {
     this.keyboard,
     this.formatters,
     this.validate,
+    this.onSave,
     super.key,
   });
 
@@ -44,6 +48,9 @@ class DetailTextDialog extends StatefulWidget {
   /// The error of a text that is not empty; null when it is fine.
   final String? Function(String text)? validate;
 
+  /// Saves a text other than [initial]: why it was not saved, or null.
+  final Future<String?> Function(String text)? onSave;
+
   @override
   State<DetailTextDialog> createState() => _DetailTextDialogState();
 }
@@ -51,6 +58,7 @@ class DetailTextDialog extends StatefulWidget {
 class _DetailTextDialogState extends State<DetailTextDialog> {
   late final _controller = TextEditingController(text: widget.initial);
   String? _error;
+  bool _saving = false;
 
   @override
   void dispose() {
@@ -58,11 +66,20 @@ class _DetailTextDialogState extends State<DetailTextDialog> {
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
+    if (_saving) return;
     final text = _controller.text.trim();
-    final error = text.isEmpty ? null : widget.validate?.call(text);
+    var error = text.isEmpty ? null : widget.validate?.call(text);
+    if (error == null && widget.onSave != null && text != widget.initial) {
+      setState(() => _saving = true);
+      error = await widget.onSave!(text);
+      if (!mounted) return;
+    }
     if (error != null) {
-      setState(() => _error = error);
+      setState(() {
+        _saving = false;
+        _error = error;
+      });
       return;
     }
     Navigator.of(context).pop(text);
@@ -74,13 +91,14 @@ class _DetailTextDialogState extends State<DetailTextDialog> {
     content: TextField(
       controller: _controller,
       autofocus: true,
+      readOnly: _saving,
       maxLength: widget.maxLength,
       minLines: widget.multiline ? 3 : null,
       maxLines: widget.multiline ? 6 : 1,
       keyboardType: widget.keyboard,
       inputFormatters: widget.formatters,
       textCapitalization: TextCapitalization.sentences,
-      onSubmitted: widget.multiline ? null : (_) => _save(),
+      onSubmitted: widget.multiline ? null : (_) => unawaited(_save()),
       onChanged: (_) {
         if (_error != null) setState(() => _error = null);
       },
@@ -98,26 +116,33 @@ class _DetailTextDialogState extends State<DetailTextDialog> {
         onPressed: () => Navigator.of(context).pop(),
         child: const Text('Annulla'),
       ),
-      TextButton(onPressed: _save, child: const Text('Salva')),
+      TextButton(
+        onPressed: _saving ? null : () => unawaited(_save()),
+        child: const Text('Salva'),
+      ),
     ],
   );
 }
 
 /// Asks a time with the keyboard of the numbers, from [current] (`HH:MM`):
 /// null when the dialog closes without saving, an empty text for no time.
-Future<String?> askTime(BuildContext context, String? current) =>
-    showDialog<String>(
-      context: context,
-      builder: (context) => DetailTextDialog(
-        title: timeTitle,
-        initial: current ?? '',
-        help: timeHelp,
-        hint: '14:05',
-        keyboard: TextInputType.number,
-        formatters: const [TimeInputFormatter()],
-        validate: (text) => _time.hasMatch(text) ? null : timeError,
-      ),
-    );
+Future<String?> askTime(
+  BuildContext context,
+  String? current, {
+  Future<String?> Function(String text)? onSave,
+}) => showDialog<String>(
+  context: context,
+  builder: (context) => DetailTextDialog(
+    title: timeTitle,
+    initial: current ?? '',
+    help: timeHelp,
+    hint: '14:05',
+    keyboard: TextInputType.number,
+    formatters: const [TimeInputFormatter()],
+    validate: (text) => _time.hasMatch(text) ? null : timeError,
+    onSave: onSave,
+  ),
+);
 
 /// Keeps the digits of a time and puts the colon: "1405" is "14:05", "830"
 /// is "08:30".

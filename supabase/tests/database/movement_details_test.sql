@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(50);
+select plan(56);
 
 create function pg_temp.login(user_id uuid)
 returns void
@@ -181,6 +181,7 @@ select is(pg_temp.moment('NEGOZIO 11/03/31 ORE 10:00'), null, 'a day after the d
 select is(pg_temp.moment('NEGOZIO 27/02/31 ORE 10:00'), null, 'a day more than 10 days before');
 select is(pg_temp.moment('NEGOZIO 01/01/31 ORE 10:00 - 09/03/31 ORE 11:00'), '2031-03-09 11:00', 'a wrong one does not hide the next');
 select is(pg_temp.moment(null), null, 'no text');
+select is(pg_temp.moment('NEGOZIO ０５/０３/３１ ORE １８:４５'), null, 'other digits than the usual ones are not a date, nor an error');
 
 -- The import. The card c2 sends the accounting date, the shop is in the text.
 create function pg_temp.r(day int, cents bigint, description text)
@@ -241,6 +242,15 @@ select is(
   'its booked row makes no movement'
 );
 select is(pg_temp.imported(-1400), '-2 07:20 true', 'and gives its time to the first one');
+
+-- A time taken away by hand does not come back with another version.
+select is(pg_temp.import(pg_temp.r(-2, -1600, 'PAGAMENTO POS-NEGOZIO SEI - ' || pg_temp.text_day(-2) || ' ORA 07:20 PROVVISORIO')), array[1, 0], 'a payment with a time');
+update public.transactions t set movement_time = null where t.amount_cents = -1600;
+select is(
+  pg_temp.import(pg_temp.r(-1, -1600, 'PAGAMENTO POS-NEGOZIO SEI - ' || pg_temp.text_day(-2) || ' ORA 07:20 PAGAMENTO')),
+  array[0, 0], 'written again by the bank'
+);
+select is(pg_temp.imported(-1600), '-2 - true', 'keeps no time');
 
 -- The movements already saved.
 select pg_temp.bank(50, pg_temp.m('c1'), pg_temp.day(-3), -900);
@@ -424,6 +434,36 @@ select is(
 reset role;
 select is(pg_temp.details(71), '(,20:30,)', 'the one of the bank leaves name and note');
 select is(pg_temp.details(70), '("Pizza di prova",20:30,"Nota sulla pizza")', 'the manual one has them all');
+
+-- A withdrawal of just before midnight, entered by hand with the day after.
+select pg_temp.login('00000000-0000-4000-8000-00000000000a');
+select public.save_manual_movement(
+  pg_temp.tr(80, 5000, pg_temp.day(-2), pg_temp.m('c1'), pg_temp.cash_of(pg_temp.m('a1')), 81)
+);
+insert into public.bank_raw_transactions (
+  id, account_id, dedup_hash, dedup_ordinal, status, value_date, amount_cents, currency, payload
+) values
+  (pg_temp.id(90), pg_temp.m('c1'), repeat('8', 64), 1, 'BOOK', pg_temp.day(-1), -5000, 'EUR', '{}'),
+  (pg_temp.id(91), pg_temp.m('c1'), repeat('9', 64), 1, 'BOOK', pg_temp.day(-1), -6000, 'EUR', '{}');
+insert into public.transactions (
+  id, household_id, account_id, source, raw_id, paid_by_member_id, movement_date, movement_time,
+  amount_cents, currency, counterparty, bank_code
+)
+select pg_temp.id(x.n), '00000000-0000-4000-8000-0000000000f1', pg_temp.m('c1'), 'bank', pg_temp.id(x.raw),
+       pg_temp.m('a1'), pg_temp.day(-3), '23:50', x.cents, 'EUR', 'Sportello di prova', x.code
+from (values (82, 90, -5000, null), (83, 91, -6000, 'PMNT/CWDL')) as x (n, raw, cents, code);
+select is(
+  public.apply_manual_matches(pg_temp.m('a1'), current_date - 30) - 'merged',
+  '{"linked": 1, "withdrawals": 1}'::jsonb,
+  'it is linked by the date of the bank'
+);
+select is(
+  (select row(t.movement_date, t.movement_time)::text
+   from public.transfers tr join public.transactions t on t.id = tr.in_transaction_id
+   where tr.out_transaction_id = pg_temp.id(83)),
+  row(pg_temp.day(-3), time '23:50')::text,
+  'the cash side of one recognised by its code has its day and time'
+);
 
 select * from finish();
 rollback;

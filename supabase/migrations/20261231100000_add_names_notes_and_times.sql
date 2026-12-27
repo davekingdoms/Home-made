@@ -195,7 +195,7 @@ as $$
   select d.day, nullif(make_time(p.hours, p.minutes, 0), time '00:00')
   from regexp_matches(
     bank_text_moment.description,
-    '(?<!\d)(\d{2})/(\d{2})/(\d{4}|\d{2})(?:\s*,\s*|\s+)(?:(or[ea])\s+)?(\d{2})([.:])(\d{2})(?!\d)',
+    '(?<![0-9])([0-9]{2})/([0-9]{2})/([0-9]{4}|[0-9]{2})(?:\s*,\s*|\s+)(?:(or[ea])\s+)?([0-9]{2})([.:])([0-9]{2})(?![0-9])',
     'gi'
   ) with ordinality as m (parts, ord)
   cross join lateral (
@@ -298,6 +298,7 @@ declare
   v_saved int;
   v_received jsonb;
   v_old_hash text;
+  v_old_text_has_time boolean;
   v_old_ordinal int;
   v_date date;
   v_time time;
@@ -519,6 +520,22 @@ begin
             limit 1;
           end if;
           if v_id is not null then
+            -- A time that the old text had is on the movement, or its owner
+            -- took it away: it does not come back.
+            select exists (
+              select 1
+              from public.bank_raw_transactions r
+              cross join lateral public.bank_text_moment((
+                select string_agg(e.value, ' ' order by e.ord)
+                from jsonb_array_elements_text(
+                  case jsonb_typeof(r.payload -> 'remittance_information')
+                    when 'array' then r.payload -> 'remittance_information'
+                    else '[]'::jsonb
+                  end
+                ) with ordinality as e (value, ord)
+              ), r.movement_date)
+              where r.id = v_id
+            ) into v_old_text_has_time;
             update public.bank_raw_transactions r
             set dedup_hash = v_row ->> 'dedup_hash',
                 dedup_ordinal = v_ordinal,
@@ -528,11 +545,13 @@ begin
                 payload = v_row -> 'payload',
                 fetched_at = now()
             where r.id = v_id;
-            -- Its movement stays as it is; a time it did not have comes now.
+            -- Its movement stays as it is; a time that the old text did not
+            -- have comes now, with its day.
             perform public.read_movement_moment(r.transaction_id, v_row ->> 'description', r.movement_date)
             from public.bank_raw_transactions r
             where r.id = v_id
-              and r.transaction_id is not null;
+              and r.transaction_id is not null
+              and not v_old_text_has_time;
             -- The last of the identical rows left takes the free ordinal:
             -- the ordinals of a group have no gaps.
             update public.bank_raw_transactions r
@@ -980,6 +999,351 @@ create trigger transactions_carry_merged_details
   after update of merged_into_id, deleted_at on public.transactions
   for each row execute function public.carry_merged_details();
 
+-- The matches of the manual movements, as before (20261223100000): a
+-- withdrawal entered by hand is compared also with the date of the bank, and
+-- the cash side of one recognised by its code takes the time too.
+create or replace function public.apply_manual_matches(member_id uuid, since date)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_member public.members%rowtype;
+  v_cash public.accounts%rowtype;
+  v_pair record;
+  v_line record;
+  v_first boolean;
+  v_new_line_id uuid;
+  v_cash_tx_id uuid;
+  v_transfer_id uuid;
+  v_linked int := 0;
+  v_merged int := 0;
+  v_withdrawals int := 0;
+begin
+  select m.* into v_member
+  from public.members m
+  where m.id = apply_manual_matches.member_id
+    and m.left_at is null;
+  if v_member.id is null then
+    raise exception 'member_not_eligible';
+  end if;
+  if apply_manual_matches.since is null then
+    raise exception 'invalid_since';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('matches:' || v_member.id::text, 0));
+
+  -- 1. The bank side of the manual transfers waiting for it.
+  for v_pair in
+    with waiting as (
+      select tr.id as transfer_id,
+             tr.out_transaction_id is null as bank_out,
+             case when tr.out_transaction_id is null then tr.from_account_id
+                  else tr.to_account_id end as bank_account_id,
+             mt.amount_cents, mt.currency, mt.movement_date
+      from public.transfers tr
+      join public.transactions mt
+        on mt.id = coalesce(tr.out_transaction_id, tr.in_transaction_id)
+      where tr.deleted_at is null
+        and tr.origin = 'manual'
+        and (tr.out_transaction_id is null) <> (tr.in_transaction_id is null)
+        and mt.source = 'manual'
+        and mt.deleted_at is null
+    ),
+    bank as (
+      select t.id, t.account_id, t.amount_cents, t.currency, t.movement_date,
+             r.movement_date as bank_date
+      from public.transactions t
+      join public.accounts a on a.id = t.account_id
+      left join public.bank_raw_transactions r on r.id = t.raw_id
+      where a.owner_member_id = v_member.id
+        and a.connection_id is not null
+        and a.archived_at is null
+        and t.source = 'bank'
+        and t.movement_date >= apply_manual_matches.since
+        and public.manual_match_free(t.id)
+    ),
+    pairs as (
+      select w.transfer_id, w.bank_out, b.id as bank_id,
+             count(*) over (partition by w.transfer_id) as per_transfer,
+             count(*) over (partition by b.id) as per_movement
+      from waiting w
+      join bank b
+        on b.account_id = w.bank_account_id
+       and b.currency = w.currency
+       and b.amount_cents = -w.amount_cents
+       and (
+         b.movement_date - w.movement_date between 0 and 3
+         -- The day in the text may be the one before the day written by
+         -- hand: a withdrawal at midnight.
+         or b.bank_date - w.movement_date between 0 and 3
+       )
+    )
+    select p.* from pairs p
+    where p.per_transfer = 1 and p.per_movement = 1
+    order by p.transfer_id
+  loop
+    begin
+      -- The rows again, locked: the app may have changed them meanwhile.
+      perform 1 from public.transactions t where t.id = v_pair.bank_id for update;
+      perform 1 from public.transaction_lines l
+      where l.transaction_id = v_pair.bank_id order by l.id for update;
+      if not public.manual_match_free(v_pair.bank_id) then
+        raise exception 'skip';
+      end if;
+      if v_pair.bank_out then
+        update public.transfers tr set out_transaction_id = v_pair.bank_id
+        where tr.id = v_pair.transfer_id and tr.out_transaction_id is null
+          and tr.deleted_at is null;
+      else
+        update public.transfers tr set in_transaction_id = v_pair.bank_id
+        where tr.id = v_pair.transfer_id and tr.in_transaction_id is null
+          and tr.deleted_at is null;
+      end if;
+      if not found then
+        raise exception 'skip';
+      end if;
+      perform public.set_transfer_line(v_pair.bank_id, v_pair.transfer_id);
+      set constraints all immediate;
+      set constraints all deferred;
+      v_linked := v_linked + 1;
+    exception
+      when others then
+        null;
+    end;
+  end loop;
+
+  -- 2. The manual movements without account paid by the member.
+  for v_pair in
+    with manual as (
+      select t.id, t.amount_cents, t.currency, t.movement_date
+      from public.transactions t
+      where t.source = 'manual'
+        and t.account_id is null
+        and t.paid_by_member_id = v_member.id
+        and t.deleted_at is null
+        and t.merged_into_id is null
+        and t.amount_cents < 0
+        and t.movement_date >= apply_manual_matches.since - 3
+        and not exists (
+          select 1 from public.transaction_lines l
+          where l.transaction_id = t.id
+            and l.deleted_at is null
+            and (
+              l.kind is null
+              or l.kind not in ('expense', 'advance')
+              or l.transfer_id is not null
+              or l.settlement_id is not null
+              or exists (select 1 from public.advance_repayments r where r.line_id = l.id)
+            )
+        )
+    ),
+    bank as (
+      select t.id, t.amount_cents, t.currency, t.movement_date
+      from public.transactions t
+      join public.accounts a on a.id = t.account_id
+      where a.owner_member_id = v_member.id
+        and a.connection_id is not null
+        and a.archived_at is null
+        and t.source = 'bank'
+        and t.movement_date >= apply_manual_matches.since
+        -- A withdrawal is for step 3, never an expense.
+        and not ('CWDL' = any (string_to_array(upper(coalesce(t.bank_code, '')), '/')))
+        and public.manual_match_free(t.id)
+    ),
+    pairs as (
+      select m.id as manual_id, b.id as bank_id,
+             count(*) over (partition by m.id) as per_manual,
+             count(*) over (partition by b.id) as per_movement
+      from manual m
+      join bank b
+        on b.currency = m.currency
+       and b.amount_cents = m.amount_cents
+       and abs(b.movement_date - m.movement_date) <= 3
+    )
+    select p.* from pairs p
+    where p.per_manual = 1 and p.per_movement = 1
+    order by p.manual_id
+  loop
+    begin
+      -- The rows again, locked: the app may have changed them meanwhile.
+      perform 1 from public.transactions t
+      where t.id in (v_pair.manual_id, v_pair.bank_id) order by t.id for update;
+      perform 1 from public.transaction_lines l
+      where l.transaction_id in (v_pair.manual_id, v_pair.bank_id) order by l.id for update;
+      if not public.manual_match_free(v_pair.bank_id) or not exists (
+        select 1 from public.transactions t
+        where t.id = v_pair.manual_id
+          and t.deleted_at is null
+          and t.account_id is null
+          and t.merged_into_id is null
+          and t.paid_by_member_id = v_member.id
+      ) then
+        raise exception 'skip';
+      end if;
+
+      v_first := true;
+      for v_line in
+        select l.*
+        from public.transaction_lines l
+        where l.transaction_id = v_pair.manual_id
+          and l.deleted_at is null
+        order by l.position, l.id
+      loop
+        if v_first then
+          select l.id into v_new_line_id
+          from public.transaction_lines l
+          where l.transaction_id = v_pair.bank_id
+            and l.deleted_at is null;
+          update public.transaction_lines l
+          set amount_cents = v_line.amount_cents
+          where l.id = v_new_line_id;
+          v_first := false;
+        else
+          insert into public.transaction_lines (transaction_id, household_id, position, amount_cents)
+          values (v_pair.bank_id, v_line.household_id, v_line.position, v_line.amount_cents)
+          returning id into v_new_line_id;
+        end if;
+
+        update public.transaction_lines l
+        set kind = v_line.kind,
+            category_id = v_line.category_id,
+            deductible_730 = v_line.deductible_730,
+            excluded_from_budget = v_line.excluded_from_budget
+        where l.id = v_new_line_id;
+
+        delete from public.line_tags lt where lt.line_id = v_new_line_id;
+        insert into public.line_tags (line_id, tag_id)
+        select v_new_line_id, lt.tag_id
+        from public.line_tags lt
+        where lt.line_id = v_line.id;
+
+        delete from public.line_shares s where s.line_id = v_new_line_id;
+        insert into public.line_shares (line_id, member_id, household_id, weight, amount_cents)
+        select v_new_line_id, c.member_id, v_line.household_id, s.weight, c.amount_cents
+        from public.line_shares s
+        join public.split_cents(
+          v_line.amount_cents,
+          (select jsonb_agg(jsonb_build_object('member_id', x.member_id, 'weight', x.weight))
+           from public.line_shares x where x.line_id = v_line.id),
+          v_member.id
+        ) c on c.member_id = s.member_id
+        where s.line_id = v_line.id;
+
+        -- The advance, open or closed, goes with its refunds to the line of
+        -- the bank; the manual line would come back as an expense, or to be
+        -- classified without a category.
+        update public.advances a set line_id = v_new_line_id where a.line_id = v_line.id;
+        update public.transaction_lines l
+        set kind = case when l.category_id is null then null else 'expense' end
+        where l.id = v_line.id and l.kind = 'advance';
+      end loop;
+
+      update public.transactions t
+      set merged_into_id = v_pair.bank_id,
+          deleted_at = now()
+      where t.id = v_pair.manual_id;
+
+      -- The version of the imported movement goes up: the app sees the
+      -- merge, and a call with the version read before it is a conflict.
+      update public.transactions t
+      set updated_at = now()
+      where t.id = v_pair.bank_id;
+
+      set constraints all immediate;
+      set constraints all deferred;
+      v_merged := v_merged + 1;
+    exception
+      when others then
+        null;
+    end;
+  end loop;
+
+  -- 3. The cash withdrawals recognised by the bank code.
+  select a.* into v_cash
+  from public.accounts a
+  where a.owner_member_id = v_member.id
+    and a.kind = 'cash'
+    and a.archived_at is null;
+
+  if v_cash.id is not null then
+    for v_pair in
+      select t.id, t.account_id, t.amount_cents, t.movement_date, t.movement_time
+      from public.transactions t
+      join public.accounts a on a.id = t.account_id
+      where a.owner_member_id = v_member.id
+        and a.kind in ('bank', 'card')
+        and a.connection_id is not null
+        and a.archived_at is null
+        and t.source = 'bank'
+        and t.amount_cents < 0
+        and t.currency = v_cash.currency
+        and t.movement_date >= greatest(apply_manual_matches.since, v_member.start_date)
+        and 'CWDL' = any (string_to_array(upper(coalesce(t.bank_code, '')), '/'))
+        and public.manual_match_free(t.id)
+        -- Not with a withdrawal entered by hand that step 1 did not link
+        -- (outside its window, or two candidates): E5 links it.
+        and not exists (
+          select 1
+          from public.transfers tr
+          join public.transactions mt on mt.id = tr.in_transaction_id
+          where tr.deleted_at is null
+            and tr.origin = 'manual'
+            and tr.from_account_id = t.account_id
+            and tr.out_transaction_id is null
+            and mt.deleted_at is null
+            and mt.amount_cents = -t.amount_cents
+            and abs(mt.movement_date - t.movement_date) <= 7
+        )
+      order by t.movement_date, t.id
+    loop
+      begin
+        perform 1 from public.transactions x where x.id = v_pair.id for update;
+        perform 1 from public.transaction_lines l
+        where l.transaction_id = v_pair.id order by l.id for update;
+        if not public.manual_match_free(v_pair.id) then
+          raise exception 'skip';
+        end if;
+
+        v_cash_tx_id := gen_random_uuid();
+        insert into public.transactions (
+          id, household_id, account_id, source, paid_by_member_id, entered_by_member_id,
+          movement_date, movement_time, amount_cents, currency
+        )
+        values (
+          v_cash_tx_id, v_member.household_id, v_cash.id, 'manual', v_member.id, v_member.id,
+          v_pair.movement_date, v_pair.movement_time, -v_pair.amount_cents, v_cash.currency
+        );
+
+        insert into public.transfers (
+          household_id, from_account_id, to_account_id, out_transaction_id, in_transaction_id,
+          origin
+        )
+        values (
+          v_member.household_id, v_pair.account_id, v_cash.id, v_pair.id, v_cash_tx_id, 'auto'
+        )
+        returning id into v_transfer_id;
+
+        perform public.set_transfer_line(v_pair.id, v_transfer_id);
+        perform public.set_transfer_line(v_cash_tx_id, v_transfer_id);
+
+        set constraints all immediate;
+        set constraints all deferred;
+        v_withdrawals := v_withdrawals + 1;
+      exception
+        when others then
+          null;
+      end;
+    end loop;
+  end if;
+
+  return jsonb_build_object(
+    'linked', v_linked, 'merged', v_merged, 'withdrawals', v_withdrawals
+  );
+end;
+$$;
+
 -- G1.6, as before, with the name written by who received the income.
 create or replace function public.analysis_income(member_id uuid, from_date date, to_date date)
 returns table (
@@ -1034,3 +1398,19 @@ select public.read_movement_moment(t.id, t.description, r.movement_date)
 from public.transactions t
 join public.bank_raw_transactions r on r.id = t.raw_id
 where t.source = 'bank';
+
+-- The cash side of the withdrawals recognised by their code follows them,
+-- while it still has the date of the bank.
+update public.transactions c
+set movement_date = t.movement_date,
+    movement_time = t.movement_time
+from public.transfers tr
+join public.transactions t on t.id = tr.out_transaction_id
+join public.bank_raw_transactions r on r.id = t.raw_id
+where tr.in_transaction_id = c.id
+  and tr.origin = 'auto'
+  and tr.deleted_at is null
+  and c.source = 'manual'
+  and c.deleted_at is null
+  and c.movement_date = r.movement_date
+  and t.movement_time is not null;

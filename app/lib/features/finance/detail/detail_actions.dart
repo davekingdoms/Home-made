@@ -977,14 +977,12 @@ Future<void> changeDate(
 }
 
 /// Writes one detail of the transaction of [detail] with [write], at its
-/// version as Supabase saved it; true when it is saved.
-Future<bool> _writeDetail(
+/// version as Supabase saved it: why it was not saved, or null.
+Future<String?> _writeDetail(
   WidgetRef ref,
   TransactionDetail detail,
-  Future<OpResult> Function(ClassificationRemote remote, int version) write, {
-  required String done,
-  required void Function(String text) snack,
-}) async {
+  Future<OpResult> Function(ClassificationRemote remote, int version) write,
+) async {
   final transaction = detail.transaction!;
   final outcome = await ref
       .read(financeControllerProvider.notifier)
@@ -997,8 +995,9 @@ Future<bool> _writeDetail(
         ),
         outcome: (result) => result,
       );
-  snack(directMessage(outcome, done: done));
-  return outcome.status == DirectStatus.done;
+  return outcome.status == DirectStatus.done
+      ? null
+      : directMessage(outcome, done: '');
 }
 
 /// The name of the movement (E1.2): a dialog with the one shown; empty, or
@@ -1013,6 +1012,7 @@ Future<bool> renameMovement(
 }) async {
   final transaction = detail.transaction!;
   final current = transaction.customName;
+  String? nameOf(String text) => text.isEmpty || text == original ? null : text;
   final text = await showDialog<String>(
     context: context,
     builder: (context) => DetailTextDialog(
@@ -1020,22 +1020,22 @@ Future<bool> renameMovement(
       initial: current ?? original,
       help: 'Lascia vuoto per tornare a «$original»',
       maxLength: maxNameLength,
+      onSave: (text) async => nameOf(text) == current
+          ? null
+          : await _writeDetail(
+              ref,
+              detail,
+              (remote, version) => remote.setCustomName(
+                transactionId: transaction.id,
+                version: version,
+                name: nameOf(text),
+              ),
+            ),
     ),
   );
-  if (text == null) return false;
-  final next = text.isEmpty || text == original ? null : text;
-  if (next == current) return false;
-  return await _writeDetail(
-    ref,
-    detail,
-    (remote, version) => remote.setCustomName(
-      transactionId: transaction.id,
-      version: version,
-      name: next,
-    ),
-    done: next == null ? nameRestoredSnack : renamedSnack,
-    snack: snack,
-  );
+  if (text == null || nameOf(text) == current) return false;
+  snack(nameOf(text) == null ? nameRestoredSnack : renamedSnack);
+  return true;
 }
 
 /// "Aggiungi l'ora", "Cambia l'ora" (E1.7): empty, the time goes. True when
@@ -1048,25 +1048,28 @@ Future<bool> changeTime(
 ) async {
   final transaction = detail.transaction!;
   final current = transaction.movementTime;
-  final text = await askTime(context, current);
-  if (text == null) return false;
-  final next = text.isEmpty ? null : text;
-  if (next == current) return false;
-  return await _writeDetail(
-    ref,
-    detail,
-    (remote, version) => remote.setMovementTime(
-      transactionId: transaction.id,
-      version: version,
-      time: next,
+  final text = await askTime(
+    context,
+    current,
+    onSave: (text) => _writeDetail(
+      ref,
+      detail,
+      (remote, version) => remote.setMovementTime(
+        transactionId: transaction.id,
+        version: version,
+        time: text.isEmpty ? null : text,
+      ),
     ),
-    done: next == null
+  );
+  if (text == null || text == (current ?? '')) return false;
+  snack(
+    text.isEmpty
         ? 'Ora tolta'
         : current == null
         ? 'Ora aggiunta'
         : 'Ora cambiata',
-    snack: snack,
   );
+  return true;
 }
 
 /// "Nota" of the line [lineId] (E1.4), now [current]: whoever is involved in
@@ -1088,19 +1091,20 @@ Future<void> writeNote(
       maxLength: maxNoteLength,
       multiline: true,
       keyboard: TextInputType.multiline,
+      onSave: (text) async {
+        final result = await ref
+            .read(financeControllerProvider.notifier)
+            .setLineNote(lineId, text.isEmpty ? null : text);
+        return switch (result) {
+          OnlineResult.done => null,
+          OnlineResult.offline => needsConnection,
+          _ => capitalized(unexpectedRefusal),
+        };
+      },
     ),
   );
-  if (text == null) return;
-  final next = text.isEmpty ? null : text;
-  if (next == current) return;
-  final result = await ref
-      .read(financeControllerProvider.notifier)
-      .setLineNote(lineId, next);
-  snack(switch (result) {
-    OnlineResult.done => next == null ? 'Nota tolta' : 'Nota salvata',
-    OnlineResult.offline => needsConnection,
-    _ => capitalized(unexpectedRefusal),
-  });
+  if (text == null || text == (current ?? '')) return;
+  snack(text.isEmpty ? 'Nota tolta' : 'Nota salvata');
 }
 
 /// `YYYY-MM-DD` of [date].

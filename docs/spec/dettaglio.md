@@ -92,6 +92,8 @@ Solo il proprietario, dal menu ⋮, per i movimenti importati (`source = 'bank'`
 
 **Ora:** voce **"Aggiungi l'ora"** o **"Cambia l'ora"**, per ogni movimento del proprietario: dialogo "Ora" con la tastiera numerica del telefono, i due punti si mettono da soli ("1405" → 14:05); vuoto toglie l'ora, anche quella letta dal testo della banca; un'ora che non esiste: "Scrivi ore e minuti, come 14:05". Update di `transactions.movement_time` come per la data, senza conferma; "Ora aggiunta", "Ora cambiata", "Ora tolta".
 
+I dialoghi di ora, nome e nota si chiudono solo a salvataggio riuscito: altrimenti il testo resta e il motivo compare sotto il campo.
+
 **Nome:** dalla matita, dialogo "Nome del movimento" con il nome mostrato (al massimo 100 caratteri, spazi ai lati tolti) e l'aiuto "Lascia vuoto per tornare a «Alimentari Uno»". Vuoto o uguale a quello originale torna l'originale. Update di `transactions.custom_name` con il filtro `version`; "Nome cambiato", "Nome originale". Vale solo per quel movimento e lo vedono tutti i membri coinvolti, in Movimenti, nei Saldi, in Analisi (Entrate), nei collegamenti e nell'esportazione. Spese ricorrenti, abbinamenti e notifiche usano sempre la controparte.
 
 ### E1.8 Righe (PR 5.5)
