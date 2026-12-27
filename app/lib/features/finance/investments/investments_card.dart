@@ -9,6 +9,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 const noPriceText = 'senza prezzo';
+const waitingPriceText = 'prezzo da confermare';
+const priceNotReadText = 'prezzo non letto';
 
 /// The card "Investimenti" of H1 (`docs/spec/investimenti.md`, section 3):
 /// the total with its gain, a row for each investment not archived,
@@ -130,7 +132,16 @@ class InvestmentRow extends StatelessWidget {
     final date = investment.priceDate;
     final stale =
         date != null && investment.shares > 0 && isStalePrice(date, today);
-    final color = stale ? context.appColors.avviso : variant;
+    // What the owner has to look at comes before the day of the price.
+    final notice = investment.archived
+        ? null
+        : investment.waitingPrice != null
+        ? waitingPriceText
+        : investment.autoError != null
+        ? priceNotReadText
+        : null;
+    final warning = stale || notice != null;
+    final color = warning ? context.appColors.avviso : variant;
     final small = theme.textTheme.bodySmall;
     final texts = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -147,20 +158,24 @@ class InvestmentRow extends StatelessWidget {
             children: [
               if (investment.weightBp case final weight?)
                 TextSpan(text: '${formatBasisPoints(weight)} · '),
-              if (stale)
+              if (warning)
                 WidgetSpan(
                   alignment: PlaceholderAlignment.middle,
                   child: Padding(
                     padding: const EdgeInsets.only(right: 2),
                     child: Icon(
-                      Symbols.schedule_rounded,
+                      notice == null
+                          ? Symbols.schedule_rounded
+                          : Symbols.error_rounded,
                       size: 14,
                       color: color,
                     ),
                   ),
                 ),
               TextSpan(
-                text: date == null ? noPriceText : 'prezzo ${ofDay(date)}',
+                text:
+                    notice ??
+                    (date == null ? noPriceText : 'prezzo ${ofDay(date)}'),
                 style: TextStyle(color: color),
               ),
             ],

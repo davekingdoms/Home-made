@@ -586,6 +586,165 @@ void main() {
     });
   });
 
+  group('the automatic price', () {
+    Future<FakeInvestmentsRepository> open(
+      WidgetTester tester,
+      Map<String, Object?> auto, {
+      bool archived = false,
+      String? location,
+    }) async {
+      final investments = FakeInvestmentsRepository(
+        investmentsOf([investmentRow(auto: auto, archived: archived)]),
+      );
+      await pumpApp(
+        tester,
+        location: location ?? investmentPath('f1'),
+        now: _now,
+        window: _tall,
+        investments: investments,
+      );
+      return investments;
+    }
+
+    void answer(FakeInvestmentsRepository investments, [Object? auto]) =>
+        investments.data = investmentsOf([
+          investmentRow(auto: auto as Map<String, Object?>? ?? autoRow()),
+        ]);
+
+    testWidgets('is not there for who cannot use it', (tester) async {
+      await open(tester, autoRow(available: false, enabled: false));
+      expect(find.text(autoPriceTitle), findsNothing);
+      expect(find.byType(Switch), findsNothing);
+    });
+
+    testWidgets('is not there for an archived investment', (tester) async {
+      await open(tester, autoRow(), archived: true);
+      expect(find.text(autoPriceTitle), findsNothing);
+    });
+
+    testWidgets('is off until turned on, then goes off again', (tester) async {
+      final investments = await open(tester, autoRow(enabled: false));
+      expect(tester.widget<Switch>(find.byType(Switch)).value, false);
+      expect(find.text(autoPriceOffText), findsOneWidget);
+
+      answer(investments);
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(investments.writes, [
+        {'auto on': 'f1'},
+      ]);
+      expect(find.text(autoPriceStartedSnack), findsOneWidget);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, true);
+      expect(find.text('Letto il 12 feb'), findsOneWidget);
+
+      answer(investments, autoRow(enabled: false));
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(investments.writes.last, {'auto off': 'f1'});
+      expect(tester.widget<Switch>(find.byType(Switch)).value, false);
+    });
+
+    testWidgets('not turned on, the reason stays on the page', (tester) async {
+      final investments = await open(tester, autoRow(enabled: false));
+      investments.result = const OpResult(
+        status: 'error',
+        error: 'fund_not_found',
+      );
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(find.byType(Switch)).value, false);
+      expect(find.textContaining('Non trovo questo ISIN'), findsOneWidget);
+
+      investments.result = const OpResult(status: 'ok');
+      answer(investments);
+      await tester.tap(find.text(retryAutoPriceLabel));
+      await tester.pumpAndSettle();
+      expect(investments.writes, hasLength(2));
+      expect(find.textContaining('Non trovo questo ISIN'), findsNothing);
+    });
+
+    testWidgets('without an answer it shows what the server did', (
+      tester,
+    ) async {
+      final investments = await open(tester, autoRow(enabled: false));
+      investments.writeError = const SocketException('no network');
+      answer(investments);
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(find.byType(Switch)).value, true);
+      expect(find.text(investmentNeedsConnection), findsNothing);
+    });
+
+    testWidgets('a reading that failed is shown, and tried again', (
+      tester,
+    ) async {
+      final investments = await open(
+        tester,
+        autoRow(error: 'unavailable', checkedAt: '2031-02-09T12:00:00Z'),
+      );
+      expect(find.text(AutoPriceError.unavailable.label), findsOneWidget);
+      expect(find.text('Letto il 9 feb'), findsOneWidget);
+
+      answer(investments);
+      await tester.tap(find.text(retryAutoPriceLabel));
+      await tester.pumpAndSettle();
+      expect(investments.writes, [
+        {'auto on': 'f1'},
+      ]);
+      expect(find.text(AutoPriceError.unavailable.label), findsNothing);
+      expect(find.text(autoPriceReadSnack), findsOneWidget);
+    });
+
+    testWidgets('a price too far away is confirmed or refused', (tester) async {
+      final waiting = autoRow(waiting: 9500000, waitingDate: '2031-02-12');
+      final investments = await open(tester, waiting);
+      expect(
+        find.text('Nuovo prezzo 9,5000\u00a0€ del 12 feb'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text(confirmPriceLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(refusePriceLabel));
+      await tester.pumpAndSettle();
+      expect(investments.writes, [
+        {'resolve': 'f1 2031-02-12', 'accepted': true},
+        {'resolve': 'f1 2031-02-12', 'accepted': false},
+      ]);
+    });
+
+    testWidgets('H1 tells what to look at', (tester) async {
+      await open(
+        tester,
+        autoRow(error: 'fund_missing'),
+        location: accountsPath,
+      );
+      expect(
+        find.textContaining(priceNotReadText, findRichText: true),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('fits with the text at 200%', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(
+        tester,
+        autoRow(
+          error: 'unavailable',
+          waiting: 9500000,
+          waitingDate: '2031-02-12',
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    test('a snapshot saved before it is still read', () {
+      final investment = Investment.fromJson(investmentRow());
+      expect(investment.autoPrice, false);
+      expect(investment.autoError, null);
+    });
+  });
+
   group('H8', () {
     testWidgets('saves what is held, with the two prices', (tester) async {
       final investments = FakeInvestmentsRepository();

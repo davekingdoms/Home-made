@@ -63,6 +63,26 @@ const skippedPaymentSnack = 'Versamento saltato';
 const undoLabel = 'Annulla';
 const accountByHandText = 'Il conto non è collegato alla banca';
 
+const autoPriceTitle = 'Prezzo automatico';
+const autoPriceOffText = 'Dal sito della società, una volta al giorno';
+const autoPriceSearchingText = 'Cerco il fondo sul sito…';
+const autoPriceStartedSnack = 'Prezzo automatico attivo';
+const autoPriceStoppedSnack = 'Prezzo automatico spento';
+const autoPriceReadSnack = 'Prezzo letto';
+const retryAutoPriceLabel = 'Riprova';
+const priceNotUsedText = "Lontano più del 10% dall'ultimo: non lo uso ancora.";
+const refusePriceLabel = 'Scarta';
+const confirmPriceLabel = 'Conferma';
+const confirmedPriceSnack = 'Prezzo confermato';
+const refusedPriceSnack = 'Prezzo scartato';
+
+/// "Letto il 12 feb".
+String autoPriceReadText(DateTime day) => 'Letto il ${dayMonth(day)}';
+
+/// "Nuovo prezzo 9,40 € del 12 feb".
+String waitingPriceTitle(MicroNumber price, DateTime date) =>
+    'Nuovo prezzo ${price.asPrice} ${ofDay(date)}';
+
 /// "Versamento del 10 lug non trovato"; without a movement to wait for,
 /// only the payment.
 String paymentTitle(PlanPayment payment) => [
@@ -86,6 +106,15 @@ class InvestmentDetailScreen extends ConsumerStatefulWidget {
 class _InvestmentDetailScreenState
     extends ConsumerState<InvestmentDetailScreen> {
   bool _saving = false;
+
+  /// The server is looking for the fund.
+  bool _searching = false;
+
+  /// Why the automatic price was not turned on: it stays on the page.
+  String? _autoFailure;
+
+  /// The last reading when it failed: after a newer one it is over.
+  DateTime? _failedAfter;
 
   InvestmentsController get _controller =>
       ref.read(investmentsControllerProvider.notifier);
@@ -213,6 +242,54 @@ class _InvestmentDetailScreenState
     final text = outcome.saved ? done : investmentRefusal(outcome);
     if (text != null) _snack(text, onUndo: outcome.saved ? onUndo : null);
   }
+
+  /// Turns on the automatic price, or with [again] reads it now.
+  Future<void> _startAutoPrice(Investment investment, {bool again = false}) =>
+      _run(() async {
+        setState(() {
+          _searching = true;
+          _autoFailure = null;
+        });
+        final outcome = await _controller.save(
+          (repository) => repository.startAutoPrice(investment.id),
+        );
+        // Without an answer the server may still have done it.
+        if (outcome.failure != null) await _controller.refresh();
+        if (!mounted) return null;
+        setState(() {
+          _searching = false;
+          if (!outcome.saved) {
+            _autoFailure = investmentRefusal(outcome);
+            _failedAfter = investment.autoCheckedAt;
+          }
+        });
+        return outcome.saved ? outcome : null;
+      }, again ? autoPriceReadSnack : autoPriceStartedSnack);
+
+  Future<void> _stopAutoPrice(Investment investment) {
+    _autoFailure = null;
+    return _run(
+      () => _controller.save(
+        (repository) => repository.stopAutoPrice(investment.id),
+      ),
+      autoPriceStoppedSnack,
+    );
+  }
+
+  Future<void> _resolvePrice(
+    Investment investment,
+    DateTime date, {
+    required bool accepted,
+  }) => _run(
+    () => _controller.save(
+      (repository) => repository.resolveAutoPrice(
+        id: investment.id,
+        date: date,
+        accepted: accepted,
+      ),
+    ),
+    accepted ? confirmedPriceSnack : refusedPriceSnack,
+  );
 
   Future<void> _archive(Investment investment, {required bool archived}) async {
     setState(() => _saving = true);
@@ -460,6 +537,7 @@ class _InvestmentDetailScreenState
                 ? () => open(PricesSheet(investments: [investment]))
                 : null,
           ),
+          ..._autoPriceRows(investment, enabled: enabled),
           _Row(
             title: sharesLabel,
             value: MicroNumber(investment.shares).asShares,
@@ -587,6 +665,73 @@ class _InvestmentDetailScreenState
           ],
         ),
       Text(beforeTaxText, style: variant),
+    ];
+  }
+
+  /// The automatic price: its switch, why it was not read, and the price
+  /// that waits for the owner. Nothing for who cannot use it.
+  List<Widget> _autoPriceRows(Investment investment, {required bool enabled}) {
+    final on = investment.autoPrice;
+    if (investment.archived || !on && !investment.autoAvailable) {
+      return const [];
+    }
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final checkedAt = investment.autoCheckedAt;
+    final failure = _searching
+        ? null
+        : (checkedAt == _failedAfter ? _autoFailure : null) ??
+              investment.autoError?.label;
+    return [
+      if (investment.waitingPrice case final price?)
+        if (investment.waitingDate case final date?)
+          _ProposalRow(
+            title: waitingPriceTitle(price, date),
+            text: priceNotUsedText,
+            refuseLabel: refusePriceLabel,
+            onRefuse: enabled
+                ? () => unawaited(
+                    _resolvePrice(investment, date, accepted: false),
+                  )
+                : null,
+            acceptLabel: confirmPriceLabel,
+            onAccept: enabled
+                ? () =>
+                      unawaited(_resolvePrice(investment, date, accepted: true))
+                : null,
+          ),
+      Material(
+        color: scheme.surfaceContainerHigh,
+        child: SwitchListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          title: Text(autoPriceTitle, style: theme.textTheme.bodyLarge),
+          subtitle: Text(
+            _searching
+                ? autoPriceSearchingText
+                : on && checkedAt != null
+                ? autoPriceReadText(checkedAt)
+                : autoPriceOffText,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          value: on || _searching,
+          onChanged: enabled
+              ? (value) => unawaited(
+                  value
+                      ? _startAutoPrice(investment)
+                      : _stopAutoPrice(investment),
+                )
+              : null,
+        ),
+      ),
+      if (failure != null)
+        _AutoPriceFailure(
+          failure,
+          onRetry: enabled
+              ? () => unawaited(_startAutoPrice(investment, again: on))
+              : null,
+        ),
     ];
   }
 
@@ -730,6 +875,48 @@ class _ProposalRow extends StatelessWidget {
                   TextButton(onPressed: onAccept, child: Text(acceptLabel)),
                 ],
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Why the automatic price was not read, with "Riprova".
+class _AutoPriceFailure extends StatelessWidget {
+  const new(this.text, {required this.onRetry});
+
+  final String text;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = context.appColors.avviso;
+    return ColoredBox(
+      color: theme.colorScheme.surfaceContainerHigh,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.xxs,
+        ),
+        child: Row(
+          spacing: AppSpacing.sm,
+          children: [
+            Icon(Symbols.error_rounded, size: AppSizes.iconSmall, color: color),
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  text,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: color),
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: onRetry,
+              child: const Text(retryAutoPriceLabel),
             ),
           ],
         ),

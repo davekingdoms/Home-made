@@ -11,7 +11,6 @@
  * `waitUntil`; the counts are in the logs.
  */
 
-import { matchesAnyKey } from "../_shared/auth.ts";
 import { Db, DbError } from "../_shared/db.ts";
 import { supabaseEnv } from "../_shared/env.ts";
 import type { Handler, HandlerDeps } from "../_shared/handler.ts";
@@ -23,11 +22,10 @@ import {
   methodNotAllowed,
   okResponse,
 } from "../_shared/http.ts";
+import { authorizeJob } from "../_shared/job_auth.ts";
 import { consoleLogger, stepper } from "../_shared/log.ts";
 import { Fcm, serviceAccountOf } from "./fcm.ts";
 import { textOf } from "./texts.ts";
-
-const MAX_SECRET_LENGTH = 512;
 
 /** Notifications sent at the same time. */
 const BATCH = 10;
@@ -110,7 +108,7 @@ export function createHandler(deps: HandlerDeps): Handler {
         apikey: env.secretKey,
         fetch: deps.fetch,
       });
-      await step("auth", () => authorize(request, db, env.secretKeys));
+      await step("auth", () => authorizeJob(request, db, env.secretKeys));
       const work = sendQueue(db, step);
       if (deps.waitUntil === undefined) return okResponse(await work);
       // As eb-sync: a call of pg_net does not wait for Google.
@@ -125,24 +123,6 @@ export function createHandler(deps: HandlerDeps): Handler {
         : errorResponse(500, "internal");
     }
   };
-}
-
-/** A secret key in `apikey`, or the secret of the jobs. */
-async function authorize(
-  request: Request,
-  db: Db,
-  secretKeys: readonly string[],
-): Promise<void> {
-  const apikey = request.headers.get("apikey");
-  if (apikey !== null && await matchesAnyKey(apikey, secretKeys)) return;
-  const secret = request.headers.get("x-sync-secret");
-  if (
-    secret !== null && secret !== "" && secret.length <= MAX_SECRET_LENGTH &&
-    await db.rpc("sync_secret_matches", { secret }) === true
-  ) {
-    return;
-  }
-  throw new HttpError(401, "unauthorized");
 }
 
 function claimedOf(rows: unknown): Claimed[] {
