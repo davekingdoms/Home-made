@@ -10,11 +10,14 @@ export const SITE = "https://www.credemeuroam.it";
 export const QUOTES_URL = `${SITE}/it/valori-quota`;
 export const fundUrl = (ref: string) => `${SITE}/it/fondo/${ref}`;
 
-/** How long the site has to answer. */
-const TIMEOUT_MS = 15_000;
+/**
+ * How long the site has for a whole reading, the search of a fund too: the
+ * app stops waiting after 30 seconds.
+ */
+export const TIMEOUT_MS = 20_000;
 
 /** The pages are about 250 KB: anything much larger is something else. */
-const MAX_PAGE_LENGTH = 4_000_000;
+const MAX_PAGE_LENGTH = 1_000_000;
 
 /** Pages of single funds opened at most to find an ISIN. */
 export const MAX_CANDIDATES = 5;
@@ -31,12 +34,16 @@ export interface Quote {
 }
 
 /** A page of the site; `502 price_unavailable` when it does not come. */
-async function page(url: string, fetcher: typeof fetch): Promise<string> {
+async function page(
+  url: string,
+  fetcher: typeof fetch,
+  signal: AbortSignal,
+): Promise<string> {
   let text: string;
   try {
     const response = await fetcher(url, {
       headers: { Accept: "text/html" },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal,
     });
     if (response.status !== 200) {
       await response.body?.cancel();
@@ -58,26 +65,35 @@ async function page(url: string, fetcher: typeof fetch): Promise<string> {
  */
 export async function readQuotes(
   fetcher: typeof fetch,
+  signal: AbortSignal,
 ): Promise<Map<string, Quote>> {
-  const quotes = quotesOf(await page(QUOTES_URL, fetcher));
+  const quotes = quotesOf(await page(QUOTES_URL, fetcher, signal));
   if (quotes.size === 0) throw new HttpError(502, "price_unavailable");
   return quotes;
 }
 
 /**
  * The fund with this ISIN: the page of the prices does not have it, so it
- * is looked for on the pages of the funds with the most similar names.
+ * is looked for on the pages of the funds with the most similar names. A
+ * page that does not come is skipped; if the fund is on none of the others,
+ * it may be on that one: `502 price_unavailable`.
  */
 export async function findFund(
   fund: { name: string; isin: string },
   quotes: Map<string, Quote>,
   fetcher: typeof fetch,
+  signal: AbortSignal,
 ): Promise<Quote | null> {
+  let failure: unknown = null;
   for (const quote of similar(fund.name, quotes)) {
-    if (isinOf(await page(fundUrl(quote.ref), fetcher)) === fund.isin) {
-      return quote;
+    try {
+      const html = await page(fundUrl(quote.ref), fetcher, signal);
+      if (isinOf(html) === fund.isin) return quote;
+    } catch (error) {
+      failure = error;
     }
   }
+  if (failure !== null) throw failure;
   return null;
 }
 

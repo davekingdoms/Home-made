@@ -30,7 +30,12 @@ import {
 } from "../_shared/http.ts";
 import { isJobCall } from "../_shared/job_auth.ts";
 import { consoleLogger, stepper } from "../_shared/log.ts";
-import { findFund, type Quote, readQuotes } from "./euromobiliare.ts";
+import {
+  findFund,
+  type Quote,
+  readQuotes,
+  TIMEOUT_MS,
+} from "./euromobiliare.ts";
 
 const SOURCE = "euromobiliare";
 
@@ -57,7 +62,10 @@ export function createHandler(deps: HandlerDeps): Handler {
     if (investments.length === 0) return counts;
     let quotes: Map<string, Quote> | null = null;
     try {
-      quotes = await step("page", () => readQuotes(fetcher));
+      quotes = await step(
+        "page",
+        () => readQuotes(fetcher, AbortSignal.timeout(TIMEOUT_MS)),
+      );
     } catch {
       // Every investment keeps the failure, and its last price.
     }
@@ -136,9 +144,12 @@ export function createHandler(deps: HandlerDeps): Handler {
         async () =>
           fundOf(await owner.rpc("auto_price_request", { investment_id: id })),
       );
-      const quotes = await step("page", () => readQuotes(fetcher));
+      const signal = AbortSignal.timeout(TIMEOUT_MS);
+      const quotes = await step("page", () => readQuotes(fetcher, signal));
       const quote = await step("find", async () => {
-        const found = await findFund(fund, quotes, fetcher);
+        // Already on: the fund is known, whatever name it has now.
+        const known = fund.ref === null ? undefined : quotes.get(fund.ref);
+        const found = known ?? await findFund(fund, quotes, fetcher, signal);
         if (found === null) throw new HttpError(404, "fund_not_found");
         return found;
       });
@@ -178,14 +189,20 @@ function investmentIdOf(body: Record<string, unknown>): string {
   return id;
 }
 
-function fundOf(row: unknown): { name: string; isin: string } {
+function fundOf(
+  row: unknown,
+): { name: string; isin: string; ref: string | null } {
   if (
     !isRecord(row) || typeof row.name !== "string" ||
     typeof row.isin !== "string"
   ) {
     throw new HttpError(500, "internal");
   }
-  return { name: row.name, isin: row.isin };
+  return {
+    name: row.name,
+    isin: row.isin,
+    ref: typeof row.source_ref === "string" ? row.source_ref : null,
+  };
 }
 
 function investmentsOf(rows: unknown): { id: string; ref: string }[] {

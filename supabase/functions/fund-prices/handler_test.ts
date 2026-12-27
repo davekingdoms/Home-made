@@ -285,6 +285,39 @@ Deno.test("fund-prices: a similar name with another ISIN is not it", async () =>
   assertEquals(args("start_auto_price"), []);
 });
 
+Deno.test("fund-prices: a page that does not come is skipped", async () => {
+  const wanted = (isin: string) => ({
+    auto_price_request: () => ({ name: "Fondo Esempio Azioni D", isin }),
+  });
+  const pages = { ...PAGES, [fundUrl("fondo-esempio-azioni-d")]: "" };
+  const found = setup({ rpc: wanted(ISIN), pages });
+  assertEquals((await found.start()).status, 200);
+  assertEquals(
+    found.args("start_auto_price")[0]?.source_ref,
+    "fondo-esempio-azioni-a",
+  );
+  // On none of the others: it may be on the page that did not come.
+  const missing = setup({ rpc: wanted("ZZ0000000024"), pages });
+  const response = await missing.start();
+  assertEquals(response.status, 502);
+  assertEquals(await response.json(), { error: "price_unavailable" });
+});
+
+Deno.test("fund-prices: already on, it is read again under any name", async () => {
+  const { start, opened, args } = setup({
+    rpc: {
+      auto_price_request: () => ({
+        name: "Per la pensione",
+        isin: ISIN,
+        source_ref: "fondo-esempio-azioni-a",
+      }),
+    },
+  });
+  assertEquals((await start()).status, 200);
+  assertEquals(opened, [QUOTES_URL]);
+  assertEquals(args("start_auto_price")[0]?.price, 8420000);
+});
+
 Deno.test("fund-prices: the refusals and the failures for the app", async () => {
   const refused = async (rpc: Record<string, RpcHandler>, pages = PAGES) => {
     const response = await setup({ rpc, pages }).start();
