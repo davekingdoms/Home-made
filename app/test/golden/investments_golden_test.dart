@@ -2,7 +2,6 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:homemade/design/numeric_keypad.dart';
 import 'package:homemade/features/finance/accounts/accounts_screen.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/finance/finance_shell.dart';
@@ -94,14 +93,8 @@ void main() {
     await open(tester, accountsPath);
     await tester.tap(find.text(updatePricesLabel));
     await tester.pumpAndSettle();
-    for (final key in ['8', ',', '4', '3']) {
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NumericKeypad),
-          matching: find.text(key),
-        ),
-      );
-    }
+    await tester.enterText(find.byType(TextField).first, '8,43');
+    FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(BottomSheet),

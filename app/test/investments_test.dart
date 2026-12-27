@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:homemade/design/numeric_keypad.dart';
 import 'package:homemade/features/finance/accounts/accounts_screen.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/finance/investments/investment_detail_screen.dart';
@@ -28,8 +27,10 @@ const _tall = Size(400, 1500);
 /// The time of the device in these tests.
 final _now = DateTime(2031, 2, 12, 12);
 
-Finder _key(String text) =>
-    find.descendant(of: find.byType(NumericKeypad), matching: find.text(text));
+/// The field of the price [index] in the sheet of the prices.
+Finder _price(int index) => find
+    .descendant(of: find.byType(PricesSheet), matching: find.byType(TextField))
+    .at(index);
 
 Finder _field(String label) => find.widgetWithText(TextField, label);
 
@@ -164,10 +165,9 @@ void main() {
       );
       await tester.tap(second);
       await tester.pump();
-      for (final key in ['5', ',', '1', '2']) {
-        await tester.tap(_key(key));
-        await tester.pump();
-      }
+      expect(tester.widget<TextField>(_price(1)).focusNode?.hasFocus, isTrue);
+      await tester.enterText(_price(1), '5.12');
+      await tester.pump();
       await tester.tap(find.text(savePricesLabel(1)));
       await tester.pumpAndSettle();
       expect(investments.writes, [
@@ -311,7 +311,7 @@ void main() {
       expect(find.text(missingYearPriceText), findsOneWidget);
       await tester.tap(find.text(addPriceLabel));
       await tester.pumpAndSettle();
-      await tester.tap(_key('8'));
+      await tester.enterText(_price(0), '8');
       await tester.pump();
       await tester.tap(find.text(savePricesLabel(1)));
       await tester.pumpAndSettle();

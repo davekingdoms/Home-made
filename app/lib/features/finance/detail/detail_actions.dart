@@ -2,9 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:homemade/core/money/amount_input.dart';
 import 'package:homemade/core/money/money.dart';
+import 'package:homemade/design/amount_field.dart';
 import 'package:homemade/design/danger_dialog.dart';
-import 'package:homemade/design/numeric_keypad.dart';
 import 'package:homemade/features/finance/analytics/analysis_texts.dart'
     show markRecurringLabel, notRecurringLabel;
 import 'package:homemade/features/finance/cache/finance_cache.dart';
@@ -374,7 +375,7 @@ Future<void> splitFirstLine(
 }
 
 /// The sheet "Dividi in righe": a line for each new part with its amount
-/// (keypad) and the "×", "+ Aggiungi riga", what stays on the first line,
+/// (keyboard) and the "×", "+ Aggiungi riga", what stays on the first line,
 /// "Dividi". It pops the cents of the parts, positive.
 class SplitLinesSheet extends StatefulWidget {
   const new({required this.subtitle, required this.firstCents, super.key});
@@ -552,7 +553,7 @@ class DeleteLine extends LineEdit {
 }
 
 /// The sheet of the line [index] (from the second): its amount with the
-/// keypad, the difference to the first line, "Elimina riga" and "Salva";
+/// keyboard, the difference to the first line, "Elimina riga" and "Salva";
 /// a line with a link only reads.
 Future<void> editLine(
   BuildContext context,
@@ -605,7 +606,7 @@ Future<void> editLine(
   );
 }
 
-/// The sheet "Riga 2": the amount with the keypad, under it "La differenza
+/// The sheet "Riga 2": the amount with the keyboard, under it "La differenza
 /// va alla riga 1 (resta 52,40 €)", "Elimina riga" ("L'importo torna alla
 /// riga 1") and "Salva". A line with a link: the amount only reads.
 class LineAmountSheet extends StatefulWidget {
@@ -630,25 +631,18 @@ class LineAmountSheet extends StatefulWidget {
 }
 
 class _LineAmountSheetState extends State<LineAmountSheet> {
-  /// What was typed: euros, then optionally a comma and up to two digits.
-  String _typed = '';
+  late final _amount = AmountController(widget.lineCents);
 
-  int get _cents {
-    if (_typed.isEmpty) return widget.lineCents.abs();
-    final [euros, ...rest] = _typed.split(',');
-    final cents = rest.isEmpty ? '00' : rest.single.padRight(2, '0');
-    return int.parse(euros.isEmpty ? '0' : euros) * 100 + int.parse(cents);
-  }
+  int get _cents => _amount.cents;
 
   /// What the first line keeps, positive when it keeps its sign.
   int get _rest => widget.firstCents.abs() + widget.lineCents.abs() - _cents;
 
-  void _digit(int digit) => setState(() {
-    final parts = _typed.split(',');
-    if (parts.length == 2 && parts[1].length == 2) return;
-    if (parts.length == 1 && parts[0].length >= 7) return;
-    _typed = _typed == '0' ? '$digit' : '$_typed$digit';
-  });
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -660,26 +654,32 @@ class _LineAmountSheetState extends State<LineAmountSheet> {
     final valid = _cents > 0 && _rest > 0;
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           AppSpacing.md,
           0,
           AppSpacing.md,
-          AppSpacing.lg,
+          // Above the keyboard.
+          AppSpacing.lg + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: AppSpacing.md,
           children: [
             SheetTitle('Riga ${widget.number}'),
-            Center(
-              child: Semantics(
-                liveRegion: true,
+            if (widget.linked)
+              Center(
                 child: Text(
                   Money(_cents).format(),
                   style: theme.textTheme.headlineMedium?.amount,
                 ),
+              )
+            else
+              AmountField(
+                controller: _amount,
+                label: 'Importo della riga ${widget.number}',
+                autofocus: true,
+                onChanged: () => setState(() {}),
               ),
-            ),
             if (widget.linked)
               Text('Annulla prima il collegamento', style: variant)
             else ...[
@@ -696,25 +696,7 @@ class _LineAmountSheetState extends State<LineAmountSheet> {
                     color: scheme.error,
                   ),
                 ),
-              Center(
-                child: SizedBox(
-                  width: 280,
-                  child: NumericKeypad(
-                    onDigit: _digit,
-                    onDecimalSeparator: _typed.contains(',')
-                        ? null
-                        : () => setState(
-                            () => _typed = _typed.isEmpty ? '0,' : '$_typed,',
-                          ),
-                    onBackspace: _typed.isEmpty
-                        ? null
-                        : () => setState(
-                            () =>
-                                _typed = _typed.substring(0, _typed.length - 1),
-                          ),
-                  ),
-                ),
-              ),
+
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

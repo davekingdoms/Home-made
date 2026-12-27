@@ -8,6 +8,7 @@ import 'package:homemade/features/finance/summary/summary_parts.dart';
 import 'package:homemade/features/finance/summary/summary_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'helpers/amount_input.dart';
 import 'helpers/fakes.dart';
 import 'helpers/finance_fakes.dart';
 import 'helpers/pump_app.dart';
@@ -115,13 +116,6 @@ Future<void> _tap(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
   await tester.tap(find.text(text).last);
   await tester.pumpAndSettle();
-}
-
-Future<void> _type(WidgetTester tester, String digits) async {
-  for (final char in digits.split('')) {
-    await tester.tap(find.bySemanticsLabel(char).last);
-    await tester.pump();
-  }
 }
 
 void main() {
@@ -345,7 +339,7 @@ void main() {
       await open(tester, personPath('marta'), finance, server: server);
       await _tap(tester, repaidLabel);
       await _tap(tester, _euro(8000));
-      await _type(tester, '30');
+      await typeAmount(tester, '30');
       await _tap(tester, 'Fatto');
       await _tap(tester, 'Ricevuto in contanti');
       await _tap(tester, 'Conferma');

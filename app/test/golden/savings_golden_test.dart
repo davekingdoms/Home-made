@@ -2,7 +2,6 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:homemade/design/numeric_keypad.dart';
 import 'package:homemade/features/finance/analytics/analysis_screen.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart'
     show CachedMember;
@@ -17,6 +16,7 @@ import 'package:homemade/features/finance/transactions/transactions_screen.dart'
     show detailPath;
 import 'package:material_ui/material_ui.dart';
 
+import '../helpers/amount_input.dart';
 import '../helpers/analysis_fakes.dart';
 import '../helpers/design_harness.dart';
 import '../helpers/finance_fakes.dart';
@@ -134,14 +134,8 @@ void main() {
   testWidgets('"Accantona"', (tester) async {
     await open(tester, piggyBankPath('vacanze'));
     await tap(tester, putAsideLabel);
-    for (final key in const ['2', '0', '0']) {
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NumericKeypad),
-          matching: find.text(key),
-        ),
-      );
-    }
+    await typeAmount(tester, '200');
+    FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     await matches(MaterialApp, 'put_aside_phone_dark');
   });

@@ -10,6 +10,7 @@ import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'helpers/amount_input.dart';
 import 'helpers/analysis_fakes.dart';
 import 'helpers/fakes.dart';
 import 'helpers/finance_fakes.dart';
@@ -60,16 +61,6 @@ Future<void> _menu(WidgetTester tester, String item) async {
   await tester.tap(find.byTooltip('Altre azioni'));
   await tester.pumpAndSettle();
   await _tap(tester, item);
-}
-
-/// Types [digits] on the keypad of the open dialog or sheet.
-Future<void> _type(WidgetTester tester, String digits) async {
-  for (final char in digits.split('')) {
-    await tester.tap(
-      find.bySemanticsLabel(char == ',' ? 'Virgola' : char).last,
-    );
-    await tester.pump();
-  }
 }
 
 void main() {
@@ -324,7 +315,7 @@ void main() {
       );
 
       await _tap(tester, 'Importo');
-      await _type(tester, '20');
+      await typeAmount(tester, '20');
       await _tap(tester, 'Fatto');
       expect(
         find.text('Resta sulla prima riga: ${const Money(6240).format()}'),
@@ -349,7 +340,7 @@ void main() {
       await _open(tester, finance, FakeClassificationRemote(finance));
       await _menu(tester, 'Dividi in righe');
       await _tap(tester, 'Importo');
-      await _type(tester, '10');
+      await typeAmount(tester, '10');
       await _tap(tester, 'Fatto');
       expect(find.text('La prima riga non può restare a zero'), findsOneWidget);
       expect(
@@ -382,7 +373,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      await _type(tester, '30');
+      await typeAmount(tester, '30');
       expect(
         find.text(
           'La differenza va alla riga 1 (resta ${const Money(5240).format()})',
@@ -423,7 +414,7 @@ void main() {
       await _open(tester, finance, server);
       await _menu(tester, 'Dividi in righe');
       await _tap(tester, 'Importo');
-      await _type(tester, '5');
+      await typeAmount(tester, '5');
       await _tap(tester, 'Fatto');
       await _tap(tester, 'Dividi');
       expect(server.directCalls, hasLength(2));
@@ -446,7 +437,7 @@ void main() {
 
       await _menu(tester, 'Dividi in righe');
       await _tap(tester, 'Importo');
-      await _type(tester, '5');
+      await typeAmount(tester, '5');
       await _tap(tester, 'Fatto');
       await _tap(tester, 'Dividi');
       expect(server.directCalls, isEmpty);

@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 25,
+    version: '0.7.1',
+    icon: Symbols.keyboard_rounded,
+    title: 'Importi con la tua tastiera',
+    text:
+        'Importi, saldi e prezzi si scrivono con la tastiera del telefono, '
+        'non più con quella dell’app.',
+  ),
+  NewsEntry(
     number: 24,
     version: '0.7.1',
     icon: Symbols.account_balance_rounded,
