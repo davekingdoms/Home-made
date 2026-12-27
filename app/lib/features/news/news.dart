@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 24,
+    version: '0.7.1',
+    icon: Symbols.account_balance_rounded,
+    title: 'Conti più chiari',
+    text:
+        'Il totale in una card, nomi dei conti per intero e, sul tablet, la '
+        'barra laterale sempre ferma.',
+  ),
+  NewsEntry(
     number: 23,
     version: '0.7.1',
     icon: Symbols.receipt_rounded,

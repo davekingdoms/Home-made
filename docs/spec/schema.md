@@ -200,7 +200,7 @@ RLS: **select** il membro proprietario; scrittura solo lato server.
 | `provider_account_id` | text null | identificativo del conto presso Enable Banking; unico per connessione |
 | `cash_account_type` | text null | `CACC`, `CARD`, `OTHR`…; per un conto `manual` solo `CACC`, `CARD` o `OTHR` (o null) |
 | `currency` | char(3) | `XXX` per PayPal |
-| `display_name` | text | nome predefinito calcolato al collegamento ("Banca …1234"; **"PayPal"** per PayPal), rinominabile |
+| `display_name` | text | nome predefinito calcolato al collegamento ("Banca 1234"; **"PayPal"** per PayPal), rinominabile |
 | `identifier` | text null | IBAN, carta mascherata o email del conto; solo il proprietario |
 | `preferred_balance_type` | text null | saldo mostrato; null = regola predefinita (il disponibile) |
 | `excluded_from_total` | bool | predefinito `false` |

@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(24);
+select plan(29);
 
 create function pg_temp.login(user_id uuid)
 returns void
@@ -311,6 +311,44 @@ select results_eq(
     ('IT00X0000000000000000000002', false, false, 'Conto vecchio'),
     ('IT00X0000000000000000000003', true, false, 'Banca di Prova …0003')$$,
   'the account archived by the server comes back with its name; the one of the owner stays archived'
+);
+
+-- The default name without the ellipsis
+
+update public.accounts set display_name = 'Banca di Prova …0001', identifier = 'IT00X0000000000000000000001'
+where id = '00000000-0000-4000-8000-0000000000e1';
+update public.accounts set display_name = 'Carta …0002', identifier = '000000******0002'
+where id = '00000000-0000-4000-8000-0000000000e2';
+update public.accounts set display_name = 'Conto di casa', identifier = 'IT00X0000000000000000000004'
+where id = '00000000-0000-4000-8000-0000000000e4';
+update public.accounts set display_name = 'Vacanze …2031', identifier = 'IT00X0000000000000000000009'
+where id = '00000000-0000-4000-8000-0000000000e9';
+select is(
+  (
+    select count(*)::int from public.accounts a
+    where a.kind in ('bank', 'card')
+      and a.display_name ~ ' …\d{4}$'
+      and right(a.display_name, 4) = right(regexp_replace(a.identifier, '\D', '', 'g'), 4)
+  ),
+  public.rename_default_bank_accounts(),
+  'every account never renamed changes its name'
+);
+select results_eq(
+  $$select a.display_name from public.accounts a
+    where a.id in ('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000e2',
+                   '00000000-0000-4000-8000-0000000000e4', '00000000-0000-4000-8000-0000000000e9')
+    order by a.id$$,
+  array['Banca di Prova 0001', 'Carta 0002', 'Conto di casa', 'Vacanze …2031'],
+  'the default names lose the ellipsis; the names of the owner stay'
+);
+select is(public.rename_default_bank_accounts(), 0, 'run again, nothing changes');
+select ok(
+  not has_function_privilege('authenticated', 'public.rename_default_bank_accounts()', 'execute'),
+  'authenticated cannot rename the accounts'
+);
+select ok(
+  not has_function_privilege('anon', 'public.rename_default_bank_accounts()', 'execute'),
+  'anon cannot rename the accounts'
 );
 
 select * from finish();

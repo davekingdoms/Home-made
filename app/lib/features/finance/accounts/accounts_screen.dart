@@ -494,9 +494,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
   }
 }
 
-/// The head: "I tuoi conti", the total, when the banks were last updated
-/// and, with other members, that they see their own accounts. A null
-/// [total] while loading.
+/// The card at the top, as in the Summary: "I tuoi conti", the total, when
+/// the banks were last updated and, with other members, that they see their
+/// own accounts. A null [total] while loading.
 class _Head extends StatelessWidget {
   const new({
     this.total,
@@ -518,35 +518,42 @@ class _Head extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final variant = theme.colorScheme.onSurfaceVariant;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: AppSpacing.xxs,
-      children: [
-        Text(
-          accountsTitle,
-          style: theme.textTheme.labelLarge?.copyWith(color: variant),
-        ),
-        if (total case final total?)
-          Text(total, style: theme.textTheme.displaySmall?.amount),
-        if (withInvestments case final all?)
-          Text(
-            'Con gli investimenti $all',
-            style: theme.textTheme.bodySmall?.amount.copyWith(color: variant),
-          ),
-        if (updated case final updated?)
-          Text(
-            'Aggiornato $updated',
-            style: theme.textTheme.bodySmall?.copyWith(color: variant),
-          ),
-        if (othersSeeTheirs)
-          const Padding(
-            padding: EdgeInsets.only(top: AppSpacing.xs),
-            child: AccountLabel(
-              icon: Symbols.lock_rounded,
-              text: othersSeeTheirsText,
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.cardPadding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpacing.xxs,
+          children: [
+            Text(
+              accountsTitle,
+              style: theme.textTheme.labelLarge?.copyWith(color: variant),
             ),
-          ),
-      ],
+            if (total case final total?)
+              Text(total, style: theme.textTheme.headlineMedium?.amount),
+            if (withInvestments case final all?)
+              Text(
+                'Con gli investimenti $all',
+                style: theme.textTheme.bodySmall?.amount.copyWith(
+                  color: variant,
+                ),
+              ),
+            if (updated case final updated?)
+              Text(
+                'Aggiornato $updated',
+                style: theme.textTheme.bodySmall?.copyWith(color: variant),
+              ),
+            if (othersSeeTheirs)
+              const Padding(
+                padding: EdgeInsets.only(top: AppSpacing.xs),
+                child: AccountLabel(
+                  icon: Symbols.lock_rounded,
+                  text: othersSeeTheirsText,
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -181,7 +181,7 @@ Alla creazione il trigger dello schema crea la riga al 100% di chi paga, senza t
 | `provider_account_id` | `uid` del conto in Enable Banking (aggiornato a ogni nuova sessione) |
 | `cash_account_type`, `currency` | dal dettaglio del conto (`XXX` per un conto multivaluta) |
 | `identifier` | IBAN, numero di carta mascherato o email del conto |
-| `display_name` | **nome predefinito**: nome della banca + " …" + ultime 4 cifre dell'IBAN; per una carta il prodotto (o "Carta") + " …" + ultime 4 cifre; per PayPal **"PayPal"** (l'app aggiunge l'email solo quando il proprietario ha più di un conto PayPal, [`schema.md`](schema.md), sezione 4; l'email resta in `identifier` e in `paypal_emails`). Il nome mandato dalla banca, ripulito degli spazi in coda, non si usa come nome predefinito (spesso è l'intestatario) |
+| `display_name` | **nome predefinito**: nome della banca + spazio + ultime 4 cifre dell'IBAN ("Banca Alfa 1234"); per una carta il prodotto (o "Carta") + spazio + ultime 4 cifre; per PayPal **"PayPal"** (l'app aggiunge l'email solo quando il proprietario ha più di un conto PayPal, [`schema.md`](schema.md), sezione 4; l'email resta in `identifier` e in `paypal_emails`). Il nome mandato dalla banca, ripulito degli spazi in coda, non si usa come nome predefinito (spesso è l'intestatario) |
 
 ### 6.5 Saldi
 Ogni saldo di `GET /accounts/{uid}/balances` va in `account_balances` (`account_id`, `currency`, `balance_type`) con il segno, `reference_date` e `fetched_at`: si tiene l'ultimo valore. Una carta di credito ha il debito negativo. Un conto multivaluta ha un saldo per valuta. **Il saldo non si calcola mai dai movimenti.**

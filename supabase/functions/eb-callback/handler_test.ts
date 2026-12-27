@@ -193,7 +193,7 @@ Deno.test("bank and card: connection, accounts and balances in one call", async 
           cash_account_type: "CACC",
           currency: "EUR",
           identifier: "IT60X0542811101000000123456",
-          display_name: "Banca di Prova …3456",
+          display_name: "Banca di Prova 3456",
           paypal_email: null,
           balances: [{
             currency: "EUR",
@@ -208,7 +208,7 @@ Deno.test("bank and card: connection, accounts and balances in one call", async 
           cash_account_type: "CARD",
           currency: "EUR",
           identifier: "000000******0000",
-          display_name: "Carta di Prova Oro …0000",
+          display_name: "Carta di Prova Oro 0000",
           paypal_email: null,
           balances: [
             {

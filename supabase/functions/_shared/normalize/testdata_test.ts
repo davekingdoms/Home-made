@@ -208,16 +208,16 @@ Deno.test("case 12: names with trailing spaces or empty are not default names", 
   assertEquals(bank!.name, "Anna Esempio   ");
   assertEquals(
     linkedAccount("Credito Emiliano", bank!)?.display_name,
-    "Credito Emiliano …1234",
+    "Credito Emiliano 1234",
   );
   assertEquals(
     linkedAccount("Credito Emiliano", card!)?.display_name,
-    "Carta di Prova …0001",
+    "Carta di Prova 0001",
   );
   assertEquals(hype.accounts[0]!.name, "");
   assertEquals(
     linkedAccount("HYPE", hype.accounts[0]!)?.display_name,
-    "HYPE …5678",
+    "HYPE 5678",
   );
   const details = (folder: string) =>
     testdata(`${folder}/account-details.json`) as Promise<{ name: string }>;

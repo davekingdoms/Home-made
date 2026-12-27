@@ -562,6 +562,8 @@ void main() {
         location: transactionsPath,
         now: _now,
         finance: _finances(),
+        // Every row is built.
+        window: const Size(412, 1400),
       );
       await tester.longPress(find.text('Alimentari Uno'));
       await tester.pumpAndSettle();

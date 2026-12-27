@@ -69,16 +69,16 @@ String accountKindText(OwnAccount account) => switch (account.kind) {
   _ => ManualAccountType.of(account.cashAccountType)?.label ?? 'Altro',
 };
 
-/// The last four characters of the identifier: "…1234"; null without one
+/// The last four characters of the identifier: "1234"; null without one
 /// or for an email.
 String? lastDigits(OwnAccount account) {
   final identifier = account.identifier?.replaceAll(' ', '');
   if (identifier == null || identifier.contains('@')) return null;
   if (identifier.length < 4) return null;
-  return '…${identifier.substring(identifier.length - 4)}';
+  return identifier.substring(identifier.length - 4);
 }
 
-/// The subtitle of a row of H1: "Conto corrente · …1234", "PayPal".
+/// The subtitle of a row of H1: "Conto corrente · 1234", "PayPal".
 String accountSubtitle(OwnAccount account) => [
   accountKindText(account),
   if (account.kind != 'paypal') ?lastDigits(account),
