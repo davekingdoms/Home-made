@@ -441,7 +441,7 @@ void main() {
         _connection(
           bank: 'Banca Beta',
           accounts: const [
-            LinkedAccount(id: 'a1', name: 'Banca Beta …0001', kind: 'bank'),
+            LinkedAccount(id: 'a1', name: 'Banca Beta 0001', kind: 'bank'),
           ],
         ),
       ];
@@ -449,7 +449,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(router.location, bankLinkPath);
       expect(find.text(linkedTitle('Banca Beta')), findsOneWidget);
-      expect(find.text('Banca Beta …0001'), findsOneWidget);
+      expect(find.text('Banca Beta 0001'), findsOneWidget);
 
       await tester.tap(find.text(doneLabel));
       await tester.pumpAndSettle();
@@ -549,8 +549,8 @@ void main() {
             status: 'revoked',
             lastError: 'consent_revoked',
             accounts: const [
-              LinkedAccount(id: 'a1', name: 'Banca Alfa …0001', kind: 'bank'),
-              LinkedAccount(id: 'a2', name: 'Carta …0002', kind: 'card'),
+              LinkedAccount(id: 'a1', name: 'Banca Alfa 0001', kind: 'bank'),
+              LinkedAccount(id: 'a2', name: 'Carta 0002', kind: 'card'),
             ],
           ),
         ],
@@ -563,7 +563,7 @@ void main() {
       );
       expect(find.text('Banca Alfa'), findsOneWidget);
       expect(find.text(consentRevokedText), findsOneWidget);
-      expect(find.text('Banca Alfa …0001'), findsOneWidget);
+      expect(find.text('Banca Alfa 0001'), findsOneWidget);
       expect(find.text('Carta di credito'), findsOneWidget);
       expect(find.text(credentialsSetLabel), findsOneWidget);
 

@@ -830,7 +830,7 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
     );
   }
 
-  /// The name an empty "Rinomina" goes back to: "PayPal", "Banca …1234",
+  /// The name an empty "Rinomina" goes back to: "PayPal", "Banca 1234",
   /// the name it has for a manual account.
   static String _defaultName(OwnAccount account, OwnConnection? connection) {
     if (account.kind == 'paypal') return paypalName;

@@ -56,8 +56,8 @@ List<OwnConnection> _connections() => [
     lastSyncAt: DateTime(2031, 3, 10, 9, 5),
     lastSuccessAt: DateTime(2031, 3, 10, 9, 5),
     accounts: const [
-      LinkedAccount(id: 'a1', name: 'Banca Alfa …0001', kind: 'bank'),
-      LinkedAccount(id: 'a2', name: 'Carta Oro …0002', kind: 'card'),
+      LinkedAccount(id: 'a1', name: 'Banca Alfa 0001', kind: 'bank'),
+      LinkedAccount(id: 'a2', name: 'Carta Oro 0002', kind: 'card'),
     ],
   ),
   OwnConnection(
@@ -68,7 +68,7 @@ List<OwnConnection> _connections() => [
     updatedAt: DateTime(2031, 3, 2),
     lastError: 'consent_revoked',
     accounts: const [
-      LinkedAccount(id: 'a3', name: 'Banca Beta …0003', kind: 'bank'),
+      LinkedAccount(id: 'a3', name: 'Banca Beta 0003', kind: 'bank'),
     ],
   ),
 ];
@@ -86,7 +86,7 @@ List<OwnAccount> _accounts() => [
   OwnAccount(
     id: 'a1',
     kind: 'bank',
-    name: 'Banca Alfa …0001',
+    name: 'Banca Alfa 0001',
     version: 1,
     connectionId: 'c1',
     identifier: 'IT00X0000000000000000000001',
@@ -96,7 +96,7 @@ List<OwnAccount> _accounts() => [
   OwnAccount(
     id: 'a2',
     kind: 'card',
-    name: 'Carta Oro …0002',
+    name: 'Carta Oro 0002',
     version: 1,
     connectionId: 'c1',
     balance: _eur('XPCD', -32050),
@@ -105,7 +105,7 @@ List<OwnAccount> _accounts() => [
   const OwnAccount(
     id: 'a3',
     kind: 'bank',
-    name: 'Banca Beta …0003',
+    name: 'Banca Beta 0003',
     version: 1,
     connectionId: 'c2',
   ),

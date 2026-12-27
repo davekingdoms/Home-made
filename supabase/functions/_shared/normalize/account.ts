@@ -65,8 +65,8 @@ export function emailOf(identifier: string | null): string | null {
 }
 
 /**
- * Default name of the account: bank name + " …" + last 4 digits of the
- * IBAN; for a card the product (or "Carta") + " …" + last 4 digits; for
+ * Default name of the account: bank name + " " + last 4 digits of the
+ * IBAN; for a card the product (or "Carta") + " " + last 4 digits; for
  * PayPal "PayPal" (the app adds the email only when the owner has more
  * than one PayPal account). The name sent by the bank is never used (often
  * it is the holder).
@@ -85,7 +85,7 @@ export function defaultDisplayName(
       ? product.trim()
       : "Carta")
     : bank;
-  return last4 === null ? base : `${base} …${last4}`;
+  return last4 === null ? base : `${base} ${last4}`;
 }
 
 /** The account for `complete_bank_link`; null without `uid`. */

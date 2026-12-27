@@ -52,7 +52,7 @@ Deno.test("default names never use the name sent by the bank", () => {
       undefined,
       "IT60X0542811101000000123456",
     ),
-    "Banca di Prova …3456",
+    "Banca di Prova 3456",
   );
   assertEquals(
     defaultDisplayName("bank", "Banca di Prova ", undefined, null),
@@ -60,11 +60,11 @@ Deno.test("default names never use the name sent by the bank", () => {
   );
   assertEquals(
     defaultDisplayName("card", "Banca di Prova", "Carta Oro", "0000******1234"),
-    "Carta Oro …1234",
+    "Carta Oro 1234",
   );
   assertEquals(
     defaultDisplayName("card", "Banca di Prova", " ", "0000******1234"),
-    "Carta …1234",
+    "Carta 1234",
   );
   assertEquals(
     defaultDisplayName("card", "Banca di Prova", undefined, null),
@@ -95,7 +95,7 @@ Deno.test("linked accounts of a session: bank, card, no uid", () => {
     cash_account_type: "CACC",
     currency: "EUR",
     identifier: "IT60X0542811101000000123456",
-    display_name: "Banca di Prova …3456",
+    display_name: "Banca di Prova 3456",
     paypal_email: null,
   });
   assertEquals(linkedAccount("Banca di Prova", card!), {
@@ -104,7 +104,7 @@ Deno.test("linked accounts of a session: bank, card, no uid", () => {
     cash_account_type: "CARD",
     currency: "EUR",
     identifier: "000000******0000",
-    display_name: "Carta di Prova Oro …0000",
+    display_name: "Carta di Prova Oro 0000",
     paypal_email: null,
   });
   assertEquals(linkedAccount("Banca di Prova", savings!), null);
