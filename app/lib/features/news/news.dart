@@ -37,13 +37,22 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
-    number: 23,
+    number: 24,
     version: '0.7.1',
     icon: Symbols.account_balance_rounded,
     title: 'Conti più chiari',
     text:
         'Il totale in una card, nomi dei conti per intero e, sul tablet, la '
         'barra laterale sempre ferma.',
+  ),
+  NewsEntry(
+    number: 23,
+    version: '0.7.1',
+    icon: Symbols.receipt_rounded,
+    title: 'Più spese nel 730',
+    text:
+        'Ora contano anche quelle fuori dal bilancio e quelle rimborsabili, '
+        'per la parte non ancora rimborsata.',
   ),
   NewsEntry(
     number: 22,

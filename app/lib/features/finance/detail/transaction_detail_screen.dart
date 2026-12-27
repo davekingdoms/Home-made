@@ -399,8 +399,9 @@ class _TransactionDetailScreenState
     }
   }
 
-  /// The category, the tags or the shares of an open advance, at once with
-  /// `save_advance` (E4): only with the network. Whether it was saved.
+  /// The category, the tags, the 730 flag or the shares of an open advance,
+  /// at once with `save_advance` (E4): only with the network. Whether it was
+  /// saved.
   Future<bool> _saveAdvance(
     DetailLine line,
     CachedAdvance advance,
@@ -410,7 +411,7 @@ class _TransactionDetailScreenState
       line.id,
       (remote, version) => remote.saveAdvance(
         advanceJson(
-          lineId: line.id,
+          line: line.line,
           version: version,
           contactId: advance.contactId,
           expectedCents: advance.expectedCents,
@@ -1284,8 +1285,8 @@ class _TransactionDetailScreenState
     final offline =
         !finance.reachable || finance.freshness == FinanceFreshness.offline;
     final editable = !line.linked;
-    // An open advance keeps its kind; category and tags change, the shares
-    // until the first refund (E4), with the network.
+    // An open advance keeps its kind; category, tags and 730 change, the
+    // shares until the first refund (E4), with the network.
     final refunds = advance == null
         ? const <CachedRepayment>[]
         : refundsOf(snapshot, advance.id);
@@ -1472,7 +1473,7 @@ class _TransactionDetailScreenState
         )
       else if (instalment)
         const _LinkEntry(text: 'Parte di un piano a rate'),
-      if (kind == 'expense')
+      if (kind == 'expense' || kind == 'advance' && categoryText != null)
         DetailSwitch(
           icon: Symbols.receipt_rounded,
           title: 'Detraibile 730',
@@ -1480,7 +1481,7 @@ class _TransactionDetailScreenState
               state.deductible730 ??
               snapshot.categories[state.categoryId]?.deductible730Default ??
               false,
-          onChanged: editable
+          onChanged: details
               ? (value) => unawaited(
                   _apply(line, state.copyWith(deductible730: () => value)),
                 )

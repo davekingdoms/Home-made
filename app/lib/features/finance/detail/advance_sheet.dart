@@ -167,7 +167,7 @@ class _AdvanceSheetState extends ConsumerState<AdvanceSheet> {
         _line.id,
         (remote, version) => remote.saveAdvance(
           advanceJson(
-            lineId: _line.id,
+            line: _line,
             version: version,
             contactId: person.id,
             expectedCents: _cents,

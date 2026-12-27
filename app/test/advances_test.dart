@@ -326,6 +326,48 @@ void main() {
       expect(args['contact_id'], 'marta');
       expect(find.text('Cibo › Alimentari'), findsOneWidget);
     });
+
+    testWidgets('"Detraibile 730" of an open advance saves at once, with a '
+        'category', (tester) async {
+      final finance = _open();
+      finance.categories.add(categoryOf('cure', 'Cure finte'));
+      final server = FakeClassificationRemote(finance);
+      await open(tester, finance, 't1', server: server);
+      expect(find.text('Fuori dal bilancio'), findsNothing);
+      await tester.ensureVisible(find.byType(Switch));
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(server.calls, isEmpty);
+      final args = server.directCalls.single.$2;
+      expect(args['deductible_730'], isTrue);
+      expect(args['category_id'], groceryId);
+      expect(finance.lines['line-t1']!.deductible730, isTrue);
+
+      // Untouched, the server keeps the one it has.
+      await _tap(tester, 'Categoria');
+      await _tap(tester, 'Alimentari');
+      await _tap(tester, 'Ripartizione');
+      await _tap(tester, 'Mia');
+      await _tap(tester, 'Conferma');
+      expect(server.directCalls.last.$2['deductible_730'], isNull);
+      expect(finance.lines['line-t1']!.deductible730, isTrue);
+
+      // Another category brings its own.
+      await _tap(tester, 'Categoria');
+      await _tap(tester, 'Cure finte');
+      expect(server.directCalls.last.$2['deductible_730'], isNull);
+    });
+
+    testWidgets('without a category there is no "Detraibile 730"', (
+      tester,
+    ) async {
+      final finance = _open();
+      finance.lines['line-t1'] = finance.lines['line-t1']!.copyWith(
+        categoryId: const Value(null),
+      );
+      await open(tester, finance, 't1');
+      expect(find.text('Detraibile 730'), findsNothing);
+    });
   });
 
   group('Rimborso', () {

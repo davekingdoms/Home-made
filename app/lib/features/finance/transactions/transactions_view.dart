@@ -151,7 +151,8 @@ class TransactionsViewController extends _$TransactionsViewController {
 
   /// A category of the expenses for the 730 of [year] that the member
   /// [paidBy] paid (G2.2). [own] is whether it is the own member: of the
-  /// others only the shared ones count, not the ones entered for them.
+  /// others only the shared ones count, not the ones entered for them. Also
+  /// the ones out of the budget and the advances.
   void openForDeductions(
     int year, {
     required String paidBy,
@@ -163,10 +164,9 @@ class TransactionsViewController extends _$TransactionsViewController {
       lines: LineFilters(
         split: own ? const {} : const {SplitFilter.shared},
         paidBy: {paidBy},
-        kinds: const {'expense'},
+        kinds: const {'expense', 'advance'},
         categoryIds: {categoryId},
         only730: true,
-        withExcluded: false,
       ),
     ),
   );
