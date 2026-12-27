@@ -171,16 +171,17 @@ void main() {
             // In the side bar, never at the bottom; without it the tabs
             // stay where they are.
             expect(_railButton, hasButton ? findsOneWidget : findsNothing);
-            // On an expanded window Movimenti has no top bar of the shell:
-            // the list has "‹ Finanze", and the side bar starts higher.
-            final ownBar = tab == 'Movimenti' && window == _wide;
-            expect(
-              firstTab(),
-              ownBar
-                  ? firstTabAt - const Offset(0, AppSizes.topBarHeight)
-                  : firstTabAt,
-              reason: tab,
-            );
+            expect(firstTab(), firstTabAt, reason: tab);
+            // On an expanded window the side bar goes up to the top, on
+            // every tab, and "‹ Finanze" is next to it.
+            if (window == _wide) {
+              expect(tester.getTopLeft(_rail).dy, 0, reason: tab);
+              expect(
+                tester.getTopLeft(find.text('Finanze')).dx,
+                greaterThan(tester.getTopRight(_rail).dx),
+                reason: tab,
+              );
+            }
           }
         }
       });

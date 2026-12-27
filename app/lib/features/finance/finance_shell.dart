@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homemade/core/router/covered_back.dart';
@@ -75,7 +76,9 @@ String _tabLabel(_Tab tab, int unclassified) =>
 
 /// Top bar with "‹ Finanze", navigation bar and "+" button around the
 /// Finance tabs. The bar is at the bottom on a compact window and at the
-/// side from the medium class (`docs/spec/navigazione.md`, section 5).
+/// side from the medium class (`docs/spec/navigazione.md`, section 5). On
+/// an expanded window the top bar is next to the side bar, which goes up to
+/// the top of the window on every tab.
 ///
 /// The details of Movimenti (E1, E6) are inside its tab: below the expanded
 /// class they cover the whole screen, so the bars and the "+" button hide.
@@ -102,10 +105,11 @@ class FinanceShell extends ConsumerWidget {
     // The search and the selection of Transactions (D1.8, D1.9).
     final onList = index == _transactionsTab && !detail;
     final selecting = onList && views.selecting;
-    // In the double pane the list has "‹ Finanze" at its top, and the side
-    // bar starts at the top of the window.
-    final ownBar =
-        windowClass == WindowClass.expanded && index == _transactionsTab;
+    // On an expanded window the side bar starts at the top of the window, in
+    // the same place on every tab, and the top bar is next to it; in the
+    // double pane of Movimenti the list has "‹ Finanze" at its top.
+    final fullSideBar = windowClass == WindowClass.expanded;
+    final ownBar = fullSideBar && index == _transactionsTab;
     final addButton = !detail && !selecting && index < _tabsWithAddButton
         ? FloatingActionButton(
             tooltip: 'Aggiungi',
@@ -121,6 +125,24 @@ class FinanceShell extends ConsumerWidget {
     );
 
     final transactions = ref.read(transactionsViewControllerProvider.notifier);
+    final sectionBar = AppBar(
+      automaticallyImplyLeading: false,
+      titleSpacing: 4,
+      title: const Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: FinanceBackButton(),
+      ),
+      actions: [
+        if (index == _analysisTab)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: AppSpacing.xxs),
+            child: TextButton(
+              onPressed: () => context.go(reportsPath),
+              child: const Text('Report'),
+            ),
+          ),
+      ],
+    );
     return PopScope(
       // Back ends the selection or the search of Transactions, then goes
       // from the other tabs to the first one, and from there to the hub.
@@ -135,50 +157,82 @@ class FinanceShell extends ConsumerWidget {
           navigationShell.goBranch(0);
         }
       },
-      child: Scaffold(
-        appBar: detail || ownBar
-            ? null
-            : index == _transactionsTab
-            ? const TransactionsBar(inShell: true)
-            : AppBar(
-                automaticallyImplyLeading: false,
-                titleSpacing: 4,
-                title: const Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: FinanceBackButton(),
+      // Without a bar under the status bar nobody else sets its icons.
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value:
+            (Theme.of(context).brightness == Brightness.dark
+                    ? SystemUiOverlayStyle.light
+                    : SystemUiOverlayStyle.dark)
+                .copyWith(statusBarColor: Colors.transparent),
+        child: Scaffold(
+          appBar: detail || fullSideBar
+              ? null
+              : index == _transactionsTab
+              ? const TransactionsBar(inShell: true)
+              : sectionBar,
+          // The tabs stay in the same place of the tree, with or without the
+          // side bar next to them: when the window changes class their
+          // navigators and stacks are kept.
+          body: SafeArea(
+            // Without the top bar the side bar goes up to the status bar; a
+            // detail has a bar of its own.
+            top: fullSideBar,
+            bottom: false,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (sideBar)
+                  SectionRail(
+                    selectedIndex: index,
+                    onDestinationSelected: select,
+                    action: addButton,
+                    destinations: [
+                      for (final tab in _tabs)
+                        NavigationRailDestination(
+                          icon: _tabIcon(
+                            tab,
+                            selected: false,
+                            unclassified: unclassified,
+                          ),
+                          selectedIcon: _tabIcon(
+                            tab,
+                            selected: true,
+                            unclassified: unclassified,
+                          ),
+                          label: Semantics(
+                            label: _tabLabel(tab, unclassified),
+                            excludeSemantics: true,
+                            child: Text(tab.label),
+                          ),
+                        ),
+                    ],
+                  ),
+                Expanded(
+                  child: Column(
+                    children: [
+                      if (fullSideBar && !ownBar)
+                        SizedBox(
+                          height: AppSizes.topBarHeight,
+                          child: sectionBar,
+                        ),
+                      Expanded(child: navigationShell),
+                    ],
+                  ),
                 ),
-                actions: [
-                  if (index == _analysisTab)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        end: AppSpacing.xxs,
-                      ),
-                      child: TextButton(
-                        onPressed: () => context.go(reportsPath),
-                        child: const Text('Report'),
-                      ),
-                    ),
-                ],
-              ),
-        // The tabs stay in the same place of the tree, with or without the
-        // side bar next to them: when the window changes class their
-        // navigators and stacks are kept.
-        body: SafeArea(
-          // Without the top bar the side bar goes up to the status bar; a
-          // detail has a bar of its own.
-          top: ownBar && !detail,
-          bottom: false,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (sideBar)
-                SectionRail(
+              ],
+            ),
+          ),
+          floatingActionButton: sideBar ? null : addButton,
+          bottomNavigationBar: selecting && !ownBar
+              ? const TransactionsSelectionBottom()
+              : sideBar || detail
+              ? null
+              : NavigationBar(
                   selectedIndex: index,
                   onDestinationSelected: select,
-                  action: addButton,
                   destinations: [
                     for (final tab in _tabs)
-                      NavigationRailDestination(
+                      NavigationDestination(
                         icon: _tabIcon(
                           tab,
                           selected: false,
@@ -189,44 +243,12 @@ class FinanceShell extends ConsumerWidget {
                           selected: true,
                           unclassified: unclassified,
                         ),
-                        label: Semantics(
-                          label: _tabLabel(tab, unclassified),
-                          excludeSemantics: true,
-                          child: Text(tab.label),
-                        ),
+                        label: tab.label,
+                        tooltip: _tabLabel(tab, unclassified),
                       ),
                   ],
                 ),
-              Expanded(child: navigationShell),
-            ],
-          ),
         ),
-        floatingActionButton: sideBar ? null : addButton,
-        bottomNavigationBar: selecting && !ownBar
-            ? const TransactionsSelectionBottom()
-            : sideBar || detail
-            ? null
-            : NavigationBar(
-                selectedIndex: index,
-                onDestinationSelected: select,
-                destinations: [
-                  for (final tab in _tabs)
-                    NavigationDestination(
-                      icon: _tabIcon(
-                        tab,
-                        selected: false,
-                        unclassified: unclassified,
-                      ),
-                      selectedIcon: _tabIcon(
-                        tab,
-                        selected: true,
-                        unclassified: unclassified,
-                      ),
-                      label: tab.label,
-                      tooltip: _tabLabel(tab, unclassified),
-                    ),
-                ],
-              ),
       ),
     );
   }
