@@ -663,6 +663,18 @@ void main() {
       expect(find.textContaining('Non trovo questo ISIN'), findsNothing);
     });
 
+    testWidgets('without an answer it shows what the server did', (
+      tester,
+    ) async {
+      final investments = await open(tester, autoRow(enabled: false));
+      investments.writeError = const SocketException('no network');
+      answer(investments);
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(find.byType(Switch)).value, true);
+      expect(find.text(investmentNeedsConnection), findsNothing);
+    });
+
     testWidgets('a reading that failed is shown, and tried again', (
       tester,
     ) async {

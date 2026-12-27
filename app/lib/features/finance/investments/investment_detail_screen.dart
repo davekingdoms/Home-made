@@ -113,6 +113,9 @@ class _InvestmentDetailScreenState
   /// Why the automatic price was not turned on: it stays on the page.
   String? _autoFailure;
 
+  /// The last reading when it failed: after a newer one it is over.
+  DateTime? _failedAfter;
+
   InvestmentsController get _controller =>
       ref.read(investmentsControllerProvider.notifier);
 
@@ -250,10 +253,15 @@ class _InvestmentDetailScreenState
         final outcome = await _controller.save(
           (repository) => repository.startAutoPrice(investment.id),
         );
+        // Without an answer the server may still have done it.
+        if (outcome.failure != null) await _controller.refresh();
         if (!mounted) return null;
         setState(() {
           _searching = false;
-          if (!outcome.saved) _autoFailure = investmentRefusal(outcome);
+          if (!outcome.saved) {
+            _autoFailure = investmentRefusal(outcome);
+            _failedAfter = investment.autoCheckedAt;
+          }
         });
         return outcome.saved ? outcome : null;
       }, again ? autoPriceReadSnack : autoPriceStartedSnack);
@@ -670,8 +678,10 @@ class _InvestmentDetailScreenState
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final checkedAt = investment.autoCheckedAt;
-    final failure =
-        _autoFailure ?? (_searching ? null : investment.autoError?.label);
+    final failure = _searching
+        ? null
+        : (checkedAt == _failedAfter ? _autoFailure : null) ??
+              investment.autoError?.label;
     return [
       if (investment.waitingPrice case final price?)
         if (investment.waitingDate case final date?)
