@@ -120,10 +120,11 @@ String formatBasisPoints(int basisPoints, {bool sign = false}) =>
         .format(sign: sign ? MoneySign.always : MoneySign.negativeOnly)
         .replaceFirst('${Money.symbolSeparator}€', '%');
 
-/// Lets through digits and one comma, with [decimals] digits after it; a
-/// dot of the keyboard becomes the comma.
+/// Lets through digits, nine at most unless said, and one comma with
+/// [decimals] digits after it; a dot of the keyboard becomes the comma.
 class DecimalInput extends TextInputFormatter {
-  new(this.decimals) : _allowed = RegExp('^\\d{0,9}(,\\d{0,$decimals})?\$');
+  new(this.decimals, {int whole = 9})
+    : _allowed = RegExp('^\\d{0,$whole}(,\\d{0,$decimals})?\$');
 
   final int decimals;
   final RegExp _allowed;

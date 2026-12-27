@@ -2,8 +2,6 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:homemade/core/money/money.dart';
-import 'package:homemade/design/numeric_keypad.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/finance/accounts/cash_count_sheet.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
@@ -13,6 +11,7 @@ import 'package:homemade/features/finance/manual_entry/new_movement_screen.dart'
 import 'package:homemade/features/finance/manual_entry/queued_movement_view.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'helpers/amount_input.dart';
 import 'helpers/bank_fakes.dart';
 import 'helpers/finance_fakes.dart';
 import 'helpers/pump_app.dart';
@@ -56,19 +55,6 @@ Future<void> _tap(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
-/// Types [digits] on the keypad.
-Future<void> _type(WidgetTester tester, String digits) async {
-  for (final digit in digits.split('')) {
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NumericKeypad),
-        matching: find.text(digit),
-      ),
-    );
-    await tester.pump();
-  }
-}
-
 /// Chooses Cibo › Alimentari in E2.
 Future<void> _chooseGrocery(WidgetTester tester) async {
   await _tap(tester, 'Categoria');
@@ -98,8 +84,8 @@ void main() {
       final save = find.widgetWithText(FilledButton, saveLabel);
       expect(tester.widget<FilledButton>(save).onPressed, isNull);
 
-      await _type(tester, '12,50');
-      expect(find.text(const Money(1250).format()), findsOneWidget);
+      await typeAmount(tester, '12,50');
+      expect(amountTyped(tester), '12,50');
       await _chooseGrocery(tester);
       expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
 
@@ -128,13 +114,13 @@ void main() {
         finance: finance,
         classification: server,
       );
-      await _type(tester, '5');
+      await typeAmount(tester, '5');
       await _chooseGrocery(tester);
       await _tap(tester, saveAndNewLabel);
 
       expect(server.movementCalls, hasLength(1));
       expect(find.byType(NewMovementScreen), findsOneWidget);
-      expect(find.text(const Money(0).format()), findsOneWidget);
+      expect(amountTyped(tester), '');
       expect(find.text(chooseValue), findsOneWidget);
       expect(find.text(savedSnack), findsOneWidget);
     });
@@ -154,7 +140,7 @@ void main() {
         finance: finance,
         classification: server,
       );
-      await _type(tester, '5');
+      await typeAmount(tester, '5');
       await _chooseGrocery(tester);
       await _tap(tester, saveLabel);
 
@@ -177,7 +163,7 @@ void main() {
       );
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pumpAndSettle();
-      await _type(tester, '5');
+      await typeAmount(tester, '5');
       await _chooseGrocery(tester);
       await _tap(tester, saveLabel);
       expect(find.text(queuedSnack), findsOneWidget);
@@ -208,7 +194,7 @@ void main() {
         finance: finance,
         classification: server,
       );
-      await _type(tester, '24');
+      await typeAmount(tester, '24');
       await _chooseGrocery(tester);
       await _tap(tester, payerTitle);
       expect(find.text(payerNote), findsOneWidget);
@@ -234,10 +220,10 @@ void main() {
         finance: finance,
         classification: server,
       );
-      await _type(tester, '50');
+      await typeAmount(tester, '50');
       await _tap(tester, 'Giroconto');
       // The amount stays.
-      expect(find.text(const Money(5000).format()), findsOneWidget);
+      expect(amountTyped(tester), '50');
       await _tap(tester, 'Da');
       await _tap(tester, 'Banca Uno');
       await _tap(tester, 'A');
@@ -288,7 +274,7 @@ void main() {
       );
       await _tap(tester, cashCountTitle);
       expect(find.text(cashCountQuestion), findsOneWidget);
-      await _type(tester, '20');
+      await typeAmount(tester, '20');
       expect(find.text(inAppLabel), findsOneWidget);
       await _tap(tester, recordDifferenceLabel);
       expect(find.text(differenceRecordedSnack), findsOneWidget);
@@ -319,7 +305,7 @@ void main() {
       );
       await _tap(tester, cashCountTitle);
       expect(find.text(firstCountNote('1° gen')), findsOneWidget);
-      await _type(tester, '10');
+      await typeAmount(tester, '10');
       expect(find.text(restNote(-2000)), findsOneWidget);
       await _tap(tester, setOpeningLabel);
 

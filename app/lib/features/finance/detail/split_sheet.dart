@@ -1,9 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:homemade/core/money/amount_input.dart';
 import 'package:homemade/core/money/money.dart';
 import 'package:homemade/core/money/split_cents.dart';
-import 'package:homemade/design/numeric_keypad.dart';
+import 'package:homemade/design/amount_field.dart';
 import 'package:homemade/design/share_list.dart';
 import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
@@ -703,7 +704,7 @@ String _shortMonth(DateTime date) => const [
   'dic',
 ][date.month - 1];
 
-/// An amount in euro with the keypad: the share of a member, the amount of
+/// An amount in euro with the keyboard: the share of a member, the amount of
 /// a line. It pops the cents, positive.
 class AmountDialog extends StatefulWidget {
   const new({required this.title, required this.initial, this.max, super.key});
@@ -712,7 +713,7 @@ class AmountDialog extends StatefulWidget {
   final String title;
   final int initial;
 
-  /// The most it can be, in cents: a digit that would go beyond it gives
+  /// The most it can be, in cents: an amount beyond it becomes
   /// this amount (the share of a member is at most the amount of the line).
   final int? max;
 
@@ -721,61 +722,24 @@ class AmountDialog extends StatefulWidget {
 }
 
 class _AmountDialogState extends State<AmountDialog> {
-  /// What was typed: euros, then optionally a comma and up to two digits.
-  String _typed = '';
+  late final _amount = AmountController(widget.initial);
 
-  int get _cents => _typed.isEmpty ? widget.initial : _parse(_typed);
-
-  static int _parse(String typed) {
-    final [euros, ...rest] = typed.split(',');
-    final cents = rest.isEmpty ? '00' : rest.single.padRight(2, '0');
-    return int.parse(euros.isEmpty ? '0' : euros) * 100 + int.parse(cents);
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
   }
-
-  void _digit(int digit) => setState(() {
-    final parts = _typed.split(',');
-    if (parts.length == 2 && parts[1].length == 2) return;
-    if (parts.length == 1 && parts[0].length >= 7) return;
-    final typed = _typed == '0' ? '$digit' : '$_typed$digit';
-    final max = widget.max;
-    _typed = max != null && _parse(typed) > max
-        ? '${max ~/ 100},${'${max % 100}'.padLeft(2, '0')}'
-        : typed;
-  });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return AlertDialog(
+      scrollable: true,
       title: Text(widget.title),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: AppSpacing.md,
-        children: [
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              Money(_cents).format(),
-              style: theme.textTheme.headlineMedium?.amount,
-            ),
-          ),
-          SizedBox(
-            width: 280,
-            child: NumericKeypad(
-              onDigit: _digit,
-              onDecimalSeparator: _typed.contains(',')
-                  ? null
-                  : () => setState(
-                      () => _typed = _typed.isEmpty ? '0,' : '$_typed,',
-                    ),
-              onBackspace: _typed.isEmpty
-                  ? null
-                  : () => setState(
-                      () => _typed = _typed.substring(0, _typed.length - 1),
-                    ),
-            ),
-          ),
-        ],
+      content: AmountField(
+        controller: _amount,
+        label: widget.title,
+        max: widget.max,
+        autofocus: true,
       ),
       actions: [
         TextButton(
@@ -783,7 +747,7 @@ class _AmountDialogState extends State<AmountDialog> {
           child: const Text('Annulla'),
         ),
         FilledButton(
-          onPressed: () => Navigator.of(context).pop(_cents),
+          onPressed: () => Navigator.of(context).pop(_amount.cents),
           child: const Text('Fatto'),
         ),
       ],

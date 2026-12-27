@@ -4,11 +4,12 @@ import 'dart:developer' as developer;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homemade/core/links/link_opener.dart';
+import 'package:homemade/core/money/amount_input.dart';
 import 'package:homemade/core/money/money.dart';
 import 'package:homemade/core/remote/remote_failure.dart';
 import 'package:homemade/design/account_photo.dart';
+import 'package:homemade/design/amount_field.dart';
 import 'package:homemade/design/danger_dialog.dart';
-import 'package:homemade/design/numeric_keypad.dart';
 import 'package:homemade/features/finance/accounts/account_detail_screen.dart'
     show needsConnectionText;
 import 'package:homemade/features/finance/accounts/account_parts.dart';
@@ -22,7 +23,6 @@ import 'package:homemade/features/finance/summary/settlement_expense.dart';
 import 'package:homemade/features/finance/summary/summary_controller.dart';
 import 'package:homemade/features/finance/summary/summary_parts.dart';
 import 'package:homemade/features/finance/summary/summary_repository.dart';
-import 'package:homemade/features/finance/summary/typed_amount.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/theme/app_button_styles.dart';
 import 'package:homemade/theme/app_text_theme.dart';
@@ -43,6 +43,7 @@ const lockedPaymentNote =
     'della banca.';
 const changedByOtherText = 'Modificato da un altro membro';
 const paymentGoneText = 'Il pagamento non c’è più.';
+const paymentAmountLabel = 'Importo';
 const paymentDateLabel = 'Data';
 const expenseEntryLabel = 'Spesa di riferimento';
 const noExpenseText = 'Nessuna';
@@ -123,7 +124,8 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
 
   late final AppLifecycleListener _lifecycle;
 
-  TypedAmount? _amount;
+  /// Null before the first amount to show.
+  AmountController? _amount;
   DateTime? _date;
   String? _expense;
   SummarySettlement? _settlement;
@@ -168,6 +170,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    _amount?.dispose();
     super.dispose();
   }
 
@@ -184,7 +187,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
         _settlement = settlement;
         _gone = settlement == null;
         if (settlement != null) {
-          _amount = TypedAmount.cents(settlement.cents);
+          (_amount ??= AmountController()).cents = settlement.cents;
           _date = settlement.settledOn;
           _expense = settlement.expenseLineId;
         }
@@ -235,6 +238,8 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
   }
 
   Future<void> _pickDate(SummaryData data) async {
+    // The keyboard does not come back when the choice closes.
+    FocusManager.instance.primaryFocus?.unfocus();
     final first = _firstDay(data);
     final last = data.today.isBefore(first) ? first : data.today;
     var initial = _date ?? data.today;
@@ -259,6 +264,8 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
     List<CachedLine> proposed = const [],
     void Function(String id)? onChosen,
   }) async {
+    // The keyboard does not come back when the choice closes.
+    FocusManager.instance.primaryFocus?.unfocus();
     final snapshot = ref.read(financeControllerProvider).snapshot;
     final same = {for (final line in proposed) line.id};
     final candidates = [
@@ -419,9 +426,9 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
         : settlement.payerId == data.memberId;
     final locked = settlement?.linked ?? false;
     final proposed = _edit ? null : _proposed(data);
-    final amount = _amount ??= TypedAmount.cents(proposed ?? 0);
+    final amount = _amount ??= AmountController(proposed ?? 0);
     final date = _date ?? data.today;
-    final cents = amount.value;
+    final cents = amount.cents;
     final paypalMe = paid && !_edit ? member?.paypalMe : null;
     final online = state.online;
     final ready = online && !_saving && cents > 0 && member != null;
@@ -536,11 +543,12 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
 
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           AppSpacing.md,
           0,
           AppSpacing.md,
-          AppSpacing.lg,
+          // Above the keyboard.
+          AppSpacing.lg + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -560,22 +568,29 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
             if (_gone)
               message(paymentGoneText)
             else ...[
-              Center(
-                child: Semantics(
-                  liveRegion: true,
+              if (locked)
+                Center(
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     spacing: AppSpacing.xs,
                     children: [
-                      if (locked) Icon(Symbols.lock_rounded, color: variant),
+                      Icon(Symbols.lock_rounded, color: variant),
                       Text(
                         Money(cents).format(),
                         style: theme.textTheme.headlineMedium?.amount,
                       ),
                     ],
                   ),
+                )
+              else
+                AmountField(
+                  controller: amount,
+                  label: paymentAmountLabel,
+                  // The proposed amount is the likely one.
+                  autofocus: cents == 0,
+                  enabled: !_saving && !_askPaid,
+                  onChanged: () => setState(() {}),
                 ),
-              ),
               if (proposed != null && !widget.received)
                 Text(
                   proposedText(proposed),
@@ -629,22 +644,6 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                             onChosen: settlement == null ? null : confirm,
                           ),
                         ),
-                ),
-              if (!locked && !_askPaid)
-                Center(
-                  child: SizedBox(
-                    width: 280,
-                    child: NumericKeypad(
-                      onDigit: (digit) =>
-                          setState(() => _amount = amount.digit(digit)),
-                      onDecimalSeparator: amount.hasSeparator
-                          ? null
-                          : () => setState(() => _amount = amount.separator()),
-                      onBackspace: amount.text.isEmpty
-                          ? null
-                          : () => setState(() => _amount = amount.backspace()),
-                    ),
-                  ),
                 ),
               if (locked) message(lockedPaymentNote),
             ],

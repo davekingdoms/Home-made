@@ -3,9 +3,10 @@ import 'dart:developer' as developer;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:homemade/core/money/amount_input.dart';
 import 'package:homemade/core/money/money.dart';
 import 'package:homemade/core/remote/remote_failure.dart';
-import 'package:homemade/design/numeric_keypad.dart';
+import 'package:homemade/design/amount_field.dart';
 import 'package:homemade/features/finance/accounts/account_detail_screen.dart'
     show needsConnectionText;
 import 'package:homemade/features/finance/accounts/amount_sheet.dart';
@@ -15,7 +16,6 @@ import 'package:homemade/features/finance/summary/payment_sheet.dart'
 import 'package:homemade/features/finance/summary/summary_controller.dart';
 import 'package:homemade/features/finance/summary/summary_parts.dart';
 import 'package:homemade/features/finance/summary/summary_repository.dart';
-import 'package:homemade/features/finance/summary/typed_amount.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/theme/app_text_theme.dart';
 import 'package:homemade/theme/dimens.dart';
@@ -87,7 +87,7 @@ class _InitialBalanceSheetState extends ConsumerState<InitialBalanceSheet> {
 
   /// Signed cents by member.
   final _values = <String, int>{};
-  TypedAmount _amount = const TypedAmount();
+  final _amount = AmountController();
   bool _otherOwedMe = true;
   bool _saving = false;
   String? _error;
@@ -103,6 +103,12 @@ class _InitialBalanceSheetState extends ConsumerState<InitialBalanceSheet> {
       }
       unawaited(_load());
     });
+  }
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
   }
 
   Future<void> _load({String? notice}) async {
@@ -149,14 +155,14 @@ class _InitialBalanceSheetState extends ConsumerState<InitialBalanceSheet> {
     final data = ref.read(summaryControllerProvider).data;
     if (data == null) return;
     final own = _values[data.memberId] ?? 0;
-    _amount = TypedAmount.cents(own);
+    _amount.cents = own;
     _otherOwedMe = own >= 0;
   }
 
   Map<String, int> _balances(SummaryData data) {
     final other = _other(data);
     if (other != null) {
-      final own = _otherOwedMe ? _amount.value : -_amount.value;
+      final own = _otherOwedMe ? _amount.cents : -_amount.cents;
       return {data.memberId: own, other.id: -own};
     }
     return {
@@ -282,7 +288,6 @@ class _InitialBalanceSheetState extends ConsumerState<InitialBalanceSheet> {
     final List<Widget> body;
     if (other != null) {
       final name = memberName(data, other.id);
-      final amount = _amount;
       body = [
         SegmentedButton<bool>(
           segments: [
@@ -295,33 +300,16 @@ class _InitialBalanceSheetState extends ConsumerState<InitialBalanceSheet> {
               ? null
               : (chosen) => setState(() => _otherOwedMe = chosen.single),
         ),
-        Center(
-          child: Semantics(
-            liveRegion: true,
-            child: Text(
-              Money(amount.value).format(),
-              style: theme.textTheme.headlineMedium?.amount,
-            ),
-          ),
+        AmountField(
+          controller: _amount,
+          label: initialBalanceTitle,
+          enabled: !_saving,
+          onChanged: () => setState(() {}),
         ),
         Text(
           initialEffectText(balances[data.memberId] ?? 0, name),
           style: theme.textTheme.bodyMedium?.copyWith(color: variant),
           textAlign: TextAlign.center,
-        ),
-        Center(
-          child: SizedBox(
-            width: 280,
-            child: NumericKeypad(
-              onDigit: (digit) => setState(() => _amount = amount.digit(digit)),
-              onDecimalSeparator: amount.hasSeparator
-                  ? null
-                  : () => setState(() => _amount = amount.separator()),
-              onBackspace: amount.text.isEmpty
-                  ? null
-                  : () => setState(() => _amount = amount.backspace()),
-            ),
-          ),
         ),
       ];
     } else {
@@ -359,11 +347,12 @@ class _InitialBalanceSheetState extends ConsumerState<InitialBalanceSheet> {
 
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           AppSpacing.md,
           0,
           AppSpacing.md,
-          AppSpacing.lg,
+          // Above the keyboard.
+          AppSpacing.lg + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -1,5 +1,6 @@
+import 'package:homemade/core/money/amount_input.dart';
 import 'package:homemade/core/money/money.dart';
-import 'package:homemade/design/numeric_keypad.dart';
+import 'package:homemade/design/amount_field.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/theme/app_text_theme.dart';
 import 'package:homemade/theme/dimens.dart';
@@ -61,8 +62,7 @@ SetOpening firstCount({required int counted, required int movements}) {
       : SetOpening(opening: opening, rest: 0);
 }
 
-/// Conta i contanti (H3, `docs/spec/conti.md`): the cash counted with the
-/// keypad, against the balance of the app ([balance], cents); with no
+/// Conta i contanti (H3, `docs/spec/conti.md`): the cash counted, against the balance of the app ([balance], cents); with no
 /// [openingBalance] the first count sets it ([startDay], "1° gen").
 class CashCountSheet extends StatefulWidget {
   const new({
@@ -81,29 +81,20 @@ class CashCountSheet extends StatefulWidget {
 }
 
 class _CashCountSheetState extends State<CashCountSheet> {
-  /// What was typed: euros, then optionally a comma and up to two digits.
-  String _typed = '';
+  final _amount = AmountController();
 
-  int get _counted {
-    if (_typed.isEmpty) return 0;
-    final [euros, ...rest] = _typed.split(',');
-    final cents = rest.isEmpty ? '00' : rest.single.padRight(2, '0');
-    return int.parse(euros.isEmpty ? '0' : euros) * 100 + int.parse(cents);
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
   }
-
-  void _digit(int digit) => setState(() {
-    final parts = _typed.split(',');
-    if (parts.length == 2 && parts[1].length == 2) return;
-    if (parts.length == 1 && parts[0].length >= 7) return;
-    _typed = _typed == '0' ? '$digit' : '$_typed$digit';
-  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final variant = theme.colorScheme.onSurfaceVariant;
-    final typed = _typed.isNotEmpty;
-    final counted = _counted;
+    final typed = _amount.isTyped;
+    final counted = _amount.cents;
     final first = widget.openingBalance == null;
     final difference = counted - widget.balance;
     final opening = firstCount(
@@ -138,44 +129,25 @@ class _CashCountSheetState extends State<CashCountSheet> {
 
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           AppSpacing.md,
           0,
           AppSpacing.md,
-          AppSpacing.lg,
+          // Above the keyboard.
+          AppSpacing.lg + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: AppSpacing.md,
           children: [
             const SheetTitle(cashCountTitle, subtitle: cashCountQuestion),
-            Center(
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  Money(counted).format(),
-                  style: theme.textTheme.headlineMedium?.amount,
-                ),
-              ),
+            AmountField(
+              controller: _amount,
+              label: countedLabel,
+              autofocus: true,
+              onChanged: () => setState(() {}),
             ),
-            Center(
-              child: SizedBox(
-                width: 280,
-                child: NumericKeypad(
-                  onDigit: _digit,
-                  onDecimalSeparator: _typed.contains(',')
-                      ? null
-                      : () => setState(
-                          () => _typed = _typed.isEmpty ? '0,' : '$_typed,',
-                        ),
-                  onBackspace: _typed.isEmpty
-                      ? null
-                      : () => setState(
-                          () => _typed = _typed.substring(0, _typed.length - 1),
-                        ),
-                ),
-              ),
-            ),
+
             if (typed) ...[
               row(inAppLabel, widget.balance),
               row(countedLabel, counted),

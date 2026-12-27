@@ -2,9 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:homemade/core/money/amount_input.dart';
 import 'package:homemade/core/money/money.dart';
+import 'package:homemade/design/amount_field.dart';
 import 'package:homemade/design/content_column.dart';
-import 'package:homemade/design/numeric_keypad.dart';
 import 'package:homemade/features/finance/accounts/account_name.dart';
 import 'package:homemade/features/finance/accounts/account_parts.dart'
     show dayMonth;
@@ -30,7 +31,6 @@ import 'package:homemade/features/finance/transactions/transactions_screen.dart'
     show transactionsPath;
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/theme/app_colors.dart';
-import 'package:homemade/theme/app_text_theme.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,7 +50,7 @@ int _accountOrder(CachedAccount account) => switch (account.kind) {
 };
 
 /// Nuovo movimento (F2, `docs/spec/inserimento.md`): the kind, the amount
-/// with the keypad, the fields of the kind, "Salva e nuovo" and "Salva".
+/// with the keyboard, the fields of the kind, "Salva e nuovo" and "Salva".
 /// The movement goes through the queue of the device: it saves also
 /// offline. With [editId] it changes a new movement still in the queue (E1
 /// "Modifica", "Correggi"), without "Salva e nuovo".
@@ -69,9 +69,8 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
   late String _id = widget.editId ?? _newId();
   late String _pairId = _newId();
 
-  /// What was typed: euros, then optionally a comma and up to two digits.
-  String _typed = '';
-  bool _keypad = true;
+  final _amount = AmountController();
+  final _amountFocus = FocusNode();
   String? _categoryId;
   String? _description;
   ShareChoice _shares = const PayerOnlyShares();
@@ -108,8 +107,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
     if (op == null) return;
     final movement = ManualMovement.decode(op.state);
     _kind = movement.kind;
-    _typed = _textOf(movement.cents);
-    _keypad = false;
+    _amount.cents = movement.cents;
     _categoryId = movement.categoryId;
     _description = movement.counterparty;
     _shares = movement.shares ?? const PayerOnlyShares();
@@ -119,6 +117,13 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
     _pairId = movement.pairId ?? _pairId;
     _date = DateTime.parse(movement.date);
     _tags = movement.tagIds;
+  }
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _amountFocus.dispose();
+    super.dispose();
   }
 
   /// Before the start of the household F2 does not open
@@ -155,26 +160,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
     if (checked) listening.close();
   }
 
-  static String _textOf(int cents) {
-    final rest = cents % 100;
-    return rest == 0
-        ? '${cents ~/ 100}'
-        : '${cents ~/ 100},${rest.toString().padLeft(2, '0')}';
-  }
-
-  int get _cents {
-    if (_typed.isEmpty) return 0;
-    final [euros, ...rest] = _typed.split(',');
-    final cents = rest.isEmpty ? '00' : rest.single.padRight(2, '0');
-    return int.parse(euros.isEmpty ? '0' : euros) * 100 + int.parse(cents);
-  }
-
-  void _digit(int digit) => setState(() {
-    final parts = _typed.split(',');
-    if (parts.length == 2 && parts[1].length == 2) return;
-    if (parts.length == 1 && parts[0].length >= 7) return;
-    _typed = _typed == '0' ? '$digit' : '$_typed$digit';
-  });
+  int get _cents => _amount.cents;
 
   DateTime get _today => dateOnly(ref.read(wallClockProvider)());
 
@@ -321,7 +307,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
   });
 
   Future<void> _chooseCategory(FinanceSnapshot snapshot) async {
-    setState(() => _keypad = false);
+    _amountFocus.unfocus();
     final chosen = await showCategorySheet(
       context,
       snapshot: snapshot,
@@ -334,7 +320,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
   }
 
   Future<void> _chooseDescription() async {
-    setState(() => _keypad = false);
+    _amountFocus.unfocus();
     final text = await showDialog<String>(
       context: context,
       builder: (context) => _DescriptionDialog(initial: _description ?? ''),
@@ -344,7 +330,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
   }
 
   Future<void> _chooseShares(FinanceSnapshot snapshot) async {
-    setState(() => _keypad = false);
+    _amountFocus.unfocus();
     final chosen = await showGroupSplitSheet(
       context,
       snapshot: snapshot,
@@ -360,7 +346,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
   }
 
   Future<void> _choosePayer(FinanceSnapshot snapshot) async {
-    setState(() => _keypad = false);
+    _amountFocus.unfocus();
     final chosen = await showPayerSheet(
       context,
       snapshot: snapshot,
@@ -384,7 +370,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
   }
 
   Future<void> _chooseAccount(FinanceSnapshot snapshot) async {
-    setState(() => _keypad = false);
+    _amountFocus.unfocus();
     final accounts = [
       for (final account in snapshot.accounts.values)
         if (isManualAccount(account) && !account.archived) account,
@@ -422,7 +408,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
     FinanceSnapshot snapshot, {
     required bool from,
   }) async {
-    setState(() => _keypad = false);
+    _amountFocus.unfocus();
     final other = snapshot.accounts[from ? _toAccountId : _accountId];
     final otherLinked = other != null && !isManualAccount(other);
     final accounts = [
@@ -458,7 +444,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
   }
 
   Future<void> _chooseDate(FinanceSnapshot snapshot) async {
-    setState(() => _keypad = false);
+    _amountFocus.unfocus();
     final first = _firstDay(snapshot);
     final today = _today;
     if (today.isBefore(first)) return;
@@ -475,7 +461,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
   }
 
   Future<void> _chooseTags(FinanceSnapshot snapshot) async {
-    setState(() => _keypad = false);
+    _amountFocus.unfocus();
     final chosen = await showTagSheet(
       context,
       snapshot: snapshot,
@@ -505,13 +491,13 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
           setState(() {
             _id = _newId();
             _pairId = _newId();
-            _typed = '';
+            _amount.clear();
             _categoryId = null;
             _description = null;
             _shares = const PayerOnlyShares();
             _tags = const [];
-            _keypad = true;
           });
+          _amountFocus.requestFocus();
           _snack(text);
         } else {
           _snack(text);
@@ -570,121 +556,87 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
     return SafeArea(
       top: false,
       child: ContentColumn(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xs),
-              child: SegmentedButton<MovementKind>(
-                showSelectedIcon: false,
-                segments: [
-                  for (final kind in MovementKind.values)
-                    ButtonSegment(value: kind, label: Text(kind.label)),
-                ],
-                selected: {_kind},
-                onSelectionChanged: _editing
-                    ? null
-                    : (selected) => _changeKind(selected.single),
-              ),
-            ),
-            Semantics(
-              button: true,
-              label: '$amountLabel, ${Money(_cents).format()}',
-              excludeSemantics: true,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(AppRadii.inner),
-                onTap: () => setState(() => _keypad = true),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.screenMargin,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
                   child: Column(
-                    spacing: AppSpacing.xxs,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: AppSpacing.sm,
                     children: [
-                      Text(
-                        amountLabel,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: variant,
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xs),
+                        child: SegmentedButton<MovementKind>(
+                          showSelectedIcon: false,
+                          segments: [
+                            for (final kind in MovementKind.values)
+                              ButtonSegment(
+                                value: kind,
+                                label: Text(kind.label),
+                              ),
+                          ],
+                          selected: {_kind},
+                          onSelectionChanged: _editing
+                              ? null
+                              : (selected) => _changeKind(selected.single),
                         ),
                       ),
-                      FittedBox(
-                        child: Text(
-                          Money(_cents).format(
-                            sign: income
-                                ? MoneySign.always
-                                : MoneySign.negativeOnly,
-                          ),
-                          style: theme.textTheme.displaySmall?.amount.copyWith(
-                            color: income
-                                ? context.appColors.credito
-                                : scheme.onSurface,
-                          ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.xs,
+                        ),
+                        child: AmountField(
+                          controller: _amount,
+                          focusNode: _amountFocus,
+                          label: amountLabel,
+                          autofocus: !_editing,
+                          sign: income ? '+' : '',
+                          color: income ? context.appColors.credito : null,
+                          style: theme.textTheme.displaySmall,
+                          onChanged: () => setState(() {}),
                         ),
                       ),
+                      EntryGroup(children: _fields(snapshot)),
+                      if (_dateNote case final text?) note(text),
+                      for (final text in notes) note(text),
+                      if (problem != null) note(problem, error: true),
                     ],
                   ),
                 ),
               ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                child: Row(
                   spacing: AppSpacing.sm,
                   children: [
-                    EntryGroup(children: _fields(snapshot)),
-                    if (_dateNote case final text?) note(text),
-                    for (final text in notes) note(text),
-                    if (problem != null) note(problem, error: true),
+                    if (!_editing)
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: complete && !_saving
+                              ? () => unawaited(_save(snapshot, again: true))
+                              : null,
+                          child: const Text(saveAndNewLabel),
+                        ),
+                      ),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: complete && !_saving
+                            ? () => unawaited(_save(snapshot, again: false))
+                            : null,
+                        child: const Text(saveLabel),
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ),
-            if (_keypad)
-              Center(
-                child: SizedBox(
-                  width: 280,
-                  child: NumericKeypad(
-                    onDigit: _digit,
-                    onDecimalSeparator: _typed.contains(',')
-                        ? null
-                        : () => setState(
-                            () => _typed = _typed.isEmpty ? '0,' : '$_typed,',
-                          ),
-                    onBackspace: _typed.isEmpty
-                        ? null
-                        : () => setState(
-                            () =>
-                                _typed = _typed.substring(0, _typed.length - 1),
-                          ),
-                  ),
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-              child: Row(
-                spacing: AppSpacing.sm,
-                children: [
-                  if (!_editing)
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: complete && !_saving
-                            ? () => unawaited(_save(snapshot, again: true))
-                            : null,
-                        child: const Text(saveAndNewLabel),
-                      ),
-                    ),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: complete && !_saving
-                          ? () => unawaited(_save(snapshot, again: false))
-                          : null,
-                      child: const Text(saveLabel),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

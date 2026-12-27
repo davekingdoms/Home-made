@@ -14,6 +14,7 @@ import 'package:homemade/features/finance/manual_entry/movement_texts.dart'
     show deleteLabel;
 import 'package:material_ui/material_ui.dart';
 
+import 'helpers/amount_input.dart';
 import 'helpers/bank_fakes.dart';
 import 'helpers/finance_fakes.dart';
 import 'helpers/pump_app.dart';
@@ -621,10 +622,7 @@ void main() {
       await tester.tap(find.text(openingTitleOn(DateTime(2000))));
       await tester.pumpAndSettle();
       expect(find.text(dontKnowLabel), findsOneWidget);
-      for (final key in ['8', '0']) {
-        await tester.tap(find.bySemanticsLabel(key));
-        await tester.pump();
-      }
+      await typeAmount(tester, '80');
       await tester.tap(find.widgetWithText(FilledButton, saveLabel));
       await tester.pumpAndSettle();
       expect(banks.changes.last.$2.openingBalanceCents, 8000);
@@ -684,10 +682,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(todayDebtTitle));
       await tester.pumpAndSettle();
-      for (final key in ['1', '2']) {
-        await tester.tap(find.bySemanticsLabel(key));
-        await tester.pump();
-      }
+      await typeAmount(tester, '12');
       await tester.tap(find.widgetWithText(FilledButton, saveLabel));
       await tester.pumpAndSettle();
       expect(find.text('−12,00\u00a0€'), findsOneWidget);
