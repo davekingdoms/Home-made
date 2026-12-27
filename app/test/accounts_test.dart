@@ -57,7 +57,7 @@ List<OwnAccount> _accounts() => [
   OwnAccount(
     id: 'a1',
     kind: 'bank',
-    name: 'Banca Alfa …0001',
+    name: 'Banca Alfa 0001',
     version: 1,
     connectionId: 'c1',
     identifier: 'IT00X0000000000000000000001',
@@ -292,8 +292,16 @@ void main() {
       );
       expect(find.text('1.184,56\u00a0€'), findsOneWidget);
       expect(find.text('Aggiornato alle 09:05'), findsOneWidget);
+      // The total is in a card, as in the Summary.
+      expect(
+        find.ancestor(
+          of: find.text(accountsTitle),
+          matching: find.byType(Card),
+        ),
+        findsOneWidget,
+      );
       expect(find.text(othersSeeTheirsText), findsOneWidget);
-      expect(find.text('Conto corrente · …0001'), findsOneWidget);
+      expect(find.text('Conto corrente · 0001'), findsOneWidget);
       expect(find.text('1.234,56\u00a0€'), findsOneWidget);
       expect(find.text('Anche 12,40\u00a0USD'), findsOneWidget);
       expect(find.text(excludedLabel), findsOneWidget);
@@ -432,7 +440,7 @@ void main() {
       await tester.enterText(find.byType(TextField), '');
       await tester.tap(find.text(saveLabel));
       await tester.pumpAndSettle();
-      expect(banks.changes.last.$2.name, 'Banca Alfa …0001');
+      expect(banks.changes.last.$2.name, 'Banca Alfa 0001');
     });
 
     /// Movements on the manual card: two, one of them shared with Bruno.
