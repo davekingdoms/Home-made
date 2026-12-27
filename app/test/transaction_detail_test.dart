@@ -14,6 +14,7 @@ import 'package:homemade/features/finance/detail/transaction_detail_screen.dart'
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'helpers/amount_input.dart';
 import 'helpers/finance_fakes.dart';
 import 'helpers/pump_app.dart';
 
@@ -481,11 +482,8 @@ void main() {
       );
       await tester.tap(find.text('Apri'));
       await tester.pumpAndSettle();
-      for (final digit in ['5', '5', '5']) {
-        await tester.tap(find.text(digit));
-        await tester.pump();
-      }
-      expect(find.text(const Money(2121).format()), findsOneWidget);
+      await typeAmount(tester, '55');
+      expect(amountTyped(tester), '21,21');
       await tester.tap(find.text('Fatto'));
       await tester.pumpAndSettle();
       expect(popped, 2121);

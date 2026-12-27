@@ -13,7 +13,7 @@ Schermata **F2 Nuovo movimento** (con la scelta del tipo in alto, che fa da **F1
 - **Eliminazione** logica con `delete_manual_movement`, da E1 (menu ⋮ e tasto "Elimina" in fondo, contornato in `error`, per chi ha pagato o inserito il movimento, solo online) con la conferma con tasto rosso "Eliminare il movimento?" · "Il movimento non conterà più nei conti, nel bilancio e nei saldi." (con un giroconto: "… e il giroconto si annulla.") · "Elimina"; un movimento in un giroconto annulla il giroconto ed elimina anche l'altro lato manuale.
 - **Niente note:** la **Descrizione** facoltativa va in `counterparty` (la vedono anche i membri coinvolti nelle righe).
 - **Quote:** E3 riusato tale e quale (Mia, Con tutti, elenco dei membri con spunta e quota; quote predefinite alla data della spesa; centesimi dal server).
-- **Importi:** tastierino numerico, tipo `Money`; si scrive sempre in positivo, il segno lo dà il tipo; zero non ammesso.
+- **Importi:** tastiera numerica del telefono, mai una fatta dall'app (vale per ogni importo e prezzo, componente "Campo importo" di [`stile.md`](stile.md)); tipo `Money`, al massimo 7 cifre di euro e 2 decimali, il punto della tastiera vale come virgola; si scrive sempre in positivo, il segno lo dà il tipo; zero non ammesso.
 - **Testo di sistema** fino al 200%, con scorrimento.
 
 ## F1 — Scelta del tipo
@@ -27,7 +27,7 @@ Schermata **F2 Nuovo movimento** (con la scelta del tipo in alto, che fa da **F1
 
 1. **Barra in alto:** "×" (chiude senza conferma, anche con dati inseriti), titolo **"Nuovo movimento"**.
 2. **Segmented button** Spesa · Entrata · Giroconto.
-3. **Importo** grande (cifre tabellari), etichetta "Importo"; tastierino aperto all'apertura, si chiude toccando un campo e si riapre toccando l'importo. Entrata in `credito` con "+".
+3. **Importo** grande (cifre tabellari), etichetta "Importo"; tastiera aperta all'apertura (non in modifica), si chiude toccando un campo e si riapre toccando l'importo. Entrata in `credito` con "+".
 4. **Campi** (gruppo con raggio 20, righe da 52 con icona, etichetta, valore e freccia):
 
 | Campo | Spesa | Entrata | Giroconto |
@@ -44,7 +44,7 @@ Schermata **F2 Nuovo movimento** (con la scelta del tipo in alto, che fa da **F1
 
 **Non in F2:** "Detraibile 730" (predefinito dalla categoria), "Fuori dal bilancio", "Rimborsabile da terzi" e il tipo Rimborso: si cambiano dopo da E1.
 
-**Dopo il salvataggio:** "Salva" chiude F2 e torna da dove si era, snackbar **"Salvato"**; "Salva e nuovo" tiene tipo, data, conto e "Pagato da", svuota importo, categoria, descrizione, ripartizione (torna Mia) e tag, riapre il tastierino.
+**Dopo il salvataggio:** "Salva" chiude F2 e torna da dove si era, snackbar **"Salvato"**; "Salva e nuovo" tiene tipo, data, conto e "Pagato da", svuota importo, categoria, descrizione, ripartizione (torna Mia) e tag, riapre la tastiera.
 
 **Data e quote nel modulo:** cambiando la data, una ripartizione Mia o Con tutti si ricalcola in silenzio; una personalizzata con un membro non ancora nella casa a quella data mostra in `error` "Bruno entra nella casa il 3 gen: togli la sua quota o scegli un'altra data" e "Salva" si disattiva. Cambiando "Pagato da", i limiti della data diventano quelli di chi paga; una data non più valida torna a oggi con un messaggio sotto il campo.
 
@@ -52,7 +52,7 @@ Schermata **F2 Nuovo movimento** (con la scelta del tipo in alto, che fa da **F1
 
 **Membri:** con uno niente Ripartizione né "Pagato da"; con due o più E3 con tutti i membri e "Pagato da" con i membri attivi, interfaccia identica con 2 o N.
 
-**Tablet e schermi piccoli:** layout del telefono centrato, larghezza massima 640 dp, fogli al centro; i campi scorrono, tastierino e bottoni restano fissi.
+**Tablet e schermi piccoli:** layout del telefono centrato, larghezza massima 640 dp, fogli al centro; tipo, importo e campi scorrono, i bottoni restano fissi in fondo, sopra la tastiera.
 
 ## Foglio "Pagato da"
 

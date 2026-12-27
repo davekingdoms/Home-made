@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:homemade/design/avatar_stack.dart';
 import 'package:homemade/design/mini_month_columns.dart';
 import 'package:homemade/design/month_columns.dart';
-import 'package:homemade/design/numeric_keypad.dart';
 import 'package:homemade/features/finance/accounts/accounts_screen.dart'
     show offlineText;
 import 'package:homemade/features/finance/analytics/analysis_screen.dart';
@@ -25,6 +24,7 @@ import 'package:homemade/features/finance/transactions/transactions_screen.dart'
 import 'package:homemade/theme/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'helpers/amount_input.dart';
 import 'helpers/analysis_fakes.dart';
 import 'helpers/design_harness.dart';
 import 'helpers/finance_fakes.dart';
@@ -49,18 +49,6 @@ Future<void> _menu(WidgetTester tester, String item) async {
   await tester.tap(find.byType(PopupMenuButton<VoidCallback>));
   await tester.pumpAndSettle();
   await _tap(tester, item);
-}
-
-Future<void> _type(WidgetTester tester, String digits) async {
-  for (final digit in digits.split('')) {
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NumericKeypad),
-        matching: find.text(digit),
-      ),
-    );
-  }
-  await tester.pumpAndSettle();
 }
 
 FilledButton _button(WidgetTester tester, String label) =>
@@ -319,7 +307,7 @@ void main() {
       final piggyBanks = await open(tester);
       await _tap(tester, putAsideLabel);
       expect(_button(tester, putAsideLabel).onPressed, isNull);
-      await _type(tester, '200');
+      await typeAmount(tester, '200');
       await _tap(tester, putAsideLabel);
       expect(piggyBanks.writes.single, {
         'entry': null,
@@ -337,10 +325,10 @@ void main() {
     ) async {
       final piggyBanks = await open(tester);
       await _tap(tester, takeOutLabel);
-      await _type(tester, '701');
+      await typeAmount(tester, '701');
       expect(find.text(tooMuchText(70000)), findsOneWidget);
       expect(_button(tester, takeOutLabel).onPressed, isNull);
-      await tester.tap(find.bySemanticsLabel('Cancella'));
+      await typeAmount(tester, '70');
       await tester.pumpAndSettle();
       await _tap(tester, takeOutLabel);
       expect(piggyBanks.writes.single['cents'], -7000);

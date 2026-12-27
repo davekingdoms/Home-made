@@ -10,6 +10,7 @@ import 'package:homemade/features/finance/detail/advance_model.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'helpers/amount_input.dart';
 import 'helpers/finance_fakes.dart';
 import 'helpers/pump_app.dart';
 
@@ -123,15 +124,6 @@ Future<void> _tap(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _type(WidgetTester tester, String digits) async {
-  for (final char in digits.split('')) {
-    await tester.tap(
-      find.bySemanticsLabel(char == ',' ? 'Virgola' : char).last,
-    );
-    await tester.pump();
-  }
-}
-
 String _euro(int cents) => Money(cents).format();
 
 void main() {
@@ -167,7 +159,7 @@ void main() {
       await _tap(tester, 'Persona');
       await _tap(tester, 'Marta');
       await _tap(tester, _euro(12000));
-      await _type(tester, '80');
+      await typeAmount(tester, '80');
       await _tap(tester, 'Fatto');
       expect(find.text('Ti dovrà ${_euro(4000)}'), findsOneWidget);
       expect(

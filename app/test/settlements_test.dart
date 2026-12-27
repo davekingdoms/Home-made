@@ -1,8 +1,8 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homemade/core/money/money.dart';
+import 'package:homemade/design/amount_field.dart';
 import 'package:homemade/design/danger_dialog.dart';
-import 'package:homemade/design/numeric_keypad.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/finance/detail/detail_actions.dart';
@@ -18,6 +18,7 @@ import 'package:homemade/features/settings/paypal_identity.dart';
 import 'package:homemade/features/settings/paypal_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'helpers/amount_input.dart';
 import 'helpers/fakes.dart';
 import 'helpers/finance_fakes.dart';
 import 'helpers/pump_app.dart';
@@ -28,18 +29,6 @@ Future<void> _tap(WidgetTester tester, String text) async {
   await tester.ensureVisible(find.text(text).last);
   await tester.tap(find.text(text).last);
   await tester.pumpAndSettle();
-}
-
-Future<void> _type(WidgetTester tester, String digits) async {
-  for (final digit in digits.split('')) {
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NumericKeypad),
-        matching: find.text(digit),
-      ),
-    );
-    await tester.pump();
-  }
 }
 
 Future<void> _pumpSheet(
@@ -139,11 +128,7 @@ void main() {
       expect(find.text(noPaypalMeText), findsOneWidget);
       expect(find.text(payWithPaypalLabel), findsNothing);
 
-      for (var i = 0; i < 5; i++) {
-        await tester.tap(find.bySemanticsLabel('Cancella'));
-        await tester.pump();
-      }
-      await _type(tester, '20');
+      await typeAmount(tester, '20');
       await _tap(tester, markPaidLabel);
       expect(summary.marks.single['cents'], 2000);
     });
@@ -179,7 +164,7 @@ void main() {
       );
       expect(find.text('Pagamento a Bruno'), findsOneWidget);
       expect(find.text(lockedPaymentNote), findsOneWidget);
-      expect(find.byType(NumericKeypad), findsNothing);
+      expect(find.byType(AmountField), findsNothing);
       // "Salva" stays for the expense it refers to.
       expect(find.widgetWithText(FilledButton, 'Salva'), findsOneWidget);
 
@@ -212,7 +197,7 @@ void main() {
 
       await _tap(tester, 'Salva');
       expect(find.text(changedByOtherText), findsOneWidget);
-      expect(find.text(const Money(2500).format()), findsOneWidget);
+      expect(amountTyped(tester), '25');
       expect(find.byType(PaymentSheet), findsOneWidget);
     });
   });
@@ -503,7 +488,7 @@ void main() {
       expect(initialQuestion(DateTime(2031, 3)), contains('al 1° marzo,'));
 
       await _tap(tester, iOwedLabel('Bruno'));
-      await _type(tester, '15,20');
+      await typeAmount(tester, '15,20');
       expect(find.text(initialEffectText(-1520, 'Bruno')), findsOneWidget);
       expect(
         initialEffectText(-1520, 'Bruno').replaceAll('\u00a0', ' '),
@@ -537,7 +522,7 @@ void main() {
 
       await tester.tap(find.text(const Money(0).format()).first);
       await tester.pumpAndSettle();
-      await _type(tester, '10');
+      await typeAmount(tester, '10');
       await tester.tap(find.widgetWithText(FilledButton, 'Salva').last);
       await tester.pumpAndSettle();
       expect(
@@ -569,7 +554,7 @@ void main() {
       await _tap(tester, noBalanceLabel);
       expect(find.text(changedByOtherText), findsOneWidget);
       expect(summary.initialWrites, isEmpty);
-      expect(find.text(const Money(700).format()), findsOneWidget);
+      expect(amountTyped(tester), '7');
     });
   });
 

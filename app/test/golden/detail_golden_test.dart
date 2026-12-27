@@ -9,6 +9,7 @@ import 'package:homemade/features/finance/finance_shell.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../helpers/amount_input.dart';
 import '../helpers/design_harness.dart';
 import '../helpers/finance_fakes.dart';
 import '../helpers/pump_app.dart';
@@ -405,17 +406,7 @@ void main() {
     await tapText(tester, 'Persona');
     await tapText(tester, 'Marta');
     await tapText(tester, 'Importo atteso');
-    for (final digit in ['8', '0']) {
-      await tester.tap(
-        find
-            .descendant(
-              of: find.byType(AlertDialog),
-              matching: find.text(digit),
-            )
-            .last,
-      );
-      await tester.pump();
-    }
+    await typeAmount(tester, '80');
     await tapText(tester, 'Fatto');
     await expectLater(
       screen(),
@@ -515,17 +506,7 @@ void main() {
     await openSplit(tester, finance);
     await tester.tap(find.bySemanticsLabel(RegExp('^Quota di Tu')));
     await tester.pumpAndSettle();
-    for (final digit in ['4', '0']) {
-      await tester.tap(
-        find
-            .descendant(
-              of: find.byType(AlertDialog),
-              matching: find.text(digit),
-            )
-            .last,
-      );
-      await tester.pump();
-    }
+    await typeAmount(tester, '40');
     await tapText(tester, 'Fatto');
     await expectLater(
       screen(),
@@ -555,17 +536,7 @@ void main() {
       ]) {
         await tester.tap(find.bySemanticsLabel(RegExp('^Quota di $name')));
         await tester.pumpAndSettle();
-        for (final digit in digits.split('')) {
-          await tester.tap(
-            find
-                .descendant(
-                  of: find.byType(AlertDialog),
-                  matching: find.text(digit),
-                )
-                .last,
-          );
-          await tester.pump();
-        }
+        await typeAmount(tester, digits);
         await tapText(tester, 'Fatto');
       }
       await expectLater(

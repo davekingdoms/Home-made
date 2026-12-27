@@ -1,4 +1,6 @@
+import 'package:homemade/core/money/amount_input.dart';
 import 'package:homemade/core/money/money.dart';
+import 'package:homemade/design/amount_field.dart';
 import 'package:homemade/design/avatar_stack.dart';
 import 'package:homemade/design/balance_bar.dart';
 import 'package:homemade/design/category_chart.dart';
@@ -19,7 +21,6 @@ import 'package:homemade/design/mini_month_columns.dart';
 import 'package:homemade/design/month_columns.dart';
 import 'package:homemade/design/notice_card.dart';
 import 'package:homemade/design/number_tile.dart';
-import 'package:homemade/design/numeric_keypad.dart';
 import 'package:homemade/design/palette_radio_tile.dart';
 import 'package:homemade/design/payment_row.dart';
 import 'package:homemade/design/pet_sprite.dart';
@@ -126,7 +127,7 @@ const componentCatalog = <CatalogEntry>[
   ),
   CatalogEntry('balance_bar', 'Barra dei Saldi', _balanceBar),
   CatalogEntry('payment_row', 'Riga di pagamento', _paymentRow),
-  CatalogEntry('numeric_keypad', 'Tastierino numerico', _numericKeypad),
+  CatalogEntry('amount_field', 'Campo importo', _amountField),
   CatalogEntry('refresh_indicator', 'Trascina per aggiornare', _refresh),
   CatalogEntry('cookie', 'Biscotto', _cookie),
   CatalogEntry('diagonal_band', 'Banda diagonale', _band, hasText: false),
@@ -1358,28 +1359,46 @@ Widget _paymentRow(BuildContext context) {
   );
 }
 
-Widget _numericKeypad(BuildContext context) => _Demo<String>(
-  initial: '12,5',
-  builder: (context, typed, set) => Column(
+Widget _amountField(BuildContext context) => const _AmountFields();
+
+class _AmountFields extends StatefulWidget {
+  const new();
+
+  @override
+  State<_AmountFields> createState() => _AmountFieldsState();
+}
+
+class _AmountFieldsState extends State<_AmountFields> {
+  final _empty = AmountController();
+  final _expense = AmountController(1250);
+  final _income = AmountController(245000);
+
+  @override
+  void dispose() {
+    _empty.dispose();
+    _expense.dispose();
+    _income.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: AppSpacing.sm,
     children: [
-      Text(
-        typed.isEmpty ? '0' : typed,
-        textAlign: TextAlign.end,
-        style: Theme.of(context).textTheme.displaySmall?.amount,
-      ),
-      NumericKeypad(
-        onDigit: (digit) => set('$typed$digit'),
-        onDecimalSeparator: typed.contains(',') ? null : () => set('$typed,'),
-        onBackspace: typed.isEmpty
-            ? null
-            : () => set(typed.substring(0, typed.length - 1)),
+      AmountField(controller: _empty, label: 'Importo vuoto'),
+      AmountField(controller: _expense, label: 'Importo'),
+      AmountField(
+        controller: _income,
+        label: 'Entrata',
+        sign: '+',
+        color: context.appColors.credito,
+        style: Theme.of(context).textTheme.displaySmall,
       ),
     ],
-  ),
-);
+  );
+}
 
 // The catalog screen has the live one: pull the whole list down.
 Widget _refresh(BuildContext context) => const _Variants([

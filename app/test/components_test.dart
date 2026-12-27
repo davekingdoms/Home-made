@@ -1,13 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:homemade/core/money/amount_input.dart';
+import 'package:homemade/design/amount_field.dart';
 import 'package:homemade/design/balance_bar.dart';
 import 'package:homemade/design/cookie.dart';
 import 'package:homemade/design/highlight_card.dart';
 import 'package:homemade/design/hub_section_card.dart';
 import 'package:homemade/design/notice_card.dart';
 import 'package:homemade/design/number_tile.dart';
-import 'package:homemade/design/numeric_keypad.dart';
 import 'package:homemade/design/palette_radio_tile.dart';
 import 'package:homemade/design/pressable.dart';
 import 'package:homemade/design/quick_tiles.dart';
@@ -710,61 +711,61 @@ void main() {
     });
   });
 
-  group('numeric keypad', () {
-    testWidgets('reports its twelve keys, each a touch target', (tester) async {
-      final semantics = tester.ensureSemantics();
-      final pressed = <String>[];
+  group('amount field', () {
+    Future<AmountController> pump(WidgetTester tester, {int? max}) async {
+      final controller = AmountController(1250);
+      addTearDown(controller.dispose);
       await pumpInTheme(
         tester,
         _tealDark,
-        NumericKeypad(
-          onDigit: (digit) => pressed.add('$digit'),
-          onDecimalSeparator: () => pressed.add(','),
-          onBackspace: () => pressed.add('back'),
-        ),
+        AmountField(controller: controller, label: 'Importo', max: max),
       );
+      return controller;
+    }
 
-      for (var digit = 0; digit <= 9; digit++) {
-        final key = find.bySemanticsLabel('$digit');
-        expect(key, findsOneWidget);
-        await tester.tap(find.text('$digit'));
-      }
-      await tester.tap(find.bySemanticsLabel('Virgola'));
-      await tester.tap(find.bySemanticsLabel('Cancella'));
-      expect(pressed, [
-        for (var digit = 0; digit <= 9; digit++) '$digit',
-        ',',
-        'back',
-      ]);
+    testWidgets('writes with the numeric keyboard of the system, in place of '
+        'the first amount', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final controller = await pump(tester);
+      expect(controller.text, '12,50');
+      expect(find.bySemanticsLabel('Importo'), findsOneWidget);
+      expect(tester.getSize(find.byType(AmountField)), _isTouchTarget);
 
-      // Each key is a pill at least 48 × 48.
-      final keys = find.descendant(
-        of: find.byType(NumericKeypad),
-        matching: find.byType(InkWell),
+      // The whole box takes the tap, not only the digits.
+      await tester.tapAt(
+        tester.getTopLeft(find.byType(AmountField)) + const Offset(24, 24),
       );
-      expect(keys, findsNWidgets(12));
-      for (final element in keys.evaluate()) {
-        expect(element.size, _isTouchTarget);
-      }
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(controller.selection.textInside(controller.text), '12,50');
+      expect(
+        tester.testTextInput.setClientArgs?['inputType'],
+        containsPair('decimal', true),
+      );
+      await tester.enterText(find.byType(TextField), '7.5');
+      expect(controller.text, '7,5');
+      expect(controller.cents, 750);
       semantics.dispose();
     });
 
-    testWidgets('a key without a callback is disabled', (tester) async {
-      final pressed = <int>[];
-      await pumpInTheme(
-        tester,
-        _tealDark,
-        NumericKeypad(
-          onDigit: pressed.add,
-          onDecimalSeparator: null,
-          onBackspace: null,
-        ),
-      );
+    testWidgets('a tap on the digits selects them all, the next one moves '
+        'the cursor', (tester) async {
+      final controller = await pump(tester);
+      controller.selection = const TextSelection.collapsed(offset: 0);
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      expect(controller.selection.textInside(controller.text), '12,50');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      expect(controller.selection.isCollapsed, isTrue);
+    });
 
-      await tester.tap(find.text(','));
-      await tester.tap(find.byIcon(Symbols.backspace_rounded));
-      await tester.tap(find.text('7'));
-      expect(pressed, [7]);
+    testWidgets('never goes beyond the most it can be', (tester) async {
+      final controller = await pump(tester, max: 3000);
+      await tester.enterText(find.byType(TextField), '31');
+      expect(controller.text, '30');
+      expect(controller.cents, 3000);
     });
   });
 

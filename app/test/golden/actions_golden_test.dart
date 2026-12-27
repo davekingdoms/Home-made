@@ -9,6 +9,7 @@ import 'package:homemade/features/finance/finance_shell.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../helpers/amount_input.dart';
 import '../helpers/design_harness.dart';
 import '../helpers/finance_fakes.dart';
 import '../helpers/pump_app.dart';
@@ -158,10 +159,7 @@ void main() {
     await pump(tester, market(), '$transactionsPath/tm');
     await menu(tester, 'Dividi in righe');
     await tapText(tester, 'Importo');
-    for (final digit in ['2', '0']) {
-      await tester.tap(find.bySemanticsLabel(digit).last);
-      await tester.pump();
-    }
+    await typeAmount(tester, '20');
     await tapText(tester, 'Fatto');
     await expectLater(
       screen(),

@@ -39,7 +39,7 @@ Prima scheda di Finanze: cosa c'è da fare, quanto devi o ti devono, quanto hai 
 ### C1.3 Card "Per iniziare"
 - Card normale (`surfaceContainerLow`, raggio 28), titolo **"Per iniziare"**, fino a tre righe (icona tonda, titolo, sottotitolo, freccia):
   - **"Collega la tua banca"** · "Importa i movimenti in automatico" → H4;
-  - **"Contanti nel portafoglio"** · secondo la propria data di inizio: "Quanti contanti hai adesso?", "Quanti contanti avevi il 1° marzo?" (data passata) o "Quanti contanti avrai il 1° marzo?" (data futura) → campo con il tastierino, salva il saldo iniziale del conto Contanti;
+  - **"Contanti nel portafoglio"** · secondo la propria data di inizio: "Quanti contanti hai adesso?", "Quanti contanti avevi il 1° marzo?" (data passata) o "Quanti contanti avrai il 1° marzo?" (data futura) → campo dell'importo, salva il saldo iniziale del conto Contanti;
   - **"Saldo iniziale tra i membri"** (solo con almeno due membri) · "Quanto vi dovevate al 1° marzo?" → C6.
 - Le prime due voci hanno una **"×"** che le nasconde **solo per sé**, nelle preferenze dell'account (chiave `finance.onboarding_dismissed`). Una voce fatta sparisce da sola (banca collegata, saldo iniziale dei Contanti indicato).
 - **Il saldo iniziale tra i membri non si salta:** sparisce per tutti quando esistono le righe di `initial_balances` (cifra inserita o "Nessun saldo da riportare").
@@ -123,7 +123,7 @@ Regole in [`categorie.md`](categorie.md), sezione 11; tabelle e funzioni in [`sc
 - **"Modifica"** è lo stesso modulo in un foglio; togliendo un membro la nota diventa "Chi togli non lo vede più. Quello che ha messo resta nel totale.". L'ultimo membro non si toglie: si archivia.
 
 ### Fogli
-- **"Accantona"** e **"Preleva":** importo con il tastierino; **conto** tra i propri (proposto l'ultimo usato in quel salvadanaio, altrimenti il primo di una banca); **data**, mai futura (oggi). Nota "Restano sul tuo conto: il saldo mostrato non cambia.". Si preleva al massimo quello che si è messo: "Hai messo 700,00 €: non puoi togliere di più.". In modifica "Salva" ed "Elimina", con la conferma con tasto rosso.
+- **"Accantona"** e **"Preleva":** importo; **conto** tra i propri (proposto l'ultimo usato in quel salvadanaio, altrimenti il primo di una banca); **data**, mai futura (oggi). Nota "Restano sul tuo conto: il saldo mostrato non cambia.". Si preleva al massimo quello che si è messo: "Hai messo 700,00 €: non puoi togliere di più.". In modifica "Salva" ed "Elimina", con la conferma con tasto rosso.
 - **"Collega un movimento":** i propri movimenti di tipo Risparmio in euro non ancora in un salvadanaio, i più recenti prima, dieci alla volta con "Mostra altri"; l'importo ha il segno che avrà nel salvadanaio (un'uscita entra, un'entrata esce). Un tocco collega. Senza movimenti: "Nessun movimento da collegare: classifica un movimento come Risparmio e lo trovi qui."
 - Da E1 si collega e si scollega con la voce "Salvadanaio" ([`dettaglio.md`](dettaglio.md), E1.2).
 
@@ -131,7 +131,7 @@ Regole in [`categorie.md`](categorie.md), sezione 11; tabelle e funzioni in [`sc
 
 Rotta `/finance/summary/pay/:memberId`; foglio dal basso sopra la schermata da cui si apre.
 - **Apertura:** tocco su una riga di pagamento (C1, C2), su "Ricevuto", su un conguaglio dello storico (modifica).
-- **Pagare:** avatar e nome di chi riceve; **importo** proposto, modificabile con il tastierino (sotto "Proposto 47,30 €: puoi pagare meno (pagamento parziale)."); **data** (oggi); tasti **"Paga con PayPal.Me"** (principale; apre il link PayPal.Me di chi riceve con l'importo) e **"Segna come pagato"** (tonale).
+- **Pagare:** avatar e nome di chi riceve; **importo** proposto, modificabile toccandolo (la tastiera non si apre da sola; sotto "Proposto 47,30 €: puoi pagare meno (pagamento parziale)."); **data** (oggi); tasti **"Paga con PayPal.Me"** (principale; apre il link PayPal.Me di chi riceve con l'importo) e **"Segna come pagato"** (tonale).
 - **Senza PayPal.Me:** sottotitolo "Nessun PayPal.Me" e **"Segna come pagato"** come tasto principale.
 - **Spesa di riferimento** (facoltativa, it6-8): voce sotto la data, "Nessuna" o "5 dic · Negozio di prova · 30,00 €"; foglio con "Nessuna" e le spese divise tra i due membri (pagate da uno, con una quota dell'altro), le più recenti prima, con la nota "Facoltativa: ricorda a quale spesa si riferisce il pagamento. Il saldo non cambia."; senza spese "Nessuna spesa divisa tra voi due.". Si cambia anche con un lato collegato (in modifica "Salva" resta); `expense_not_valid` "La spesa scelta non è più valida".
 - **Proposta della spesa** (it6-9): finché il conguaglio non ha una spesa di riferimento, sotto la voce compare la proposta, calcolata nell'app dalla cache (solo un suggerimento: la conferma è del membro, il controllo resta `expense_not_valid`). Candidate: le spese pagate dal **ricevente** con la **quota del pagatore uguale all'importo** del pagamento (non il prezzo della spesa), con data da 60 giorni prima fino alla data del pagamento, non già di un altro conguaglio; le più recenti prima. Una candidata: "Per la spesa 5 dic · Negozio di prova · 30,00 €?" con **Collega**; più candidate: "2 spese con questo importo" con **Scegli**, che apre il foglio della spesa; nessuna: niente. In un pagamento nuovo la scelta si salva con il pagamento; in modifica **Collega** (o la scelta da **Scegli**) salva subito, come "Salva". Nel foglio della spesa le candidate stanno in cima con la nota **"Stesso importo"**; la scelta a mano resta libera tra tutte le spese divise tra i due. Si annulla scegliendo "Nessuna"; ignorata, la proposta resta (nessun rifiuto salvato).
@@ -154,7 +154,7 @@ Rotta `/finance/summary/initial-balance`.
 - **Con 3 o più:** un campo per ogni **membro idoneo** (data di inizio = quella della casa; gli altri non compaiono), con un piccolo segmented button "credito" / "debito" per riga; in fondo **"Somma: 0,00 €"** e "Deve fare 0,00 € per salvare. Compaiono solo i membri con la data di inizio della casa."; **"Salva"** disattivato finché la somma non è zero.
 - In basso il tasto di testo **"Nessun saldo da riportare"** (tutti gli importi a zero).
 - **Salvataggio:** `set_initial_balances`; conflitto di versione → "Modificato da un altro membro" con i valori nuovi. La funzione non riceve versioni: prima di salvare l'app rilegge le righe e, se una versione è cambiata dall'apertura del foglio, mostra i valori nuovi e non salva. Esito "Saldo iniziale salvato".
-- **Con 3 o più** l'importo di ogni riga si scrive col foglio dell'importo (tastierino), il segno con "credito" / "debito".
+- **Con 3 o più** l'importo di ogni riga si scrive col foglio dell'importo, il segno con "credito" / "debito".
 - **Notifiche agli altri membri** (iterazione 11): "Anna ha inserito il saldo iniziale: il tuo è −15,20 €."; "Anna ha indicato che non c'è nessun saldo da riportare."; "Bruno ha corretto il saldo iniziale: il tuo ora è …". Fino ad allora gli altri vedono il cambio nei saldi.
 
 ## Criteri di accettazione (iterazione 6)

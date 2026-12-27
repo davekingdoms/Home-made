@@ -1,7 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:homemade/design/numeric_keypad.dart';
+import 'package:homemade/design/amount_field.dart';
 import 'package:homemade/features/finance/accounts/account_parts.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/investments/investment_model.dart';
@@ -25,7 +26,7 @@ String savePricesLabel(int count) => switch (count) {
 };
 
 /// "Aggiorna i prezzi": a day and a field for each of [investments], in
-/// grey with the last price until it is touched; only the ones touched are
+/// grey with the last price until it is written; only the ones written are
 /// saved. From H7 it has one investment, and [date] for the price of 31
 /// December. It pops true when saved.
 class PricesSheet extends ConsumerStatefulWidget {
@@ -49,34 +50,27 @@ class _PricesSheetState extends ConsumerState<PricesSheet> {
 
   late final DateTime _today = dateOnly(ref.read(wallClockProvider)());
   late DateTime _date = widget.current?.date ?? widget.date ?? _today;
-  late String _selected = widget.investments.first.id;
 
-  /// What was typed, by investment.
-  final _typed = <String, String>{};
+  /// What is typed, by investment.
+  late final Map<String, TextEditingController> _typed = {
+    for (final investment in widget.investments)
+      investment.id: TextEditingController(),
+  };
   bool _saving = false;
   String? _error;
 
   Map<String, MicroNumber> get _prices => {
     for (final MapEntry(:key, :value) in _typed.entries)
-      key: ?MicroNumber.tryParse(value),
+      key: ?MicroNumber.tryParse(value.text),
   };
 
-  void _type(String Function(String text) change) => setState(() {
-    final text = change(_typed[_selected] ?? '');
-    if (text.isEmpty) {
-      _typed.remove(_selected);
-    } else {
-      _typed[_selected] = text;
+  @override
+  void dispose() {
+    for (final controller in _typed.values) {
+      controller.dispose();
     }
-    _error = null;
-  });
-
-  void _digit(int digit) => _type((text) {
-    final parts = text.split(',');
-    if (parts.length == 2 && parts[1].length == _decimals) return text;
-    if (parts.length == 1 && parts[0].length >= 7) return text;
-    return text == '0' ? '$digit' : '$text$digit';
-  });
+    super.dispose();
+  }
 
   Future<void> _save() async {
     setState(() {
@@ -105,7 +99,6 @@ class _PricesSheetState extends ConsumerState<PricesSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final typed = _typed[_selected] ?? '';
     final count = _prices.length;
     return InvestmentSheet(
       children: [
@@ -120,9 +113,12 @@ class _PricesSheetState extends ConsumerState<PricesSheet> {
           _PriceField(
             investment: investment,
             current: widget.current,
-            typed: _typed[investment.id],
-            selected: investment.id == _selected,
-            onTap: () => setState(() => _selected = investment.id),
+            controller: _typed[investment.id]!,
+            decimals: _decimals,
+            // With one price the keyboard opens at once.
+            autofocus: widget.investments.length == 1,
+            enabled: !_saving,
+            onChanged: () => setState(() => _error = null),
           ),
         if (widget.investments.length > 1)
           Text(
@@ -131,20 +127,7 @@ class _PricesSheetState extends ConsumerState<PricesSheet> {
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 360),
-            child: NumericKeypad(
-              onDigit: _digit,
-              onDecimalSeparator: typed.contains(',')
-                  ? null
-                  : () => _type((text) => text.isEmpty ? '0,' : '$text,'),
-              onBackspace: typed.isEmpty
-                  ? null
-                  : () => _type((text) => text.substring(0, text.length - 1)),
-            ),
-          ),
-        ),
+
         if (_error case final error?) SheetError(error),
         FilledButton(
           onPressed: count == 0 || _saving ? null : () => unawaited(_save()),
@@ -155,83 +138,136 @@ class _PricesSheetState extends ConsumerState<PricesSheet> {
   }
 }
 
-/// A price to type: the name with the last price on the left, what is
-/// typed on the right; the one the keypad writes in has the border.
-class _PriceField extends StatelessWidget {
+/// A price to type: the name with the last price on the left, the field on
+/// the right, in grey with the last price until something is typed; the one
+/// that is written has the border.
+class _PriceField extends StatefulWidget {
   const new({
     required this.investment,
     required this.current,
-    required this.typed,
-    required this.selected,
-    required this.onTap,
+    required this.controller,
+    required this.decimals,
+    required this.autofocus,
+    required this.enabled,
+    required this.onChanged,
   });
 
   final Investment investment;
   final InvestmentPrice? current;
-  final String? typed;
-  final bool selected;
-  final VoidCallback onTap;
+  final TextEditingController controller;
+  final int decimals;
+  final bool autofocus;
+  final bool enabled;
+  final VoidCallback onChanged;
+
+  @override
+  State<_PriceField> createState() => _PriceFieldState();
+}
+
+class _PriceFieldState extends State<_PriceField> {
+  final _node = FocusNode();
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final variant = scheme.onSurfaceVariant;
+    final investment = widget.investment;
+    final current = widget.current;
     final price = current?.price ?? investment.price;
     final date = current?.date ?? investment.priceDate;
     final last = price == null || date == null
         ? missingPriceText
         : '${current == null ? 'Ultimo' : 'Salvato'} ${price.asPrice} '
               '${ofDay(date)}';
-    final shown =
-        typed ?? price?.format(MicroNumber.priceDecimals) ?? noBalance;
+    final hint = price?.format(MicroNumber.priceDecimals) ?? noBalance;
     final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-    final value = Text(
-      '$shown €',
-      style: theme.textTheme.titleLarge?.amount.copyWith(
-        color: typed == null ? variant : scheme.onSurface,
-      ),
+    final style = theme.textTheme.titleLarge?.amount;
+    final grey = style?.copyWith(color: variant);
+    final value = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: IntrinsicWidth(
+            child: Semantics(
+              label: investment.name,
+              child: TextField(
+                controller: widget.controller,
+                focusNode: _node,
+                autofocus: widget.autofocus,
+                enabled: widget.enabled,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: <TextInputFormatter>[
+                  DecimalInput(widget.decimals, whole: 7),
+                ],
+                textAlign: TextAlign.end,
+                style: style?.copyWith(color: scheme.onSurface),
+                decoration: bareInput(hintText: hint, hintStyle: grey),
+                onChanged: (_) => widget.onChanged(),
+              ),
+            ),
+          ),
+        ),
+        ExcludeSemantics(
+          child: Text(
+            ' €',
+            style: widget.controller.text.isEmpty
+                ? grey
+                : style?.copyWith(color: scheme.onSurface),
+          ),
+        ),
+      ],
     );
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Material(
+    return ListenableBuilder(
+      listenable: _node,
+      builder: (context, child) => Material(
         color: scheme.surfaceContainerHigh,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.inner),
-          side: selected
+          side: _node.hasFocus
               ? BorderSide(color: scheme.primary, width: 2)
               : BorderSide.none,
         ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.xs,
-            ),
-            child: Row(
-              spacing: AppSpacing.sm,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(investment.name, style: theme.textTheme.bodyLarge),
-                      Text(
-                        last,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: variant,
-                        ),
+        child: child,
+      ),
+      child: InkWell(
+        excludeFromSemantics: true,
+        canRequestFocus: false,
+        onTap: widget.enabled ? _node.requestFocus : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.xs,
+          ),
+          child: Row(
+            spacing: AppSpacing.sm,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(investment.name, style: theme.textTheme.bodyLarge),
+                    Text(
+                      last,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: variant,
                       ),
-                      if (large) value,
-                    ],
-                  ),
+                    ),
+                    if (large) value,
+                  ],
                 ),
-                if (!large) value,
-              ],
-            ),
+              ),
+              if (!large) value,
+            ],
           ),
         ),
       ),

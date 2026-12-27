@@ -12,6 +12,10 @@ abstract final class AppTextScale {
   /// gives the bottom bar, which the side bar follows.
   static const double barLabelMax = 1.3;
 
+  /// Limit of the large amount that is written: 130%, so that all
+  /// its digits, already of 28 or 36 sp, stay in view.
+  static const double amountMax = 1.3;
+
   /// Lines that the helper and error texts of a text field may take before
   /// they are cut, enough for a message at [max].
   static const int maxFieldMessageLines = 5;

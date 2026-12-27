@@ -1,9 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:homemade/core/money/amount_input.dart';
 import 'package:homemade/core/money/money.dart';
+import 'package:homemade/design/amount_field.dart';
 import 'package:homemade/design/danger_dialog.dart';
-import 'package:homemade/design/numeric_keypad.dart';
 import 'package:homemade/features/finance/accounts/account_name.dart';
 import 'package:homemade/features/finance/accounts/account_parts.dart'
     show dayMonth, dayMonthYear;
@@ -18,9 +19,7 @@ import 'package:homemade/features/finance/manual_entry/entry_sheets.dart';
 import 'package:homemade/features/finance/savings/piggy_bank_model.dart';
 import 'package:homemade/features/finance/savings/piggy_bank_parts.dart';
 import 'package:homemade/features/finance/savings/piggy_banks_controller.dart';
-import 'package:homemade/features/finance/summary/typed_amount.dart';
 import 'package:homemade/features/household/household_dates.dart';
-import 'package:homemade/theme/app_text_theme.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,7 +67,7 @@ class _PutAsideSheetState extends ConsumerState<PutAsideSheet> {
 
   /// The same id when the save goes again: never two entries.
   late final String _id = widget.entry?.id ?? const Uuid().v4();
-  late TypedAmount _amount = TypedAmount.cents(widget.entry?.cents ?? 0);
+  late final _amount = AmountController(widget.entry?.cents ?? 0);
   late DateTime _date = widget.entry?.date ?? _today;
   late String? _accountId = widget.entry?.accountId ?? _usualAccount();
   bool _saving = false;
@@ -102,12 +101,15 @@ class _PutAsideSheetState extends ConsumerState<PutAsideSheet> {
         : widget.bank.centsOf(memberId) - (widget.entry?.cents ?? 0);
   }
 
-  void _type(TypedAmount amount) => setState(() {
-    _amount = amount;
-    _error = null;
-  });
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
 
   Future<void> _chooseAccount() async {
+    // The keyboard does not come back when the choice closes.
+    FocusManager.instance.primaryFocus?.unfocus();
     final accounts = _accounts;
     final id = await showChoiceSheet(
       context,
@@ -122,6 +124,8 @@ class _PutAsideSheetState extends ConsumerState<PutAsideSheet> {
   }
 
   Future<void> _chooseDay() async {
+    // The keyboard does not come back when the choice closes.
+    FocusManager.instance.primaryFocus?.unfocus();
     final picked = await showDatePicker(
       context: context,
       initialDate: _date,
@@ -155,7 +159,7 @@ class _PutAsideSheetState extends ConsumerState<PutAsideSheet> {
           id: _id,
           bankId: widget.bank.id,
           accountId: accountId,
-          cents: _takeOut ? -_amount.value : _amount.value,
+          cents: _takeOut ? -_amount.cents : _amount.cents,
           date: _date,
           version: widget.entry?.version,
         ),
@@ -191,7 +195,7 @@ class _PutAsideSheetState extends ConsumerState<PutAsideSheet> {
     final accountId = _accountId;
     final entry = widget.entry;
     final label = _takeOut ? takeOutLabel : putAsideLabel;
-    final tooMuch = _takeOut && _amount.value > _saved;
+    final tooMuch = _takeOut && _amount.cents > _saved;
     final day = isSameDay(_date, _today)
         ? 'Oggi, ${dayMonth(_date)}'
         : _date.year == _today.year
@@ -200,12 +204,13 @@ class _PutAsideSheetState extends ConsumerState<PutAsideSheet> {
     return InvestmentSheet(
       children: [
         SheetTitle(label, subtitle: widget.bank.name),
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            Money(_amount.value).format(),
-            style: theme.textTheme.displaySmall?.amount,
-          ),
+        AmountField(
+          controller: _amount,
+          label: label,
+          autofocus: entry == null,
+          enabled: !_saving,
+          style: theme.textTheme.displaySmall,
+          onChanged: () => setState(() => _error = null),
         ),
         EntryGroup(
           children: [
@@ -227,27 +232,13 @@ class _PutAsideSheetState extends ConsumerState<PutAsideSheet> {
           ],
         ),
         Text(_takeOut ? takeOutNote : putAsideNote, style: small),
-        Center(
-          child: SizedBox(
-            width: 280,
-            child: NumericKeypad(
-              onDigit: (digit) => _type(_amount.digit(digit)),
-              onDecimalSeparator: _amount.hasSeparator
-                  ? null
-                  : () => _type(_amount.separator()),
-              onBackspace: _amount.text.isEmpty
-                  ? null
-                  : () => _type(_amount.backspace()),
-            ),
-          ),
-        ),
         if (tooMuch)
           SheetError(tooMuchText(_saved))
         else if (_error case final error?)
           SheetError(error),
         FilledButton(
           onPressed:
-              _saving || accountId == null || _amount.value == 0 || tooMuch
+              _saving || accountId == null || _amount.cents == 0 || tooMuch
               ? null
               : () => unawaited(_save(accountId)),
           child: Text(entry == null ? label : saveEntryLabel),
