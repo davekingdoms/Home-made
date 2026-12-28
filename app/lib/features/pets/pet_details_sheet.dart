@@ -92,6 +92,7 @@ class _PetDetailsSheetState extends ConsumerState<PetDetailsSheet> {
               vetName: textOrNull(_vetName.text),
               vetPhone: phone,
             ),
+            before: widget.pet.details,
           );
     } on Object catch (error) {
       if (!mounted) return;

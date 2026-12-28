@@ -328,10 +328,16 @@ class PetCareNameField extends StatelessWidget {
 }
 
 class PetCareNoteField extends StatelessWidget {
-  const new({required this.controller, required this.enabled, super.key});
+  const new({
+    required this.controller,
+    required this.enabled,
+    this.onChanged,
+    super.key,
+  });
 
   final TextEditingController controller;
   final bool enabled;
+  final VoidCallback? onChanged;
 
   @override
   Widget build(BuildContext context) => TextField(
@@ -347,6 +353,7 @@ class PetCareNoteField extends StatelessWidget {
       hintText: 'Facoltativa',
       counterText: '',
     ),
+    onChanged: (_) => onChanged?.call(),
   );
 }
 

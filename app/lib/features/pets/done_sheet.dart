@@ -51,8 +51,11 @@ class DoneSheet extends ConsumerStatefulWidget {
 class _DoneSheetState extends ConsumerState<DoneSheet> {
   late final DateTime _today = dateOnly(ref.read(wallClockProvider)());
 
-  /// The same id when the save goes again: never two things done.
-  final String _eventId = const Uuid().v4();
+  /// The same id when the same save goes again: never two things done.
+  /// With other values a new one, so that the database does not take it for
+  /// the first and refuses it when that one went through.
+  String _eventId = const Uuid().v4();
+  Object? _sent;
   final _note = TextEditingController();
   late DateTime _doneOn = _today;
   bool _goesOn = true;
@@ -128,6 +131,14 @@ class _DoneSheetState extends ConsumerState<DoneSheet> {
       _error = null;
     });
     final goesOn = _repeat != null && _goesOn;
+    final sending = (
+      _doneOn,
+      textOrNull(_note.text),
+      goesOn,
+      goesOn ? _chosen : null,
+    );
+    if (_sent != null && _sent != sending) _eventId = const Uuid().v4();
+    _sent = sending;
     try {
       await ref
           .read(petCareRepositoryProvider)

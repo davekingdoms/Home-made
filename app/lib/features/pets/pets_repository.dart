@@ -1,3 +1,4 @@
+import 'package:homemade/features/auth/auth_repository.dart';
 import 'package:homemade/features/pets/pet.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -24,8 +25,13 @@ abstract interface class PetsRepository {
   /// a second dog.
   Future<void> update(String id, PetDraft draft);
 
-  /// Changes the details of the animal [id].
-  Future<void> updateDetails(String id, PetDetails details);
+  /// Changes the details of the animal [id] that differ in [details] from
+  /// [before], what the user saw: the others may have changed meanwhile.
+  Future<void> updateDetails(
+    String id,
+    PetDetails details, {
+    required PetDetails before,
+  });
 
   /// Deletes the animal [id], logically.
   Future<void> delete(String id);
@@ -37,6 +43,13 @@ PetsRepository petsRepository(Ref ref) =>
     throw StateError('petsRepositoryProvider must be overridden at startup');
 
 /// The last reading of [PetsRepository.read]: I4 and I4.1 read it again
-/// each time they open, and show the last one meanwhile.
-@Riverpod(keepAlive: true)
-Future<List<Pet>> pets(Ref ref) => ref.watch(petsRepositoryProvider).read();
+/// each time they open, and show the last one meanwhile. It is dropped when
+/// the session changes: another account may be of another household.
+@riverpod
+Future<List<Pet>> pets(Ref ref) {
+  final kept = ref.keepAlive();
+  final session = ref.watch(authRepositoryProvider).hasSession
+    ..addListener(kept.close);
+  ref.onDispose(() => session.removeListener(kept.close));
+  return ref.watch(petsRepositoryProvider).read();
+}

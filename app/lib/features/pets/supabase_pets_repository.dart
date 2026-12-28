@@ -58,20 +58,30 @@ class SupabasePetsRepository implements PetsRepository {
       _write(() => _client.from('pets').update(_row(draft)).eq('id', id));
 
   @override
-  Future<void> updateDetails(String id, PetDetails details) => _write(
-    () => _client
-        .from('pets')
-        .update({
-          'birth_date': switch (details.birthDate) {
-            final date? => isoDate(date),
-            null => null,
-          },
-          'microchip': details.microchip,
-          'vet_name': details.vetName,
-          'vet_phone': details.vetPhone,
-        })
-        .eq('id', id),
-  );
+  Future<void> updateDetails(
+    String id,
+    PetDetails details, {
+    required PetDetails before,
+  }) async {
+    if (details == before) return;
+    await _write(
+      () => _client
+          .from('pets')
+          .update({
+            if (details.birthDate != before.birthDate)
+              'birth_date': switch (details.birthDate) {
+                final date? => isoDate(date),
+                null => null,
+              },
+            if (details.microchip != before.microchip)
+              'microchip': details.microchip,
+            if (details.vetName != before.vetName) 'vet_name': details.vetName,
+            if (details.vetPhone != before.vetPhone)
+              'vet_phone': details.vetPhone,
+          })
+          .eq('id', id),
+    );
+  }
 
   @override
   Future<void> delete(String id) => _client

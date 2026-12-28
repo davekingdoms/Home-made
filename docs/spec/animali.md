@@ -75,10 +75,10 @@ Tavola "Animali (M1–M2)". Leggono dal server a ogni apertura e tirando giù; s
 
 ### Fogli
 
-- **Promemoria**: animale (solo nuovo e con più di un animale), tipo, nome (proposto dal tipo finché non lo si scrive), data, ora, "Si ripete" (Mai, Ogni mese, Ogni 3 mesi, Ogni 6 mesi, Ogni anno, o "Altro" con numero e unità), "Avvisami", nota. Su uno salvato anche "Segna come fatto" ed "Elimina".
-- **Fatto**: "Fatto il" (oggi, o un giorno prima), nota e, se si ripete, l'interruttore "Si ripete ogni mese" ("Spento, il promemoria finisce qui") e "Il prossimo", che calcola il database e si può cambiare. Dopo: "Fatto. Il prossimo è il 28 gen." con "Annulla".
+- **Promemoria**: animale (solo nuovo e con più di un animale), tipo, nome (proposto dal tipo finché non lo si scrive), data, ora, "Si ripete" (Mai, Ogni mese, Ogni 3 mesi, Ogni 6 mesi, Ogni anno, o "Altro" con numero e unità), "Avvisami", nota. Su uno salvato anche "Segna come fatto", spento finché ci sono modifiche non salvate, ed "Elimina".
+- **Fatto**: "Fatto il" (oggi, o un giorno prima), nota e, se si ripete, l'interruttore "Si ripete ogni mese" ("Spento, il promemoria finisce qui") e "Il prossimo", che calcola il database e si può cambiare. Dopo: "Fatto. Il prossimo è il 28 gen." con "Annulla", che vale anche dopo aver cambiato schermata.
 - **Cosa fatta**: animale come sopra, tipo, nome, data fino a oggi, nota. Su una salvata "Elimina" e, se viene da un promemoria, "Rimetti tra i promemoria".
-- **Dati**: nascita, microchip, nome e telefono del veterinario.
+- **Dati**: nascita, microchip, nome e telefono del veterinario. Si salvano solo i campi cambiati, così non si perde quello che un altro membro ha appena scritto.
 
 ## 5. In arrivo
 

@@ -1,4 +1,6 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:homemade/features/auth/auth_repository.dart';
 import 'package:homemade/features/dev/screen_index_screen.dart';
 import 'package:homemade/features/development/development_feature.dart';
 import 'package:homemade/features/finance/accounts/accounts_screen.dart'
@@ -14,6 +16,7 @@ import 'package:homemade/features/pets/pet_care_repository.dart';
 import 'package:homemade/features/pets/pet_care_screen.dart';
 import 'package:homemade/features/pets/pet_details_sheet.dart';
 import 'package:homemade/features/pets/pet_screen.dart';
+import 'package:homemade/features/pets/pets_repository.dart';
 import 'package:homemade/features/pets/reminder_sheet.dart';
 import 'package:homemade/features/settings/pet_sheet.dart';
 import 'package:homemade/features/settings/pets_screen.dart';
@@ -21,6 +24,7 @@ import 'package:homemade/theme/app_colors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'helpers/fake_auth_repository.dart';
 import 'helpers/fakes.dart';
 import 'helpers/pet_care_fakes.dart';
 import 'helpers/pump_app.dart';
@@ -272,6 +276,37 @@ void main() {
       expect(find.text(undoneText), findsOneWidget);
     });
 
+    testWidgets('undoes it from another screen', (tester) async {
+      final care = await pump(tester);
+      await tap(tester, find.byKey(const ValueKey('pet-pet-a')));
+      await tap(tester, find.byKey(const ValueKey('done-reminder-parasite')));
+      await tap(tester, find.byKey(const ValueKey('pet-care-done')));
+      await systemBack(tester);
+      expect(find.byType(PetScreen), findsNothing);
+      await tester.tap(find.text(undoLabel));
+      await tester.pumpAndSettle();
+      expect(care.undone, hasLength(1));
+      expect(find.text(undoneText), findsOneWidget);
+    });
+
+    testWidgets('changed after a lost answer is another one', (tester) async {
+      final care = await pump(tester);
+      care.error = const _NoNetwork();
+      await tap(tester, find.byKey(const ValueKey('done-reminder-parasite')));
+      await tap(tester, find.byKey(const ValueKey('pet-care-done')));
+      expect(_inSheet(find.text(needsConnection)), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('pet-care-note')),
+        'Nota',
+      );
+      care.error = null;
+      await tap(tester, find.byKey(const ValueKey('pet-care-done')));
+      expect(
+        care.completions.map((done) => done.eventId).toSet(),
+        hasLength(2),
+      );
+    });
+
     testWidgets('can stop it, with a note', (tester) async {
       final care = await pump(tester);
       await tap(tester, find.byKey(const ValueKey('done-reminder-parasite')));
@@ -447,13 +482,45 @@ void main() {
       expect(find.text('Promemoria eliminato'), findsOneWidget);
     });
 
-    testWidgets('marks as done one still to come', (tester) async {
+    testWidgets('marks as done one still to come, once saved', (tester) async {
       await pump(tester);
       await tap(tester, find.byKey(const ValueKey('reminder-reminder-visit')));
+      final note = find.byKey(const ValueKey('pet-care-note'));
+      await tester.enterText(note, 'Nota');
+      await tester.pumpAndSettle();
+      expect(find.text(saveFirstText), findsOneWidget);
+      final done = find.widgetWithText(TextButton, markDoneLabel);
+      expect(tester.widget<TextButton>(done).onPressed, isNull);
+      await tester.enterText(note, '');
+      await tester.pumpAndSettle();
+      expect(find.text(saveFirstText), findsNothing);
       await tap(tester, find.text(markDoneLabel));
       expect(find.byType(DoneSheet), findsOneWidget);
       expect(find.text('Micia · è per il 18 gennaio 2032'), findsOneWidget);
     });
+  });
+
+  testWidgets('another account never sees the animals of the last one', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository();
+    final pets = FakePetsRepository(pets: [fido]);
+    final container = ProviderContainer(
+      overrides: [
+        authRepositoryProvider.overrideWithValue(auth),
+        petsRepositoryProvider.overrideWithValue(pets),
+      ],
+      retry: (_, _) => null,
+    );
+    addTearDown(container.dispose);
+    expect(await container.read(petsProvider.future), hasLength(1));
+    await tester.pump();
+    expect(container.read(petsProvider).value, hasLength(1));
+
+    await auth.signOut();
+    await tester.pump(const Duration(milliseconds: 1));
+    pets.readError = const _NoNetwork();
+    expect(container.read(petsProvider).value, isNull);
   });
 
   group('M2', () {

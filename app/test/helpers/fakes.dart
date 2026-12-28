@@ -1420,7 +1420,11 @@ class FakePetsRepository implements PetsRepository {
   }
 
   @override
-  Future<void> updateDetails(String id, PetDetails details) async {
+  Future<void> updateDetails(
+    String id,
+    PetDetails details, {
+    required PetDetails before,
+  }) async {
     if (error case final error?) throw error;
     final index = pets.indexWhere((pet) => pet.id == id);
     pets[index] = Pet(id: id, draft: pets[index].draft, details: details);

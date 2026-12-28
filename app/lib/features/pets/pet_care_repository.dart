@@ -22,7 +22,7 @@ abstract interface class PetCareRepository {
   Future<PetCare> read();
 
   /// Adds [reminder], or changes it when it has a version. The same new one
-  /// twice is saved once.
+  /// twice is saved once, with the last values; its animal does not change.
   Future<void> saveReminder(PetReminder reminder);
 
   /// Deletes the reminder [id], logically.

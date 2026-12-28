@@ -34,17 +34,23 @@ mixin PetCareActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   DateTime get today => dateOnly(ref.read(wallClockProvider)());
 
   void say(String text, {SnackBarAction? action}) =>
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(text),
-            behavior: SnackBarBehavior.floating,
-            action: action,
-            // With an action it would stay until it is closed.
-            persist: false,
-          ),
-        );
+      _show(ScaffoldMessenger.of(context), text, action: action);
+
+  static void _show(
+    ScaffoldMessengerState messenger,
+    String text, {
+    SnackBarAction? action,
+  }) => messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(text),
+        behavior: SnackBarBehavior.floating,
+        action: action,
+        // With an action it would stay until it is closed.
+        persist: false,
+      ),
+    );
 
   /// Opens a sheet and reads again when it closes, also by hand: a save may
   /// have gone through.
@@ -59,28 +65,33 @@ mixin PetCareActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     final done = await _sheet<DoneResult>(
       DoneSheet(reminder: reminder, pet: pet),
     );
-    if (done == null) return;
+    if (done == null || !mounted) return;
+    // "Annulla" outlives this screen: it works from the next one too.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
     say(
       doneText(done.next, today),
       action: SnackBarAction(
         label: undoLabel,
-        // A new event is at its first version.
-        onPressed: () => unawaited(_undo(done.eventId, 1)),
+        onPressed: () => unawaited(_undo(container, messenger, done.eventId)),
       ),
     );
   }
 
-  Future<void> _undo(String eventId, int version) async {
+  static Future<void> _undo(
+    ProviderContainer container,
+    ScaffoldMessengerState messenger,
+    String eventId,
+  ) async {
+    var text = undoneText;
     try {
-      await ref.read(petCareRepositoryProvider).undo(eventId, version);
+      // A new event is at its first version.
+      await container.read(petCareRepositoryProvider).undo(eventId, 1);
     } on Object catch (error) {
-      if (!mounted) return;
-      say(petCareFailure(error));
-      return;
+      text = petCareFailure(error);
     }
-    if (!mounted) return;
-    say(undoneText);
-    unawaited(refresh());
+    container.invalidate(petCareProvider);
+    if (messenger.mounted) _show(messenger, text);
   }
 
   /// The sheet of [reminder], or of a new one for one of [pets].

@@ -30,6 +30,7 @@ const noTimeText = 'Nessuna';
 const saveLabel = 'Salva';
 const deleteLabel = 'Elimina';
 const markDoneLabel = 'Segna come fatto';
+const saveFirstText = 'Per segnarlo come fatto salva prima le modifiche.';
 const deleteReminderText =
     "Sparisce dai promemoria. Quello che c'è nello storico resta.";
 const customRepeatLabel = 'Altro';
@@ -148,6 +149,16 @@ class _ReminderSheetState extends ConsumerState<ReminderSheet> {
     if (mounted) Navigator.of(context).pop(result);
   }
 
+  /// Whether something of [reminder] is changed and not saved.
+  bool _changed(PetReminder reminder) =>
+      _kind != reminder.kind ||
+      _name.text.trim() != reminder.name ||
+      _date != reminder.dueDate ||
+      _time != reminder.dueTime ||
+      _repeat != reminder.repeat ||
+      _notice != reminder.noticeDays ||
+      textOrNull(_note.text) != reminder.note;
+
   Future<void> _save() => _run(
     (repository) => repository.saveReminder(
       PetReminder(
@@ -257,7 +268,11 @@ class _ReminderSheetState extends ConsumerState<ReminderSheet> {
             ),
           ],
         ),
-        PetCareNoteField(controller: _note, enabled: !_busy),
+        PetCareNoteField(
+          controller: _note,
+          enabled: !_busy,
+          onChanged: () => setState(() {}),
+        ),
         if (_error case final error?) SheetError(error),
         FilledButton(
           key: const ValueKey('pet-care-save'),
@@ -268,11 +283,20 @@ class _ReminderSheetState extends ConsumerState<ReminderSheet> {
         ),
         if (reminder != null) ...[
           TextButton(
-            onPressed: _busy
+            // It starts from what is saved.
+            onPressed: _busy || _changed(reminder)
                 ? null
                 : () => Navigator.of(context).pop(ReminderResult.done),
             child: const Text(markDoneLabel),
           ),
+          if (_changed(reminder))
+            Text(
+              saveFirstText,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
           TextButton(
             key: const ValueKey('pet-care-delete'),
             style: TextButton.styleFrom(

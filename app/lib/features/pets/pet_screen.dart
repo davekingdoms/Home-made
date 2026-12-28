@@ -17,6 +17,7 @@ import 'package:homemade/features/pets/pet.dart';
 import 'package:homemade/features/pets/pet_care.dart';
 import 'package:homemade/features/pets/pet_care_actions.dart';
 import 'package:homemade/features/pets/pet_care_parts.dart';
+import 'package:homemade/features/pets/pet_care_repository.dart';
 import 'package:homemade/features/pets/pet_care_screen.dart';
 import 'package:homemade/features/pets/pet_details_sheet.dart';
 import 'package:homemade/features/pets/pets_repository.dart';
@@ -69,6 +70,16 @@ class PetScreen extends ConsumerStatefulWidget {
 
 class _PetScreenState extends ConsumerState<PetScreen> with PetCareActions {
   HistoryFilter _filter = HistoryFilter.all;
+
+  @override
+  void initState() {
+    super.initState();
+    // After the first frame: a provider does not change while building. From
+    // a link M1 under it is already reading.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !ref.read(petCareProvider).isLoading) unawaited(refresh());
+    });
+  }
 
   Future<void> _delete(Pet pet) async {
     final sure = await confirmDanger(

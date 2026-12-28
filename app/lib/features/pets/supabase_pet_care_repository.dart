@@ -103,7 +103,7 @@ class SupabasePetCareRepository implements PetCareRepository {
       });
 
   /// Adds the row, or changes it when it is still at [version]. The animal
-  /// is chosen once.
+  /// is chosen once, but for a new row.
   Future<void> _save(
     String table,
     String id,
@@ -117,16 +117,30 @@ class SupabasePetCareRepository implements PetCareRepository {
             .from(table)
             .insert({'id': id, 'pet_id': petId, ...values})
             .retry(enabled: false);
+        return;
       } on PostgrestException catch (error) {
         if (error.code != _uniqueViolation) rethrow;
       }
+      // Added before, with the answer lost: the values may have changed.
+      await _update(table, id, 1, values, petId: petId);
       return;
     }
-    final changed = await _client
+    await _update(table, id, version, values);
+  }
+
+  Future<void> _update(
+    String table,
+    String id,
+    int version,
+    Map<String, Object?> values, {
+    String? petId,
+  }) async {
+    final query = _client
         .from(table)
         .update(values)
         .eq('id', id)
-        .eq('version', version)
+        .eq('version', version);
+    final changed = await (petId == null ? query : query.eq('pet_id', petId))
         .select('id')
         .retry(enabled: false);
     if (changed.isEmpty) throw const PetCareRefused(PetCareRefused.conflict);
