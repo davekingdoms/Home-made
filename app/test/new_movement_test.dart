@@ -143,7 +143,12 @@ void main() {
       );
       await typeAmount(tester, '5');
       await _chooseGrocery(tester);
+      // The back of Android closes the keyboard and leaves the focus.
+      await tester.tap(amountInput());
+      await tester.pumpAndSettle();
+      tester.testTextInput.hide();
       await _tap(tester, saveAndNewLabel);
+      expect(tester.testTextInput.isVisible, isTrue);
 
       expect(server.movementCalls, hasLength(1));
       expect(find.byType(NewMovementScreen), findsOneWidget);

@@ -242,7 +242,7 @@ class _PriceFieldState extends State<_PriceField> {
       child: InkWell(
         excludeFromSemantics: true,
         canRequestFocus: false,
-        onTap: widget.enabled ? _node.requestFocus : null,
+        onTap: widget.enabled ? () => openKeyboard(_node) : null,
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,

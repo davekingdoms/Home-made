@@ -748,6 +748,26 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('a tap opens the keyboard again after the back of Android '
+        'closed it', (tester) async {
+      final controller = await pump(tester);
+      final edge =
+          tester.getTopLeft(find.byType(AmountField)) + const Offset(24, 24);
+      await tester.tapAt(edge);
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), '6');
+      // The keyboard goes, the focus stays.
+      tester.testTextInput.hide();
+      expect(tester.testTextInput.isVisible, isFalse);
+
+      await tester.tapAt(edge);
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isTrue);
+      // Writing goes on from where it was.
+      expect(controller.text, '6');
+      expect(controller.selection.isCollapsed, isTrue);
+    });
+
     testWidgets('a tap on the digits selects them all, the next one moves '
         'the cursor', (tester) async {
       final controller = await pump(tester);
