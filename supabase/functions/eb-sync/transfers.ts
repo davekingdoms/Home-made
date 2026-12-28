@@ -95,6 +95,7 @@ function parseMovement(row: unknown): CandidateMovement {
     !Number.isSafeInteger(row.amount_cents) || !isText(row.currency) ||
     !isText(row.movement_date) || !ISO_DAY.test(row.movement_date) ||
     !isTextOrNull(row.counterparty) || !isTextOrNull(row.description) ||
+    !(row.bank_code === undefined || isTextOrNull(row.bank_code)) ||
     typeof row.free !== "boolean" || typeof row.in_transfer !== "boolean" ||
     typeof row.cancelled !== "boolean" ||
     !(row.convertible === undefined || typeof row.convertible === "boolean")
@@ -109,6 +110,8 @@ function parseMovement(row: unknown): CandidateMovement {
     movement_date: row.movement_date,
     counterparty: row.counterparty,
     description: row.description,
+    // Missing before the migration of the bank code: none.
+    bank_code: row.bank_code ?? null,
     free: row.free,
     in_transfer: row.in_transfer,
     cancelled: row.cancelled,

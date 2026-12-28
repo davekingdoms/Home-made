@@ -1,7 +1,8 @@
 /**
  * The answer of `transfer_candidates` (sincronizzazione.md, 7.1): the
  * funding account of a PayPal account, null elsewhere and before the
- * migration that adds it. Invented ids only.
+ * migration that adds it; the bank code of a movement, null before its
+ * migration. Invented ids only.
  */
 
 import { assertEquals, assertThrows } from "@std/assert";
@@ -49,4 +50,37 @@ Deno.test("candidates: a funding account on a bank account, or not text, is an e
       parseCandidates({ accounts: [account(fields)], movements: [] })
     );
   }
+});
+
+const movement = (fields: Record<string, unknown>) => ({
+  transaction_id: "00000000-0000-4000-8000-0000000000e1",
+  account_id: "00000000-0000-4000-8000-0000000000f1",
+  amount_cents: -4000,
+  currency: "EUR",
+  movement_date: "2031-03-10",
+  counterparty: null,
+  description: null,
+  free: true,
+  in_transfer: false,
+  cancelled: false,
+  ...fields,
+});
+
+Deno.test("candidates: the bank code of a movement, null when missing", () => {
+  for (
+    const [fields, expected] of [
+      [{ bank_code: "pos" }, "pos"],
+      [{ bank_code: null }, null],
+      [{}, null],
+    ] as const
+  ) {
+    const parsed = parseCandidates({
+      accounts: [],
+      movements: [movement(fields)],
+    });
+    assertEquals(parsed.movements[0]?.bank_code, expected);
+  }
+  assertThrows(() =>
+    parseCandidates({ accounts: [], movements: [movement({ bank_code: 7 })] })
+  );
 });

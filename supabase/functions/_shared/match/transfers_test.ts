@@ -11,6 +11,7 @@ import {
   type CandidateMovement,
   type Candidates,
   candidatesSince,
+  isCardOperation,
   isPaypalCounterparty,
   isPaypalMovement,
   matchTransfers,
@@ -103,6 +104,7 @@ async function syntheticMovements(): Promise<CandidateMovement[]> {
           movement_date: movement.movement_date,
           counterparty: movement.counterparty,
           description: movement.description,
+          bank_code: movement.bank_code,
           free: true,
           in_transfer: false,
           cancelled: false,
@@ -322,6 +324,7 @@ function movement(
     movement_date: date,
     counterparty: null,
     description: null,
+    bank_code: null,
     free: true,
     in_transfer: false,
     cancelled: false,
@@ -381,6 +384,103 @@ Deno.test("between two accounts: an inflow with two outflows on a par is not mat
     ]),
     [],
   );
+});
+
+Deno.test("between two accounts: a card purchase or a cash withdrawal is never matched with the money received from someone else", () => {
+  // The credit transfer of Bruno, of the amount of a purchase of the day
+  // before: nothing in the movement says that it is his.
+  const received = movement("e", OTHER_BANK, "2031-03-11", 4000, {
+    description: "ORD:BRUNO ESEMPIO DT.ORD:110331 DESCR.OPERAZIONE PROVA",
+  });
+  for (
+    const purchase of [
+      movement("u", OTHER_CARD, "2031-03-10", -4000, {
+        description: "PAGAMENTO LIBRERIA ESEMPIO CITTAPROVA",
+      }),
+      movement("u", CARD, "2031-03-10", -4000, {
+        counterparty: "FERRAMENTA PROVA",
+        description: "FERRAMENTA PROVA CITTAPROVA IT",
+      }),
+      movement("u", CACC, "2031-03-10", -4000, {
+        description: "BANCOMAT 10/03/31,ORE 12:34,TESS.00000000 BAR ESEMPIO",
+      }),
+      movement("u", HYPE, "2031-03-10", -4000, {
+        description: "CAFFE ESEMPIO CITTAPROVA ZZ",
+        bank_code: "pos",
+      }),
+      movement("u", CACC, "2031-03-10", -4000, { bank_code: "PMNT/CWDL" }),
+      movement("u", CACC, "2031-03-10", -4000, {
+        description: "PREL. CON CARTA 00000000 DEL 10/03/31 ORE 12.34",
+      }),
+    ]
+  ) {
+    assertEquals(
+      match([CACC, CARD, HYPE, OTHER_BANK, OTHER_CARD], [purchase, received]),
+      [],
+    );
+  }
+});
+
+Deno.test("between two accounts: the top-up of a card stays a transfer, also with a purchase of the same amount", () => {
+  const TOP_UP_TEXT = {
+    description: "RICARICA CARTA PREPAGATA DEL 10/03/2031 11:00:00",
+  };
+  assertEquals(
+    match([OTHER_BANK, OTHER_CARD, HYPE], [
+      movement("u", OTHER_BANK, "2031-03-10", -4000, TOP_UP_TEXT),
+      movement("e", OTHER_CARD, "2031-03-10", 4000, TOP_UP_TEXT),
+      // On a par with the top-up by amount and days, but a purchase.
+      movement("p", HYPE, "2031-03-11", -4000, { bank_code: "pos" }),
+    ]),
+    [transfer(OTHER_BANK, OTHER_CARD, "u", "e")],
+  );
+});
+
+Deno.test("card operation: any outflow of a card, a bank outflow by code or description, never on PayPal", () => {
+  const out = (
+    description: string | null,
+    bank_code: string | null = null,
+  ) => ({
+    amount_cents: -4000,
+    description,
+    bank_code,
+  });
+  assertEquals(isCardOperation(out(null), "card"), true);
+  for (
+    const purchase of [
+      out("POS CARTA 00000000 DEL 10/03/31 ORE 12.34 BAR ESEMPIO"),
+      out("PAGAMENTO POS-BAR ESEMPIO - 10/03/31 ora 12:34"),
+      out("Bancomat 10/03/31,ORE 12:34,TESS.00000000 BAR ESEMPIO"),
+      out(null, "pos"),
+      out(null, "PMNT/POSD"),
+      out(null, "PMNT/CWDL"),
+      out("PREL. CON CARTA 00000000 DEL 10/03/31 ORE 12.34"),
+      out("PRELIEVO BANCOMAT 10/03/31"),
+    ]
+  ) {
+    assertEquals(isCardOperation(purchase, "bank"), true);
+    assertEquals(isCardOperation(purchase, "paypal"), false);
+    assertEquals(
+      isCardOperation({ ...purchase, amount_cents: 4000 }, "bank"),
+      false,
+    );
+  }
+  assertEquals(
+    isCardOperation({ ...out(null), amount_cents: 1 }, "card"),
+    false,
+  );
+  for (
+    const other of [
+      out(null),
+      out("BON. ISTANTANEO A DEBITO ANNA ESEMPIO RICARICA", "PMNT/ICDT"),
+      out("RICARICA CARTA PREPAGATA DEL 10/03/2031 11:00:00"),
+      out("BONIFICO A POS ESEMPIO SRL"),
+      out("PRELIEVO DA CONTO DEPOSITO"),
+      out("POSTE ESEMPIO", "position"),
+    ]
+  ) {
+    assertEquals(isCardOperation(other, "bank"), false);
+  }
 });
 
 Deno.test("between two accounts with PayPal: the other side has PayPal as counterparty; never two PayPal accounts", () => {
