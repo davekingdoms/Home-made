@@ -4,6 +4,7 @@ import 'package:homemade/design/hub_house.dart';
 import 'package:homemade/design/hub_house_model.dart';
 import 'package:homemade/design/hub_house_scene.dart';
 import 'package:homemade/design/pet_sprite.dart';
+import 'package:homemade/features/auth/auth_repository.dart';
 import 'package:homemade/features/hub/hub_dog.dart';
 import 'package:homemade/features/pets/pet.dart';
 import 'package:homemade/features/pets/pets_repository.dart';
@@ -13,6 +14,7 @@ import 'package:homemade/theme/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers/design_harness.dart';
+import 'helpers/fake_auth_repository.dart';
 import 'helpers/fakes.dart';
 
 const _phone = Size(358, 406);
@@ -91,6 +93,7 @@ void main() {
     Future<PetSprite?> dogOf(List<Pet> pets) async {
       final container = ProviderContainer(
         overrides: [
+          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
           petsRepositoryProvider.overrideWithValue(
             FakePetsRepository(pets: pets),
           ),
