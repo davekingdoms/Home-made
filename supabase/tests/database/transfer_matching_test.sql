@@ -171,18 +171,18 @@ insert into public.accounts (
 -- ingest_bank_rows creates them; Bruno has the charge of case 7.
 create function pg_temp.movement(
   n int, account_code text, movement_date date, amount_cents bigint,
-  description text, counterparty text
+  description text, counterparty text, bank_code text default null
 )
 returns void
 language sql
 as $$
   insert into public.transactions (
     id, household_id, account_id, source, paid_by_member_id, movement_date,
-    booking_date, amount_cents, currency, description, counterparty
+    booking_date, amount_cents, currency, description, counterparty, bank_code
   )
   select pg_temp.tx(movement.n), a.household_id, a.id, 'bank', a.owner_member_id,
          movement.movement_date, movement.movement_date, movement.amount_cents, 'EUR',
-         movement.description, movement.counterparty
+         movement.description, movement.counterparty, movement.bank_code
   from public.accounts a
   where a.id = pg_temp.acc(movement.account_code)
 $$;
@@ -199,7 +199,7 @@ select pg_temp.movement(102, 'c2', '2031-03-03', -8000,
   'PAGAMENTO CBILL ESEMPIO SERVIZI', 'ESEMPIO SERVIZI');
 select pg_temp.movement(108, 'c2', '2031-03-12', -1500,
   'SEPA DD CORE DA PAYPAL (EUROPE) S.A R.L. ET CIE S.C.A. MANDATO XX000001',
-  'PAYPAL (EUROPE) S.A R.L. ET CIE S.C.A.');
+  'PAYPAL (EUROPE) S.A R.L. ET CIE S.C.A.', 'PMNT/ESDD');
 select pg_temp.movement(109, 'c2', '2031-03-14', -999,
   'SEPA DD CORE DA PAYPAL (EUROPE) S.A R.L. ET CIE S.C.A. MANDATO XX000001',
   'PAYPAL (EUROPE) S.A R.L. ET CIE S.C.A.');
@@ -280,12 +280,13 @@ select is(
     'movement_date', '2031-03-12',
     'counterparty', 'PAYPAL (EUROPE) S.A R.L. ET CIE S.C.A.',
     'description', 'SEPA DD CORE DA PAYPAL (EUROPE) S.A R.L. ET CIE S.C.A. MANDATO XX000001',
+    'bank_code', 'PMNT/ESDD',
     'free', true,
     'in_transfer', false,
     'cancelled', false,
     'convertible', false
   ),
-  'a movement with its account, signed amount, currency, date, counterparty, description and state'
+  'a movement with its account, signed amount, currency, date, counterparty, description, bank code and state'
 );
 select results_eq(
   $$select (m ->> 'transaction_id')::uuid, (m ->> 'free')::boolean
