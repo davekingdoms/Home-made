@@ -121,7 +121,21 @@ RLS: **select**, **insert** (`name`, `species`, `breed`, `coat`, `sex`, `neutere
 | `repeat_every`, `repeat_unit` | int null, text null | ogni 1–365 `day`, `week`, `month`, `year`; tutti e due o nessuno |
 | `notify_days_before` | int null | 0 (solo il giorno stesso), 1, 3, 7; null = mai; predefinito 3 |
 | `note` | text null | 1–500 caratteri |
+| `condition_id` | uuid null | → `pet_conditions` dello stesso animale |
 | `closed_at` | timestamptz null | fatto e non si ripete; lo scrivono solo le funzioni |
+| `created_by` | uuid null | come in `pets` |
+| `deleted_at` | timestamptz null | eliminazione logica |
+| comuni | | |
+
+### `pet_conditions` — patologie di un animale
+| Colonna | Tipo | Note |
+|---|---|---|
+| `id` | uuid PK | dal dispositivo |
+| `household_id`, `pet_id` | uuid | come in `pet_reminders` |
+| `name` | text | 1–60 caratteri |
+| `start_date` | date null | fino a domani |
+| `resolved_date` | date null | null = in corso; da `start_date` a domani |
+| `note` | text null | 1–500 caratteri |
 | `created_by` | uuid null | come in `pets` |
 | `deleted_at` | timestamptz null | eliminazione logica |
 | comuni | | |
@@ -130,7 +144,7 @@ RLS: **select**, **insert** (`name`, `species`, `breed`, `coat`, `sex`, `neutere
 | Colonna | Tipo | Note |
 |---|---|---|
 | `id` | uuid PK | dal dispositivo |
-| `household_id`, `pet_id`, `kind`, `name`, `note` | | come in `pet_reminders`; `kind` anche `heat` |
+| `household_id`, `pet_id`, `kind`, `name`, `note`, `condition_id` | | come in `pet_reminders`; `kind` anche `heat`, sempre senza `condition_id` |
 | `event_date` | date | fino a domani |
 | `end_date` | date null | solo per `heat`: l'ultimo giorno, da `event_date` a domani |
 | `reminder_id`, `previous_due_date` | null | → `pet_reminders` dello stesso animale, e la data che aveva; tutti e due o nessuno (voce a mano); li scrivono solo le funzioni |
@@ -140,11 +154,11 @@ RLS: **select**, **insert** (`name`, `species`, `breed`, `coat`, `sex`, `neutere
 | `deleted_at` | timestamptz null | eliminazione logica |
 | comuni | | |
 
-RLS delle due tabelle: **select**, **insert** (solo per un animale non eliminato; una voce `heat` solo con `sex` = `female`) e **update** (non `pet_id`) i membri attivi della casa; nessun delete.
+RLS delle tre tabelle: **select**, **insert** (solo per un animale non eliminato; una voce `heat` solo con `sex` = `female`) e **update** (non `pet_id`) i membri attivi della casa; nessun delete.
 
 | Funzione | Cosa fa | Errori |
 |---|---|---|
-| `complete_pet_reminder(reminder_id, version, event_id, done_on, note, next_due_date, stop)` | "Fatto": scrive la voce e sposta il promemoria alla data successiva, o lo chiude se non si ripete o con `stop`. `next_due_date` sostituisce la data calcolata. Esito `{status, error, version}` (sezione 5), con la versione del promemoria; lo stesso `event_id` due volte: `unchanged`. Security definer. | `not_found`, `reminder_closed`, `done_in_future`, `invalid_note`, `next_date_not_valid`, `invalid_event_id` |
+| `complete_pet_reminder(reminder_id, version, event_id, done_on, note, next_due_date, stop)` | "Fatto": scrive la voce, con la patologia del promemoria, e sposta il promemoria alla data successiva, o lo chiude se non si ripete o con `stop`. `next_due_date` sostituisce la data calcolata. Esito `{status, error, version}` (sezione 5), con la versione del promemoria; lo stesso `event_id` due volte: `unchanged`. Security definer. | `not_found`, `reminder_closed`, `done_in_future`, `invalid_note`, `next_date_not_valid`, `invalid_event_id` |
 | `undo_pet_event(event_id, version)` | Annulla l'ultimo "Fatto" di un promemoria: elimina la voce e riapre il promemoria alla data che aveva. Esito con la versione della voce; già annullata: `unchanged`. Security definer. | `not_found` (anche per una voce a mano), `event_deleted`, `reminder_deleted`, `not_last_event`, `reminder_changed` (la data è cambiata dopo "Fatto") |
 | `pet_next_due_date(done_on, repeat_every, repeat_unit)` | La data successiva, contata da `done_on`: la mostra il foglio "Fatto" prima di salvare. Security invoker. | — |
 | `my_pet_summary(today)` | Per l'hub, sempre una riga: animali, promemoria da fare (di oggi e scaduti), data e ora della prossima visita, data e nome del prossimo promemoria dopo oggi. Security invoker. | — |
@@ -744,6 +758,10 @@ Utenti inventati: **Anna**, **Bruno**, **Carla**; "Casa di prova" con 1, 2 e 3 m
 **Animali: salute** (`pet_health_test.sql`)
 - Sesso e sterilizzazione facoltativi; operazioni nei promemoria e nello storico; un calore solo nello storico e solo per una femmina, con la fine dopo l'inizio.
 - `my_pet_next_heats`: un solo calore (cane e gatto), media degli intervalli, doppione, sterilizzata, un'altra casa.
+
+**Animali: patologie** (`pet_conditions_test.sql`)
+- Date in ordine e non nel futuro, animale che non cambia, nessun delete, un'altra casa e `anon` esclusi.
+- Promemoria e voci collegati solo a una patologia dello stesso animale; "Fatto" la passa alla voce.
 
 **Conti e transazioni**
 - Conti, saldi, connessioni e transazioni visibili solo al proprietario; grezzo e credenziali invisibili all'app.
