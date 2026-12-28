@@ -117,15 +117,17 @@ class BulkDraft {
   /// Whether it can be sent: a saving, or a kind with its category.
   bool get complete => kind == 'saving' || categoryId != null;
 
-  /// The state of every line: 730 from the category, in the budget
-  /// (E1.4); a saving only of who paid, without category or tags.
-  LineState get state => kind == 'saving'
+  /// The state of [line]: 730 from the category, in the budget unless the
+  /// server left it out (E1.4); a saving only of who paid, without category
+  /// or tags.
+  LineState stateOf(CachedLine line) => kind == 'saving'
       ? LineState(kind: kind, shares: const PayerOnlyShares())
       : LineState(
           kind: kind,
           categoryId: categoryId,
           shares: shares,
           tagIds: tagIds,
+          excludedFromBudget: line.excludedFromBudget,
         );
 
   BulkDraft copyWith({
@@ -185,7 +187,7 @@ Future<void> classifyChosen(
   final BulkOutcome outcome;
   try {
     outcome = await ref.read(financeControllerProvider.notifier).classifyMany({
-      for (final line in selection.lines) line.id: draft.state,
+      for (final line in selection.lines) line.id: draft.stateOf(line),
     });
   } finally {
     views.setClassifying(on: false);

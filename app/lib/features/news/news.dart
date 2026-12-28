@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 27,
+    version: '0.8.0',
+    icon: Symbols.block_rounded,
+    title: 'Pagamenti prima dell’inizio',
+    text:
+        'Un addebito PayPal di un pagamento precedente alla data di inizio '
+        'resta fuori dal bilancio, e il dettaglio lo spiega.',
+  ),
+  NewsEntry(
     number: 26,
     version: '0.8.0',
     icon: Symbols.edit_note_rounded,

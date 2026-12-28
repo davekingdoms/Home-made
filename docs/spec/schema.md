@@ -282,6 +282,7 @@ PK (`account_id`, `currency`, `balance_type`): si tiene l'ultimo valore. Il sald
 | `amount_cents` | bigint | con segno, ≠ 0 |
 | `currency` | char(3) | |
 | `original_amount_cents`, `original_currency`, `exchange_rate` | null | valuta originale e cambio, anche se oggi è sempre euro |
+| `early_payment_on`, `early_payment_name` | date null, text null | addebito verso PayPal di un pagamento fatto **prima della data di inizio** ([`sincronizzazione.md`](sincronizzazione.md), 7.1): giorno e destinatario del pagamento. Li scrive solo il server, solo per `source = 'bank'`; il nome può mancare, mai il giorno se c'è il nome |
 | `description` | text null | testo della banca |
 | `counterparty` | text null | controparte normalizzata (campo dedicato o estratta dalla descrizione) |
 | `custom_name` | text null | nome scritto da chi ha pagato (1–100 caratteri, senza spazi ai lati), mostrato al posto di `counterparty`, che non cambia: abbinamenti e regole usano sempre quella |
@@ -296,7 +297,7 @@ PK (`account_id`, `currency`, `balance_type`): si tiene l'ultimo valore. Il sald
 Vincoli e trigger:
 - con un conto, `paid_by_member_id` = proprietario del conto;
 - `movement_date` ≥ data di inizio di chi ha pagato: **nessun movimento prima della data di inizio**, anche cambiando la data (`movement_before_start_date`);
-- per `source = 'bank'`, `amount_cents`, `currency`, `description`, `account_id` e `raw_id` non cambiano dall'app;
+- per `source = 'bank'`, `amount_cents`, `currency`, `description`, `account_id`, `raw_id`, `early_payment_on` ed `early_payment_name` non cambiano dall'app;
 - alla creazione nasce **una riga** con tutto l'importo e una quota del 100% a chi ha pagato (movimento in inbox); una rata prende la categoria del suo piano;
 - se cambiano `movement_date`, `movement_time`, `counterparty`, `custom_name` o `paid_by_member_id`, il trigger aggiorna le copie sulle righe;
 - se cambia l'importo di una transazione con **una sola riga** non eliminata, la riga lo segue e le quote si ricalcolano con gli stessi pesi; con più righe la modifica è rifiutata (`lines_sum_mismatch`) finché arriva la funzione con l'inserimento manuale.
@@ -368,7 +369,7 @@ Le usano E1, il foglio "Classifica N movimenti" (D1.8), E6 minimo e la coda offl
 
 **Errori:** chiavi nell'esito, mai valori nei messaggi; solo una chiamata con una forma sbagliata solleva l'errore (`invalid_ops`, `P0001`). I controlli differiti delle righe (somme, quote, categorie e tag) si eseguono dentro il blocco di ogni operazione (`set constraints all immediate`), così la loro chiave finisce nell'esito di quell'operazione.
 
-**Riga "come appena arrivata":** `kind`, `category_id`, `transfer_id`, `settlement_id` a null, `deductible_730` ed `excluded_from_budget` a false, nessun tag, una sola quota del 100% di chi ha pagato (peso 1). `installment_plan_id` resta.
+**Riga "come appena arrivata":** `kind`, `category_id`, `transfer_id`, `settlement_id` a null, `deductible_730` ed `excluded_from_budget` a false, nessun tag, una sola quota del 100% di chi ha pagato (peso 1). `installment_plan_id` resta. Con `early_payment_on` sulla transazione, `cancel_transfer` lascia `excluded_from_budget` a true: quella spesa è di prima della data di inizio.
 
 **Scelta delle quote** (`shares`): `{mode: 'payer_only'}` (chi ha pagato, peso 1), `{mode: 'household_default'}` (i pesi di `default_shares_at` alla data della riga, o del piano), `{mode: 'custom', weights: [{member_id, weight}]}` (pesi maggiori di zero, ogni membro una volta). Il confronto per `unchanged` usa le **proporzioni** dei pesi (peso diviso per la somma dei pesi di ciascun membro): `household_default` e `custom` equivalenti risultano uguali. Funzioni di supporto: `classification_weights(shares, on_date, payer)` e `weights_equivalent(a, b)`, security invoker.
 
@@ -718,7 +719,7 @@ Utenti inventati: **Anna**, **Bruno**, **Carla**; "Casa di prova" con 1, 2 e 3 m
 - Gruppo misto: `conflict`, categoria archiviata, categoria personale su una riga condivisa (errore di un controllo differito, preso dal blocco), due righe salvate davvero.
 - Chi è solo coinvolto: Spesa sì, Risparmio no, entrata solo vista e riga non vista `not_found`; importo, eliminazione e giroconto a mano `not_found`.
 - `set_line_amount` e `delete_line`: somma uguale alla transazione, quote ricalcolate, `first_line`, `invalid_amount`, ripetizione `unchanged`, `conflict`.
-- `cancel_transfer` di un giroconto `auto`: righe come appena arrivate, `apply_transfers` non lo ricrea; Bruno `not_found`; giroconto `manual` annullato.
+- `cancel_transfer` di un giroconto `auto`: righe come appena arrivate, `apply_transfers` non lo ricrea; Bruno `not_found`; giroconto `manual` annullato; l'addebito di un pagamento prima della data di inizio resta fuori dal bilancio.
 - `cancel_settlement` da Anna: anche la riga di Bruno torna come appena arrivata; Carla `not_found`; `apply_settlements` non lo ricrea.
 - `classify_plan`: rata libera classificata, rata con un membro non ancora entrato alla sua data che resta senza tipo, rata già classificata non toccata, ripetizione `unchanged`, errori, piano eliminato, Bruno `not_found`.
 - `classify_plan` con `include_classified`, `cancel_plan` e `restore_plan`: le rate già classificate prendono il piano (il flag 730 resta con la stessa categoria), quella che non può resta com'era e si conta; versione vecchia, ripetizione, piano di un altro membro; annullato, le classificate restano e una rata libera conta da sola; ripristinato, la prende il piano.
