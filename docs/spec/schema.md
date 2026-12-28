@@ -97,12 +97,54 @@ RLS: **select** i membri attivi della stessa casa (compresi i membri usciti, per
 | `species` | text | `dog`, `cat`, `other` |
 | `breed` | text null | solo per `dog`: `labrador` (disegnata) o `other`; null per le altre specie |
 | `coat` | text null | solo con una razza disegnata, tra i suoi colori: per `labrador` `yellow` (Miele), `black` (Nero), `chocolate` (Marrone); altrimenti null |
+| `birth_date` | date null | dal 1950 a domani |
+| `microchip` | text null | 15 cifre |
+| `vet_name`, `vet_phone` | text null | nome (1–80 caratteri) e telefono del veterinario |
 | `created_by` | uuid null | → `profiles.id` (`on delete set null`), predefinito `auth.uid()`; solo informazione |
 | `deleted_at` | timestamptz null | eliminazione logica |
 | comuni | | |
 
 Vincoli: indice unico su `household_id` dove `species = 'dog'` e `deleted_at is null` (**un cane per casa**). Ogni razza nuova arriva con una migrazione che aggiunge i suoi colori.
-RLS: **select**, **insert** (`name`, `species`, `breed`, `coat`) e **update** (le stesse colonne e `deleted_at`) i membri attivi della casa; nessun delete.
+RLS: **select**, **insert** (`name`, `species`, `breed`, `coat`, `birth_date`, `microchip`, `vet_name`, `vet_phone`) e **update** (le stesse colonne e `deleted_at`) i membri attivi della casa; nessun delete.
+
+### `pet_reminders` — cose da fare per un animale ([`animali.md`](animali.md), sezione 4)
+| Colonna | Tipo | Note |
+|---|---|---|
+| `id` | uuid PK | dal dispositivo |
+| `household_id` | uuid | predefinito `current_household_id()`, l'app non lo sceglie; sempre la casa dell'animale |
+| `pet_id` | uuid | → `pets` (`on delete cascade`); non cambia |
+| `kind` | text | `vaccine`, `visit`, `parasite`, `other` |
+| `name` | text | 1–60 caratteri |
+| `due_date`, `due_time` | date, time null | |
+| `repeat_every`, `repeat_unit` | int null, text null | ogni 1–365 `day`, `week`, `month`, `year`; tutti e due o nessuno |
+| `notify_days_before` | int null | 0 (solo il giorno stesso), 1, 3, 7; null = mai; predefinito 3 |
+| `note` | text null | 1–500 caratteri |
+| `closed_at` | timestamptz null | fatto e non si ripete; lo scrivono solo le funzioni |
+| `created_by` | uuid null | come in `pets` |
+| `deleted_at` | timestamptz null | eliminazione logica |
+| comuni | | |
+
+### `pet_events` — cose fatte per un animale
+| Colonna | Tipo | Note |
+|---|---|---|
+| `id` | uuid PK | dal dispositivo |
+| `household_id`, `pet_id`, `kind`, `name`, `note` | | come in `pet_reminders` |
+| `event_date` | date | fino a domani |
+| `reminder_id`, `previous_due_date` | null | → `pet_reminders` dello stesso animale, e la data che aveva; tutti e due o nessuno (voce a mano); li scrivono solo le funzioni |
+| `next_due_date` | date null | la data che "Fatto" ha dato al promemoria; null se l'ha chiuso; la scrivono solo le funzioni |
+| `undone_at` | timestamptz null | annullata con `undo_pet_event` (allora anche `deleted_at`); non torna |
+| `created_by` | uuid null | chi l'ha segnata |
+| `deleted_at` | timestamptz null | eliminazione logica |
+| comuni | | |
+
+RLS delle due tabelle: **select**, **insert** (solo per un animale non eliminato) e **update** (non `pet_id`) i membri attivi della casa; nessun delete.
+
+| Funzione | Cosa fa | Errori |
+|---|---|---|
+| `complete_pet_reminder(reminder_id, version, event_id, done_on, note, next_due_date, stop)` | "Fatto": scrive la voce e sposta il promemoria alla data successiva, o lo chiude se non si ripete o con `stop`. `next_due_date` sostituisce la data calcolata. Esito `{status, error, version}` (sezione 5), con la versione del promemoria; lo stesso `event_id` due volte: `unchanged`. Security definer. | `not_found`, `reminder_closed`, `done_in_future`, `invalid_note`, `next_date_not_valid`, `invalid_event_id` |
+| `undo_pet_event(event_id, version)` | Annulla l'ultimo "Fatto" di un promemoria: elimina la voce e riapre il promemoria alla data che aveva. Esito con la versione della voce; già annullata: `unchanged`. Security definer. | `not_found` (anche per una voce a mano), `event_deleted`, `reminder_deleted`, `not_last_event`, `reminder_changed` (la data è cambiata dopo "Fatto") |
+| `pet_next_due_date(done_on, repeat_every, repeat_unit)` | La data successiva, contata da `done_on`: la mostra il foglio "Fatto" prima di salvare. Security invoker. | — |
+| `my_pet_summary(today)` | Per l'hub, sempre una riga: animali, promemoria da fare (di oggi e scaduti), data e ora della prossima visita, data e nome del prossimo promemoria dopo oggi. Security invoker. | — |
 
 ### `development_features` — funzioni in sviluppo accese dalla casa ([`impostazioni.md`](impostazioni.md), I1)
 | Colonna | Tipo | Note |
@@ -688,6 +730,12 @@ Utenti inventati: **Anna**, **Bruno**, **Carla**; "Casa di prova" con 1, 2 e 3 m
 - `redeem_invite`: demo → casa vera e vero → casa demo rifiutati (`invite_demo_mismatch`, invito non consumato); demo → casa demo ammesso.
 - Eliminazione con un altro membro demo: casa intatta, membro ex, utente cancellato. Eliminazione dell'ultimo membro, con righe in **ogni** tabella che punta alla casa: nessuna riga rimasta della casa né dell'utente (anche il segreto di Vault), controlli differiti superati, altre case intatte.
 - Account vero → `not_demo`; seconda chiamata dopo l'eliminazione senza errori; `execute` negato ad `anon`, interruttore non leggibile dall'app.
+
+**Animali: promemoria e storico** (`pet_reminders_test.sql`)
+- Case con 1, 2 e 3 membri: ogni membro attivo aggiunge, segna e annulla; un'altra casa e chi è uscito non vedono niente.
+- `complete_pet_reminder`: data successiva dal giorno in cui è stato fatto, mese corto, data a mano, fine della ripetizione; la stessa chiamata due volte: `unchanged`; un altro membro con la versione vecchia: `conflict`, una sola voce.
+- `undo_pet_event`: solo l'ultima voce, a ritroso fino alla prima data; promemoria eliminato o con la data cambiata dopo, voce già eliminata: rifiutato.
+- `my_pet_summary`: scaduti e di oggi, prossima visita, animale eliminato escluso, zeri senza casa.
 
 **Conti e transazioni**
 - Conti, saldi, connessioni e transazioni visibili solo al proprietario; grezzo e credenziali invisibili all'app.

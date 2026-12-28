@@ -406,6 +406,12 @@ insert into public.advance_repayments (advance_id, line_id, amount_cents) values
   ('00000000-0000-4000-8000-000000000602', pg_temp.line('00000000-0000-4000-8000-000000000107'), 1000);
 -- An animal of Casa demo: the household comes from the session.
 insert into public.pets (name, species) values ('Micia', 'cat');
+-- Its reminders and its history go with it (on delete cascade).
+insert into public.pet_reminders (id, pet_id, kind, name, due_date)
+  select '00000000-0000-4000-8000-0000000e0001', p.id, 'visit', 'Visita di prova', current_date
+  from public.pets p where p.name = 'Micia';
+select public.complete_pet_reminder(
+  '00000000-0000-4000-8000-0000000e0001', 1, '00000000-0000-4000-8000-0000000e0002', current_date);
 -- It goes with the household (on delete cascade).
 insert into public.development_features (feature) values ('pets');
 select public.set_recurring('Bar Finto', true);
@@ -499,6 +505,8 @@ as $$
     where piggy_bank_id in (select id from pg_temp.demo_ids where kind = 'piggy_bank')
   union all select 'contacts', count(*) from public.contacts where household_id = (select id from h)
   union all select 'pets', count(*) from public.pets where household_id = (select id from h)
+  union all select 'pet_reminders', count(*) from public.pet_reminders where household_id = (select id from h)
+  union all select 'pet_events', count(*) from public.pet_events where household_id = (select id from h)
   union all select 'development_features', count(*) from public.development_features
     where household_id = (select id from h)
   union all select 'recurring_choices', count(*) from public.recurring_choices
@@ -559,6 +567,7 @@ select set_eq(
     'line_shares', 'line_tags', 'line_notes', 'transfers', 'default_share_sets', 'default_share_weights',
     'settlements', 'initial_balances', 'piggy_banks', 'piggy_bank_members',
     'piggy_bank_entries', 'contacts', 'advances', 'advance_repayments', 'pets',
+    'pet_reminders', 'pet_events',
     'notification_changes',
     'investments', 'investment_operations', 'investment_prices',
     'investment_auto_prices', 'investment_plans',
