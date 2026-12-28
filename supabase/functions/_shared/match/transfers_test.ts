@@ -11,7 +11,7 @@ import {
   type CandidateMovement,
   type Candidates,
   candidatesSince,
-  isCardPurchase,
+  isCardOperation,
   isPaypalCounterparty,
   isPaypalMovement,
   matchTransfers,
@@ -386,7 +386,7 @@ Deno.test("between two accounts: an inflow with two outflows on a par is not mat
   );
 });
 
-Deno.test("between two accounts: a card purchase is never matched with the money received from someone else", () => {
+Deno.test("between two accounts: a card purchase or a cash withdrawal is never matched with the money received from someone else", () => {
   // The credit transfer of Bruno, of the amount of a purchase of the day
   // before: nothing in the movement says that it is his.
   const received = movement("e", OTHER_BANK, "2031-03-11", 4000, {
@@ -407,6 +407,10 @@ Deno.test("between two accounts: a card purchase is never matched with the money
       movement("u", HYPE, "2031-03-10", -4000, {
         description: "CAFFE ESEMPIO CITTAPROVA ZZ",
         bank_code: "pos",
+      }),
+      movement("u", CACC, "2031-03-10", -4000, { bank_code: "PMNT/CWDL" }),
+      movement("u", CACC, "2031-03-10", -4000, {
+        description: "PREL. CON CARTA 00000000 DEL 10/03/31 ORE 12.34",
       }),
     ]
   ) {
@@ -432,7 +436,7 @@ Deno.test("between two accounts: the top-up of a card stays a transfer, also wit
   );
 });
 
-Deno.test("card purchase: any outflow of a card, a bank outflow by code or description, never on PayPal", () => {
+Deno.test("card operation: any outflow of a card, a bank outflow by code or description, never on PayPal", () => {
   const out = (
     description: string | null,
     bank_code: string | null = null,
@@ -441,7 +445,7 @@ Deno.test("card purchase: any outflow of a card, a bank outflow by code or descr
     description,
     bank_code,
   });
-  assertEquals(isCardPurchase(out(null), "card"), true);
+  assertEquals(isCardOperation(out(null), "card"), true);
   for (
     const purchase of [
       out("POS CARTA 00000000 DEL 10/03/31 ORE 12.34 BAR ESEMPIO"),
@@ -449,17 +453,20 @@ Deno.test("card purchase: any outflow of a card, a bank outflow by code or descr
       out("Bancomat 10/03/31,ORE 12:34,TESS.00000000 BAR ESEMPIO"),
       out(null, "pos"),
       out(null, "PMNT/POSD"),
+      out(null, "PMNT/CWDL"),
+      out("PREL. CON CARTA 00000000 DEL 10/03/31 ORE 12.34"),
+      out("PRELIEVO BANCOMAT 10/03/31"),
     ]
   ) {
-    assertEquals(isCardPurchase(purchase, "bank"), true);
-    assertEquals(isCardPurchase(purchase, "paypal"), false);
+    assertEquals(isCardOperation(purchase, "bank"), true);
+    assertEquals(isCardOperation(purchase, "paypal"), false);
     assertEquals(
-      isCardPurchase({ ...purchase, amount_cents: 4000 }, "bank"),
+      isCardOperation({ ...purchase, amount_cents: 4000 }, "bank"),
       false,
     );
   }
   assertEquals(
-    isCardPurchase({ ...out(null), amount_cents: 1 }, "card"),
+    isCardOperation({ ...out(null), amount_cents: 1 }, "card"),
     false,
   );
   for (
@@ -468,10 +475,11 @@ Deno.test("card purchase: any outflow of a card, a bank outflow by code or descr
       out("BON. ISTANTANEO A DEBITO ANNA ESEMPIO RICARICA", "PMNT/ICDT"),
       out("RICARICA CARTA PREPAGATA DEL 10/03/2031 11:00:00"),
       out("BONIFICO A POS ESEMPIO SRL"),
+      out("PRELIEVO DA CONTO DEPOSITO"),
       out("POSTE ESEMPIO", "position"),
     ]
   ) {
-    assertEquals(isCardPurchase(other, "bank"), false);
+    assertEquals(isCardOperation(other, "bank"), false);
   }
 });
 
