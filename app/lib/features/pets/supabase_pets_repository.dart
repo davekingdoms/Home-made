@@ -18,8 +18,8 @@ class SupabasePetsRepository implements PetsRepository {
     final rows = await _client
         .from('pets')
         .select(
-          'id, name, species, breed, coat, birth_date, microchip, vet_name, '
-          'vet_phone',
+          'id, name, species, breed, coat, sex, neutered, birth_date, '
+          'microchip, vet_name, vet_phone',
         )
         .isFilter('deleted_at', null)
         .order('created_at', ascending: true)
@@ -37,6 +37,8 @@ class SupabasePetsRepository implements PetsRepository {
               coat: PetCoat.fromCode(row['coat'] as String?),
             ),
             details: PetDetails(
+              sex: PetSex.fromCode(row['sex'] as String?),
+              neutered: row['neutered'] as bool?,
               birthDate: switch (row['birth_date']) {
                 final String date => DateTime.parse(date),
                 _ => null,
@@ -68,6 +70,9 @@ class SupabasePetsRepository implements PetsRepository {
       () => _client
           .from('pets')
           .update({
+            if (details.sex != before.sex) 'sex': details.sex?.code,
+            if (details.neutered != before.neutered)
+              'neutered': details.neutered,
             if (details.birthDate != before.birthDate)
               'birth_date': switch (details.birthDate) {
                 final date? => isoDate(date),

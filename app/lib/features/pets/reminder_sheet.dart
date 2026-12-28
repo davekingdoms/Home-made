@@ -213,7 +213,7 @@ class _ReminderSheetState extends ConsumerState<ReminderSheet> {
             onSelected: _busy ? null : (pet) => setState(() => _petId = pet.id),
           ),
         PetCareChips<PetCareKind>(
-          values: PetCareKind.values,
+          values: PetCareKind.toDo,
           labelOf: (kind) => kind.label,
           selected: _kind,
           onSelected: _busy ? null : _chooseKind,

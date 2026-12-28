@@ -82,11 +82,38 @@ class PetDraft {
   int get hashCode => Object.hash(name, species, breed, coat);
 }
 
+/// The sex of an animal, with what neutering is called.
+enum PetSex {
+  female('female', 'Femmina', 'Sterilizzata'),
+  male('male', 'Maschio', 'Castrato');
+
+  new(this.code, this.label, this.neuteredLabel);
+
+  /// The value of `sex` in the database.
+  final String code;
+  final String label;
+  final String neuteredLabel;
+
+  static PetSex? fromCode(String? code) =>
+      values.where((value) => value.code == code).firstOrNull;
+}
+
 /// The optional details of an animal, the sheet "Dati" of M2.
 @immutable
 class PetDetails {
-  const new({this.birthDate, this.microchip, this.vetName, this.vetPhone});
+  const new({
+    this.sex,
+    this.neutered,
+    this.birthDate,
+    this.microchip,
+    this.vetName,
+    this.vetPhone,
+  });
 
+  final PetSex? sex;
+
+  /// Null when it is not known.
+  final bool? neutered;
   final DateTime? birthDate;
 
   /// 15 digits.
@@ -94,16 +121,22 @@ class PetDetails {
   final String? vetName;
   final String? vetPhone;
 
+  /// Whether the heats are kept: a female, not known as neutered.
+  bool get hasHeats => sex == PetSex.female && !(neutered ?? false);
+
   @override
   bool operator ==(Object other) =>
       other is PetDetails &&
+      other.sex == sex &&
+      other.neutered == neutered &&
       other.birthDate == birthDate &&
       other.microchip == microchip &&
       other.vetName == vetName &&
       other.vetPhone == vetPhone;
 
   @override
-  int get hashCode => Object.hash(birthDate, microchip, vetName, vetPhone);
+  int get hashCode =>
+      Object.hash(sex, neutered, birthDate, microchip, vetName, vetPhone);
 }
 
 /// An animal of the household, not deleted.
@@ -131,10 +164,11 @@ class Pet {
     if (coat != null) coat!.label,
   ].join(' · ');
 
-  /// [description] with the age on [today], when the birth date is known:
-  /// "Cane · Labrador · Miele · 4 anni".
+  /// [description] with the sex and the age on [today], when they are known:
+  /// "Cane · Labrador · Miele · Maschio · 4 anni".
   String describedOn(DateTime today) => [
     description,
+    ?details.sex?.label,
     if (details.birthDate case final birth?) petAge(birth, today),
   ].join(' · ');
 }

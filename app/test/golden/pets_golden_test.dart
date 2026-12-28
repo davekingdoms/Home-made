@@ -4,6 +4,8 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homemade/features/development/development_feature.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
+import 'package:homemade/features/pets/pet.dart';
+import 'package:homemade/features/pets/pet_care.dart';
 import 'package:homemade/features/pets/pet_care_parts.dart';
 import 'package:homemade/features/pets/pet_care_screen.dart';
 import 'package:homemade/features/pets/pet_details_sheet.dart';
@@ -32,6 +34,8 @@ void main() {
     double height = 844,
     double textScale = 1,
     double width = 390,
+    List<Pet>? pets,
+    List<PetEvent>? events,
   }) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -46,10 +50,11 @@ void main() {
       flavor: 'dev',
       development: FakeDevelopmentFeaturesRepository({DevelopmentFeature.pets}),
       now: petToday,
-      pets: FakePetsRepository(pets: [fido, micia]),
+      pets: FakePetsRepository(pets: pets ?? [fido, micia]),
       petCare: FakePetCareRepository(
         reminders: [fidoParasite, miciaOther, fidoVaccine, miciaVisit],
-        events: [fidoParasiteDone, fidoVisitDone],
+        events: events ?? [fidoParasiteDone, fidoVisitDone],
+        nextHeats: {'pet-b': DateTime(2032, 5, 14)},
       ),
     );
   }
@@ -87,6 +92,34 @@ void main() {
   testWidgets('M2', (tester) async {
     await open(tester, location: petPath('pet-a'));
     await matches(PetScreen, 'detail_phone_dark');
+  });
+
+  testWidgets('M2 of a female, with the heats and a surgery', (tester) async {
+    await open(
+      tester,
+      location: petPath('pet-b'),
+      height: 1000,
+      pets: [fido, miciaFemale],
+      events: [miciaSurgery, miciaHeat],
+    );
+    await matches(PetScreen, 'female_phone_dark');
+  });
+
+  testWidgets('"Cosa fatta" for a heat', (tester) async {
+    await open(
+      tester,
+      location: petPath('pet-b'),
+      pets: [fido, miciaFemale],
+      events: [miciaSurgery, miciaHeat],
+    );
+    await tap(tester, find.text(lastHeatLabel));
+    await matches(MaterialApp, 'heat_phone_dark');
+  });
+
+  testWidgets('"Dati" of a female', (tester) async {
+    await open(tester, location: petPath('pet-b'), pets: [fido, miciaFemale]);
+    await tap(tester, find.text(microchipLabel));
+    await matches(MaterialApp, 'details_female_phone_dark');
   });
 
   testWidgets('"Promemoria"', (tester) async {

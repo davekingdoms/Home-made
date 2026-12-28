@@ -14,9 +14,20 @@ import 'package:material_ui/material_ui.dart';
 
 /// Texts of the sheet "Dati" (`docs/spec/animali.md`, section 4).
 const detailsTitle = 'Dati';
+const sexLabel = 'Sesso';
 const birthLabel = 'Nascita';
 const microchipLabel = 'Microchip';
 const microchipHelp = '15 cifre';
+
+/// What a tap on "Sterilizzata" or "Castrato" chooses.
+const neuteredChoices = <bool?>[true, false, null];
+
+/// "Sì", "No", "Non so".
+String neuteredText(bool? neutered) => switch (neutered) {
+  true => 'Sì',
+  false => 'No',
+  null => 'Non so',
+};
 const microchipError = 'Il microchip ha 15 cifre.';
 const vetNameLabel = 'Nome del veterinario';
 const vetPhoneLabel = 'Telefono del veterinario';
@@ -33,8 +44,9 @@ final vetPhonePattern = RegExp(r'^[+]?[0-9][0-9 ()./-]{2,29}$');
 Uri phoneUri(String phone) =>
     Uri(scheme: 'tel', path: phone.replaceAll(RegExp('[^+0-9]'), ''));
 
-/// "Dati" of [pet]: birth, microchip and vet, all optional. It saves by
-/// itself and closes with true; a failure stays in the sheet.
+/// "Dati" of [pet]: sex and neutering, birth, microchip and vet, all
+/// optional. It saves by itself and closes with true; a failure stays in the
+/// sheet.
 class PetDetailsSheet extends ConsumerStatefulWidget {
   const new({required this.pet, super.key});
 
@@ -46,6 +58,8 @@ class PetDetailsSheet extends ConsumerStatefulWidget {
 
 class _PetDetailsSheetState extends ConsumerState<PetDetailsSheet> {
   late final DateTime _today = dateOnly(ref.read(wallClockProvider)());
+  late PetSex? _sex = widget.pet.details.sex;
+  late bool? _neutered = widget.pet.details.neutered;
   late DateTime? _birth = widget.pet.details.birthDate;
   late final _microchip = TextEditingController(
     text: widget.pet.details.microchip,
@@ -87,6 +101,8 @@ class _PetDetailsSheetState extends ConsumerState<PetDetailsSheet> {
           .updateDetails(
             widget.pet.id,
             PetDetails(
+              sex: _sex,
+              neutered: _neutered,
               birthDate: _birth,
               microchip: microchip,
               vetName: textOrNull(_vetName.text),
@@ -109,6 +125,26 @@ class _PetDetailsSheetState extends ConsumerState<PetDetailsSheet> {
   Widget build(BuildContext context) => InvestmentSheet(
     children: [
       SheetTitle(detailsTitle, subtitle: widget.pet.name),
+      PetCareChoice<PetSex>(
+        label: sexLabel,
+        values: PetSex.values,
+        labelOf: (sex) => sex.label,
+        selected: _sex,
+        // A second tap takes it away.
+        onSelected: _busy
+            ? null
+            : (sex) => setState(() => _sex = sex == _sex ? null : sex),
+      ),
+      if (_sex case final sex?)
+        PetCareChoice<bool?>(
+          label: sex.neuteredLabel,
+          values: neuteredChoices,
+          labelOf: neuteredText,
+          selected: _neutered,
+          onSelected: _busy
+              ? null
+              : (neutered) => setState(() => _neutered = neutered),
+        ),
       DayField(
         label: birthLabel,
         date: _birth,

@@ -17,7 +17,7 @@ class SupabasePetCareRepository implements PetCareRepository {
 
   @override
   Future<PetCare> read() async {
-    final [reminders, events] = await Future.wait([
+    final [reminders, events, heats] = await Future.wait([
       _client
           .from('pet_reminders')
           .select(
@@ -33,17 +33,26 @@ class SupabasePetCareRepository implements PetCareRepository {
       _client
           .from('pet_events')
           .select(
-            'id, pet_id, kind, name, event_date, note, reminder_id, version, '
-            'profile:profiles(display_name)',
+            'id, pet_id, kind, name, event_date, end_date, note, reminder_id, '
+            'version, profile:profiles(display_name)',
           )
           .isFilter('deleted_at', null)
           .order('event_date')
           .order('created_at')
           .retry(enabled: false),
+      _client
+          .rpc<List<Map<String, dynamic>>>('my_pet_next_heats')
+          .retry(enabled: false),
     ]);
     return PetCare(
       reminders: [for (final row in reminders) _reminder(row)],
       events: [for (final row in events) _event(row)],
+      nextHeats: {
+        for (final row in heats)
+          row['pet_id'] as String: DateTime.parse(
+            row['expected_date'] as String,
+          ),
+      },
     );
   }
 
@@ -94,6 +103,10 @@ class SupabasePetCareRepository implements PetCareRepository {
     kind: PetCareKind.fromCode(row['kind'] as String?),
     name: row['name'] as String,
     date: DateTime.parse(row['event_date'] as String),
+    endDate: switch (row['end_date']) {
+      final String date => DateTime.parse(date),
+      _ => null,
+    },
     note: row['note'] as String?,
     markedBy: switch (row['profile']) {
       {'display_name': final String name} => name,
@@ -122,6 +135,10 @@ class SupabasePetCareRepository implements PetCareRepository {
         'kind': event.kind.code,
         'name': event.name.trim(),
         'event_date': isoDate(event.date),
+        'end_date': switch (event.endDate) {
+          final date? => isoDate(date),
+          null => null,
+        },
         'note': event.note,
       });
 

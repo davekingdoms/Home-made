@@ -83,6 +83,7 @@ void main() {
       expect(petAge(DateTime(2031, 12), today), 'meno di un mese');
       expect(fido.describedOn(today), 'Cane · Labrador · Miele · 4 anni');
       expect(micia.describedOn(today), 'Gatto');
+      expect(miciaFemale.describedOn(today), 'Gatto · Femmina');
     });
 
     test('repetitions and notices', () {
@@ -121,6 +122,47 @@ void main() {
       expect(doneText(DateTime(2032, 1, 28), today), contains('28 gen 2032'));
       expect(doneText(DateTime(2031, 12, 31), today), contains('il 31 dic.'));
       expect(doneText(null, today), 'Fatto.');
+    });
+
+    test('past days and estimates', () {
+      final today = DateTime(2031, 12, 28);
+      expect(agoText(today, today), 'oggi');
+      expect(agoText(DateTime(2031, 12, 27), today), 'ieri');
+      expect(agoText(DateTime(2031, 12, 21), today), '7 giorni fa');
+      expect(agoText(DateTime(2031, 9, 28), today), '3 mesi fa');
+      expect(agoText(DateTime(2029, 12, 20), today), '2 anni fa');
+      expect(eventDayText(miciaHeat, today), '12 ott – 19 ott');
+      expect(
+        nextHeatText(DateTime(2032, 5, 14), today),
+        'Verso metà maggio, tra 5 mesi',
+      );
+      expect(
+        nextHeatText(DateTime(2032, 1, 4), today),
+        'Verso inizio gennaio, tra 7 giorni',
+      );
+      expect(nextHeatText(today, today), 'Verso fine dicembre, oggi');
+      expect(
+        nextHeatText(DateTime(2031, 11, 30), today),
+        'Era previsto verso fine novembre',
+      );
+      expect(
+        nextHeatText(DateTime(2030, 11, 30), today),
+        'Era previsto verso fine novembre 2030',
+      );
+      expect(
+        nextHeatText(DateTime(2032, 12, 27), today),
+        'Verso fine dicembre 2032, tra 12 mesi',
+      );
+    });
+
+    test('only a female not neutered has heats', () {
+      expect(const PetDetails().hasHeats, isFalse);
+      expect(const PetDetails(sex: PetSex.male).hasHeats, isFalse);
+      expect(const PetDetails(sex: PetSex.female).hasHeats, isTrue);
+      expect(
+        const PetDetails(sex: PetSex.female, neutered: true).hasHeats,
+        isFalse,
+      );
     });
 
     test('microchip and phone', () {
@@ -523,6 +565,34 @@ void main() {
     expect(container.read(petsProvider).value, isNull);
   });
 
+  testWidgets('a heat only for the female, never to do', (tester) async {
+    final care = await pump(
+      tester,
+      pets: FakePetsRepository(pets: [fido, miciaFemale]),
+      care: FakePetCareRepository(),
+    );
+    final heat = _inSheet(find.widgetWithText(ChoiceChip, 'Calore'));
+    await tap(tester, find.byType(FloatingActionButton));
+    await tap(tester, find.text(addReminderLabel));
+    await tap(tester, _inSheet(find.widgetWithText(ChoiceChip, 'Micia')));
+    expect(heat, findsNothing);
+    expect(find.widgetWithText(ChoiceChip, 'Operazione'), findsOneWidget);
+    await systemBack(tester);
+
+    await tap(tester, find.byType(FloatingActionButton));
+    await tap(tester, find.text(addEventLabel));
+    expect(heat, findsNothing);
+    await tap(tester, _inSheet(find.widgetWithText(ChoiceChip, 'Micia')));
+    await tap(tester, heat);
+    // Back to an animal without heats.
+    await tap(tester, _inSheet(find.widgetWithText(ChoiceChip, 'Fido')));
+    expect(heat, findsNothing);
+    await tap(tester, find.byKey(const ValueKey('pet-care-save')));
+    expect(care.events.single.kind, PetCareKind.vaccine);
+    expect(care.events.single.name, 'Vaccino');
+    expect(care.events.single.petId, 'pet-a');
+  });
+
   group('M2', () {
     testWidgets('has the details, the reminders and the history', (
       tester,
@@ -558,7 +628,8 @@ void main() {
         location: petPath('pet-b'),
         care: FakePetCareRepository(),
       );
-      expect(find.text(missingDetailText), findsNWidgets(3));
+      // Sex, birth, microchip and vet.
+      expect(find.text(missingDetailText), findsNWidgets(4));
       expect(find.byTooltip(callVetTooltip), findsNothing);
       expect(find.text(noRemindersText), findsOneWidget);
       expect(find.text(noHistoryText), findsOneWidget);
@@ -594,6 +665,75 @@ void main() {
       );
       expect(find.text('Dati salvati'), findsOneWidget);
       expect(find.text('Ambulatorio Esempio'), findsOneWidget);
+    });
+
+    testWidgets('has the sex, then the heats of a female', (tester) async {
+      final pets = FakePetsRepository(pets: [micia]);
+      await pump(
+        tester,
+        location: petPath('pet-b'),
+        pets: pets,
+        care: FakePetCareRepository(events: [miciaHeat, miciaSurgery])
+          ..nextHeats = {'pet-b': DateTime(2032, 5, 14)},
+      );
+      expect(find.text(lastHeatLabel), findsNothing);
+      expect(find.text(nextHeatLabel), findsNothing);
+
+      await tap(tester, find.text(sexLabel));
+      expect(find.text('Sterilizzata'), findsNothing);
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Maschio'));
+      expect(find.text('Castrato'), findsOneWidget);
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Femmina'));
+      await tap(tester, find.byKey(const ValueKey('pet-details-save')));
+      expect(find.text('Non so'), findsOneWidget);
+      await tap(tester, find.text('Sterilizzata'));
+      await tap(tester, find.widgetWithText(ChoiceChip, 'No'));
+      await tap(tester, find.byKey(const ValueKey('pet-details-save')));
+      expect(
+        pets.pets.single.details,
+        const PetDetails(sex: PetSex.female, neutered: false),
+      );
+      expect(find.text('Gatto · Femmina'), findsOneWidget);
+      expect(find.text('12 ott, 3 mesi fa'), findsOneWidget);
+      expect(find.text('Verso metà maggio, tra 5 mesi'), findsOneWidget);
+
+      await tap(tester, find.text('Sterilizzata'));
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Sì'));
+      await tap(tester, find.byKey(const ValueKey('pet-details-save')));
+      expect(find.text(lastHeatLabel), findsNothing);
+      expect(find.text(nextHeatLabel), findsNothing);
+      // What was written stays.
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Altro'));
+      expect(find.text('12 ott – 19 ott · segnato da Bruno'), findsOneWidget);
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Operazioni'));
+      expect(find.text('2 dic · segnata da Anna'), findsOneWidget);
+      expect(find.text('Calore'), findsNothing);
+    });
+
+    testWidgets('writes a heat, and its end later', (tester) async {
+      final care = await pump(
+        tester,
+        location: petPath('pet-b'),
+        pets: FakePetsRepository(pets: [miciaFemale]),
+        care: FakePetCareRepository(),
+      );
+      await tap(tester, find.text(lastHeatLabel));
+      expect(find.byKey(const ValueKey('pet-care-name')), findsNothing);
+      expect(find.text(heatNote(PetSpecies.cat)), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('pet-care-save')));
+      final heat = care.events.single;
+      expect(heat.kind, PetCareKind.heat);
+      expect(heat.name, 'Calore');
+      expect(heat.date, DateTime(2031, 12, 28));
+      expect(heat.endDate, isNull);
+
+      // The last one opens, to say when it ended.
+      await tap(tester, find.text(lastHeatLabel));
+      await tap(tester, _inSheet(find.text(heatEndLabel)));
+      await tap(tester, find.text('OK'));
+      await tap(tester, find.byKey(const ValueKey('pet-care-save')));
+      expect(care.events.single.id, heat.id);
+      expect(care.events.single.endDate, DateTime(2031, 12, 28));
     });
 
     testWidgets('renames the animal and keeps its details', (tester) async {

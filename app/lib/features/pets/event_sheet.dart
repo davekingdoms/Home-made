@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:homemade/design/danger_dialog.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/investments/investment_parts.dart'
-    show DayField, InvestmentSheet;
+    show DayField, FieldPair, InvestmentNote, InvestmentSheet;
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/pets/pet.dart';
 import 'package:homemade/features/pets/pet_care.dart';
@@ -18,19 +18,39 @@ import 'package:uuid/uuid.dart';
 /// Texts of the sheet of a thing done (`docs/spec/animali.md`, section 4).
 const newEventTitle = 'Cosa fatta';
 const backToRemindersLabel = 'Rimetti tra i promemoria';
+const heatStartLabel = 'Inizio';
+const heatEndLabel = 'Fine';
+const heatEndError = "La fine viene dopo l'inizio.";
 const deleteEventText = 'Sparisce dallo storico. I promemoria non cambiano.';
+
+/// How the next heat is estimated (`my_pet_next_heats`).
+String heatNote(PetSpecies? species) {
+  final few = species == PetSpecies.dog
+      ? 'Con uno solo, circa 7 mesi.'
+      : 'Ne servono almeno due.';
+  return "Il prossimo è una stima: l'ultimo più la media degli intervalli tra "
+      'quelli segnati. $few';
+}
 
 /// The sheet of [event], or of a new thing done for one of [pets]. It saves
 /// by itself and closes with the message to show; a failure stays in the
 /// sheet.
 class EventSheet extends ConsumerStatefulWidget {
-  const new({required this.pets, this.event, super.key});
+  const new({
+    required this.pets,
+    this.event,
+    this.kind = PetCareKind.vaccine,
+    super.key,
+  });
 
   /// The animals to choose from, one at least.
   final List<Pet> pets;
 
   /// Null for a new one.
   final PetEvent? event;
+
+  /// The first kind of a new one.
+  final PetCareKind kind;
 
   @override
   ConsumerState<EventSheet> createState() => _EventSheetState();
@@ -42,12 +62,13 @@ class _EventSheetState extends ConsumerState<EventSheet> {
   /// The same id when the save goes again: never two things done.
   late final String _id = widget.event?.id ?? const Uuid().v4();
   late String _petId = widget.event?.petId ?? widget.pets.first.id;
-  late PetCareKind _kind = widget.event?.kind ?? PetCareKind.vaccine;
+  late PetCareKind _kind = widget.event?.kind ?? widget.kind;
   late final _name = TextEditingController(
     text: widget.event?.name ?? _kind.defaultName,
   );
   late final _note = TextEditingController(text: widget.event?.note);
   late DateTime _date = widget.event?.date ?? _today;
+  late DateTime? _end = widget.event?.endDate;
   bool _busy = false;
   String? _error;
 
@@ -56,6 +77,24 @@ class _EventSheetState extends ConsumerState<EventSheet> {
     _name.dispose();
     _note.dispose();
     super.dispose();
+  }
+
+  Pet? get _pet => widget.pets.where((pet) => pet.id == _petId).firstOrNull;
+
+  bool get _isHeat => _kind == PetCareKind.heat;
+
+  /// "Calore" only where it is kept, or to change one already there.
+  List<PetCareKind> get _kinds => [
+    for (final kind in PetCareKind.values)
+      if (kind != PetCareKind.heat ||
+          widget.event?.kind == PetCareKind.heat ||
+          (_pet?.details.hasHeats ?? false))
+        kind,
+  ];
+
+  void _choosePet(Pet pet) {
+    setState(() => _petId = pet.id);
+    if (!_kinds.contains(_kind)) _chooseKind(PetCareKind.vaccine);
   }
 
   void _chooseKind(PetCareKind kind) => setState(() {
@@ -89,14 +128,19 @@ class _EventSheetState extends ConsumerState<EventSheet> {
     if (mounted) Navigator.of(context).pop(message);
   }
 
+  /// Whether the end chosen comes before the start.
+  bool get _endsBefore => _isHeat && (_end?.isBefore(_date) ?? false);
+
   Future<void> _save() => _run(
     (repository) => repository.saveEvent(
       PetEvent(
         id: _id,
         petId: _petId,
         kind: _kind,
-        name: _name.text.trim(),
+        // A heat has no name to write.
+        name: _isHeat ? _kind.defaultName : _name.text.trim(),
         date: _date,
+        endDate: _isHeat ? _end : null,
         note: textOrNull(_note.text),
         version: widget.event?.version,
       ),
@@ -123,7 +167,7 @@ class _EventSheetState extends ConsumerState<EventSheet> {
   Widget build(BuildContext context) {
     final event = widget.event;
     final pets = widget.pets;
-    final pet = pets.where((pet) => pet.id == _petId).firstOrNull;
+    final pet = _pet;
     return InvestmentSheet(
       children: [
         SheetTitle(
@@ -136,30 +180,54 @@ class _EventSheetState extends ConsumerState<EventSheet> {
             values: pets,
             labelOf: (pet) => pet.name,
             selected: pet,
-            onSelected: _busy ? null : (pet) => setState(() => _petId = pet.id),
+            onSelected: _busy ? null : _choosePet,
           ),
         PetCareChips<PetCareKind>(
-          values: PetCareKind.values,
+          values: _kinds,
           labelOf: (kind) => kind.label,
           selected: _kind,
           onSelected: _busy ? null : _chooseKind,
         ),
-        PetCareNameField(
-          controller: _name,
-          enabled: !_busy,
-          onChanged: () => setState(() {}),
-        ),
-        DayField(
-          label: 'Data',
-          date: _date,
-          today: _today,
-          onChanged: _busy ? null : (date) => setState(() => _date = date),
-        ),
+        if (_isHeat)
+          FieldPair(
+            DayField(
+              label: heatStartLabel,
+              date: _date,
+              today: _today,
+              onChanged: _busy ? null : (date) => setState(() => _date = date),
+            ),
+            DayField(
+              label: heatEndLabel,
+              date: _end,
+              today: _today,
+              first: _date,
+              // Another phone may already be in tomorrow.
+              last: _date.isAfter(_today) ? _date : _today,
+              onChanged: _busy ? null : (date) => setState(() => _end = date),
+              onCleared: _busy ? null : () => setState(() => _end = null),
+            ),
+          )
+        else ...[
+          PetCareNameField(
+            controller: _name,
+            enabled: !_busy,
+            onChanged: () => setState(() {}),
+          ),
+          DayField(
+            label: 'Data',
+            date: _date,
+            today: _today,
+            onChanged: _busy ? null : (date) => setState(() => _date = date),
+          ),
+        ],
         PetCareNoteField(controller: _note, enabled: !_busy),
+        if (_isHeat) InvestmentNote(heatNote(_pet?.draft.species)),
+        if (_endsBefore) const SheetError(heatEndError),
         if (_error case final error?) SheetError(error),
         FilledButton(
           key: const ValueKey('pet-care-save'),
-          onPressed: _busy || _name.text.trim().isEmpty
+          onPressed:
+              _busy || _endsBefore || (!_isHeat && _name.text.trim().isEmpty)
               ? null
               : () => unawaited(_save()),
           child: const Text(saveLabel),

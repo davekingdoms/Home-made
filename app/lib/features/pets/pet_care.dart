@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:homemade/features/finance/accounts/account_parts.dart'
     show dayMonth, dayMonthYear;
+import 'package:homemade/features/household/household_dates.dart';
 
 /// Longest name of a reminder or of a thing done (`pet_reminders`,
 /// `pet_events`), and longest note.
@@ -21,6 +22,10 @@ enum PetCareKind {
   vaccine('vaccine', 'Vaccino', 'Vaccino', 'segnato'),
   visit('visit', 'Visita', 'Visita di controllo', 'segnata'),
   parasite('parasite', 'Antiparassitario', 'Antiparassitario', 'segnato'),
+  surgery('surgery', 'Operazione', 'Operazione', 'segnata'),
+
+  /// Only a thing done, with an end, for a female not neutered.
+  heat('heat', 'Calore', 'Calore', 'segnato'),
   other('other', 'Altro', '', 'segnato');
 
   new(this.code, this.label, this.defaultName, this.marked);
@@ -34,6 +39,12 @@ enum PetCareKind {
 
   /// "segnato da Anna", "segnata da Anna".
   final String marked;
+
+  /// The kinds of a reminder.
+  static final List<PetCareKind> toDo = [
+    for (final kind in values)
+      if (kind != heat) kind,
+  ];
 
   static PetCareKind fromCode(String? code) =>
       values.where((value) => value.code == code).firstOrNull ?? other;
@@ -130,6 +141,7 @@ class PetEvent {
     required this.kind,
     required this.name,
     required this.date,
+    this.endDate,
     this.note,
     this.markedBy,
     this.fromReminder = false,
@@ -141,6 +153,9 @@ class PetEvent {
   final PetCareKind kind;
   final String name;
   final DateTime date;
+
+  /// The last day of a heat, when it is known.
+  final DateTime? endDate;
   final String? note;
 
   /// The name of the member who marked it; null when they left.
@@ -157,10 +172,17 @@ class PetEvent {
 /// the first due, the things done from the last.
 @immutable
 class PetCare {
-  const new({this.reminders = const [], this.events = const []});
+  const new({
+    this.reminders = const [],
+    this.events = const [],
+    this.nextHeats = const {},
+  });
 
   final List<PetReminder> reminders;
   final List<PetEvent> events;
+
+  /// About when the next heat comes, by animal: the database estimates it.
+  final Map<String, DateTime> nextHeats;
 }
 
 /// What the hub says of the animals (`my_pet_summary`).
@@ -210,9 +232,13 @@ String overdueText(PetReminder reminder, DateTime today) =>
       final days => 'scaduto da $days giorni',
     };
 
-/// How far [reminder] is: "domani", "tra 7 giorni", "tra 3 mesi".
+/// How far [reminder] is, as [inText].
 String untilText(PetReminder reminder, DateTime today) =>
-    switch (reminder.daysFrom(today)) {
+    inText(reminder.dueDate, today);
+
+/// How far [date] is: "domani", "tra 7 giorni", "tra 3 mesi".
+String inText(DateTime date, DateTime today) =>
+    switch (daysBetween(today, date)) {
       1 => 'domani',
       <= 60 && final days => 'tra $days giorni',
       < 730 && final days => 'tra ${(days / 30.44).round()} mesi',
@@ -228,11 +254,48 @@ String dueDayText(PetReminder reminder, DateTime today) =>
     ? dayMonthYear(reminder.dueDate)
     : dayMonth(reminder.dueDate);
 
-/// The day of [event], with the year when it is not the one of [today].
-String eventDayText(PetEvent event, DateTime today) =>
-    event.date.year == today.year
-    ? dayMonth(event.date)
-    : dayMonthYear(event.date);
+/// The day of [event], or its days: "12 ott", "12 ott – 19 ott".
+String eventDayText(PetEvent event, DateTime today) => [
+  pastDayText(event.date, today),
+  if (event.endDate case final end?) pastDayText(end, today),
+].join(' – ');
+
+/// [date], with the year when it is not the one of [today].
+String pastDayText(DateTime date, DateTime today) =>
+    date.year == today.year ? dayMonth(date) : dayMonthYear(date);
+
+/// How long ago [date] was: "oggi", "ieri", "7 giorni fa", "3 mesi fa".
+String agoText(DateTime date, DateTime today) =>
+    switch (daysBetween(date, today)) {
+      <= 0 => 'oggi',
+      1 => 'ieri',
+      <= 60 && final days => '$days giorni fa',
+      < 730 && final days => '${(days / 30.44).round()} mesi fa',
+      final days => '${days ~/ 365} anni fa',
+    };
+
+/// About when [date] is, for an estimate: "verso metà maggio".
+String aroundText(DateTime date, DateTime today) {
+  final part = switch (date.day) {
+    <= 10 => 'inizio',
+    <= 20 => 'metà',
+    _ => 'fine',
+  };
+  final far = daysBetween(today, date).abs() > 330;
+  final year = far ? ' ${date.year}' : '';
+  return 'verso $part ${italianMonth(date)}$year';
+}
+
+/// What M2 says of a next heat expected on [date]: "Verso metà maggio, tra 5
+/// mesi", "Era previsto verso metà ottobre".
+String nextHeatText(DateTime date, DateTime today) {
+  final around = aroundText(date, today);
+  return switch (daysBetween(today, date)) {
+    < 0 => 'Era previsto $around',
+    0 => 'V${around.substring(1)}, oggi',
+    _ => 'V${around.substring(1)}, ${inText(date, today)}',
+  };
+}
 
 /// What "Avvisami" says of [days].
 String noticeText(int? days) => switch (days) {
