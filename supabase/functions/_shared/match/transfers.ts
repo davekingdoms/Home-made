@@ -38,6 +38,8 @@
  *   signs, different accounts, at most 3 days away; with a PayPal account,
  *   the other side is a movement with PayPal (`isPaypalMovement`; two
  *   PayPal accounts: never). PayPal → bank is this rule: never an income.
+ *   A card purchase (`isCardPurchase`) is never the outflow: the amount
+ *   alone would pair it with the money received from someone else.
  *
  * Candidates on a par: between two accounts, an outflow with more possible
  * inflows (or an inflow with more possible outflows) is not matched; for
@@ -93,6 +95,8 @@ export interface CandidateMovement {
   movement_date: string;
   counterparty: string | null;
   description: string | null;
+  /** `code/sub_code` of the bank, or the code alone (section 6.2). */
+  bank_code: string | null;
   /** One line, without kind, not linked, in no transfer. */
   free: boolean;
   /** Out, in or funded movement of a transfer not deleted. */
@@ -241,7 +245,9 @@ export function matchTransfers(
   }
 
   // Between two accounts of the member (also PayPal → bank).
-  const outflows = open.filter((m) => unused(m) && m.amount_cents < 0);
+  const outflows = open.filter((m) =>
+    unused(m) && m.amount_cents < 0 && !isCardPurchase(m, accountOf(m).kind)
+  );
   const inflows = open.filter((m) => unused(m) && m.amount_cents > 0);
   const inflowOf = uniquePairs(
     outflows,
@@ -313,6 +319,30 @@ export function isPaypalMovement(
   }
   return movement.description !== null &&
     PAYPAL_WORD.test(movement.description);
+}
+
+/** A card payment by its text: `POS …`, `PAGAMENTO POS-…`, `BANCOMAT …`. */
+const CARD_PAYMENT = /^(?:PAGAMENTO\s+)?(?:POS|BANCOMAT)\b/i;
+/** The parts of the bank code of a card payment (`pos`, `PMNT/POSD`). */
+const CARD_PAYMENT_CODES: readonly string[] = ["POS", "POSD"];
+
+/**
+ * A purchase with a card, for any bank: every outflow of a card account,
+ * and the outflows of a bank account paid with its debit card, by the
+ * bank code or by the start of the description. Never on PayPal.
+ */
+export function isCardPurchase(
+  movement: Pick<
+    CandidateMovement,
+    "amount_cents" | "description" | "bank_code"
+  >,
+  kind: LinkedAccountKind,
+): boolean {
+  if (movement.amount_cents >= 0 || kind === "paypal") return false;
+  if (kind === "card") return true;
+  const codes = (movement.bank_code ?? "").toUpperCase().split("/");
+  return codes.some((code) => CARD_PAYMENT_CODES.includes(code)) ||
+    CARD_PAYMENT.test(movement.description ?? "");
 }
 
 function formatOf(account: CandidateAccount) {
