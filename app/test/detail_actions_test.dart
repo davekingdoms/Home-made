@@ -7,6 +7,7 @@ import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/finance/detail/detail_actions.dart';
 import 'package:homemade/features/finance/detail/detail_model.dart';
+import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/detail/detail_text_dialog.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -812,6 +813,62 @@ void main() {
       expect(find.text('Giroconto annullato'), findsOneWidget);
       expect(finance.lines['line-t1']!.kind, isNull);
       expect(find.text('Da classificare'), findsWidgets);
+    });
+
+    testWidgets('a charge of a PayPal payment before the start date: the '
+        'detail explains it, and it stays out of the budget', (tester) async {
+      final finance = withTransfer('auto');
+      finance.transactions['t1'] = finance.transactions['t1']!.copyWith(
+        earlyPaymentOn: const Value('2031-11-28'),
+        earlyPaymentName: const Value('Negozio di prova'),
+      );
+      finance.lines['line-t1'] = finance.lines['line-t1']!.copyWith(
+        excludedFromBudget: true,
+      );
+      final server = FakeClassificationRemote(finance);
+      await _open(tester, finance, server);
+      const explanation =
+          'Pagamento PayPal del 28 nov a Negozio di prova, '
+          'prima della data di inizio';
+      expect(find.text(explanation), findsOneWidget);
+      expect(find.text('Fuori dal bilancio'), findsOneWidget);
+
+      await _menu(tester, 'Non è un giroconto');
+      await _tap(tester, 'Annulla giroconto');
+      expect(find.text('Da classificare'), findsWidgets);
+      expect(find.text(explanation), findsOneWidget);
+      final excluded = find.widgetWithText(DetailSwitch, 'Fuori dal bilancio');
+      await tester.scrollUntilVisible(
+        excluded,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(tester.widget<DetailSwitch>(excluded).value, isTrue);
+
+      // Another kind and back: still out of the budget.
+      await _tap(tester, 'Tipo');
+      await _tap(tester, 'Risparmio');
+      expect(excluded, findsNothing);
+      await _tap(tester, 'Tipo');
+      await _tap(tester, 'Spesa');
+      expect(tester.widget<DetailSwitch>(excluded).value, isTrue);
+    });
+
+    test('the explanation without a name, and without a payment', () {
+      final charge = transactionOf(
+        't1',
+        cents: -1500,
+        date: '2031-12-05',
+        earlyPaymentOn: '2031-12-01',
+      );
+      expect(
+        earlyPaymentText(charge),
+        'Pagamento PayPal del 1° dic, prima della data di inizio',
+      );
+      expect(
+        earlyPaymentText(transactionOf('t2', cents: -1500, date: '2031-12-05')),
+        isNull,
+      );
     });
 
     testWidgets('a transfer by hand: "Annulla il giroconto"; gone: "Il '

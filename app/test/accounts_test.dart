@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:homemade/design/highlight_card.dart';
 import 'package:homemade/features/finance/accounts/account_detail_screen.dart';
 import 'package:homemade/features/finance/accounts/account_notes.dart';
 import 'package:homemade/features/finance/accounts/account_parts.dart';
@@ -293,11 +294,11 @@ void main() {
       );
       expect(find.text('1.184,56\u00a0€'), findsOneWidget);
       expect(find.text('Aggiornato alle 09:05'), findsOneWidget);
-      // The total is in a card, as in the Summary.
+      // The total is in the highlighted card, as in the hub and Analisi.
       expect(
         find.ancestor(
           of: find.text(accountsTitle),
-          matching: find.byType(Card),
+          matching: find.byType(HighlightCard),
         ),
         findsOneWidget,
       );

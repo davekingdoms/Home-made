@@ -614,8 +614,10 @@ class _TransactionDetailScreenState
             kind: kind,
             categoryId: () => category?.kind == kind ? category!.id : null,
             deductible730: () => null,
-            excludedFromBudget:
-                state.kind != 'refund' && state.excludedFromBudget,
+            // From a kind that sets it by itself, back to the initial value.
+            excludedFromBudget: state.kind == 'saving' || state.kind == 'refund'
+                ? line.line.kind == null && line.line.excludedFromBudget
+                : state.excludedFromBudget,
           );
     await _apply(line, next);
   }
@@ -1346,6 +1348,11 @@ class _TransactionDetailScreenState
     final merge = line.id == detail.lines.first.id && detail.owner
         ? snapshot.merges[detail.transactionId]
         : null;
+    final earlyPayment = switch (detail.transaction) {
+      final transaction? when line.id == detail.lines.first.id =>
+        earlyPaymentText(transaction),
+      _ => null,
+    };
     final noteText = snapshot.lineNotes[line.id];
     final note = plan == null
         ? InstalmentNote.none
@@ -1444,6 +1451,7 @@ class _TransactionDetailScreenState
           text: _transferText(snapshot, transfer),
           onTap: _linkedTransaction(snapshot, transfer, detail),
         ),
+      if (earlyPayment != null) _LinkEntry(text: earlyPayment),
       if (line.line.settlementId != null)
         const DetailEntry(
           icon: Symbols.link_rounded,

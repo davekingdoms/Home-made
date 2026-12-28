@@ -540,6 +540,7 @@ SummaryData summaryData({
   Map<String, int>? initialBalances = const {},
   int sharedCents = 124050,
   int personalCents = 31280,
+  int? incomeCents = 184000,
   SummaryAccounts accounts = const SummaryAccounts(
     totalCents: 564215,
     hasAccounts: true,
@@ -561,6 +562,7 @@ SummaryData summaryData({
   initialBalances: initialBalances,
   sharedCents: sharedCents,
   personalCents: personalCents,
+  incomeCents: incomeCents,
   accounts: accounts,
   unclassified: unclassified,
   bankProblems: bankProblems,

@@ -50,6 +50,16 @@ class SupabaseSummaryRepository implements SummaryRepository {
             params: {'today': isoDate(today), 'months': 1},
           )
           .retry(enabled: false),
+      _client
+          .rpc<Object?>(
+            'my_analysis',
+            params: {
+              'from_date': isoDate(DateTime(today.year, today.month)),
+              'to_date': isoDate(DateTime(today.year, today.month + 1, 0)),
+              'today': isoDate(today),
+            },
+          )
+          .retry(enabled: false),
       _client.rpc<Object?>('member_balances').retry(enabled: false),
       // The policies show the own ones only.
       _client
@@ -77,6 +87,7 @@ class SupabaseSummaryRepository implements SummaryRepository {
       memberId,
       unclassified,
       spending,
+      analysis,
       balanceRows,
       settlementRows,
       initialRows,
@@ -125,6 +136,10 @@ class SupabaseSummaryRepository implements SummaryRepository {
       } =>
         (shared, personal),
       _ => (0, 0),
+    };
+    final income = switch (analysis) {
+      {'income': {'own_cents': final int cents}} => cents,
+      _ => 0,
     };
     final initial = initialRows! as List<Object?>;
     return SummaryData(
@@ -175,6 +190,7 @@ class SupabaseSummaryRepository implements SummaryRepository {
             },
       sharedCents: shared,
       personalCents: personal,
+      incomeCents: income,
       accounts: summaryAccountsOf(overview! as AccountsOverview, now),
       unclassified: unclassified! as int,
       bankProblems: [

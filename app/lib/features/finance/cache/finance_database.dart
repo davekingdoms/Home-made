@@ -14,8 +14,9 @@ part 'finance_database.g.dart';
 /// the address book, the advances and their refunds. Version 9: the next
 /// date of the plans and the cancelled ones. Version 10: the category that
 /// took the lines of a merged one. Version 11: the names written by hand,
-/// the times and the notes.
-const financeCacheVersion = 11;
+/// the times and the notes. Version 12: the PayPal payment made before the
+/// start date.
+const financeCacheVersion = 12;
 
 /// The first version that keeps [PendingOps] across a change of version.
 const _firstVersionWithPendingOps = 2;
@@ -123,6 +124,11 @@ class CachedTransactions extends Table {
   IntColumn get originalAmountCents => integer().nullable()();
   TextColumn get originalCurrency => text().nullable()();
   TextColumn get exchangeRate => text().nullable()();
+
+  /// A charge to PayPal: the day and the name of its payment, when it was
+  /// made before the start date (`docs/spec/sincronizzazione.md`, 7.1).
+  TextColumn get earlyPaymentOn => text().nullable()();
+  TextColumn get earlyPaymentName => text().nullable()();
   TextColumn get description => text().nullable()();
   TextColumn get counterparty => text().nullable()();
 

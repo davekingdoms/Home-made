@@ -7,7 +7,7 @@ Specifica delle schermate **C1 Riepilogo**, **C2 Saldi**, **C3 Dettaglio persona
 ## 0. Regole comuni
 
 - **Saldi netti** solo da `member_balances()` (anche gli ex membri; somma zero). **Piano dei pagamenti** calcolato nell'app dai saldi netti: chi deve di più paga chi deve ricevere di più, finché tutti sono in pari; al massimo N−1 pagamenti, visibile a tutti i membri.
-- **Credito** in `AppColors.credito`, **debito** in `AppColors.debito`, sempre con il segno (+/−) e un testo; zero in `onSurface`.
+- **Credito** in `AppColors.credito`, **debito** in `AppColors.debito`, sempre con il segno (+/−) e un testo; zero in `onSurface`. Nella card in evidenza (C1.4) tutto in bianco.
 - **Testi del saldo uguali all'hub** ([`hub.md`](hub.md)): "Il tuo saldo", **"Devi"**, **"Ti devono"**, **"In pari"**; con il debito e più di un pagamento "Per saldare: N pagamenti" (nell'hub "Devi · N pagamenti"); con il credito e più di un pagamento "Da ricevere: N pagamenti".
 - **Importi:** cifre tabellari, segno meno tipografico, formato italiano (1.234,56 €), in centesimi interi.
 - **Tablet:** tutte le schermate C e i fogli nel layout del telefono, centrati, larghezza massima 640 dp.
@@ -46,17 +46,18 @@ Prima scheda di Finanze: cosa c'è da fare, quanto devi o ti devono, quanto hai 
 - La card sparisce quando non le resta nessuna voce.
 
 ### C1.4 Card del conguaglio
-Solo con almeno due membri. Componente **riga di pagamento** (avatar 40, nome, testo, importo, azione a destra), uguale in C1 e C2.
-- **Debito:** "Il tuo saldo" · **"−47,30 €"** in `debito` · "Devi"; sotto "Per saldare: 1 pagamento" / "N pagamenti"; una riga per ogni pagamento proposto in cui paghi tu: "Devi 47,30 €" con il tasto **"PayPal"** se chi riceve ha un PayPal.Me, altrimenti **"Segna come pagato"**; tocco sulla riga → C5. Link **"Saldi"** → C2.
-- **Credito:** **"+32,00 €"** in `credito` · "Ti devono"; con più pagamenti "Da ricevere: N pagamenti"; una riga per ogni pagamento proposto verso di te: "Bruno ti deve 12,00 €", con il tasto di testo **"Ricevuto"** → C5 in modalità ricevuto.
-- **Zero:** card compatta, **"0,00 €"** in `onSurface` · "In pari" · "Nessun pagamento da fare." e il link Saldi.
+Solo con almeno due membri. **Card in evidenza** ([`stile.md`](stile.md)), con la stessa banda di Analisi, uguale in C1 e C2: importi e testi bianchi o `suPrimarioTenue`, perché `credito` e `debito` lì non si leggono; il segno e "Devi" o "Ti devono" dicono la direzione. Righe con il componente **riga di pagamento** (avatar 40, nome, testo, importo, azione a destra).
+- **Debito:** "Il tuo saldo" · **"−47,30 €"** · "Devi"; sotto "Per saldare: 1 pagamento" / "N pagamenti"; una riga per ogni pagamento proposto in cui paghi tu: "Devi 47,30 €" con il tasto **"PayPal"** se chi riceve ha un PayPal.Me, altrimenti **"Segna come pagato"**; tocco sulla riga → C5. Link **"Saldi"** → C2.
+- **Credito:** **"+32,00 €"** · "Ti devono"; con più pagamenti "Da ricevere: N pagamenti"; una riga per ogni pagamento proposto verso di te: "Bruno ti deve 12,00 €", con il tasto di testo **"Ricevuto"** → C5 in modalità ricevuto.
+- **Zero:** card compatta, **"0,00 €"** · "In pari" · "Nessun pagamento da fare." e il link Saldi.
 - **Con 3 o più membri:** solo i pagamenti che ti riguardano; il piano completo è in C2.
 - **Prima della data di inizio:** la card compare se c'è un saldo iniziale diverso da zero.
 
 ### C1.5 Spese del mese
 - **"Le tue spese di marzo"** con l'importo (headlineMedium): **tua quota delle righe condivise** (chiunque abbia pagato) **+ tue spese personali**. Contano le righe di tipo Spesa, non escluse dal bilancio, del mese corrente, dalla tua data di inizio. Restano fuori le righe in cui non hai quota, le entrate, i giroconti, i conguagli e gli anticipi in sospeso. **È lo stesso numero della card grande dell'hub.**
 - Sotto: **"Condivise (tua quota) 81,20 € · Personali 42,25 €"**. Personali = righe in cui sei l'unico con una quota; Condivise = righe con una tua quota e almeno un altro membro coinvolto, comprese quelle pagate da altri. Ogni parte si tocca → Movimenti, Tutti, con i filtri del mese corrente, Tipo = Spesa, Ripartizione = Condivise o Personali, fuori dal bilancio esclusi ([`movimenti.md`](movimenti.md), D2.2): la riga di totale "Tua quota" mostra lo stesso numero.
-- **Con un membro:** solo il totale, senza la divisione.
+- **Ultima voce, "Entrate personali +2.150,00 €"** (in `credito`): le proprie entrate del mese corrente, lo stesso numero di Analisi ([`analisi.md`](analisi.md), G1.6), la propria quota se un'entrata è divisa. **Non entra nel totale delle spese.** Zero: "0,00 €" senza segno. Tocco → Movimenti, Tutti, con il mese corrente, Tipo = Entrata e solo le entrate in cui si ha una quota ([`movimenti.md`](movimenti.md), D2.2). Con dati salvati da una versione che non la leggeva la voce non c'è.
+- **Con un membro:** il totale e le entrate, senza la divisione delle spese.
 - Grafici e confronti con i mesi precedenti: nell'hub e in Analisi.
 
 ### C1.6 I tuoi conti

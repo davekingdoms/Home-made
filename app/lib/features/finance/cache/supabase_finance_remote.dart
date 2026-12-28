@@ -230,7 +230,8 @@ class SupabaseFinanceRemote implements FinanceRemote {
       'id, account_id, source, paid_by_member_id, entered_by_member_id, '
           'movement_date, movement_time, '
           'booking_date, amount_cents, currency, original_amount_cents, '
-          'original_currency, exchange_rate, description, counterparty, '
+          'original_currency, exchange_rate, early_payment_on, '
+          'early_payment_name, description, counterparty, '
           'custom_name, installment_plan_id, deleted_at, '
           'created_at, updated_at, version',
       (query) => _changed(query.gte('movement_date', from), changedSince),
@@ -252,6 +253,8 @@ class SupabaseFinanceRemote implements FinanceRemote {
           null => null,
           final Object rate => '$rate',
         },
+        earlyPaymentOn: row['early_payment_on'] as String?,
+        earlyPaymentName: row['early_payment_name'] as String?,
         description: row['description'] as String?,
         counterparty: row['counterparty'] as String?,
         customName: row['custom_name'] as String?,

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:homemade/design/diagonal_band.dart';
 import 'package:homemade/design/pressable.dart';
+import 'package:homemade/theme/app_button_styles.dart';
 import 'package:homemade/theme/app_colors.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,8 +14,56 @@ import 'package:material_ui/material_ui.dart';
 class HighlightBand {
   const new({required this.offset, required this.size});
 
+  /// On the right, for the number at the top of a page: Analisi, the balance
+  /// among the members, Conti.
+  static const end = HighlightBand(
+    offset: Offset(236, -110),
+    size: Size(92, 360),
+  );
+
   final Offset offset;
   final Size size;
+}
+
+/// Inside a [HighlightCard], the theme for the components made for the plain
+/// cards: `onSurface`, `credito` and `debito` are white and
+/// `onSurfaceVariant` is `suPrimarioTenue`, the only two readable over the
+/// card and its band, and so are the buttons. The sign and the text say what
+/// the colour does elsewhere.
+class OnHighlight extends StatelessWidget {
+  const new({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final white = scheme.onPrimaryContainer;
+    final faint = context.appColors.suPrimarioTenue;
+    final colors = context.appColors.copyWith(credito: white, debito: white);
+    final buttons = context.buttonStyles.copyWith(
+      tonal: FilledButton.styleFrom(
+        backgroundColor: faint,
+        foregroundColor: scheme.primaryContainer,
+      ),
+    );
+    return Theme(
+      data: theme.copyWith(
+        colorScheme: scheme.copyWith(onSurface: white, onSurfaceVariant: faint),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(foregroundColor: faint)
+              .merge(theme.textButtonTheme.style),
+        ),
+        extensions: {
+          ...theme.extensions,
+          AppColors: colors,
+          AppButtonStyles: buttons,
+        }.values,
+      ),
+      child: child,
+    );
+  }
 }
 
 /// Highlighted card: `primaryContainer` with the diagonal band (sections 2.2
