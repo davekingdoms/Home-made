@@ -509,7 +509,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
             _shares = const PayerOnlyShares();
             _tags = const [];
           });
-          _amountFocus.requestFocus();
+          openKeyboard(_amountFocus);
           _snack(text);
         } else {
           _snack(text);
