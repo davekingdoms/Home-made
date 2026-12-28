@@ -66,7 +66,7 @@ select set_eq(
     'my_auto_prices', 'auto_price_request', 'resolve_auto_price', 'stop_auto_price',
     'my_analysis', 'my_open_installments', 'my_recurring', 'set_recurring',
     'my_tag_spending', 'my_deductions',
-    'pet_next_due_date', 'complete_pet_reminder', 'undo_pet_event', 'my_pet_summary'
+    'pet_next_due_date', 'complete_pet_reminder', 'undo_pet_event', 'my_pet_next_heats', 'my_pet_summary'
   ],
   'the app calls only the support and RPC functions'
 );
