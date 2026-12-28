@@ -123,7 +123,7 @@ Il server legge il prezzo una volta al giorno dalla pagina pubblica "valori quot
 - Spegnendolo i prezzi in uso restano; quello da confermare si elimina. Cambiando l'ISIN si spegne da solo. Un investimento archiviato non si legge. Dopo "Ripristina" i due giorni senza letture ripartono da zero, così non compare un errore prima della lettura successiva.
 
 **Regole:**
-- **Il fondo si riconosce dall'ISIN.** La pagina dei prezzi non lo riporta: il server apre le pagine dei fondi con il nome più simile (al massimo 5) e accetta solo quella con lo stesso ISIN. Una volta trovato, il nome si può cambiare. Poi si legge una sola pagina al giorno, qualunque sia il numero di fondi.
+- **Il fondo si riconosce dall'ISIN.** La pagina dei prezzi non lo riporta: il server apre le pagine dei fondi con il nome più simile (al massimo 5), anche se scritto attaccato o senza il nome della società, e accetta solo quella con lo stesso ISIN. Una volta trovato, il nome si può cambiare. Poi si legge una sola pagina al giorno, qualunque sia il numero di fondi.
 - Si salva solo un prezzo con una data **più recente dell'ultima letta**: finché resta acceso, uno eliminato o scartato non torna. Quello scritto a mano per lo stesso giorno vince, e uno scritto per quel giorno o dopo toglie quello che aspetta.
 - Un prezzo che si scarta di **oltre il 10%** dall'ultimo in uso aspetta la conferma del proprietario e intanto non si usa; ne aspetta uno solo, il più recente.
 - Lo storico parte dal giorno in cui si accende: i prezzi passati non si scaricano.
