@@ -156,6 +156,13 @@ abstract final class HubHouseModel {
   /// The shapes, from the back to the front.
   static final List<HouseShape> shapes = _house._shapes;
 
+  /// The [shapes] without the tape in front of the kennel: the section
+  /// Animali is open (`docs/spec/hub.md`, section 9.2).
+  static final List<HouseShape> shapesWithoutTape = [
+    ...shapes.take(_house.tapeStart),
+    ...shapes.skip(_house.tapeEnd),
+  ];
+
   /// How many of [shapes] are behind the dog: it walks in front of the house
   /// and behind the kennel, its tape and the tree in front (section 9.1).
   static final int dogLayer = _house.dogLayer;
@@ -172,6 +179,12 @@ abstract final class HubHouseModel {
   static final Rect bounds = _boundsOf(
     shapes.expand((shape) => shape.vertices),
   );
+
+  /// The box of the kennel in the drawing.
+  static final Rect kennel = _boundsOf([
+    project(width + 31, -foundation, depth + 17),
+    project(width + 59, -foundation + 32, depth - 9),
+  ]);
 
   /// Left and right side of the house itself, without the trees and the
   /// kennel, with some air.
@@ -263,6 +276,10 @@ class _HouseBuilder {
 
   /// How many shapes come before the kennel.
   int dogLayer = 0;
+
+  /// Where the tape in front of the kennel starts and ends.
+  int tapeStart = 0;
+  int tapeEnd = 0;
 
   Offset _p(double x, double y, double z) => HubHouseModel.project(x, y, z);
 
@@ -487,7 +504,9 @@ class _HouseBuilder {
     _roof();
     dogLayer = _shapes.length;
     _kennel();
+    tapeStart = _shapes.length;
     _tape();
+    tapeEnd = _shapes.length;
     _chimneyAndKennelSnow();
     _tree(-26, _d + 44, 40, 16);
     _treeSnow(-26, _d + 44, 40, 16);

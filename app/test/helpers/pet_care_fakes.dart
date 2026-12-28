@@ -124,12 +124,36 @@ class FakePetCareRepository implements PetCareRepository {
   Exception? nextError;
 
   int reads = 0;
+  int summaryReads = 0;
+
+  /// The animals of the summary.
+  int pets = 2;
 
   @override
   Future<PetCare> read() async {
     reads++;
     if (readError case final error?) throw error;
     return PetCare(reminders: [...reminders], events: [...events]);
+  }
+
+  /// The summary comes from [reminders], as in the database.
+  @override
+  Future<PetSummary> readSummary(DateTime today) async {
+    summaryReads++;
+    if (readError case final error?) throw error;
+    final open = [...reminders]..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+    final visit = open
+        .where((r) => r.kind == PetCareKind.visit && r.daysFrom(today) >= 0)
+        .firstOrNull;
+    final next = open.where((r) => !r.isToDo(today)).firstOrNull;
+    return PetSummary(
+      pets: pets,
+      toDo: open.where((r) => r.isToDo(today)).length,
+      nextVisitDate: visit?.dueDate,
+      nextVisitTime: visit?.dueTime,
+      nextReminderDate: next?.dueDate,
+      nextReminderName: next?.name,
+    );
   }
 
   void _check() {

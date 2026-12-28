@@ -18,7 +18,8 @@ const _toClassify = 'da classificare';
 const _financeName = 'Finanze';
 
 /// The sections of the hub, in their fixed order (Finanze, Dispensa,
-/// Documenti, Animali): only the ones that are built, today Finanze.
+/// Documenti, Animali): only the ones that are built, today Finanze, and
+/// [pets] with its feature in development on.
 ///
 /// [open] opens the screen with that code; [today] names the month while
 /// there are no numbers.
@@ -27,7 +28,8 @@ List<HubSection> availableHubSections(
   required DateTime today,
   required AppColors colors,
   required void Function(String code) open,
-}) => [_finance(state, today: today, colors: colors, open: open)];
+  HubSection? pets,
+}) => [_finance(state, today: today, colors: colors, open: open), ?pets];
 
 HubSection _finance(
   HubState state, {

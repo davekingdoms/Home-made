@@ -90,7 +90,10 @@ mixin PetCareActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     } on Object catch (error) {
       text = petCareFailure(error);
     }
-    container.invalidate(petCareProvider);
+    // The hub too, when the message is still there.
+    container
+      ..invalidate(petCareProvider)
+      ..invalidate(petSummaryProvider);
     if (messenger.mounted) _show(messenger, text);
   }
 

@@ -164,7 +164,7 @@ const screenCatalog = <ScreenEntry>[
     'Hub',
     ScreenLevel.global,
     path: '/',
-    opens: ['C1', 'D1', 'H1', 'H4', 'C2', 'I1', 'B2'],
+    opens: ['C1', 'D1', 'H1', 'H4', 'C2', 'I1', 'B2', 'M1'],
   ),
   ScreenEntry(
     'I1',

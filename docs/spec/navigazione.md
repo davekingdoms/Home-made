@@ -61,7 +61,7 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | I11 | Notifiche | `/settings/notifications` | I1 |
 | I12 | Info | `/settings/info` | I1 |
 | I12.1 | Novità | `/settings/info/news` | I12: "Novità" ([`novita.md`](novita.md)) |
-| M1 | Animali | `/pets` | solo con la funzione in sviluppo "Animali" accesa ([`animali.md`](animali.md), sezione 4): per ora dall'indice delle schermate; con la funzione spenta porta all'hub |
+| M1 | Animali | `/pets` | solo con la funzione in sviluppo "Animali" accesa ([`animali.md`](animali.md), sezione 4): sezione Animali e cuccia dell'hub ([`hub.md`](hub.md), sezione 3.3); con la funzione spenta porta all'hub |
 | M2 | Scheda dell'animale | `/pets/:petId` | M1: riga dell'animale (sopra M1); come M1 solo con la funzione accesa |
 
 ### Livello 1 — schede di Finanze

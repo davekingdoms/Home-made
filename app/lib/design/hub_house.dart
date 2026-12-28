@@ -47,8 +47,21 @@ class HubHouse extends StatelessWidget {
     this.weather = CasaWeather.clear,
     this.dog,
     this.stillDog,
+    this.kennelOpen = false,
+    this.petsToDo = 0,
+    this.onOpenPets,
     super.key,
   });
+
+  /// Whether the section Animali is there: without the tape in front of the
+  /// kennel.
+  final bool kennelOpen;
+
+  /// Reminders of the animals to do, for the screen reader.
+  final int petsToDo;
+
+  /// Opens Animali from the kennel. Without it the kennel does not react.
+  final VoidCallback? onOpenPets;
 
   /// The walk of the dog of the household, if it has a drawn one.
   final PetSprite? dog;
@@ -87,6 +100,13 @@ class HubHouse extends StatelessWidget {
   static const String imageLabel =
       'Casa: lo studio acceso è Finanze, le altre stanze sono vuote';
 
+  static const String imageLabelWithPets =
+      'Casa: lo studio acceso è Finanze, la cuccia in giardino è Animali, le '
+      'altre stanze sono vuote';
+
+  String get _petsLabel =>
+      petsToDo > 0 ? 'Animali, $petsToDo da fare' : 'Animali';
+
   String get _buttonLabel =>
       unclassified > 0 ? 'Finanze, $unclassified da classificare' : 'Finanze';
 
@@ -111,7 +131,6 @@ class HubHouse extends StatelessWidget {
 
   Widget _buildCard(BuildContext context, HubHouseScene scene) {
     final scheme = Theme.of(context).colorScheme;
-    final zone = scene.studioZone;
     final icons = labels == HubHouseLabels.icons;
 
     return Stack(
@@ -120,35 +139,21 @@ class HubHouse extends StatelessWidget {
           child: Semantics(
             container: true,
             image: true,
-            label: imageLabel,
+            label: kennelOpen ? imageLabelWithPets : imageLabel,
             child: RepaintBoundary(
               child: _HouseCanvas(
                 scene: scene,
                 colors: context.casaColors.at(time, weather),
                 dog: showsDog(time, weather) ? dog : null,
                 stillDog: stillDog,
+                tape: !kennelOpen,
               ),
             ),
           ),
         ),
-        Positioned.fromRect(
-          rect: Rect.fromCenter(
-            center: zone.center,
-            width: math.max(zone.width, AppSizes.minTouchTarget),
-            height: math.max(zone.height, AppSizes.minTouchTarget),
-          ),
-          child: _NightStates(
-            color: scheme.tertiary,
-            child: Pressable(
-              onTap: onOpenFinance,
-              semanticLabel: _buttonLabel,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadii.textField),
-              ),
-              child: const SizedBox.expand(),
-            ),
-          ),
-        ),
+        _zone(scene.studioZone, onOpenFinance, _buttonLabel, scheme.tertiary),
+        if (onOpenPets != null)
+          _zone(scene.kennelZone, onOpenPets, _petsLabel, scheme.tertiary),
         // The studio has its button: the label repeats it for the finger.
         Positioned.fill(
           child: ExcludeSemantics(
@@ -186,6 +191,31 @@ class HubHouse extends StatelessWidget {
       ],
     );
   }
+
+  /// A button over [zone], as large as a finger needs.
+  static Widget _zone(
+    Rect zone,
+    VoidCallback? onTap,
+    String label,
+    Color color,
+  ) => Positioned.fromRect(
+    rect: Rect.fromCenter(
+      center: zone.center,
+      width: math.max(zone.width, AppSizes.minTouchTarget),
+      height: math.max(zone.height, AppSizes.minTouchTarget),
+    ),
+    child: _NightStates(
+      color: color,
+      child: Pressable(
+        onTap: onTap,
+        semanticLabel: label,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.textField),
+        ),
+        child: const SizedBox.expand(),
+      ),
+    ),
+  );
 }
 
 /// The painting of the house, with a ticker while the weather moves or the
@@ -197,10 +227,12 @@ class _HouseCanvas extends StatefulWidget {
   const new({
     required this.scene,
     required this.colors,
+    required this.tape,
     this.dog,
     this.stillDog,
   });
 
+  final bool tape;
   final HubHouseScene scene;
   final CasaColors colors;
   final PetSprite? dog;
@@ -365,6 +397,7 @@ class _HouseCanvasState extends State<_HouseCanvas>
       widget.colors,
       frames: widget.colors.weather.moves ? _frames : null,
       dog: widget.dog == null ? null : _dog,
+      tape: widget.tape,
     ),
   );
 }

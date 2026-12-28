@@ -28,6 +28,8 @@ class HubView extends StatelessWidget {
     this.skyWeather = CasaWeather.clear,
     this.dog,
     this.onOpenFinance,
+    this.petsToDo = 0,
+    this.onOpenPets,
     super.key,
   });
 
@@ -57,6 +59,12 @@ class HubView extends StatelessWidget {
 
   /// What the house opens.
   final VoidCallback? onOpenFinance;
+
+  /// Reminders of the animals to do, for the kennel.
+  final int petsToDo;
+
+  /// What the kennel opens; null without the section Animali.
+  final VoidCallback? onOpenPets;
 
   /// Widest column of a medium window, and of an expanded one without the
   /// house.
@@ -258,6 +266,9 @@ class HubView extends StatelessWidget {
     dog: dog,
     largeLabel: large,
     onOpenFinance: onOpenFinance,
+    kennelOpen: onOpenPets != null,
+    petsToDo: petsToDo,
+    onOpenPets: onOpenPets,
   );
 
   Widget _sections(double rowHeight, {required bool large}) =>
