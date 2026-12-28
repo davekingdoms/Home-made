@@ -20,6 +20,20 @@ InputDecoration bareInput({required String hintText, TextStyle? hintStyle}) =>
       disabledBorder: InputBorder.none,
     );
 
+/// Opens the keyboard on the field of [node]. The back of Android closes the
+/// keyboard and leaves the focus where it is: there asking for the focus
+/// again does nothing.
+void openKeyboard(FocusNode node) {
+  final field = node.hasFocus
+      ? node.context?.findAncestorStateOfType<EditableTextState>()
+      : null;
+  if (field == null) {
+    node.requestFocus();
+  } else {
+    field.requestKeyboard();
+  }
+}
+
 /// The amount of a sheet or of a new movement (section 8 of
 /// `docs/spec/stile.md`): large and in the middle, written with the numeric
 /// keyboard of the system, with "€" after it.
@@ -123,7 +137,7 @@ class _AmountFieldState extends State<AmountField> {
       child: InkWell(
         excludeFromSemantics: true,
         canRequestFocus: false,
-        onTap: widget.enabled ? node.requestFocus : null,
+        onTap: widget.enabled ? () => openKeyboard(node) : null,
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,

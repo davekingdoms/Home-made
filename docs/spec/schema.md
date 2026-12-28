@@ -104,6 +104,16 @@ RLS: **select** i membri attivi della stessa casa (compresi i membri usciti, per
 Vincoli: indice unico su `household_id` dove `species = 'dog'` e `deleted_at is null` (**un cane per casa**). Ogni razza nuova arriva con una migrazione che aggiunge i suoi colori.
 RLS: **select**, **insert** (`name`, `species`, `breed`, `coat`) e **update** (le stesse colonne e `deleted_at`) i membri attivi della casa; nessun delete.
 
+### `development_features` — funzioni in sviluppo accese dalla casa ([`impostazioni.md`](impostazioni.md), I1)
+| Colonna | Tipo | Note |
+|---|---|---|
+| `household_id` | uuid | → `households` (`on delete cascade`); predefinito `current_household_id()`, l'app non lo sceglie |
+| `feature` | text | oggi solo `pets`; ogni funzione nuova arriva con una migrazione |
+| `created_at` | timestamptz | |
+
+Chiave primaria (`household_id`, `feature`): una riga = accesa, nessuna riga = spenta. La legge solo la build `dev`.
+RLS: **select**, **insert** (`feature`) e **delete** i membri attivi della casa; nessun update.
+
 ### `invites`
 | Colonna | Tipo | Note |
 |---|---|---|

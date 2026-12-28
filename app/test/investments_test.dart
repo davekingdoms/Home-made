@@ -166,6 +166,11 @@ void main() {
       await tester.tap(second);
       await tester.pump();
       expect(tester.widget<TextField>(_price(1)).focusNode?.hasFocus, isTrue);
+      // The back of Android closes the keyboard and leaves the focus.
+      tester.testTextInput.hide();
+      await tester.tap(second);
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isTrue);
       await tester.enterText(_price(1), '5.12');
       await tester.pump();
       await tester.tap(find.text(savePricesLabel(1)));
