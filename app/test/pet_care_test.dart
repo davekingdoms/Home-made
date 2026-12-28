@@ -7,6 +7,8 @@ import 'package:homemade/features/finance/accounts/accounts_screen.dart'
     show offlineText;
 import 'package:homemade/features/finance/detail/detail_actions.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
+import 'package:homemade/features/pets/condition_screen.dart';
+import 'package:homemade/features/pets/condition_sheet.dart';
 import 'package:homemade/features/pets/done_sheet.dart';
 import 'package:homemade/features/pets/event_sheet.dart';
 import 'package:homemade/features/pets/pet.dart';
@@ -153,6 +155,22 @@ void main() {
         nextHeatText(DateTime(2032, 12, 27), today),
         'Verso fine dicembre 2032, tra 12 mesi',
       );
+    });
+
+    test('conditions', () {
+      final today = DateTime(2031, 12, 28);
+      expect(conditionText(miciaCondition, today), 'In corso · dal 3 set');
+      expect(conditionText(miciaResolved, today), 'Risolta · 20 mar');
+      expect(
+        conditionText(
+          const PetCondition(id: 'x', petId: 'pet-b', name: 'Otite'),
+          today,
+        ),
+        'In corso',
+      );
+      expect(sinceText('8 set'), "dall'8 set");
+      expect(sinceText('11 set 2030'), "dall'11 set 2030");
+      expect(sinceText('18 set'), 'dal 18 set');
     });
 
     test('only a female not neutered has heats', () {
@@ -798,6 +816,199 @@ void main() {
       await tester.tap(find.text(deleteLabel).last);
       await tester.pumpAndSettle();
       expect(care.events.map((event) => event.id), ['event-parasite']);
+    });
+  });
+
+  group('M3', () {
+    FakePetCareRepository withCondition() => FakePetCareRepository(
+      reminders: [miciaOther, miciaConditionReminder],
+      events: [miciaSurgery, miciaConditionVisit],
+      conditions: [miciaCondition, miciaResolved],
+    );
+
+    testWidgets('opens from M2, with what is linked', (tester) async {
+      await pump(tester, location: petPath('pet-b'), care: withCondition());
+      expect(find.text('In corso · dal 3 set'), findsOneWidget);
+      expect(find.text('Risolta · 20 mar'), findsOneWidget);
+      await tap(tester, find.text('Dermatite'));
+
+      expect(find.byType(ConditionScreen), findsOneWidget);
+      expect(find.text('3 settembre 2031'), findsOneWidget);
+      expect(find.text(miciaCondition.note!), findsOneWidget);
+      expect(find.text('Controllo della pelle'), findsOneWidget);
+      expect(find.text('Vermifugo'), findsNothing);
+      expect(find.text('3 set · segnata da Anna'), findsOneWidget);
+      expect(find.text('Operazione al dente'), findsNothing);
+      await systemBack(tester);
+      expect(find.byType(PetScreen), findsOneWidget);
+    });
+
+    testWidgets('resolves it and opens it again', (tester) async {
+      final care = await pump(
+        tester,
+        location: petConditionPath('pet-b', 'condition-a'),
+        care: withCondition(),
+      );
+      await tap(tester, find.text(resolveLabel));
+      final resolved = care.conditions.firstWhere((c) => c.id == 'condition-a');
+      expect(resolved.resolved, DateTime(2031, 12, 28));
+      expect(resolved.start, miciaCondition.start);
+      expect(resolved.note, miciaCondition.note);
+      expect(resolved.version, 2);
+      expect(find.text('Risolta · 28 dic'), findsOneWidget);
+
+      await tap(tester, find.text(reopenLabel));
+      expect(
+        care.conditions.firstWhere((c) => c.id == 'condition-a').resolved,
+        isNull,
+      );
+      expect(find.text('In corso'), findsOneWidget);
+
+      care.error = const PetCareRefused(PetCareRefused.conflict);
+      await tap(tester, find.text(resolveLabel));
+      expect(find.text(petCareChanged), findsOneWidget);
+      expect(find.text('In corso'), findsOneWidget);
+    });
+
+    testWidgets('adds one, then changes it', (tester) async {
+      final care = await pump(
+        tester,
+        location: petPath('pet-b'),
+        care: FakePetCareRepository(),
+      );
+      await tap(tester, find.text(addConditionLabel));
+      final save = find.byKey(const ValueKey('pet-care-save'));
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      await tester.enterText(
+        find.byKey(const ValueKey('pet-care-name')),
+        ' Dermatite ',
+      );
+      await tester.pump();
+      await tap(tester, save);
+      final condition = care.conditions.single;
+      expect(condition.name, 'Dermatite');
+      expect(condition.petId, 'pet-b');
+      expect(condition.start, isNull);
+      expect(find.text('Patologia salvata'), findsOneWidget);
+
+      await tap(tester, find.text('Dermatite'));
+      expect(find.text(noConditionHistoryText), findsOneWidget);
+      await tap(tester, find.text(conditionStartLabel));
+      await tap(tester, _inSheet(find.text(conditionStartLabel)));
+      await tap(tester, find.text('OK'));
+      await tap(tester, save);
+      expect(care.conditions.single.id, condition.id);
+      expect(care.conditions.single.start, DateTime(2031, 12, 28));
+      expect(find.text('28 dicembre 2031'), findsOneWidget);
+    });
+
+    testWidgets('deletes it, and what was linked stays', (tester) async {
+      final care = await pump(
+        tester,
+        location: petConditionPath('pet-b', 'condition-a'),
+        care: withCondition(),
+      );
+      await tap(tester, find.byType(PopupMenuButton<VoidCallback>));
+      await tap(tester, find.text(deleteLabel));
+      expect(find.text(deleteConditionText), findsOneWidget);
+      await tester.tap(find.text(deleteLabel).last);
+      await tester.pumpAndSettle();
+      expect(care.conditions.single.id, 'condition-b');
+      expect(find.byType(ConditionScreen), findsNothing);
+      expect(find.byType(PetScreen), findsOneWidget);
+      expect(find.text('Dermatite'), findsNothing);
+      expect(find.text('Prima visita'), findsOneWidget);
+    });
+
+    testWidgets('what is added there is linked', (tester) async {
+      final care = await pump(
+        tester,
+        location: petConditionPath('pet-b', 'condition-a'),
+        care: withCondition(),
+      );
+      await tap(tester, find.byType(FloatingActionButton));
+      await tap(tester, find.text(addEventLabel));
+      expect(_inSheet(find.text('Dermatite')), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('pet-care-save')));
+      expect(care.events.last.kind, PetCareKind.visit);
+      expect(care.events.last.conditionId, 'condition-a');
+
+      await tap(tester, find.byType(FloatingActionButton));
+      await tap(tester, _inSheet(find.text(addReminderLabel)));
+      await tap(tester, find.byKey(const ValueKey('pet-care-save')));
+      expect(care.reminders.last.kind, PetCareKind.visit);
+      expect(care.reminders.last.conditionId, 'condition-a');
+    });
+
+    testWidgets('one done is linked and unlinked from its sheet', (
+      tester,
+    ) async {
+      final care = await pump(
+        tester,
+        location: petPath('pet-b'),
+        care: withCondition(),
+      );
+      await tap(tester, find.byKey(const ValueKey('event-event-surgery')));
+      expect(_inSheet(find.text(noConditionText)), findsOneWidget);
+      await tap(tester, _inSheet(find.text(conditionLabel)));
+      await tester.tap(find.text('Otite').last);
+      await tester.pumpAndSettle();
+      await tap(tester, find.byKey(const ValueKey('pet-care-save')));
+      expect(care.events.last.id, 'event-surgery');
+      expect(care.events.last.conditionId, 'condition-b');
+
+      await tap(tester, find.byKey(const ValueKey('event-event-condition')));
+      await tap(tester, _inSheet(find.text(conditionLabel)));
+      await tester.tap(find.text(noConditionText).last);
+      await tester.pumpAndSettle();
+      await tap(tester, find.byKey(const ValueKey('pet-care-save')));
+      expect(care.events.last.id, 'event-condition');
+      expect(care.events.last.conditionId, isNull);
+    });
+
+    testWidgets('no choice without conditions, nor for another animal', (
+      tester,
+    ) async {
+      final care = await pump(tester, care: withCondition());
+      await tap(tester, find.byType(FloatingActionButton));
+      await tap(tester, find.text(addEventLabel));
+      expect(find.text(conditionLabel), findsNothing);
+      await tap(tester, _inSheet(find.widgetWithText(ChoiceChip, 'Micia')));
+      await tap(tester, _inSheet(find.text(conditionLabel)));
+      await tester.tap(find.text('Dermatite').last);
+      await tester.pumpAndSettle();
+      // The condition is of Micia only.
+      await tap(tester, _inSheet(find.widgetWithText(ChoiceChip, 'Fido')));
+      expect(find.text(conditionLabel), findsNothing);
+      await tap(tester, find.byKey(const ValueKey('pet-care-save')));
+      expect(care.events.last.petId, 'pet-a');
+      expect(care.events.last.conditionId, isNull);
+    });
+
+    testWidgets('one that is gone leads back to the animal', (tester) async {
+      await pump(tester, location: petConditionPath('pet-b', 'condition-z'));
+      expect(find.text(conditionGoneText), findsOneWidget);
+      await tap(tester, find.text(backToPetLabel));
+      expect(find.byType(PetScreen), findsOneWidget);
+    });
+
+    testWidgets('without network nothing changes', (tester) async {
+      final care = withCondition();
+      await pump(
+        tester,
+        location: petConditionPath('pet-b', 'condition-a'),
+        care: care,
+      );
+      care.readError = const _NoNetwork();
+      await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text(offlineText), findsOneWidget);
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, resolveLabel))
+            .onPressed,
+        isNull,
+      );
     });
   });
 }

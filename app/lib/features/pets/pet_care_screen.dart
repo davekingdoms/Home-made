@@ -171,16 +171,10 @@ class _PetCareScreenState extends ConsumerState<PetCareScreen>
               subtitle: pet.describedOn(today),
               onTap: () => context.go(petPath(pet.id)),
             ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.xs),
-              child: TextButton(
-                key: const ValueKey('pets-add'),
-                onPressed: offline ? null : () => unawaited(openPet(pets)),
-                child: const Text(addPetLabel),
-              ),
-            ),
+          PetCareAdd(
+            addPetLabel,
+            key: const ValueKey('pets-add'),
+            onPressed: offline ? null : () => unawaited(openPet(pets)),
           ),
         ],
       ),
@@ -188,7 +182,7 @@ class _PetCareScreenState extends ConsumerState<PetCareScreen>
   }
 }
 
-/// The page of M1 and M2: a column that a pull down reads again.
+/// The page of M1, M2 and M3: a column that a pull down reads again.
 class PetCareBody extends StatelessWidget {
   const new({required this.onRefresh, required this.children, super.key});
 

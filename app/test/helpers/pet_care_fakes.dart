@@ -58,6 +58,49 @@ final miciaSurgery = PetEvent(
   version: 1,
 );
 
+/// Going on since September, with a note.
+final miciaCondition = PetCondition(
+  id: 'condition-a',
+  petId: 'pet-b',
+  name: 'Dermatite',
+  start: DateTime(2031, 9, 3),
+  note: 'Peggiora con il cambio di stagione.',
+  version: 2,
+);
+
+/// Resolved in spring.
+final miciaResolved = PetCondition(
+  id: 'condition-b',
+  petId: 'pet-b',
+  name: 'Otite',
+  resolved: DateTime(2031, 3, 20),
+  version: 1,
+);
+
+/// A visit for [miciaCondition], by Anna.
+final miciaConditionVisit = PetEvent(
+  id: 'event-condition',
+  petId: 'pet-b',
+  kind: PetCareKind.visit,
+  name: 'Prima visita',
+  date: DateTime(2031, 9, 3),
+  markedBy: 'Anna',
+  conditionId: 'condition-a',
+  version: 1,
+);
+
+/// The next one for [miciaCondition].
+final miciaConditionReminder = PetReminder(
+  id: 'reminder-condition',
+  petId: 'pet-b',
+  kind: PetCareKind.visit,
+  name: 'Controllo della pelle',
+  dueDate: DateTime(2032, 1, 18),
+  dueTime: '10:30',
+  conditionId: 'condition-a',
+  version: 1,
+);
+
 /// Overdue for two days, every month.
 final fidoParasite = PetReminder(
   id: 'reminder-parasite',
@@ -138,12 +181,15 @@ class FakePetCareRepository implements PetCareRepository {
   new({
     List<PetReminder>? reminders,
     List<PetEvent>? events,
+    List<PetCondition>? conditions,
     this.nextHeats = const {},
   }) : reminders = [...?reminders],
-       events = [...?events];
+       events = [...?events],
+       conditions = [...?conditions];
 
   final List<PetReminder> reminders;
   final List<PetEvent> events;
+  final List<PetCondition> conditions;
 
   /// The estimates of the next heats, by animal.
   Map<String, DateTime> nextHeats;
@@ -172,6 +218,7 @@ class FakePetCareRepository implements PetCareRepository {
     return PetCare(
       reminders: [...reminders],
       events: [...events],
+      conditions: [...conditions],
       nextHeats: nextHeats,
     );
   }
@@ -226,6 +273,20 @@ class FakePetCareRepository implements PetCareRepository {
   Future<void> deleteEvent(String id) async {
     _check();
     events.removeWhere((event) => event.id == id);
+  }
+
+  @override
+  Future<void> saveCondition(PetCondition condition) async {
+    _check();
+    conditions
+      ..removeWhere((other) => other.id == condition.id)
+      ..add(condition);
+  }
+
+  @override
+  Future<void> deleteCondition(String id) async {
+    _check();
+    conditions.removeWhere((condition) => condition.id == id);
   }
 
   @override

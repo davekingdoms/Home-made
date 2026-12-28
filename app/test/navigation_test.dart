@@ -33,6 +33,7 @@ import 'package:homemade/features/household/join_household_screen.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
 import 'package:homemade/features/location/location_screen.dart';
 import 'package:homemade/features/news/news_screen.dart';
+import 'package:homemade/features/pets/condition_screen.dart';
 import 'package:homemade/features/pets/pet_care_screen.dart';
 import 'package:homemade/features/pets/pet_screen.dart';
 import 'package:homemade/features/settings/account_screen.dart';
@@ -74,8 +75,8 @@ void main() {
   final sheets = inventory.where((entry) => entry.isSheet).toList();
 
   group('catalog', () {
-    test('has the 47 screens and 9 sheets of the specification', () {
-      expect(screens, hasLength(47));
+    test('has the 48 screens and 9 sheets of the specification', () {
+      expect(screens, hasLength(48));
       expect(sheets, hasLength(9));
     });
 
@@ -161,6 +162,10 @@ void main() {
             case 'M2':
               // The example id is no animal.
               expect(find.byType(PetScreen), findsOneWidget);
+              expect(find.text(petGoneText), findsOneWidget);
+              return;
+            case 'M3':
+              expect(find.byType(ConditionScreen), findsOneWidget);
               expect(find.text(petGoneText), findsOneWidget);
               return;
             case 'I3':

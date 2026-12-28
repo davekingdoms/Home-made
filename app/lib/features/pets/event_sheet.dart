@@ -6,6 +6,7 @@ import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/investments/investment_parts.dart'
     show DayField, FieldPair, InvestmentNote, InvestmentSheet;
 import 'package:homemade/features/household/household_dates.dart';
+import 'package:homemade/features/pets/condition_sheet.dart';
 import 'package:homemade/features/pets/pet.dart';
 import 'package:homemade/features/pets/pet_care.dart';
 import 'package:homemade/features/pets/pet_care_parts.dart';
@@ -40,6 +41,7 @@ class EventSheet extends ConsumerStatefulWidget {
     required this.pets,
     this.event,
     this.kind = PetCareKind.vaccine,
+    this.conditionId,
     super.key,
   });
 
@@ -51,6 +53,9 @@ class EventSheet extends ConsumerStatefulWidget {
 
   /// The first kind of a new one.
   final PetCareKind kind;
+
+  /// The first condition of a new one.
+  final String? conditionId;
 
   @override
   ConsumerState<EventSheet> createState() => _EventSheetState();
@@ -69,6 +74,9 @@ class _EventSheetState extends ConsumerState<EventSheet> {
   late final _note = TextEditingController(text: widget.event?.note);
   late DateTime _date = widget.event?.date ?? _today;
   late DateTime? _end = widget.event?.endDate;
+  late String? _conditionId = widget.event == null
+      ? widget.conditionId
+      : widget.event!.conditionId;
   bool _busy = false;
   String? _error;
 
@@ -93,7 +101,10 @@ class _EventSheetState extends ConsumerState<EventSheet> {
   ];
 
   void _choosePet(Pet pet) {
-    setState(() => _petId = pet.id);
+    setState(() {
+      _petId = pet.id;
+      _conditionId = null;
+    });
     if (!_kinds.contains(_kind)) _chooseKind(PetCareKind.vaccine);
   }
 
@@ -142,6 +153,7 @@ class _EventSheetState extends ConsumerState<EventSheet> {
         date: _date,
         endDate: _isHeat ? _end : null,
         note: textOrNull(_note.text),
+        conditionId: _isHeat ? null : _conditionId,
         version: widget.event?.version,
       ),
     ),
@@ -168,6 +180,7 @@ class _EventSheetState extends ConsumerState<EventSheet> {
     final event = widget.event;
     final pets = widget.pets;
     final pet = _pet;
+    final conditions = watchConditions(ref, _petId);
     return InvestmentSheet(
       children: [
         SheetTitle(
@@ -219,6 +232,14 @@ class _EventSheetState extends ConsumerState<EventSheet> {
             today: _today,
             onChanged: _busy ? null : (date) => setState(() => _date = date),
           ),
+          if (conditions.isNotEmpty)
+            ConditionField(
+              conditions: conditions,
+              selected: _conditionId,
+              onChanged: _busy
+                  ? null
+                  : (id) => setState(() => _conditionId = id),
+            ),
         ],
         PetCareNoteField(controller: _note, enabled: !_busy),
         if (_isHeat) InvestmentNote(heatNote(_pet?.draft.species)),

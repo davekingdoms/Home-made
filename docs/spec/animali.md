@@ -53,7 +53,8 @@ La sezione Animali: vaccini, visite e altre cose da ricordare. Si vede solo nell
   - l'ultimo inizio più la **media degli ultimi intervalli** tra quelli segnati (al massimo tre); due inizi a meno di 7 giorni sono lo stesso calore scritto due volte e contano una volta;
   - con uno solo, per un cane **7 mesi** dopo, [la media indicata dal Merck Veterinary Manual](https://www.merckvetmanual.com/management-and-nutrition/management-of-reproduction-dogs-and-cats/breeding-management-of-bitches) (che va da 4 a 13 mesi); per gli altri animali nessuna stima finché non ce ne sono due;
   - l'app lo dice sempre in modo approssimativo: "Verso metà maggio, tra 5 mesi" (inizio fino al 10, metà fino al 20, poi fine; con l'anno se è lontana quasi un anno). Passata la data senza un calore nuovo: "Era previsto verso metà maggio".
-- **Tutti i membri attivi** della casa vedono, aggiungono, cambiano ed eliminano tutto, come per gli animali. L'animale di un promemoria o di una voce non cambia dopo averlo scelto. Eliminazione sempre logica. Con l'animale eliminato promemoria e storico spariscono con lui.
+- **Patologia** = nome (1–60 caratteri), "Dal" facoltativo, il giorno in cui si è risolta (vuoto finché è in corso; non prima di "Dal", tutti e due fino a domani) e nota (fino a 500 caratteri). Un promemoria o una voce dello storico può appartenere a **una** patologia dello stesso animale, facoltativa (mai un calore); "Fatto" la passa alla voce che scrive. Eliminandola, i promemoria e le voci collegate restano, senza patologia.
+- **Tutti i membri attivi** della casa vedono, aggiungono, cambiano ed eliminano tutto, come per gli animali. L'animale di un promemoria o di una voce non cambia dopo averlo scelto. Eliminazione sempre logica. Con l'animale eliminato promemoria, storico e patologie spariscono con lui.
 - **"Fatto"** scrive la voce nello storico, con chi l'ha segnata, e:
   - senza ripetizione chiude il promemoria;
   - con la ripetizione lo sposta alla data successiva, contata **dal giorno in cui la cosa è stata fatta**, non da quello previsto; in un mese più corto è l'ultimo giorno. La data si può correggere prima di salvare, purché sia dopo il giorno in cui è stata fatta;
@@ -65,27 +66,36 @@ La sezione Animali: vaccini, visite e altre cose da ricordare. Si vede solo nell
 
 ### Schermate
 
-Tavola "Animali (M1–M2)". Leggono dal server a ogni apertura e tirando giù; senza rete resta l'ultima lettura con "Offline" in alto e le modifiche spente ("Serve la connessione"). Con la funzione spenta, anche mentre sono aperte, si torna all'hub.
+Tavole "Animali (M1–M2)" e "Animali: salute (M1–M3)". Leggono dal server a ogni apertura e tirando giù; senza rete resta l'ultima lettura con "Offline" in alto e le modifiche spente ("Serve la connessione"). Con la funzione spenta, anche mentre sono aperte, si torna all'hub.
 
 - **Animali (M1, `/pets`)**, card dopo card:
   - **Da fare**, nascosta se vuota: i promemoria di oggi e scaduti, con "Micia · oggi" (con l'ora "oggi alle 10:30") o "Fido · scaduto da 2 giorni" nel colore `avviso`, e il tasto "Fatto".
   - **Prossimi**, nascosta se vuota: i primi 5, con la ripetizione e l'ora sotto il nome, e a destra il giorno e quanto manca ("domani", "tra 7 giorni"; oltre 60 giorni in mesi, da due anni in anni). Il giorno ha l'anno se manca quasi un anno (oltre 330 giorni).
   - **I tuoi animali**: ogni riga apre la scheda; in fondo "Aggiungi un animale", con il foglio di I4.1. Senza animali c'è solo l'invito ad aggiungerne uno.
   - Il tocco su un promemoria apre il suo foglio. Il **"+"** chiede "Promemoria" o "Cosa fatta".
-- **Scheda dell'animale (M2, `/pets/:petId`)**: titolo con il nome; nel menu ⋮ "Modifica" (foglio di I4.1) ed "Elimina", che avvisa che spariscono anche promemoria e storico. Poi:
+- **Scheda dell'animale (M2, `/pets/:petId`)**: titolo con il nome; nel menu ⋮ "Modifica" (foglio di I4.1) ed "Elimina", che avvisa che spariscono anche promemoria, storico e patologie. Poi:
   - specie, razza, mantello, sesso ed età ("4 anni", "7 mesi", "meno di un mese"), se c'è la nascita;
   - "Sesso" con "Aggiungi" finché manca, poi "Sterilizzata" o "Castrato": Sì, No, Non so;
   - per una femmina non sterilizzata "Ultimo calore" ("12 ott, 3 mesi fa"), che apre quella voce o ne aggiunge una, e "Prossimo calore (stima)", solo quando c'è una stima;
   - nascita, microchip (a gruppi di tre cifre) e veterinario: un tocco apre il foglio "Dati", "Aggiungi" dove manca. Con il telefono c'è il tasto che apre il telefono sul numero;
+  - **Patologie**: prima quelle in corso ("In corso · dal 3 set"), poi le risolte ("Risolta · 20 mar"); il tocco apre M3, in fondo "Aggiungi una patologia";
   - **Promemoria**: tutti quelli aperti, come in M1;
   - **Storico**, dal più recente: data, con l'anno se è un altro, e chi l'ha segnato (niente nome per chi è uscito dalla casa); filtri Tutto, Vaccini, Visite, Operazioni, Altro (con antiparassitari e calori); un calore ha i due giorni ("12 ott – 19 ott"). Il tocco apre la voce.
   - Il "+" come in M1, per questo animale.
+- **Patologia (M3, `/pets/:petId/:conditionId`)**: titolo con il nome; nel menu ⋮ "Modifica" ed "Elimina". Poi:
+  - il nome dell'animale;
+  - "Stato" con "Segna come risolta" (oggi; il giorno si corregge dal foglio) o "Riapri", "Dal" e "Nota": un tocco apre il foglio "Patologia";
+  - **Promemoria** collegati, nascosta se non ce ne sono;
+  - **Cronologia**: le voci dello storico collegate, dalla più recente, come in M2;
+  - il "+" come in M1, con la patologia già scelta e il tipo Visita.
 
 ### Fogli
 
 - **Promemoria**: animale (solo nuovo e con più di un animale), tipo, nome (proposto dal tipo finché non lo si scrive), data, ora, "Si ripete" (Mai, Ogni mese, Ogni 3 mesi, Ogni 6 mesi, Ogni anno, o "Altro" con numero e unità), "Avvisami", nota. Su uno salvato anche "Segna come fatto", spento finché ci sono modifiche non salvate, ed "Elimina".
 - **Fatto**: "Fatto il" (oggi, o un giorno prima), nota e, se si ripete, l'interruttore "Si ripete ogni mese" ("Spento, il promemoria finisce qui") e "Il prossimo", che calcola il database e si può cambiare. Dopo: "Fatto. Il prossimo è il 28 gen." con "Annulla", che vale anche dopo aver cambiato schermata.
 - **Cosa fatta**: animale come sopra, tipo, nome, data fino a oggi, nota. Con "Calore", che c'è solo per chi li tiene, al posto di nome e data ci sono "Inizio" e "Fine", e una riga dice come nasce la stima. Su una salvata "Elimina" e, se viene da un promemoria, "Rimetti tra i promemoria".
+- In "Promemoria" e "Cosa fatta" c'è anche **"Patologia"**: una riga con "Nessuna" o il nome, solo se l'animale ne ha; cambiando animale si toglie.
+- **Patologia** (nuova o da modificare): nome, "Dal", "Risolta il" (tutti e due si possono togliere), nota.
 - **Dati**: sesso (un secondo tocco lo toglie), "Sterilizzata" o "Castrato" quando il sesso c'è, nascita, microchip, nome e telefono del veterinario. Si salvano solo i campi cambiati, così non si perde quello che un altro membro ha appena scritto.
 
 ## 5. In arrivo
