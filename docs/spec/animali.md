@@ -1,6 +1,6 @@
 # Animali di casa
 
-Il modulo degli animali della casa, nella sua parte di base (dalla PR 12.4a): l'elenco degli animali in Impostazioni › Casa e membri. Non ha una sezione nell'hub; il cane cammina nella casa dell'hub (dalla PR 12.4b, sezione 3). Il modulo è **in lavorazione**: davanti alla cuccia c'è il nastro del cantiere in tutte le case (`hub.md`, sezione 9). Esempi inventati.
+Il modulo degli animali della casa, nella sua parte di base (dalla PR 12.4a): l'elenco degli animali in Impostazioni › Casa e membri. La sezione nell'hub c'è solo con la funzione in sviluppo accesa (sezione 4); il cane cammina nella casa dell'hub (dalla PR 12.4b, sezione 3). Il modulo è **in lavorazione**: davanti alla cuccia c'è il nastro del cantiere, tolto solo dalla funzione accesa (`hub.md`, sezione 9). Esempi inventati.
 
 ## 1. Regole
 
@@ -37,13 +37,13 @@ Foglio dal basso, titolo "Nuovo animale" o il nome dell'animale.
 ## 3. Il cane nella casa dell'hub
 
 - **Quale:** il cane della casa con una camminata, dall'ultima lettura degli animali; si rileggono quando l'hub torna in vista. Oggi la camminata c'è solo per il **Labrador Miele**; Nero e Marrone arrivano con le loro immagini, nella stessa forma.
-- **Quando:** a ogni ora, con il sereno, il nuvoloso o la nebbia (che sta dietro la casa); anche di notte, e quindi anche con "Cielo e meteo" spento, finché non c'è la posa che dorme (Alessandro, 22 dicembre 2026). Con pioggia o neve non c'è.
+- **Quando:** a ogni ora, con il sereno, il nuvoloso o la nebbia (che sta dietro la casa); anche di notte, e quindi anche con "Cielo e meteo" spento, finché non c'è la posa che dorme. Con pioggia o neve non c'è.
 - **Cosa fa:** c'è sempre, se impostato. Attraversa il prato davanti alla casa da sinistra a destra, passando davanti alla casa e dietro la cuccia con il nastro, ed esce; dopo una pausa da 20 a 40 secondi fuori scena torna da destra a sinistra, e così via. Misure, passo e colori in `stile.md`, sezione 9.1.
 - **Immagini:** disegnate con un generatore di immagini, in stile piatto vettoriale, partendo dall'immagine di riferimento della razza nel suo mantello; per la camminata un foglio di 12 fotogrammi in 4 colonne e 3 righe, di profilo verso destra, su fondo blu pieno (#0000FF), con l'animale sempre nello stesso posto. `tools/animali/sprite.py` toglie il fondo, allinea i fotogrammi e scrive il WebP dell'app. Le immagini sono inventate: nessuna foto di un animale vero.
 
 ## 4. Promemoria e storico (in sviluppo)
 
-La sezione Animali: vaccini, visite e altre cose da ricordare. Si vede solo nella build `dev`, con l'interruttore "Animali" di "In sviluppo" ([`impostazioni.md`](impostazioni.md), I1); le sezioni 1–3 valgono sempre. Ci sono il database (`schema.md`, sezione 3) e le schermate; hub e notifiche arrivano dopo.
+La sezione Animali: vaccini, visite e altre cose da ricordare. Si vede solo nella build `dev`, con l'interruttore "Animali" di "In sviluppo" ([`impostazioni.md`](impostazioni.md), I1); le sezioni 1–3 valgono sempre. Ci sono il database (`schema.md`, sezione 3), le schermate e la sezione nell'hub ([`hub.md`](hub.md), sezione 3.3); le notifiche arrivano dopo.
 
 - **Dati dell'animale**, tutti facoltativi: data di nascita (fino a domani, un giorno di tolleranza per i fusi), microchip (15 cifre), nome (1–80 caratteri) e telefono del veterinario.
 - **Promemoria** = una cosa da fare per un animale: tipo (Vaccino, Visita, Antiparassitario, Altro), nome (1–60 caratteri), data, ora facoltativa, ripetizione facoltativa (ogni N giorni, settimane, mesi o anni, N da 1 a 365), avviso (solo il giorno stesso, 1, 3 o 7 giorni prima, mai; predefinito 3 giorni prima), nota (fino a 500 caratteri). L'app non suggerisce scadenze mediche: date e ripetizioni le sceglie la persona.
@@ -84,4 +84,4 @@ Tavola "Animali (M1–M2)". Leggono dal server a ogni apertura e tirando giù; s
 
 - Il Labrador Nero e Marrone; altre pose del cane (fermo, seduto, sdraiato) e il cambio di posizione ogni 2 ore, con le scene della tavola "Animali della casa · Labrador".
 - Altre razze di cani e i gatti, ciascuno con il suo disegno e i suoi colori.
-- Della sezione Animali: la card nell'hub e le notifiche (sezione 4). Prima che esca dalla build `dev`: dati degli animali e del veterinario nell'informativa.
+- Della sezione Animali: le notifiche (sezione 4). Prima che esca dalla build `dev`: dati degli animali e del veterinario nell'informativa.

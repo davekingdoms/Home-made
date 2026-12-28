@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homemade/features/development/development_feature.dart';
+import 'package:homemade/features/hub/hub_screen.dart';
 import 'package:homemade/features/pets/pet_care_parts.dart';
 import 'package:homemade/features/pets/pet_care_screen.dart';
 import 'package:homemade/features/pets/pet_details_sheet.dart';
@@ -15,7 +16,8 @@ import '../helpers/fakes.dart';
 import '../helpers/pet_care_fakes.dart';
 import '../helpers/pump_app.dart';
 
-/// Animali (M1 and M2) against its board, with its sheets. Invented animals
+/// Animali (M1 and M2) and its section in the hub against their board, with
+/// the sheets. Invented animals
 /// and dates, Teal dark.
 ///
 /// The reference pictures are drawn on Linux, by the CI: to regenerate them,
@@ -61,6 +63,16 @@ void main() {
     await tester.tap(finder.last);
     await tester.pumpAndSettle();
   }
+
+  testWidgets('the hub with Finanze and Animali', (tester) async {
+    await open(tester, location: '/');
+    await matches(HubScreen, 'hub_phone_dark');
+  });
+
+  testWidgets('the hub with two sections, expanded', (tester) async {
+    await open(tester, location: '/', width: 1280, height: 800);
+    await matches(HubScreen, 'hub_expanded_dark');
+  });
 
   testWidgets('M1', (tester) async {
     await open(tester);

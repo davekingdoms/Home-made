@@ -6,6 +6,7 @@ import 'package:homemade/core/router/screen_catalog.dart';
 import 'package:homemade/design/hub_house.dart';
 import 'package:homemade/design/palette_radio_tile.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
+import 'package:homemade/features/hub/pets_section.dart';
 import 'package:homemade/features/hub/sky/hub_sky.dart';
 import 'package:homemade/features/hub/sky/hub_weather.dart';
 import 'package:homemade/features/location/location_choice.dart';
@@ -61,6 +62,7 @@ class AppearanceScreen extends ConsumerWidget {
           labels: labels,
           time: ref.watch(hubSkyProvider),
           weather: ref.watch(hubWeatherProvider),
+          kennelOpen: ref.watch(hubHasPetsProvider),
         ),
         const SettingsGroupTitle('Palette'),
         RadioGroup<AppPalette>(
@@ -238,11 +240,19 @@ class CategoryChartSheet extends StatelessWidget {
 /// The hub in small, in the chosen palette, theme and labels: the house
 /// under the sky of the hub, a bar for the notice, the sections.
 class _Preview extends StatelessWidget {
-  const new({required this.labels, required this.time, required this.weather});
+  const new({
+    required this.labels,
+    required this.time,
+    required this.weather,
+    required this.kennelOpen,
+  });
 
   final HubHouseLabels labels;
   final CasaTime time;
   final CasaWeather weather;
+
+  /// With the section Animali there is no tape in front of the kennel.
+  final bool kennelOpen;
 
   static const double _height = 230;
   static const double _gap = 6;
@@ -277,6 +287,7 @@ class _Preview extends StatelessWidget {
                   labels: labels,
                   time: time,
                   weather: weather,
+                  kennelOpen: kennelOpen,
                 ),
               ),
             ),

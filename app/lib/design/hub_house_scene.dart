@@ -176,6 +176,12 @@ class HubHouseScene {
     );
   }
 
+  /// The part of the card where the kennel is.
+  Rect get kennelZone => Rect.fromPoints(
+    place(HubHouseModel.kennel.topLeft),
+    place(HubHouseModel.kennel.bottomRight),
+  );
+
   static (double, Offset) _placeHouse(Size size) {
     final house = HubHouseModel.bounds;
     final left = HubHouseModel.bodyLeft;
@@ -340,12 +346,13 @@ class HubHouseScene {
   static const double dogNightTint = 0.25;
 
   /// Paints the scene [seconds] into the motion of the weather, with [dog]
-  /// on the lawn.
+  /// on the lawn and the [tape] in front of the kennel.
   void paint(
     Canvas canvas,
     CasaColors colors, {
     double seconds = 0,
     HubDogStep? dog,
+    bool tape = true,
   }) {
     final weather = colors.weather;
     _paintSky(canvas, colors);
@@ -361,7 +368,9 @@ class HubHouseScene {
     if (weather == CasaWeather.fog) _paintFog(canvas, colors, seconds);
     if (weather == CasaWeather.rain) _paintRain(canvas, colors, seconds);
     if (weather == CasaWeather.snow) _paintSnow(canvas, colors, seconds);
-    final shapes = HubHouseModel.shapes;
+    final shapes = tape
+        ? HubHouseModel.shapes
+        : HubHouseModel.shapesWithoutTape;
     final behind = dog == null ? shapes.length : HubHouseModel.dogLayer;
     _paintShapes(canvas, colors, shapes.take(behind));
     if (dog != null) {
@@ -872,7 +881,7 @@ class HubHouseScene {
 /// Paints a [HubHouseScene], again at each frame of [frames] when the
 /// weather moves and at each step of [dog] while it walks.
 class HubHousePainter extends CustomPainter {
-  new(this.scene, this.colors, {this.frames, this.dog})
+  new(this.scene, this.colors, {this.frames, this.dog, this.tape = true})
     : super(repaint: Listenable.merge([frames, dog]));
 
   final HubHouseScene scene;
@@ -884,6 +893,9 @@ class HubHousePainter extends CustomPainter {
   /// The dog, while it is on the lawn.
   final ValueListenable<HubDogStep?>? dog;
 
+  /// Whether the tape is in front of the kennel.
+  final bool tape;
+
   /// The weather moves by steps of 1/24 of a second (section 9.4).
   static const int framesPerSecond = 24;
 
@@ -893,6 +905,7 @@ class HubHousePainter extends CustomPainter {
     colors,
     seconds: (frames?.value ?? 0) / framesPerSecond,
     dog: dog?.value,
+    tape: tape,
   );
 
   @override
@@ -900,7 +913,8 @@ class HubHousePainter extends CustomPainter {
       oldDelegate.scene.size != scene.size ||
       oldDelegate.colors != colors ||
       oldDelegate.frames != frames ||
-      oldDelegate.dog != dog;
+      oldDelegate.dog != dog ||
+      oldDelegate.tape != tape;
 }
 
 /// A small generator of pseudo-random numbers (mulberry32), which gives the

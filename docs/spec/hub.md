@@ -3,7 +3,7 @@
 Specifica dell'hub (B1), la schermata d'ingresso, del foglio degli avvisi (B2) e delle etichette della casa in Aspetto (I3). Colori, misure di base e disegno della casa in [`stile.md`](stile.md); rotte e classi di larghezza in [`navigazione.md`](navigazione.md); funzioni di lettura in [`schema.md`](schema.md), sezione 10. Esempi inventati.
 
 ## 1. Principi
-- L'hub mostra **solo le sezioni disponibili**, nell'ordine fisso Finanze, Dispensa, Documenti, Animali: oggi solo Finanze. I layout per 1, 2, 3 e 4 sezioni sono pronti e provati con sezioni di prova, che stanno solo nei test e nel catalogo dei componenti.
+- L'hub mostra **solo le sezioni disponibili**, nell'ordine fisso Finanze, Dispensa, Documenti, Animali: oggi solo Finanze, più Animali dove la sua funzione in sviluppo è accesa (sezione 3.3; [`impostazioni.md`](impostazioni.md), I1). I layout per 1, 2, 3 e 4 sezioni sono pronti e provati con sezioni di prova, che stanno solo nei test e nel catalogo dei componenti.
 - Dall'alto: **intestazione**, **casa**, **avvisi** quando ce ne sono, **sezioni**. Nessuna barra di navigazione.
 - **Senza scorrimento** (unica eccezione nella sezione 5), con il testo di sistema limitato al 130%. Nessuna animazione e nessun "trascina per aggiornare".
 - **Righe singole** (data, nome della casa, importi, etichette) che non ci stanno: prima si stringe la larghezza delle lettere (95, 90, 85%), poi la dimensione scende quanto serve, mai sotto i 10 dp, poi si tronca con i puntini. L'altezza della riga non cambia.
@@ -44,6 +44,12 @@ Con 3 o 4 sezioni ogni card ha icona, nome e due dati rapidi.
 | 2 o più | "Il tuo saldo" | proprio saldo netto, con il segno | "Devi" (`debito`), "Ti devono" (`credito`), "In pari" (0,00 €, `onSurface`); in debito con più di un pagamento del piano dei Saldi "Devi · 2 pagamenti" | C2 |
 
 Il numero dei pagamenti viene dal piano dei pagamenti di C2 ([`riepilogo-saldi.md`](riepilogo-saldi.md), sezione 0), calcolato nell'app dai saldi di `member_balances()`.
+
+### 3.3 Animali (in sviluppo)
+Solo con la funzione "Animali" accesa ([`animali.md`](animali.md), sezione 4); tutto apre M1. I numeri vengono da `my_pet_summary()` con il giorno del telefono, letti con quelli dell'hub e di nuovo a mezzanotte; una lettura fallita lascia i valori di prima, senza un avviso proprio. Non si salvano sul dispositivo: a un nuovo avvio senza rete sono "—".
+- **Card:** "Prossima visita" e il giorno ("18 gennaio", con l'anno oltre 330 giorni; "Oggi, 10:30" e "Domani, 10:30" con l'ora, se c'è), o "Nessuna". Senza animali la pillola "Per iniziare".
+- **Biscotto:** il numero dei promemoria di oggi e scaduti, "99+" da 100, e "da fare". Lettore: "Animali, 2 cose da fare".
+- **Pillola:** "Prossimo", il giorno del primo promemoria dopo oggi ("4 gen") e il suo nome; "Nessuno" se non ce ne sono.
 
 ## 4. Finestre
 
@@ -140,7 +146,7 @@ Una sola pagina per l'aspetto dell'app e dell'hub; non c'è una pagina delle imp
 ## 9. Casa
 
 ### 9.1 Principi
-- L'hub mostra **solo le sezioni disponibili**: oggi Finanze.
+- L'hub mostra **solo le sezioni disponibili** (sezione 1).
 - La casa è **ferma**, sotto il **cielo dell'ora reale e del meteo** ([`stile.md`](stile.md), sezione 9.4; [`meteo.md`](meteo.md)): notte, alba, giorno o tramonto, sereno, nuvoloso, pioggia, nebbia o neve, anche nel tema chiaro, nei colori della palette dell'utente. Si muovono solo il meteo (nuvole, pioggia, neve, nebbia) e il cane della casa, a 24 fotogrammi al secondo e anche con "riduci animazioni"; con il sereno e senza il cane in scena nessuna animazione oltre lo stato premuto. Ora e meteo si controllano solo quando l'hub torna in vista.
 - **Il cane della casa** cammina sul prato davanti alla casa, dietro la cuccia ([`animali.md`](animali.md), sezione 3; disegno in [`stile.md`](stile.md), sezione 9.1): a ogni ora, notte compresa, con il sereno, il nuvoloso o la nebbia; non con pioggia o neve. Gli animali si rileggono dal server quando l'hub torna in vista; senza una lettura riuscita il cane non c'è.
 - La casa occupa tutta la card che riceve (raggio 32). **Sotto 180 dp di altezza** non si disegna nulla e il lettore di schermo non la trova.
@@ -154,7 +160,7 @@ Una sola pagina per l'aspetto dell'app e dell'hub; non c'è una pagina delle imp
 | `cucina` | in basso a sinistra | nessuna | buia e vuota |
 | `ingresso` | in basso a destra, con la porta | nessuna | buia e vuota |
 
-- La luce dice che la sezione **esiste**, non che c'è qualcosa da fare: i movimenti da classificare si vedono nel badge, non nella luce. La cuccia in giardino non ha stato; davanti ha il nastro del cantiere finché il modulo Animali è in lavorazione ([`animali.md`](animali.md)), in tutte le case.
+- La luce dice che la sezione **esiste**, non che c'è qualcosa da fare: i movimenti da classificare si vedono nel badge, non nella luce. La cuccia in giardino non ha stato; davanti ha il nastro del cantiere finché il modulo Animali è in lavorazione ([`animali.md`](animali.md)). Dove la funzione "Animali" è accesa il nastro non c'è, anche nell'anteprima di I3.
 
 ### 9.3 Etichetta
 - Solo sullo studio, **fuori dalla stanza**, a sinistra della casa, centrata sull'altezza della stanza.
@@ -167,9 +173,10 @@ Una sola pagina per l'aspetto dell'app e dell'hub; non c'è una pagina delle imp
 
 ### 9.4 Tocco
 - Lo studio e la sua etichetta aprono Finanze: stato premuto, anello del fuoco, area di almeno 48 × 48 ciascuno. Se lo studio disegnato è più piccolo, la sua area si allarga attorno al centro.
-- Le altre stanze, la cuccia, il cane, il giardino e il cielo non reagiscono.
+- Con la funzione "Animali" accesa la cuccia apre M1, con le stesse regole; altrimenti non reagisce. Nessuna etichetta.
+- Le altre stanze, il cane, il giardino e il cielo non reagiscono.
 
 ### 9.5 Lettore di schermo
-- La casa è un'immagine: "Casa: lo studio acceso è Finanze, le altre stanze sono vuote".
+- La casa è un'immagine: "Casa: lo studio acceso è Finanze, le altre stanze sono vuote"; con gli Animali "Casa: lo studio acceso è Finanze, la cuccia in giardino è Animali, le altre stanze sono vuote" e il tasto "Animali, 2 da fare".
 - Un solo tasto per lo studio: "Finanze, 8 da classificare"; "Finanze" quando non c'è niente da classificare. Il numero è quello vero, anche oltre 99.
 - Le etichette disegnate sono nascoste al lettore.

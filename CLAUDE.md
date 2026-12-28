@@ -80,7 +80,7 @@ Ogni commit segue [Conventional Commits](https://www.conventionalcommits.org/) e
 | `app/lib/features/device/` | Registrazione del dispositivo in `devices` e suo id locale |
 | `app/lib/features/household/` | Crea o entra in una casa, inviti (A7–A10) |
 | `app/lib/features/location/` | Posizione (A11) |
-| `app/lib/features/hub/` | Hub (B1), con il cane della casa che cammina (`hub_dog.dart`); in `sky/` l'ora e il meteo del cielo della casa: posizione del sole, luogo del cielo dalla scelta di A11 (sul server solo arrotondato, per il meteo), meteo dalla Edge Function `weather` |
+| `app/lib/features/hub/` | Hub (B1), con le sezioni (`finance_section.dart`, `pets_section.dart`) e il cane della casa che cammina (`hub_dog.dart`); in `sky/` l'ora e il meteo del cielo della casa: posizione del sole, luogo del cielo dalla scelta di A11 (sul server solo arrotondato, per il meteo), meteo dalla Edge Function `weather` |
 | `app/lib/features/finance/` | Sezione Finanze: `cache` (cache drift delle finanze, un database per account, cancellato all'uscita), `summary`, `transactions` (D1 e doppio pannello), `manual_entry`, `analytics` (G1: periodo, numeri, fogli; G2: report, CSV e PDF), `accounts`, `investments` (card di H1, H7, H8 e i loro fogli), `savings` (salvadanai: C4, C4.1, C4.2, i loro fogli, le card di C1 e G1) |
 | `app/lib/features/news/` | Novità dopo un aggiornamento (`docs/spec/novita.md`): elenco delle voci (`news.dart`), pagina dopo lo sblocco e I12.1 |
 | `app/lib/features/notifications/` | Notifiche push (`docs/spec/notifiche.md`): permesso e indirizzo del dispositivo, tocco, nuova versione dell'app per l'avviso dell'hub |

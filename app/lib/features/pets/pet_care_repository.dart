@@ -1,3 +1,4 @@
+import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/pets/pet_care.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -20,6 +21,9 @@ class PetCareRefused implements Exception {
 /// change is refused.
 abstract interface class PetCareRepository {
   Future<PetCare> read();
+
+  /// What the hub says on [today].
+  Future<PetSummary> readSummary(DateTime today);
 
   /// Adds [reminder], or changes it when it has a version. The same new one
   /// twice is saved once, with the last values; its animal does not change.
@@ -61,9 +65,21 @@ abstract interface class PetCareRepository {
 PetCareRepository petCareRepository(Ref ref) =>
     throw StateError('petCareRepositoryProvider must be overridden at startup');
 
-/// A reading that fails is not repeated by itself: M1 and M2 say it.
+/// A reading that fails is not repeated by itself: M1 and M2 say it, and
+/// the hub reads again when it comes back into view.
 Duration? _noRetry(int count, Object error) => null;
 
 /// The last reading of [PetCareRepository.read], while M1 or M2 is open.
 @Riverpod(retry: _noRetry)
 Future<PetCare> petCare(Ref ref) => ref.watch(petCareRepositoryProvider).read();
+
+/// Longest wait for [petSummary], as for the numbers of the hub.
+const petSummaryTimeout = Duration(seconds: 8);
+
+/// The numbers of the animals in the hub, today's: the last reading stays
+/// while a new one is on its way or fails.
+@Riverpod(retry: _noRetry)
+Future<PetSummary> petSummary(Ref ref) => ref
+    .watch(petCareRepositoryProvider)
+    .readSummary(dateOnly(ref.watch(wallClockProvider)()))
+    .timeout(petSummaryTimeout);

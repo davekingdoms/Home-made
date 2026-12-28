@@ -18,9 +18,11 @@ import 'package:homemade/features/hub/hub_dog.dart';
 import 'package:homemade/features/hub/hub_notices.dart';
 import 'package:homemade/features/hub/hub_notices_sheet.dart';
 import 'package:homemade/features/hub/hub_view.dart';
+import 'package:homemade/features/hub/pets_section.dart';
 import 'package:homemade/features/hub/sky/hub_sky.dart';
 import 'package:homemade/features/hub/sky/hub_weather.dart';
 import 'package:homemade/features/notifications/app_release.dart';
+import 'package:homemade/features/pets/pet_care_repository.dart';
 import 'package:homemade/features/pets/pets_repository.dart';
 import 'package:homemade/features/settings/preferences_store.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
@@ -57,6 +59,7 @@ class _HubScreenState extends ConsumerState<HubScreen> {
     _lifecycle = AppLifecycleListener(
       onShow: () {
         _updateToday();
+        ref.invalidate(petSummaryProvider);
         unawaited(ref.read(newAppReleaseProvider.notifier).refresh());
         unawaited(ref.read(hubSkyProvider.notifier).refresh());
       },
@@ -93,7 +96,9 @@ class _HubScreenState extends ConsumerState<HubScreen> {
         // What is still being built: another member may have turned it on.
         unawaited(ref.read(developmentFeaturesProvider.notifier).refresh());
         // The dog too: someone else in the household may have changed it.
-        ref.invalidate(petsProvider);
+        ref
+          ..invalidate(petsProvider)
+          ..invalidate(petSummaryProvider);
       }
     });
   }
@@ -102,7 +107,11 @@ class _HubScreenState extends ConsumerState<HubScreen> {
 
   void _updateToday() {
     final today = _now();
-    if (!isSameDay(today, _today)) setState(() => _today = today);
+    if (!isSameDay(today, _today)) {
+      setState(() => _today = today);
+      // What is to do depends on the day.
+      ref.invalidate(petSummaryProvider);
+    }
     _waitForMidnight();
   }
 
@@ -142,6 +151,10 @@ class _HubScreenState extends ConsumerState<HubScreen> {
             deviceSecure: read.deviceSecure,
           );
     final data = state.data;
+    final pets = ref.watch(hubHasPetsProvider)
+        ? ref.watch(petSummaryProvider)
+        : null;
+    void openPets() => _open('M1');
     return _StartupNotices(
       child: Scaffold(
         body: HubView(
@@ -161,6 +174,9 @@ class _HubScreenState extends ConsumerState<HubScreen> {
             today: _today,
             colors: context.appColors,
             open: _open,
+            pets: pets == null
+                ? null
+                : petsHubSection(pets, today: _today, open: openPets),
           ),
           notices: hubNotices(
             bankProblems: state.data?.bankProblems ?? const [],
@@ -192,6 +208,8 @@ class _HubScreenState extends ConsumerState<HubScreen> {
               ? 0
               : data.unclassified,
           onOpenFinance: () => _open('C1'),
+          petsToDo: pets?.value?.toDo ?? 0,
+          onOpenPets: pets == null ? null : openPets,
         ),
       ),
     );

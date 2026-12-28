@@ -115,7 +115,7 @@ class PetReminder {
   final int? version;
 
   /// Days from [today] to the due date; negative when it is overdue.
-  int daysFrom(DateTime today) => _daysBetween(today, dueDate);
+  int daysFrom(DateTime today) => daysBetween(today, dueDate);
 
   /// Whether it is to do on [today]: due that day or overdue.
   bool isToDo(DateTime today) => daysFrom(today) <= 0;
@@ -163,8 +163,36 @@ class PetCare {
   final List<PetEvent> events;
 }
 
+/// What the hub says of the animals (`my_pet_summary`).
+@immutable
+class PetSummary {
+  const new({
+    required this.pets,
+    required this.toDo,
+    this.nextVisitDate,
+    this.nextVisitTime,
+    this.nextReminderDate,
+    this.nextReminderName,
+  });
+
+  /// How many animals the household has.
+  final int pets;
+
+  /// Reminders of the day or overdue.
+  final int toDo;
+
+  /// The first visit from the day on, with its time ("10:30").
+  final DateTime? nextVisitDate;
+  final String? nextVisitTime;
+
+  /// The first reminder after the day.
+  final DateTime? nextReminderDate;
+  final String? nextReminderName;
+}
+
+/// Days from the day of [from] to the one of [to], negative backwards.
 // In UTC every day has 24 hours, also when the clocks change.
-int _daysBetween(DateTime from, DateTime to) => DateTime.utc(
+int daysBetween(DateTime from, DateTime to) => DateTime.utc(
   to.year,
   to.month,
   to.day,
@@ -191,9 +219,12 @@ String untilText(PetReminder reminder, DateTime today) =>
       final days => 'tra ${days ~/ 365} anni',
     };
 
+/// Whether [date] is so far from [today] that it needs the year.
+bool needsYear(DateTime date, DateTime today) => daysBetween(today, date) > 330;
+
 /// The day of [reminder], with the year when it is almost a year away.
 String dueDayText(PetReminder reminder, DateTime today) =>
-    reminder.daysFrom(today) > 330
+    needsYear(reminder.dueDate, today)
     ? dayMonthYear(reminder.dueDate)
     : dayMonth(reminder.dueDate);
 

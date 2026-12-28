@@ -47,6 +47,29 @@ class SupabasePetCareRepository implements PetCareRepository {
     );
   }
 
+  @override
+  Future<PetSummary> readSummary(DateTime today) async {
+    final row = await _client
+        .rpc<List<Map<String, dynamic>>>(
+          'my_pet_summary',
+          params: {'today': isoDate(today)},
+        )
+        .single()
+        .retry(enabled: false);
+    DateTime? date(String column) => switch (row[column]) {
+      final String date => DateTime.parse(date),
+      _ => null,
+    };
+    return PetSummary(
+      pets: row['pets'] as int,
+      toDo: row['to_do'] as int,
+      nextVisitDate: date('next_visit_date'),
+      nextVisitTime: (row['next_visit_time'] as String?)?.substring(0, 5),
+      nextReminderDate: date('next_reminder_date'),
+      nextReminderName: row['next_reminder_name'] as String?,
+    );
+  }
+
   static PetReminder _reminder(Map<String, dynamic> row) {
     final unit = PetRepeatUnit.fromCode(row['repeat_unit'] as String?);
     final every = row['repeat_every'] as int?;
