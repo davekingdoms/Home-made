@@ -51,6 +51,8 @@ IconData petCareIcon(PetCareKind kind) => switch (kind) {
   PetCareKind.vaccine => Symbols.vaccines_rounded,
   PetCareKind.visit => Symbols.stethoscope_rounded,
   PetCareKind.parasite => Symbols.pest_control_rounded,
+  PetCareKind.surgery => Symbols.surgical_rounded,
+  PetCareKind.heat => Symbols.water_drop_rounded,
   PetCareKind.other => Symbols.event_note_rounded,
 };
 
@@ -300,6 +302,49 @@ class PetCareChips<T> extends StatelessWidget {
         ),
     ],
   );
+}
+
+/// [PetCareChips] under their name.
+class PetCareChoice<T> extends StatelessWidget {
+  const new({
+    required this.label,
+    required this.values,
+    required this.labelOf,
+    required this.selected,
+    required this.onSelected,
+    super.key,
+  });
+
+  final String label;
+  final List<T> values;
+  final String Function(T value) labelOf;
+  final T? selected;
+
+  /// Null while saving.
+  final ValueChanged<T>? onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpacing.xs,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        PetCareChips<T>(
+          values: values,
+          labelOf: labelOf,
+          selected: selected,
+          onSelected: onSelected,
+        ),
+      ],
+    );
+  }
 }
 
 /// The name and the note of a reminder or of a thing done.

@@ -28,6 +28,36 @@ const micia = Pet(
   draft: PetDraft(name: 'Micia', species: PetSpecies.cat),
 );
 
+/// [micia] with her sex, not neutered.
+const miciaFemale = Pet(
+  id: 'pet-b',
+  draft: PetDraft(name: 'Micia', species: PetSpecies.cat),
+  details: PetDetails(sex: PetSex.female, neutered: false),
+);
+
+/// A heat of a week, by Bruno.
+final miciaHeat = PetEvent(
+  id: 'event-heat',
+  petId: 'pet-b',
+  kind: PetCareKind.heat,
+  name: 'Calore',
+  date: DateTime(2031, 10, 12),
+  endDate: DateTime(2031, 10, 19),
+  markedBy: 'Bruno',
+  version: 1,
+);
+
+/// A surgery, by Anna.
+final miciaSurgery = PetEvent(
+  id: 'event-surgery',
+  petId: 'pet-b',
+  kind: PetCareKind.surgery,
+  name: 'Operazione al dente',
+  date: DateTime(2031, 12, 2),
+  markedBy: 'Anna',
+  version: 1,
+);
+
 /// Overdue for two days, every month.
 final fidoParasite = PetReminder(
   id: 'reminder-parasite',
@@ -105,12 +135,18 @@ typedef Completion = ({
 
 /// The reminders and the history in memory, with invented dates.
 class FakePetCareRepository implements PetCareRepository {
-  new({List<PetReminder>? reminders, List<PetEvent>? events})
-    : reminders = [...?reminders],
-      events = [...?events];
+  new({
+    List<PetReminder>? reminders,
+    List<PetEvent>? events,
+    this.nextHeats = const {},
+  }) : reminders = [...?reminders],
+       events = [...?events];
 
   final List<PetReminder> reminders;
   final List<PetEvent> events;
+
+  /// The estimates of the next heats, by animal.
+  Map<String, DateTime> nextHeats;
   final completions = <Completion>[];
   final undone = <(String, int)>[];
 
@@ -133,7 +169,11 @@ class FakePetCareRepository implements PetCareRepository {
   Future<PetCare> read() async {
     reads++;
     if (readError case final error?) throw error;
-    return PetCare(reminders: [...reminders], events: [...events]);
+    return PetCare(
+      reminders: [...reminders],
+      events: [...events],
+      nextHeats: nextHeats,
+    );
   }
 
   /// The summary comes from [reminders], as in the database.

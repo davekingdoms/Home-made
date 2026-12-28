@@ -123,9 +123,15 @@ mixin PetCareActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     if (message != null) say(message);
   }
 
-  /// The sheet of [event], or of a new one for one of [pets].
-  Future<void> openEvent(List<Pet> pets, {PetEvent? event}) async {
-    final message = await _sheet<String>(EventSheet(pets: pets, event: event));
+  /// The sheet of [event], or of a new one of [kind] for one of [pets].
+  Future<void> openEvent(
+    List<Pet> pets, {
+    PetEvent? event,
+    PetCareKind kind = PetCareKind.vaccine,
+  }) async {
+    final message = await _sheet<String>(
+      EventSheet(pets: pets, event: event, kind: kind),
+    );
     if (message != null) say(message);
   }
 
