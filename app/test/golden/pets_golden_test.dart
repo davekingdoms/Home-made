@@ -1,0 +1,108 @@
+@Tags(['golden'])
+library;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:homemade/features/development/development_feature.dart';
+import 'package:homemade/features/pets/pet_care_parts.dart';
+import 'package:homemade/features/pets/pet_care_screen.dart';
+import 'package:homemade/features/pets/pet_details_sheet.dart';
+import 'package:homemade/features/pets/pet_screen.dart';
+import 'package:homemade/features/pets/reminder_sheet.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../helpers/design_harness.dart';
+import '../helpers/fakes.dart';
+import '../helpers/pet_care_fakes.dart';
+import '../helpers/pump_app.dart';
+
+/// Animali (M1 and M2) against its board, with its sheets. Invented animals
+/// and dates, Teal dark.
+///
+/// The reference pictures are drawn on Linux, by the CI: to regenerate them,
+/// add the `update-goldens` label to the pull request or run the "Update
+/// goldens" workflow on the branch (see CLAUDE.md, section CI).
+void main() {
+  setUpAll(loadAppFonts);
+
+  Future<void> open(
+    WidgetTester tester, {
+    String location = petCarePath,
+    double height = 844,
+    double textScale = 1,
+    double width = 390,
+  }) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    setWindow(tester, Size(width, height));
+    tester.platformDispatcher
+      ..platformBrightnessTestValue = Brightness.dark
+      ..textScaleFactorTestValue = textScale;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await pumpApp(
+      tester,
+      location: location,
+      flavor: 'dev',
+      development: FakeDevelopmentFeaturesRepository({DevelopmentFeature.pets}),
+      now: petToday,
+      pets: FakePetsRepository(pets: [fido, micia]),
+      petCare: FakePetCareRepository(
+        reminders: [fidoParasite, miciaOther, fidoVaccine, miciaVisit],
+        events: [fidoParasiteDone, fidoVisitDone],
+      ),
+    );
+  }
+
+  Future<void> matches(Type screen, String name) => expectLater(
+    find.byType(screen),
+    matchesGoldenFile('goldens/pets_$name.png'),
+  );
+
+  Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.tap(finder.last);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('M1', (tester) async {
+    await open(tester);
+    await matches(PetCareScreen, 'list_phone_dark');
+  });
+
+  testWidgets('M1 with the text at 200% on a small phone', (tester) async {
+    await open(tester, textScale: 2, width: 340, height: 1700);
+    await matches(PetCareScreen, 'list_text_200');
+  });
+
+  testWidgets('M2', (tester) async {
+    await open(tester, location: petPath('pet-a'));
+    await matches(PetScreen, 'detail_phone_dark');
+  });
+
+  testWidgets('"Promemoria"', (tester) async {
+    await open(tester);
+    await tap(tester, find.byType(FloatingActionButton));
+    await tap(tester, find.text(addReminderLabel));
+    await tap(tester, find.text('Visita'));
+    await matches(MaterialApp, 'reminder_phone_dark');
+  });
+
+  testWidgets('"Si ripete"', (tester) async {
+    await open(tester, location: petPath('pet-a'));
+    await tap(tester, find.byType(FloatingActionButton));
+    await tap(tester, find.text(addReminderLabel));
+    await tap(tester, find.text(repeatTitle));
+    await tap(tester, find.text(customRepeatLabel));
+    await matches(MaterialApp, 'repeat_phone_dark');
+  });
+
+  testWidgets('"Fatto"', (tester) async {
+    await open(tester);
+    await tap(tester, find.byKey(const ValueKey('done-reminder-parasite')));
+    await matches(MaterialApp, 'done_phone_dark');
+  });
+
+  testWidgets('"Dati"', (tester) async {
+    await open(tester, location: petPath('pet-a'));
+    await tap(tester, find.text(microchipLabel));
+    await matches(MaterialApp, 'details_phone_dark');
+  });
+}

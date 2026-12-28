@@ -24,6 +24,9 @@ abstract interface class PetsRepository {
   /// a second dog.
   Future<void> update(String id, PetDraft draft);
 
+  /// Changes the details of the animal [id].
+  Future<void> updateDetails(String id, PetDetails details);
+
   /// Deletes the animal [id], logically.
   Future<void> delete(String id);
 }

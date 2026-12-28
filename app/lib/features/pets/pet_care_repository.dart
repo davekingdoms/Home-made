@@ -1,0 +1,69 @@
+import 'package:homemade/features/pets/pet_care.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'pet_care_repository.g.dart';
+
+/// The database refused a change: [key] is its error, or [conflict].
+class PetCareRefused implements Exception {
+  const new(this.key);
+
+  /// Somebody changed the row since it was read.
+  static const conflict = 'conflict';
+
+  final String key;
+}
+
+/// The reminders and the history of the animals of the household
+/// (`pet_reminders`, `pet_events`; `docs/spec/animali.md`, section 4): every
+/// active member reads and changes them. Every call throws when Supabase
+/// cannot be reached or answers with an error, and [PetCareRefused] when a
+/// change is refused.
+abstract interface class PetCareRepository {
+  Future<PetCare> read();
+
+  /// Adds [reminder], or changes it when it has a version. The same new one
+  /// twice is saved once.
+  Future<void> saveReminder(PetReminder reminder);
+
+  /// Deletes the reminder [id], logically.
+  Future<void> deleteReminder(String id);
+
+  /// Adds [event] by hand, or changes it when it has a version. The same
+  /// new one twice is saved once.
+  Future<void> saveEvent(PetEvent event);
+
+  /// Deletes the thing done [id], logically; its reminder does not move.
+  Future<void> deleteEvent(String id);
+
+  /// The date after [doneOn] of a reminder that repeats: the database
+  /// decides it.
+  Future<DateTime> nextDueDate(DateTime doneOn, PetRepeat repeat);
+
+  /// "Fatto": writes the thing done as [eventId] and moves [reminder] to
+  /// [nextDueDate], or to the date the database computes, or closes it when
+  /// it does not repeat or with [stop].
+  Future<void> complete(
+    PetReminder reminder, {
+    required String eventId,
+    required DateTime doneOn,
+    String? note,
+    DateTime? nextDueDate,
+    bool stop = false,
+  });
+
+  /// "Annulla": deletes the thing done [eventId], now at [version], and
+  /// opens its reminder again at the date it had.
+  Future<void> undo(String eventId, int version);
+}
+
+/// The repository of the app. `main` overrides it; tests use a fake.
+@Riverpod(keepAlive: true)
+PetCareRepository petCareRepository(Ref ref) =>
+    throw StateError('petCareRepositoryProvider must be overridden at startup');
+
+/// A reading that fails is not repeated by itself: M1 and M2 say it.
+Duration? _noRetry(int count, Object error) => null;
+
+/// The last reading of [PetCareRepository.read], while M1 or M2 is open.
+@Riverpod(retry: _noRetry)
+Future<PetCare> petCare(Ref ref) => ref.watch(petCareRepositoryProvider).read();

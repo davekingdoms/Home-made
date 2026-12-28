@@ -4,6 +4,8 @@ import 'dart:developer' as developer;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:homemade/core/remote/remote_failure.dart';
 import 'package:homemade/design/danger_dialog.dart';
+import 'package:homemade/features/development/development_feature.dart';
+import 'package:homemade/features/development/development_features.dart';
 import 'package:homemade/features/finance/detail/detail_actions.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/pets/pet.dart';
@@ -16,6 +18,28 @@ const secondDogText = "C'è già un cane in casa.";
 
 /// The error of an empty name of an animal.
 const emptyPetNameError = 'Scrivi un nome.';
+
+/// What goes with an animal when it is deleted.
+const deletePetText = "Sparisce dall'elenco e dalla casa dell'hub.";
+const deletePetWithCareText =
+    "Sparisce dall'elenco e dalla casa dell'hub, con i suoi promemoria e lo "
+    'storico.';
+
+/// Opens the sheet of [pet], or of a new animal, over the household's
+/// [pets]; the message for the snackbar when something changed.
+Future<String?> showPetSheet(
+  BuildContext context,
+  List<Pet> pets, [
+  Pet? pet,
+]) => showDetailSheet<String>(
+  context,
+  (context) => PetSheet(
+    pet: pet,
+    otherDog: pets.any(
+      (other) => other.species == PetSpecies.dog && other.id != pet?.id,
+    ),
+  ),
+);
 
 /// The sheet of an animal of I4.1 (`docs/spec/animali.md`, section 2): its
 /// name, species, breed (only a dog) and coat (only a drawn breed), "Salva"
@@ -99,7 +123,12 @@ class _PetSheetState extends ConsumerState<PetSheet> {
     final confirmed = await confirmDanger(
       context,
       title: 'Eliminare ${pet.name}?',
-      text: "Sparisce dall'elenco e dalla casa dell'hub.",
+      text:
+          ref
+              .read(developmentFeaturesProvider)
+              .contains(DevelopmentFeature.pets)
+          ? deletePetWithCareText
+          : deletePetText,
       action: 'Elimina',
     );
     if (!confirmed || !mounted) return;

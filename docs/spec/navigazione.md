@@ -1,6 +1,6 @@
 # Navigazione
 
-Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto indietro. Le schermate hanno il codice dell'inventario (A1–I13); i loro contenuti stanno nelle specifiche dei gruppi. Finché una schermata non è specificata e costruita, nell'app c'è un segnaposto con codice e nome.
+Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto indietro. Le schermate hanno il codice dell'inventario (A1–M2); i loro contenuti stanno nelle specifiche dei gruppi. Finché una schermata non è specificata e costruita, nell'app c'è un segnaposto con codice e nome.
 
 ## 1. Livelli
 
@@ -61,6 +61,8 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | I11 | Notifiche | `/settings/notifications` | I1 |
 | I12 | Info | `/settings/info` | I1 |
 | I12.1 | Novità | `/settings/info/news` | I12: "Novità" ([`novita.md`](novita.md)) |
+| M1 | Animali | `/pets` | solo con la funzione in sviluppo "Animali" accesa ([`animali.md`](animali.md), sezione 4): per ora dall'indice delle schermate; con la funzione spenta porta all'hub |
+| M2 | Scheda dell'animale | `/pets/:petId` | M1: riga dell'animale (sopra M1); come M1 solo con la funzione accesa |
 
 ### Livello 1 — schede di Finanze
 
@@ -111,13 +113,13 @@ Specifica tecnica della navigazione dell'app: livelli, regole, rotte e tasto ind
 | C5 | Pagamento | C1 e C2 (riga di pagamento, "Ricevuto"), C2 e C3 (conguaglio dello storico, in modifica); rotta `/finance/summary/pay/:memberId`, con `?mode=received` per "Ricevuto" e `?settlement=<id>` per la modifica di un conguaglio ([`riepilogo-saldi.md`](riepilogo-saldi.md), C5) |
 | C6 | Saldo iniziale tra i membri | C1 ("Per iniziare"), C2 (correzione); rotta `/finance/summary/initial-balance` |
 
-Totale: 45 schermate e 9 fogli (C5 e C6 dall'iterazione 6) (F1 non è un foglio: è la scelta del tipo dentro F2), più il foglio dei tag, il foglio "Classifica N movimenti", il foglio "Trasforma in giroconti" di C1 (senza rotta), i fogli "Dividi in righe", della riga ("Riga 2") e "Addebiti su" di I13 e H2 e il foglio dell'animale di I4.1 senza un codice proprio, e i fogli degli investimenti ("Aggiorna i prezzi", "Acquisto", "Vendita", "Cedola", "Posizione iniziale", "Modifica", "Storico dei prezzi", "Versamento periodico", "Completa il versamento", "Scegli il movimento", e "Investimento" da E1; [`investimenti.md`](investimenti.md)) e dei salvadanai ("Accantona", "Preleva", "Collega un movimento", "Modifica", e "Salvadanaio" da E1; [`riepilogo-saldi.md`](riepilogo-saldi.md), C4), senza codice né rotta. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
+Totale: 47 schermate e 9 fogli (C5 e C6 dall'iterazione 6) (F1 non è un foglio: è la scelta del tipo dentro F2), più il foglio dei tag, il foglio "Classifica N movimenti", il foglio "Trasforma in giroconti" di C1 (senza rotta), i fogli "Dividi in righe", della riga ("Riga 2") e "Addebiti su" di I13 e H2 e il foglio dell'animale di I4.1 senza un codice proprio, e i fogli degli investimenti ("Aggiorna i prezzi", "Acquisto", "Vendita", "Cedola", "Posizione iniziale", "Modifica", "Storico dei prezzi", "Versamento periodico", "Completa il versamento", "Scegli il movimento", e "Investimento" da E1; [`investimenti.md`](investimenti.md)) e dei salvadanai ("Accantona", "Preleva", "Collega un movimento", "Modifica", e "Salvadanaio" da E1; [`riepilogo-saldi.md`](riepilogo-saldi.md), C4) e degli animali ("Aggiungi", "Promemoria", "Si ripete", "Fatto", "Cosa fatta", "Dati"; [`animali.md`](animali.md), sezione 4), senza codice né rotta. Le impostazioni dell'hub stanno in Aspetto (I3), senza un codice proprio.
 
 E2, E3, E5, il foglio dei tag, "Classifica N movimenti", "Dividi in righe" e il foglio della riga (dal menu ⋮ e dall'importo delle card di E1, [`dettaglio.md`](dettaglio.md), E1.8) e "Addebiti su" di I13 e H2 e il foglio dell'animale di I4.1 non hanno una rotta (C5 e C6 sì, per tornare al foglio dopo PayPal.Me e dai link: una pagina di go_router che apre un `ModalBottomSheetRoute`); il menu ⋮ di E1 è un menu, il calendario del cambio di data, i campi di nome, nota e ora di E1 e le conferme con tasto rosso sono dialoghi: sono fogli dal basso (`showModalBottomSheet`) aperti da E1 (o da D1 e D2), e nella classe estesa stanno al centro, larghi al massimo 640 dp (sezione 5).
 
 ## 4. Indice delle schermate e catalogo dei componenti (sviluppo)
 
-`/dev/screens`: elenco di tutte le schermate e i fogli con codice e nome, per aprirli durante lo sviluppo; si raggiunge da un link in fondo a I1, solo nella build di sviluppo. È temporaneo: si toglie quando tutte le schermate sono costruite.
+`/dev/screens`: elenco di tutte le schermate e i fogli con codice e nome, per aprirli durante lo sviluppo; si raggiunge da un link in fondo a I1, solo nella build di sviluppo. Le schermate di una funzione in sviluppo ci sono solo con la funzione accesa. È temporaneo: si toglie quando tutte le schermate sono costruite.
 
 `/dev/components`: catalogo dei componenti della specifica dello stile (sezione 8), con dati inventati; si apre dall'indice delle schermate e l'indietro torna lì. In alto ha la scelta della palette e del tema, che cambiano tutta l'app senza salvarsi, e il testo al 100%, 130% e 200%. Sta fuori dall'inventario delle schermate (codice `DEV`) ed è temporaneo come l'indice.
 

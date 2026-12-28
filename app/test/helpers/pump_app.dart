@@ -41,6 +41,7 @@ import 'package:homemade/features/location/city_list.dart';
 import 'package:homemade/features/location/location_access.dart';
 import 'package:homemade/features/news/news.dart';
 import 'package:homemade/features/notifications/app_release.dart';
+import 'package:homemade/features/pets/pet_care_repository.dart';
 import 'package:homemade/features/pets/pets_repository.dart';
 import 'package:homemade/features/profile_photo/photo_picker.dart';
 import 'package:homemade/features/profile_photo/profile_photo_repository.dart';
@@ -58,6 +59,7 @@ import 'fake_auth_repository.dart';
 import 'fakes.dart';
 import 'finance_fakes.dart';
 import 'investment_fakes.dart';
+import 'pet_care_fakes.dart';
 import 'reports_fakes.dart';
 import 'savings_fakes.dart';
 
@@ -144,6 +146,7 @@ Future<GoRouter> pumpApp(
   ProfilePhotoRepository? photos,
   PhotoPicker? photoPicker,
   PetsRepository? pets,
+  PetCareRepository? petCare,
   DevelopmentFeaturesRepository? development,
   SystemSettings? systemSettings,
   FakeFinanceRemote? finance,
@@ -267,6 +270,9 @@ Future<GoRouter> pumpApp(
       ),
       photoPickerProvider.overrideWithValue(photoPicker ?? () async => null),
       petsRepositoryProvider.overrideWithValue(pets ?? FakePetsRepository()),
+      petCareRepositoryProvider.overrideWithValue(
+        petCare ?? FakePetCareRepository(),
+      ),
       developmentFeaturesRepositoryProvider.overrideWithValue(
         development ?? FakeDevelopmentFeaturesRepository(),
       ),

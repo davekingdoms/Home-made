@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:homemade/core/remote/remote_failure.dart';
 import 'package:homemade/core/router/screen_catalog.dart';
 import 'package:homemade/features/finance/detail/detail_actions.dart';
-import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/pets/pet.dart';
 import 'package:homemade/features/pets/pets_repository.dart';
 import 'package:homemade/features/settings/pet_sheet.dart';
@@ -49,15 +48,7 @@ class _PetsScreenState extends ConsumerState<PetsScreen> {
   }
 
   Future<void> _open(List<Pet> pets, [Pet? pet]) async {
-    final message = await showDetailSheet<String>(
-      context,
-      (context) => PetSheet(
-        pet: pet,
-        otherDog: pets.any(
-          (other) => other.species == PetSpecies.dog && other.id != pet?.id,
-        ),
-      ),
-    );
+    final message = await showPetSheet(context, pets, pet);
     if (!mounted) return;
     // Also after a sheet closed by hand: a save may have gone through, or
     // another member may have added a dog.

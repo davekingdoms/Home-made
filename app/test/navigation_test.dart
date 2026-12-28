@@ -33,6 +33,8 @@ import 'package:homemade/features/household/join_household_screen.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
 import 'package:homemade/features/location/location_screen.dart';
 import 'package:homemade/features/news/news_screen.dart';
+import 'package:homemade/features/pets/pet_care_screen.dart';
+import 'package:homemade/features/pets/pet_screen.dart';
 import 'package:homemade/features/settings/account_screen.dart';
 import 'package:homemade/features/settings/appearance_screen.dart';
 import 'package:homemade/features/settings/categories_screen.dart';
@@ -72,8 +74,8 @@ void main() {
   final sheets = inventory.where((entry) => entry.isSheet).toList();
 
   group('catalog', () {
-    test('has the 45 screens and 9 sheets of the specification', () {
-      expect(screens, hasLength(45));
+    test('has the 47 screens and 9 sheets of the specification', () {
+      expect(screens, hasLength(47));
       expect(sheets, hasLength(9));
     });
 
@@ -128,6 +130,9 @@ void main() {
             // the location (A11) show only while their step is missing; once
             // done they lead to the hub.
             auth: FakeAuthRepository(signedIn: entry.code != 'A2'),
+            // Animali opens only with its feature on.
+            flavor: entry.feature == null ? null : 'dev',
+            development: FakeDevelopmentFeaturesRepository({?entry.feature}),
             // F2 opens only from the start of the invented household.
             now: entry.code == 'F2' ? DateTime(2031, 12, 6, 9) : null,
             store: MemoryLocalStore(locationChosen: entry.code != 'A11'),
@@ -149,6 +154,14 @@ void main() {
             case 'B1':
               expect(find.byType(HubScreen), findsOneWidget);
               expect(find.text('Casa Esempio'), findsOneWidget);
+              return;
+            case 'M1':
+              expect(find.byType(PetCareScreen), findsOneWidget);
+              return;
+            case 'M2':
+              // The example id is no animal.
+              expect(find.byType(PetScreen), findsOneWidget);
+              expect(find.text(petGoneText), findsOneWidget);
               return;
             case 'I3':
               expect(find.byType(AppearanceScreen), findsOneWidget);
