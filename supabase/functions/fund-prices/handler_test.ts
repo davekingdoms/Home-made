@@ -266,6 +266,41 @@ Deno.test("fund-prices: the owner turns it on, found by its ISIN", async () => {
   ]);
 });
 
+Deno.test("fund-prices: the name can be written without spaces", async () => {
+  const others = Array.from(
+    { length: 30 },
+    (_, i) =>
+      row(
+        `fondo-altro-${i}`,
+        `Fondo Esempio Altro ${i} A`,
+        "5,0000",
+        "11/02/2031",
+      ),
+  );
+  const { start, opened } = setup({
+    rpc: {
+      auto_price_request: () => ({
+        name: "Fondo Esempio Alfabeto30",
+        isin: ISIN,
+      }),
+    },
+    pages: {
+      [QUOTES_URL]: table(
+        ...others,
+        row(
+          "alfabeto-30-a",
+          "Fondo Esempio Alfabeto 30 A",
+          "6,0000",
+          "11/02/2031",
+        ),
+      ),
+      [fundUrl("alfabeto-30-a")]: fundPage(ISIN),
+    },
+  });
+  assertEquals((await start()).status, 200);
+  assertEquals(opened, [QUOTES_URL, fundUrl("alfabeto-30-a")]);
+});
+
 Deno.test("fund-prices: a similar name with another ISIN is not it", async () => {
   const { start, args } = setup({
     rpc: {

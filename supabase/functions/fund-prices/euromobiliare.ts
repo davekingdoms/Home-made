@@ -157,14 +157,31 @@ export function dateOf(text: string): string | null {
     : date;
 }
 
-/** The funds that share the most words with a name, the best first. */
+/**
+ * The funds with the most similar names, the best first. The names are
+ * compared by their groups of three characters, without spaces or signs:
+ * "Alfabeto30" is still "Fondo Alfabeto 30 A". A group counts less the more
+ * funds have it, as the name of the company does.
+ */
 function similar(name: string, quotes: Map<string, Quote>): Quote[] {
-  const wanted = wordsOf(name);
-  return [...quotes.values()]
-    .map((quote) => {
-      const words = wordsOf(quote.name);
-      const shared = [...words].filter((word) => wanted.has(word)).length;
-      return { quote, score: shared / (words.size + wanted.size - shared) };
+  const funds = [...quotes.values()]
+    .map((quote) => ({ quote, groups: groupsOf(quote.name) }));
+  const uses = new Map<string, number>();
+  for (const { groups } of funds) {
+    for (const group of groups) uses.set(group, (uses.get(group) ?? 0) + 1);
+  }
+  const weight = (groups: Iterable<string>) => {
+    let sum = 0;
+    for (const group of groups) {
+      sum += Math.log(1 + funds.length / (uses.get(group) ?? 1));
+    }
+    return sum;
+  };
+  const wanted = groupsOf(name);
+  return funds
+    .map(({ quote, groups }) => {
+      const shared = weight([...groups].filter((one) => wanted.has(one)));
+      return { quote, score: shared / weight(new Set([...groups, ...wanted])) };
     })
     .filter(({ score }) => score > 0)
     .sort((a, b) => b.score - a.score)
@@ -172,11 +189,12 @@ function similar(name: string, quotes: Map<string, Quote>): Quote[] {
     .map(({ quote }) => quote);
 }
 
-function wordsOf(name: string): Set<string> {
-  return new Set(
-    name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
-      .match(/[a-z0-9]+/g) ?? [],
-  );
+/** Every group of three letters or digits in a row. */
+function groupsOf(name: string): Set<string> {
+  const text = name.normalize("NFD").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const groups = new Set<string>();
+  for (let i = 0; i + 3 <= text.length; i++) groups.add(text.slice(i, i + 3));
+  return groups;
 }
 
 /** The text of a cell: no tags, the few entities of the page, one space. */
