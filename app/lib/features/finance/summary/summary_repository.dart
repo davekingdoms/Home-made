@@ -193,6 +193,7 @@ class SummaryData {
     required this.initialBalances,
     required this.sharedCents,
     required this.personalCents,
+    required this.incomeCents,
     required this.accounts,
     required this.unclassified,
     this.bankProblems = const [],
@@ -218,6 +219,8 @@ class SummaryData {
     },
     sharedCents: json['shared_cents']! as int,
     personalCents: json['personal_cents']! as int,
+    // Not in the snapshots of the versions before 0.8.0.
+    incomeCents: json['income_cents'] as int?,
     accounts: SummaryAccounts.fromJson(
       json['accounts']! as Map<String, Object?>,
     ),
@@ -255,6 +258,10 @@ class SummaryData {
   /// the personal lines (`my_spending_by_month`).
   final int sharedCents;
   final int personalCents;
+
+  /// Own incomes of the current month, the number of the Analysis
+  /// (`my_analysis`); null when the snapshot does not have it.
+  final int? incomeCents;
 
   final SummaryAccounts accounts;
 
@@ -307,6 +314,7 @@ class SummaryData {
     'initial_balances': initialBalances,
     'shared_cents': sharedCents,
     'personal_cents': personalCents,
+    'income_cents': incomeCents,
     'accounts': accounts.toJson(),
     'unclassified': unclassified,
     'bank_problems': [for (final problem in bankProblems) problem.toJson()],

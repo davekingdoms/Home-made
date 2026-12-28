@@ -432,6 +432,33 @@ void main() {
   group('on a phone', () {
     usePhoneWindow();
 
+    testWidgets('from the Summary: Tutti with the own incomes', (tester) async {
+      // The income of Bruno, that he shows, is not an own one.
+      final finance = _finances()
+        ..addMovement(
+          transactionOf(
+            'b1',
+            cents: 99000,
+            date: '2031-12-02',
+            counterparty: 'Stipendio di Bruno',
+            paidBy: brunoId,
+          ),
+          kind: 'income',
+          categoryId: salaryId,
+        )
+        ..shares.removeWhere((share) => share.lineId == 'line-b1')
+        ..shares.add(shareOf('line-b1', brunoId, 99000));
+      final router = await pumpApp(
+        tester,
+        location: '$transactionsPath?view=all&kind=income',
+        now: _now,
+        finance: finance,
+      );
+      await tester.pumpAndSettle();
+      expect(router.location, transactionsPath);
+      expect(_shown(tester), ['Stipendio di prova']);
+    });
+
     testWidgets('from the Summary: Tutti with Spesa and Condivise, the '
         'chips and the total row', (tester) async {
       final router = await pumpApp(

@@ -151,7 +151,8 @@ String planPath(String planId, {bool inbox = false}) =>
 String countLabel(int count) => count > 99 ? '99+' : '$count';
 
 /// The values of `split` that open "Tutti" from the Summary (D2.2):
-/// `/finance/transactions?view=all&split=shared`.
+/// `/finance/transactions?view=all&split=shared`; the own incomes with
+/// `kind=income` in its place.
 const Map<String, SplitFilter> summarySplits = {
   'shared': SplitFilter.shared,
   'personal': SplitFilter.personal,
@@ -163,8 +164,8 @@ const Map<String, SplitFilter> summarySplits = {
 /// form of "Classifica N movimenti"; otherwise [child] alone, where the
 /// list is the first page and the details go above it.
 ///
-/// An address with `view=all` and `split` (from the Summary, D2.2) puts
-/// its filters on "Tutti", then leaves the address of the list.
+/// An address with `view=all` and `split` or `kind` (from the Summary, D2.2)
+/// puts its filters on "Tutti", then leaves the address of the list.
 class TransactionsLayout extends ConsumerStatefulWidget {
   const new({required this.child, this.uri, super.key});
 
@@ -192,12 +193,17 @@ class _TransactionsLayoutState extends ConsumerState<TransactionsLayout> {
   void _open() {
     final query = widget.uri?.queryParameters ?? const {};
     final split = summarySplits[query['split']];
-    if (query['view'] != 'all' || split == null) return;
+    final lines = split != null
+        ? LineFilters.fromSummary(split)
+        : query['kind'] == 'income'
+        ? const LineFilters.ownIncome()
+        : null;
+    if (query['view'] != 'all' || lines == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref
           .read(transactionsViewControllerProvider.notifier)
-          .openFromSummary(split);
+          .openFromSummary(lines);
       GoRouter.of(context).go(transactionsPath);
     });
   }

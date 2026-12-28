@@ -54,6 +54,7 @@ const accountsCardTitle = 'I tuoi conti';
 const noAccountsText = 'Nessun conto collegato';
 const hideLabel = 'Nascondi';
 const advancesTitle = 'Anticipi';
+const ownIncomeLabel = 'Entrate personali';
 
 /// Keys of the items of "Per iniziare" that hide with "×", in the
 /// preferences of the account.
@@ -262,6 +263,7 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
           data: data,
           onShared: () => _open('$transactionsPath?view=all&split=shared'),
           onPersonal: () => _open('$transactionsPath?view=all&split=personal'),
+          onIncome: () => _open('$transactionsPath?view=all&kind=income'),
         ),
         _AccountsCard(
           accounts: data.accounts,
@@ -624,15 +626,23 @@ class _OnboardingItem extends StatelessWidget {
 }
 
 /// "Le tue spese di marzo" (C1.5): the own share of the shared lines plus
-/// the personal ones; with other members the two parts, each opening
-/// Movimenti with its filters. Without [data] or before the start, "—".
+/// the personal ones; with other members the two parts, and last the own
+/// incomes, not part of the total; each opens Movimenti with its filters.
+/// Without [data] or before the start, "—".
 class _SpendingCard extends StatelessWidget {
-  const new({required this.month, this.data, this.onShared, this.onPersonal});
+  const new({
+    required this.month,
+    this.data,
+    this.onShared,
+    this.onPersonal,
+    this.onIncome,
+  });
 
   final DateTime month;
   final SummaryData? data;
   final VoidCallback? onShared;
   final VoidCallback? onPersonal;
+  final VoidCallback? onIncome;
 
   @override
   Widget build(BuildContext context) {
@@ -644,7 +654,12 @@ class _SpendingCard extends StatelessWidget {
     final total = known
         ? Money(data.sharedCents + data.personalCents).format()
         : unknownValue;
-    Widget part(String label, int cents, VoidCallback? onTap) => InkWell(
+    Widget part(
+      String label,
+      int cents,
+      VoidCallback? onTap, {
+      bool income = false,
+    }) => InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadii.small),
       child: Padding(
@@ -654,9 +669,13 @@ class _SpendingCard extends StatelessWidget {
             children: [
               TextSpan(text: '$label '),
               TextSpan(
-                text: Money(cents).format(),
+                text: Money(cents).format(
+                  sign: income ? MoneySign.always : MoneySign.negativeOnly,
+                ),
                 style: theme.textTheme.bodyMedium?.amount.copyWith(
-                  color: theme.colorScheme.onSurface,
+                  color: income && cents > 0
+                      ? context.appColors.credito
+                      : theme.colorScheme.onSurface,
                 ),
               ),
             ],
@@ -689,6 +708,9 @@ class _SpendingCard extends StatelessWidget {
                   part('Personali', data.personalCents, onPersonal),
                 ],
               ),
+            if (known)
+              if (data.incomeCents case final income?)
+                part(ownIncomeLabel, income, onIncome, income: true),
           ],
         ),
       ),

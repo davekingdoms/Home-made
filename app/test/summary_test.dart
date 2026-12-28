@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:homemade/design/highlight_card.dart';
 import 'package:homemade/design/payment_row.dart';
 import 'package:homemade/features/finance/summary/payment_plan.dart';
 import 'package:homemade/features/finance/summary/payment_sheet.dart';
@@ -8,6 +10,8 @@ import 'package:homemade/features/finance/summary/summary_controller.dart';
 import 'package:homemade/features/finance/summary/summary_parts.dart';
 import 'package:homemade/features/finance/summary/summary_repository.dart';
 import 'package:homemade/features/finance/summary/summary_screen.dart';
+import 'package:homemade/features/finance/transactions/transactions_screen.dart'
+    show transactionsPath;
 import 'package:homemade/features/hub/hub_controller.dart';
 import 'package:homemade/features/settings/preferences.dart';
 import 'package:homemade/features/settings/preferences_store.dart';
@@ -18,22 +22,20 @@ import 'helpers/pump_app.dart';
 
 final _now = DateTime(2031, 12, 6, 9, 40);
 
-Future<void> _pump(
+Future<GoRouter> _pump(
   WidgetTester tester,
   SummaryData data, {
   String location = summaryPath,
   FakeSummaryRepository? summary,
   FakePreferencesRepository? preferences,
-}) async {
-  await pumpApp(
-    tester,
-    location: location,
-    summary: summary ?? FakeSummaryRepository(data),
-    preferences: preferences,
-    window: const Size(390, 2000),
-    now: _now,
-  );
-}
+}) => pumpApp(
+  tester,
+  location: location,
+  summary: summary ?? FakeSummaryRepository(data),
+  preferences: preferences,
+  window: const Size(390, 2000),
+  now: _now,
+);
 
 ProviderContainer _container(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(Scaffold).first));
@@ -149,6 +151,11 @@ void main() {
       expect(back.settlements.single.linked, isTrue);
       expect(back.bankProblems, const [syncFailed]);
     });
+
+    test('of an older version has no incomes', () {
+      final json = summaryData().toJson()..remove('income_cents');
+      expect(SummaryData.fromJson(json).incomeCents, isNull);
+    });
   });
 
   group('C1 Riepilogo', () {
@@ -260,7 +267,68 @@ void main() {
 
       expect(find.text(ownBalanceLabel), findsNothing);
       expect(find.textContaining('Condivise'), findsNothing);
+      expect(
+        find.text('$ownIncomeLabel +1.840,00\u00a0€', findRichText: true),
+        findsOneWidget,
+      );
       expect(find.text(initialBalanceTitle), findsNothing);
+    });
+
+    testWidgets('the own incomes last, out of the total, open Movimenti', (
+      tester,
+    ) async {
+      final router = await _pump(tester, summaryData());
+
+      final income = find.text(
+        '$ownIncomeLabel +1.840,00\u00a0€',
+        findRichText: true,
+      );
+      final personal = find.text('Personali 312,80\u00a0€', findRichText: true);
+      expect(find.text('1.553,30\u00a0€'), findsOneWidget);
+      expect(
+        tester.getTopLeft(income).dy,
+        greaterThan(tester.getTopLeft(personal).dy),
+      );
+      await tester.ensureVisible(income);
+      await tester.pumpAndSettle();
+      await tester.tap(income);
+      await tester.pumpAndSettle();
+      expect(router.location, transactionsPath);
+      expect(find.text('Entrata'), findsOneWidget);
+    });
+
+    testWidgets('no line of the incomes when they are not known', (
+      tester,
+    ) async {
+      await _pump(tester, summaryData(incomeCents: null));
+
+      expect(
+        find.textContaining(ownIncomeLabel, findRichText: true),
+        findsNothing,
+      );
+    });
+
+    testWidgets('the balance is in the highlighted card, readable on it', (
+      tester,
+    ) async {
+      await _pump(tester, summaryData());
+
+      final card = find.ancestor(
+        of: find.text(ownBalanceLabel),
+        matching: find.byType(HighlightCard),
+      );
+      expect(card, findsOneWidget);
+      final row = find.descendant(
+        of: card,
+        matching: find.text('−47,30\u00a0€'),
+      );
+      final white = Theme.of(tester.element(find.byType(SummaryScreen)))
+          .colorScheme
+          .onPrimaryContainer;
+      expect(row, findsNWidgets(2));
+      for (final text in tester.widgetList<Text>(row)) {
+        expect(text.style?.color, white);
+      }
     });
 
     testWidgets('"Tutto a posto" without notices', (tester) async {
