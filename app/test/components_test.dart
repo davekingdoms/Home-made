@@ -574,6 +574,46 @@ void main() {
     );
   });
 
+  for (final (palette, brightness) in combinations) {
+    testWidgets('transaction row: out of the budget in its own colour, '
+        '${palette.name} ${brightness.name}', (tester) async {
+      await pumpInTheme(
+        tester,
+        (palette, brightness),
+        const Material(
+          child: TransactionRow(
+            icon: Symbols.shopping_cart_rounded,
+            title: 'Negozio di prova',
+            subtitle: 'Alimentari · Banca Uno',
+            amount: '−64,80 €',
+            tone: TransactionRowTone.offBudget,
+            tags: [
+              RowTag(
+                Symbols.block_rounded,
+                'Fuori dal bilancio',
+                offBudget: true,
+              ),
+              RowTag(Symbols.receipt_rounded, '730'),
+            ],
+            semanticLabel: 'Negozio di prova',
+          ),
+        ),
+      );
+
+      final tokens = tokensOf(palette, brightness);
+      Color? colorOf(String text) =>
+          tester.widget<Text>(find.text(text)).style?.color;
+      for (final text in [
+        'Negozio di prova',
+        '−64,80 €',
+        'Fuori dal bilancio',
+      ]) {
+        expect(colorOf(text), tokens.fuoriBilancio, reason: text);
+      }
+      expect(colorOf('730'), tokens.onSurfaceVariant);
+    });
+  }
+
   group('with the text at 200%', () {
     testWidgets('the transaction row puts the amount under the texts', (
       tester,

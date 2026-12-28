@@ -1,61 +1,62 @@
 # Specifica dello stile
 
-Unica fonte di stile e token dell'app. Da qui si scrive il tema Flutter; i componenti si controllano con i golden test nelle sei combinazioni (3 palette × scuro/chiaro), che fanno anche da catalogo.
+Unica fonte di stile e token dell'app. Da qui si scrive il tema Flutter; i componenti si controllano con i golden test nelle otto combinazioni (4 palette × scuro/chiaro), che fanno anche da catalogo.
 
 Il mockup di riferimento sta fuori dal repository e usa ancora un carattere segnaposto e alcuni colori precedenti: dove differisce, vale questa specifica.
 
 ## 1. Principi
-- Material 3 con forme **Material 3 Expressive**, look Pixel. **Palette fisse** (niente colori dinamici), scelte da ogni utente: Teal (base), Dollari, Soldi mauriziani; tema Automatico, Chiaro o Scuro. La scelta, in Aspetto (I3) insieme alle etichette della casa dell'hub ([`hub.md`](hub.md), sezione 8), vale subito in tutta l'app e si salva nelle preferenze dell'account: `appearance.palette` (`teal`, predefinita, `dollari`, `mauriziani`) e `appearance.theme` (`system`, predefinito, `light`, `dark`), [`schema.md`](schema.md), sezione 3. Una copia sul dispositivo la applica all'avvio a freddo. Nota di Aspetto: "Palette e tema valgono in tutta l'app. Ognuno sceglie i propri: gli altri membri possono usarne altri. Automatico segue il tema del dispositivo. La casa dell'hub resta notturna anche nel tema chiaro."
+- Material 3 con forme **Material 3 Expressive**, look Pixel. **Palette fisse** (niente colori dinamici), scelte da ogni utente: Teal (base), Dollari, Soldi mauriziani, Brescia (bordeaux); tema Automatico, Chiaro o Scuro. La scelta, in Aspetto (I3) insieme alle etichette della casa dell'hub ([`hub.md`](hub.md), sezione 8), vale subito in tutta l'app e si salva nelle preferenze dell'account: `appearance.palette` (`teal`, predefinita, `dollari`, `mauriziani`, `brescia`) e `appearance.theme` (`system`, predefinito, `light`, `dark`), [`schema.md`](schema.md), sezione 3. Una copia sul dispositivo la applica all'avvio a freddo. Nota di Aspetto: "Palette e tema valgono in tutta l'app. Ognuno sceglie i propri: gli altri membri possono usarne altri. Automatico segue il tema del dispositivo. La casa dell'hub resta notturna anche nel tema chiaro."
 - Ogni colore è un **ruolo**: le schermate non usano mai codici esadecimali, solo ruoli del `ColorScheme` o dell'estensione `AppColors`.
-- **Accessibilità WCAG AA** in tutte e sei le combinazioni, verificata da un test automatico (sezione 11).
+- **Accessibilità WCAG AA** in tutte e otto le combinazioni, verificata da un test automatico (sezione 11).
 
 ## 2. Colori
 
-### 2.1 Ruoli Material 3 per le sei combinazioni
+### 2.1 Ruoli Material 3 per le otto combinazioni
 Valori con le correzioni di contrasto della sezione 2.3. `surfaceContainer` è la media in OKLab tra Superficie 1 e 2. `surfaceTint` trasparente: niente tinta di elevazione.
 
-| Ruolo | Teal scuro | Teal chiaro | Dollari scuro | Dollari chiaro | Mauriziani scuro | Mauriziani chiaro |
-|---|---|---|---|---|---|---|
-| `primary` | #A6EEF6 | #006A73 | #B5E8A9 | #2F6B3E | #D6C2FF | #5B3F8C |
-| `onPrimary` | #00363C | #FFFFFF | #0E3815 | #FFFFFF | #33175E | #FFFFFF |
-| `primaryContainer` | #00666F | #00666F | #2F6B3E | #2F6B3E | #5B3F8C | #5B3F8C |
-| `onPrimaryContainer` | #FFFFFF | #FFFFFF | #FFFFFF | #FFFFFF | #FFFFFF | #FFFFFF |
-| `secondary` | #A6EEF6 | #006A73 | #B5E8A9 | #2F6B3E | #D6C2FF | #5B3F8C |
-| `onSecondary` | #00363C | #FFFFFF | #0E3815 | #FFFFFF | #33175E | #FFFFFF |
-| `secondaryContainer` | #1F4E53 | #BFE6EA | #2A4F31 | #C6E6C0 | #43345C | #E2D4FB |
-| `onSecondaryContainer` | #E3F1F2 | #161D1D | #E5F1E5 | #171D17 | #EDE6F4 | #1D1A22 |
-| `tertiary` | #A6EEF6 | #A6EEF6 | #B5E8A9 | #B5E8A9 | #D6C2FF | #D6C2FF |
-| `onTertiary` | #00363C | #00363C | #0E3815 | #0E3815 | #33175E | #33175E |
-| `tertiaryContainer` | #A6EEF6 | #A6EEF6 | #B5E8A9 | #B5E8A9 | #D6C2FF | #D6C2FF |
-| `onTertiaryContainer` | #00363C | #00363C | #0E3815 | #0E3815 | #33175E | #33175E |
-| `error` | #FFB4AB | #BA1A1A | #FFB4AB | #BA1A1A | #FFB4AB | #BA1A1A |
-| `onError` | #690005 | #FFFFFF | #690005 | #FFFFFF | #690005 | #FFFFFF |
-| `errorContainer` | #93000A | #FFDAD6 | #93000A | #FFDAD6 | #93000A | #FFDAD6 |
-| `onErrorContainer` | #FFDAD6 | #93000A | #FFDAD6 | #93000A | #FFDAD6 | #93000A |
-| `surface` | #161A1A | #F4FBFA | #161A17 | #F5FBF4 | #18161C | #FBF8FE |
-| `onSurface` | #E3F1F2 | #161D1D | #E5F1E5 | #171D17 | #EDE6F4 | #1D1A22 |
-| `onSurfaceVariant` | #A9C2C5 | #3F5052 | #AFC4B0 | #41524A | #BDB2CC | #4C4459 |
-| `surfaceContainerLowest` | #161A1A | #F4FBFA | #161A17 | #F5FBF4 | #18161C | #FBF8FE |
-| `surfaceContainerLow` | #1A2526 | #E7F1F0 | #1B251D | #E8F2E7 | #221E29 | #F0EBF7 |
-| `surfaceContainer` | #1C2C2E | #E0EDEC | #1E2C21 | #E1EEE0 | #26212E | #EBE4F4 |
-| `surfaceContainerHigh` | #1E3336 | #DAE9E8 | #213425 | #DBEADA | #2A2434 | #E6DEF1 |
-| `surfaceContainerHighest` | #24393C | #CBE0DE | #283D2C | #CCE0CB | #332C3F | #DAD0E9 |
-| `surfaceDim` | #161A1A | #CBE0DE | #161A17 | #CCE0CB | #18161C | #DAD0E9 |
-| `surfaceBright` | #24393C | #F4FBFA | #283D2C | #F5FBF4 | #332C3F | #FBF8FE |
-| `outline` | #5E7477 | #6F8385 | #63776A | #71857A | #6F667E | #7B7289 |
-| `outlineVariant` | #24393C | #CBDCDB | #283D2C | #CCDDCB | #332C3F | #DDD5E8 |
-| `inverseSurface` | #E3F1F2 | #161D1D | #E5F1E5 | #171D17 | #EDE6F4 | #1D1A22 |
-| `onInverseSurface` | #161A1A | #F4FBFA | #161A17 | #F5FBF4 | #18161C | #FBF8FE |
-| `inversePrimary` | #00666F | #A6EEF6 | #2F6B3E | #B5E8A9 | #5B3F8C | #D6C2FF |
-| `shadow` | #000000 | #000000 | #000000 | #000000 | #000000 | #000000 |
-| `scrim` | #000000 | #000000 | #000000 | #000000 | #000000 | #000000 |
-| `surfaceTint` | trasparente | trasparente | trasparente | trasparente | trasparente | trasparente |
-| `testoTerziario` | #8EA1A4 | #566A6C | #94A595 | #566B59 | #938AA2 | #655C73 |
-| `banda` | #007781 | #007781 | #387647 | #387647 | #6B4CA0 | #6B4CA0 |
-| `suPrimarioTenue` | #CDF5F9 | #CDF5F9 | #D3F2D6 | #D3F2D6 | #E6DAFB | #E6DAFB |
-| `avviso` | #E8C872 | #765500 | #E8C872 | #765500 | #E8C872 | #765500 |
-| `credito` | #A6EEF6 | #006A73 | #B5E8A9 | #2F6B3E | #D6C2FF | #5B3F8C |
-| `debito` | #FFB4AB | #BA1A1A | #FFB4AB | #BA1A1A | #FFB4AB | #BA1A1A |
+| Ruolo | Teal scuro | Teal chiaro | Dollari scuro | Dollari chiaro | Mauriziani scuro | Mauriziani chiaro | Brescia scuro | Brescia chiaro |
+|---|---|---|---|---|---|---|---|---|
+| `primary` | #A6EEF6 | #006A73 | #B5E8A9 | #2F6B3E | #D6C2FF | #5B3F8C | #FDB8C4 | #7D1E3A |
+| `onPrimary` | #00363C | #FFFFFF | #0E3815 | #FFFFFF | #33175E | #FFFFFF | #4A0E20 | #FFFFFF |
+| `primaryContainer` | #00666F | #00666F | #2F6B3E | #2F6B3E | #5B3F8C | #5B3F8C | #7D1E3A | #7D1E3A |
+| `onPrimaryContainer` | #FFFFFF | #FFFFFF | #FFFFFF | #FFFFFF | #FFFFFF | #FFFFFF | #FFFFFF | #FFFFFF |
+| `secondary` | #A6EEF6 | #006A73 | #B5E8A9 | #2F6B3E | #D6C2FF | #5B3F8C | #FDB8C4 | #7D1E3A |
+| `onSecondary` | #00363C | #FFFFFF | #0E3815 | #FFFFFF | #33175E | #FFFFFF | #4A0E20 | #FFFFFF |
+| `secondaryContainer` | #1F4E53 | #BFE6EA | #2A4F31 | #C6E6C0 | #43345C | #E2D4FB | #572B34 | #FAD2D8 |
+| `onSecondaryContainer` | #E3F1F2 | #161D1D | #E5F1E5 | #171D17 | #EDE6F4 | #1D1A22 | #F5E7E9 | #211819 |
+| `tertiary` | #A6EEF6 | #A6EEF6 | #B5E8A9 | #B5E8A9 | #D6C2FF | #D6C2FF | #FDB8C4 | #FDB8C4 |
+| `onTertiary` | #00363C | #00363C | #0E3815 | #0E3815 | #33175E | #33175E | #4A0E20 | #4A0E20 |
+| `tertiaryContainer` | #A6EEF6 | #A6EEF6 | #B5E8A9 | #B5E8A9 | #D6C2FF | #D6C2FF | #FDB8C4 | #FDB8C4 |
+| `onTertiaryContainer` | #00363C | #00363C | #0E3815 | #0E3815 | #33175E | #33175E | #4A0E20 | #4A0E20 |
+| `error` | #FFB4AB | #BA1A1A | #FFB4AB | #BA1A1A | #FFB4AB | #BA1A1A | #FFB4AB | #BA1A1A |
+| `onError` | #690005 | #FFFFFF | #690005 | #FFFFFF | #690005 | #FFFFFF | #690005 | #FFFFFF |
+| `errorContainer` | #93000A | #FFDAD6 | #93000A | #FFDAD6 | #93000A | #FFDAD6 | #93000A | #FFDAD6 |
+| `onErrorContainer` | #FFDAD6 | #93000A | #FFDAD6 | #93000A | #FFDAD6 | #93000A | #FFDAD6 | #93000A |
+| `surface` | #161A1A | #F4FBFA | #161A17 | #F5FBF4 | #18161C | #FBF8FE | #1D1617 | #FEF6F7 |
+| `onSurface` | #E3F1F2 | #161D1D | #E5F1E5 | #171D17 | #EDE6F4 | #1D1A22 | #F5E7E9 | #211819 |
+| `onSurfaceVariant` | #A9C2C5 | #3F5052 | #AFC4B0 | #41524A | #BDB2CC | #4C4459 | #CEB3B6 | #584044 |
+| `surfaceContainerLowest` | #161A1A | #F4FBFA | #161A17 | #F5FBF4 | #18161C | #FBF8FE | #1D1617 | #FEF6F7 |
+| `surfaceContainerLow` | #1A2526 | #E7F1F0 | #1B251D | #E8F2E7 | #221E29 | #F0EBF7 | #271C1E | #F9ECEE |
+| `surfaceContainer` | #1C2C2E | #E0EDEC | #1E2C21 | #E1EEE0 | #26212E | #EBE4F4 | #2E1F22 | #F6E4E7 |
+| `surfaceContainerHigh` | #1E3336 | #DAE9E8 | #213425 | #DBEADA | #2A2434 | #E6DEF1 | #362326 | #F2DDE0 |
+| `surfaceContainerHighest` | #24393C | #CBE0DE | #283D2C | #CCE0CB | #332C3F | #DAD0E9 | #422C2F | #EBCFD3 |
+| `surfaceDim` | #161A1A | #CBE0DE | #161A17 | #CCE0CB | #18161C | #DAD0E9 | #1D1617 | #EBCFD3 |
+| `surfaceBright` | #24393C | #F4FBFA | #283D2C | #F5FBF4 | #332C3F | #FBF8FE | #422C2F | #FEF6F7 |
+| `outline` | #5E7477 | #6F8385 | #63776A | #71857A | #6F667E | #7B7289 | #7E6468 | #8A6F73 |
+| `outlineVariant` | #24393C | #CBDCDB | #283D2C | #CCDDCB | #332C3F | #DDD5E8 | #422C2F | #EAD5D8 |
+| `inverseSurface` | #E3F1F2 | #161D1D | #E5F1E5 | #171D17 | #EDE6F4 | #1D1A22 | #F5E7E9 | #211819 |
+| `onInverseSurface` | #161A1A | #F4FBFA | #161A17 | #F5FBF4 | #18161C | #FBF8FE | #1D1617 | #FEF6F7 |
+| `inversePrimary` | #00666F | #A6EEF6 | #2F6B3E | #B5E8A9 | #5B3F8C | #D6C2FF | #7D1E3A | #FDB8C4 |
+| `shadow` | #000000 | #000000 | #000000 | #000000 | #000000 | #000000 | #000000 | #000000 |
+| `scrim` | #000000 | #000000 | #000000 | #000000 | #000000 | #000000 | #000000 | #000000 |
+| `surfaceTint` | trasparente | trasparente | trasparente | trasparente | trasparente | trasparente | trasparente | trasparente |
+| `testoTerziario` | #8EA1A4 | #566A6C | #94A595 | #566B59 | #938AA2 | #655C73 | #AB9194 | #73585C |
+| `banda` | #007781 | #007781 | #387647 | #387647 | #6B4CA0 | #6B4CA0 | #912946 | #912946 |
+| `suPrimarioTenue` | #CDF5F9 | #CDF5F9 | #D3F2D6 | #D3F2D6 | #E6DAFB | #E6DAFB | #FEDADF | #FEDADF |
+| `avviso` | #E8C872 | #765500 | #E8C872 | #765500 | #E8C872 | #765500 | #E8C872 | #765500 |
+| `credito` | #A6EEF6 | #006A73 | #B5E8A9 | #2F6B3E | #D6C2FF | #5B3F8C | #B5E8A9 | #2F6B3E |
+| `debito` | #FFB4AB | #BA1A1A | #FFB4AB | #BA1A1A | #FFB4AB | #BA1A1A | #FFB4AB | #BA1A1A |
+| `fuoriBilancio` | #FFB072 | #9C4700 | #E9ADE3 | #892784 | #B9D06B | #516000 | #89CEF6 | #025F86 |
 
 **Corrispondenza con i nomi del mockup:** Sfondo = `surface`; Superficie 1 (card) = `surfaceContainerLow`; Superficie 2 (avvisi, rilievo) = `surfaceContainerHigh`; Superficie 3 (elementi interni) = `surfaceContainerHighest`; Primario pieno = `primaryContainer`; Decorazione su primario = `AppColors.banda`; Testo tenue su primario = `AppColors.suPrimarioTenue`; Accento (riempimenti tenui) = `tertiary`/`tertiaryContainer`; Accento per icone, bottoni pieni, interruttori = `primary`; Indicatore selezione = `secondaryContainer`; Testo, secondario, terziario = `onSurface`, `onSurfaceVariant`, `AppColors.testoTerziario`; Bordi = `outline`; Divisori = `outlineVariant`.
 
@@ -75,7 +76,8 @@ Valori con le correzioni di contrasto della sezione 2.3. `surfaceContainer` è l
 - **Accento tenue** (`tertiary`): solo come riempimento (biscotto, segnaposti, icona di Finanze) con sopra `onTertiary`. Nel tema chiaro non è mai testo, icona o unico segnale di stato.
 - **Testo terziario**: solo su `surface`, `surfaceContainerLow` e `surfaceContainerHigh`; mai su `surfaceContainerHighest` (usare `onSurfaceVariant`).
 - **Card in evidenza** (`primaryContainer` con banda diagonale `AppColors.banda`): testo bianco o `suPrimarioTenue`, leggibili anche sopra la banda. È la card del numero principale di una pagina: hub, Analisi, "Il tuo saldo" (C1 e C2), "I tuoi conti" (H1). Dentro, `credito`, `debito` e `onSurface` diventano bianchi, `onSurfaceVariant` e i bottoni di testo `suPrimarioTenue`, il bottone tonale `suPrimarioTenue` con testo `primaryContainer`.
-- **Credito e debito:** credito = `AppColors.credito` (= `primary`: accento tenue nel tema scuro, accento pieno nel chiaro); debito = `AppColors.debito` (= `error`). Vale per barre e importi dei Saldi e per il conguaglio. **In Movimenti** gli importi seguono il segno: entrate in `credito` con "+", uscite in `onSurface` con "−", **mai `debito`** (una spesa non è un debito); il piano a rate, che non è un movimento, in `onSurfaceVariant` ([`movimenti.md`](movimenti.md), sezione 2). **Il colore non è mai l'unico segnale:** sempre segno +/− e testo ("Devi", "Ti devono", per gli anticipi "Condiviso con Bruno").
+- **Credito e debito:** credito = `AppColors.credito` (= `primary`: accento tenue nel tema scuro, accento pieno nel chiaro; **in Brescia è verde**, #B5E8A9 e #2F6B3E, perché il bordeaux accanto a `debito` si leggerebbe come un debito); debito = `AppColors.debito` (= `error`). Vale per barre e importi dei Saldi e per il conguaglio. **In Movimenti** gli importi seguono il segno: entrate in `credito` con "+", uscite in `onSurface` con "−", **mai `debito`** (una spesa non è un debito); il piano a rate, che non è un movimento, in `onSurfaceVariant` ([`movimenti.md`](movimenti.md), sezione 2). **Il colore non è mai l'unico segnale:** sempre segno +/− e testo ("Devi", "Ti devono", per gli anticipi "Condiviso con Bruno").
+- **Fuori dal bilancio** (`AppColors.fuoriBilancio`): titolo, importo ed etichetta delle righe fuori dal bilancio negli elenchi di movimenti. Cambia con la palette, in un colore opposto all'accento e lontano da `credito`, `debito` e `avviso`: arancione in Teal, orchidea in Dollari, verde lime in Soldi mauriziani, azzurro in Brescia. L'etichetta "Fuori dal bilancio" lo dice sempre a parole.
 - **Avviso** (`AppColors.avviso`): icone e testi di avvertimento; #E8C872 nel tema scuro, #765500 nel chiaro.
 
 ### 2.3 Correzioni rispetto al mockup
@@ -165,7 +167,7 @@ Stati per tutti: normale, premuto (livello di stato 10%), focus (10% più anello
 | Card Finanze dell'hub | personalizzata | normale, "Per iniziare", prima della data di inizio, caricamento | Card in evidenza con una banda a 45° e il grafico a barre degli ultimi 6 mesi ([`hub.md`](hub.md), sezione 3.1) |
 | Tessere rapide | personalizzate | biscotto con numero, pillola con valore | Riempiono la cella: biscotto `tertiary` il più grande che ci sta; pillola `surfaceContainerHigh` con tre righe, etichetta, valore e testo ([`hub.md`](hub.md), sezione 3.2) |
 | Tessera numerica | personalizzata | — | Etichetta piccola + importo |
-| Riga movimento | `ListTile` personalizzato | normale, da classificare, scelta (doppio pannello) | Alta almeno 64, margini 16 (8 in verticale); cerchio 40 con l'icona 22 della macrocategoria su `secondaryContainer`/`onSecondaryContainer`, da classificare su `surfaceContainerHighest`/`onSurfaceVariant`; 14 tra cerchio e testi. Titolo `bodyLarge` su una riga; sottotitolo (fino a due righe) ed eventuale seconda riga (una, con i puntini) `bodySmall` in `onSurfaceVariant`; etichette piccole ("Automatico", "Rata 2/3", "Fuori dal bilancio", "730") `labelSmall` in `onSurfaceVariant` con icona 14; la freccia dei giroconti ("Banca Uno → PayPal") è l'icona `arrow_forward` 14, perché il carattere non ha "→". A destra l'importo `bodyLarge` 600 a cifre tabellari, colorato secondo il segno (sezione 2.2), e sotto "tua quota" `bodySmall` in `onSurfaceVariant`. Oltre il 130% di testo l'importo va sotto il titolo. Un'etichetta unica per il lettore di schermo; la riga scelta ha sfondo `secondaryContainer`. Etichette della coda offline: "Da inviare" (icona `schedule`, `onSurfaceVariant`), "Non salvato" e, per un movimento nuovo rifiutato, "Non inviato" (icona `error`, icona e testo in `error`), [`dettaglio.md`](dettaglio.md), sezione 1, e [`inserimento.md`](inserimento.md). Testi in [`movimenti.md`](movimenti.md), D1.5 |
+| Riga movimento | `ListTile` personalizzato | normale, da classificare, scelta (doppio pannello) | Alta almeno 64, margini 16 (8 in verticale); cerchio 40 con l'icona 22 della macrocategoria su `secondaryContainer`/`onSecondaryContainer`, da classificare su `surfaceContainerHighest`/`onSurfaceVariant`; 14 tra cerchio e testi. Titolo `bodyLarge` su una riga; sottotitolo (fino a due righe) ed eventuale seconda riga (una, con i puntini) `bodySmall` in `onSurfaceVariant`; etichette piccole ("Automatico", "Rata 2/3", "Fuori dal bilancio", "730") `labelSmall` in `onSurfaceVariant` con icona 14; fuori dal bilancio titolo, importo ed etichetta in `fuoriBilancio` (sezione 2.2); la freccia dei giroconti ("Banca Uno → PayPal") è l'icona `arrow_forward` 14, perché il carattere non ha "→". A destra l'importo `bodyLarge` 600 a cifre tabellari, colorato secondo il segno (sezione 2.2), e sotto "tua quota" `bodySmall` in `onSurfaceVariant`. Oltre il 130% di testo l'importo va sotto il titolo. Un'etichetta unica per il lettore di schermo; la riga scelta ha sfondo `secondaryContainer`. Etichette della coda offline: "Da inviare" (icona `schedule`, `onSurfaceVariant`), "Non salvato" e, per un movimento nuovo rifiutato, "Non inviato" (icona `error`, icona e testo in `error`), [`dettaglio.md`](dettaglio.md), sezione 1, e [`inserimento.md`](inserimento.md). Testi in [`movimenti.md`](movimenti.md), D1.5 |
 | Barra di selezione | personalizzata | in alto, in basso | La selezione multipla di Movimenti ([`movimenti.md`](movimenti.md), D1.8). **In alto**, al posto della barra e del titolo: alta 64, `surfaceContainerHigh`, "✕" (48) che annulla, **"3 selezionati"** `titleLarge`, a destra il bottone di testo **"Tutti"**. Le righe hanno al posto del cerchio dell'icona una casella: tonda vuota (`radio_button_unchecked` in `onSurfaceVariant`), scelta (cerchio 40 `primary` con la spunta `onPrimary`, riga su `secondaryContainer`), non selezionabile (`block` in `outline`, riga al 60%). **In basso**, al posto della barra di navigazione e del FAB: su `surfaceContainer` il bottone principale alto 52 a tutta larghezza con l'icona `category`, **"Classifica 3 movimenti"**, e sotto una nota `bodySmall` in `onSurfaceVariant` ("Seleziona solo uscite o solo entrate" con il bottone disattivato; "Il piano a rate non si seleziona: si classifica dal suo dettaglio."). Nella classe estesa il contenuto del foglio "Classifica N movimenti" sta nel pannello destro, con il bottone in fondo a destra; niente barra in basso |
 | Riga di totale | personalizzata | — | In Movimenti sopra l'elenco (D1.7): su `surfaceContainerLow`, raggio 20, padding 12/16; a sinistra "Tua quota: 812,00 €" (o "Totale: …") `titleMedium` a cifre tabellari, a destra "24 movimenti" `bodySmall` in `onSurfaceVariant`; con i due numeri ("Totale 412,00 € · Tua quota 206,00 €") il conteggio va sotto |
 | Grafico delle categorie | personalizzato | barre, ciambella con percentuali, ciambella con importi | [`analisi.md`](analisi.md), G1.4. **Barre:** nome `bodyLarge` e importo 600, sotto la barra alta 8, raggio 4, `primary` su `surfaceContainerHighest`, eventuale nota `bodySmall` in `onSurfaceVariant` con la freccia; righe alte almeno 52. **Ciambella:** 128 di lato, anello di 22, spicchi `ciambella` separati, elenco a destra con il pallino da 10 e righe da 48; sotto i 360 dp o con il testo oltre il 130% l'elenco va sotto. In fondo "Altre N categorie" |
@@ -223,8 +225,8 @@ Stati per tutti: normale, premuto (livello di stato 10%), focus (10% più anello
   - **Giorno:** L' = 0,20 + 0,80·L, croma invariata.
   - **Alba e tramonto:** media in OKLab tra notte e giorno, poi 12% verso #E07A3C.
 - **Ruoli (Teal, notte):** ombra #0A1011 · terra #173B3E · terraFronte #0D2729 · terraLato #0A1F21 · collina #162A2C · muro #1E3A3D · muroOmbra #162D30 · muroLuce #2B4A4E · cornice #3E6A6F · ringhiera #6E979B · tetto #00666F · tettoOmbra #003D44 · timpano #00525A · buioFondo #1A2A2C · buioLato #152325 · buioPav #203335 · accFondo #2F7177 · accLato #28656B · accPav #3A8A90 · vetroAcceso #D2F7FB · alone #A6EEF6 · arredo #2A4245 · arredoOmbra #203538 · arredoChiaro #3A5558 · arredoLuce #4E6B6E · mobile #0F3337 · mobileScuro #0B2427 · vetroSpento #24393C · vetroScuro #0F2326 · porta #00525A · accento #A6EEF6 · accento2 #7FD4DE · verde #1F5A5F · verdeLuce #2A6E73 · pianta #1F4A4E · cucciaTetto #245A5F · banda1 #00444B · banda2 #005A63 · stelle #C2D6D8.
-- **Cielo notturno:** Teal #111718, Dollari #121712, Soldi mauriziani #141218.
-- **Cielo notturno basso:** Teal #112629, Dollari #18261A, Soldi mauriziani #231D2D.
+- **Cielo notturno:** Teal #111718, Dollari #121712, Soldi mauriziani #141218, Brescia #181112.
+- **Cielo notturno basso:** Teal #112629, Dollari #18261A, Soldi mauriziani #231D2D, Brescia #2E1A1D.
 - **Nel codice** il cielo notturno è un token per palette (`casaNightSky` in `lib/theme/tokens.dart`), portato da `CasaColors` come `nightSky`; un test lo confronta con la riga sopra. Lo stesso vale per il cielo notturno basso (`casaNightSkyLow`, portato come `nightSkyLow`). La luce gialla della sezione 9.1 è nei token `casaLight`, `casaLitGlass` e `casaLampShade`, con le quantità `casaLitBackAmount`, `casaLitSideAmount`, `casaLitFloorAmount` e `casaGlowOpacity` (con `casaGlowOpacityDawn` e `casaGlowOpacityDay` per l'alba e il giorno); l'arancio del cielo della sezione 9.4 è `casaSunsetSky`, la neve `casaSnowDay`, `casaSnowDusk` e `casaSnowNight`. `CasaColors.of(palette, ora, meteo)` porta i colori di un'ora e di un meteo: il cielo (`CasaSky`: alto, basso, due bande e la loro opacità), il sole, l'opacità dell'alone, i colori del meteo (`CasaWeatherColors`); il tema porta la notte serena e l'hub chiede ora e meteo con `at`; `CasaColors` calcola da lì `litBack`, `litSide` e `litFloor`. Li usa la **casa dell'hub**. Oggi non sono usati dalla casa dell'hub i ruoli `terraLato`, `ringhiera`, `arredo`, `arredoOmbra`, `accFondo`, `accLato`, `accPav`, `vetroAcceso`, `alone` e `vetroScuro`: restano per la regola e per la fase 1b.
 - Il cielo notturno lo usa già la **scena della posizione** (A11), sempre notturna, anche nel tema chiaro, con i ruoli della palette dell'utente: cielo → cielo notturno; stelle e luna → `stelle` (lo spicchio tagliato con il colore del cielo); collina → `terra`; muro → `muro`; tetto → `tetto`; finestra → `vetroAcceso`; porta → `porta`; segnaposto → `accento`, con il foro in `tettoOmbra`. La scena misura 358 × 200 dp e resta a misura fissa e centrata: più larga, cielo e collina si estendono a tutta la larghezza e le stelle si spostano in proporzione; più stretta, la scena si riduce. Ferma, nessuna animazione.
 - Le tabelle delle 9 combinazioni (3 palette × notte, alba, giorno) si generano dalla regola e diventano golden test. Il tramonto ha i colori dell'alba.
@@ -250,16 +252,16 @@ Nella fase 1 la casa era **solo notturna**, anche nel tema chiaro, con lo studio
 - **Meteo: MET Norway** (Locationforecast 2.0): gratuito anche per uso commerciale (CC BY 4.0), nessuna chiave, User-Agent con nome dell'app e contatto obbligatorio (mai un'email personale nel codice), attribuzione in Info › Licenze. Al massimo una richiesta l'ora, con l'ultimo dato salvato nel frattempo; senza rete o senza dato, cielo sereno. I termini chiedono che le app mobili non chiamino l'API direttamente: il telefono chiede il meteo alla **Edge Function `weather`**, con una cache, che riceve la posizione arrotondata a un decimale e non la salva; lo User-Agent con il contatto è il secret `MET_USER_AGENT` della funzione. Dettagli in [`meteo.md`](meteo.md).
 
 ## 10. Corrispondenza con Flutter
-- `ThemeData(useMaterial3: true, colorScheme: …, textTheme: …, extensions: [AppColors(…), CasaColors(…)])`, uno per ciascuna delle sei combinazioni, costruiti da una tabella in `lib/theme/tokens.dart` copiata dalla sezione 2.1.
+- `ThemeData(useMaterial3: true, colorScheme: …, textTheme: …, extensions: [AppColors(…), CasaColors(…)])`, uno per ciascuna delle otto combinazioni, costruiti da una tabella in `lib/theme/tokens.dart` copiata dalla sezione 2.1.
 - `ColorScheme(brightness: …)` con tutti i ruoli della tabella (nessun `fromSeed`: palette fisse).
-- `AppColors extends ThemeExtension`: `testoTerziario`, `banda`, `suPrimarioTenue`, `avviso`, `credito`, `debito`, `nastroGiallo`, `nastroNero`, `ciambella`.
+- `AppColors extends ThemeExtension`: `testoTerziario`, `banda`, `suPrimarioTenue`, `avviso`, `credito`, `debito`, `fuoriBilancio`, `nastroGiallo`, `nastroNero`, `ciambella`.
 - `CasaColors extends ThemeExtension`: i ruoli della casa per palette e ora, calcolati con la regola della sezione 9.2.
 - `textTheme` dalla sezione 3 con `fontFamily: 'GoogleSansFlex'`; temi dei componenti (`navigationBarTheme`, `navigationRailTheme`, `cardTheme`, `filledButtonTheme`, `segmentedButtonTheme`, `chipTheme`, `floatingActionButtonTheme`, `bottomSheetTheme`, `inputDecorationTheme`) con raggi e colori delle sezioni 4 e 8.
 - `pageTransitionsTheme`: indietro predittivo su Android; transizioni della sezione 6.
 - Palette e tema scelti dall'utente stanno in cima all'app (salvati nelle preferenze dell'account, sezione 1) e si applicano subito a tutte le schermate.
 
 ## 11. Verifica dei contrasti
-Lo script `tools/contrasti/contrasti.py` legge la tabella della sezione 2.1 e calcola il contrasto WCAG su 26 coppie per combinazione: 156 controlli, tutti superati con i valori attuali. Va eseguito in CI a ogni modifica dei token, insieme ai golden test:
+Lo script `tools/contrasti/contrasti.py` legge la tabella della sezione 2.1 e calcola il contrasto WCAG su 29 coppie per combinazione, più i cinque colori della ciambella: 272 controlli, tutti superati con i valori attuali. Va eseguito in CI a ogni modifica dei token, insieme ai golden test:
 
 ```
 python3 tools/contrasti/contrasti.py docs/spec/stile.md

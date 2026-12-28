@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 29,
+    version: '0.8.0',
+    icon: Symbols.palette_rounded,
+    title: 'Palette Brescia',
+    text:
+        'Una nuova palette bordeaux in Aspetto. I movimenti fuori dal '
+        'bilancio hanno un colore tutto loro.',
+  ),
+  NewsEntry(
     number: 28,
     version: '0.8.0',
     icon: Symbols.payments_rounded,

@@ -8,6 +8,7 @@ import 'package:homemade/theme/app_theme.dart';
 import 'package:homemade/theme/appearance.dart';
 import 'package:homemade/theme/casa_colors.dart';
 import 'package:homemade/theme/dimens.dart';
+import 'package:homemade/theme/oklab.dart';
 import 'package:homemade/theme/page_transitions.dart';
 import 'package:homemade/theme/text_scale.dart';
 import 'package:homemade/theme/tokens.dart';
@@ -20,15 +21,16 @@ void main() {
   group('tokens', () {
     final table = readPaletteTable();
 
-    test('the specification table has the six columns in order', () {
+    test('the specification table has the eight columns in order', () {
       expect(table.headers, combinationHeaders);
     });
 
-    test('there is a palette for each of the three of the specification', () {
+    test('there is a palette for each of the four of the specification', () {
       expect(AppPalette.values.map((palette) => palette.label), [
         'Teal',
         'Dollari',
         'Soldi mauriziani',
+        'Brescia',
       ]);
       expect(paletteTokens.keys, AppPalette.values);
     });
@@ -38,10 +40,35 @@ void main() {
 
       test('${combinationHeaders[index]} matches section 2.1 of stile.md', () {
         final column = table.columns[index];
-        expect(column, hasLength(40));
+        expect(column, hasLength(41));
         expect(tokensOf(palette, brightness).byRole, column);
       });
     }
+
+    test('off-budget, credit and debt are told apart in every palette', () {
+      double distance(Color a, Color b) {
+        final (from, to) = (Oklab.fromColor(a), Oklab.fromColor(b));
+        return Oklab(0, to.a - from.a, to.b - from.b).chroma;
+      }
+
+      for (final combination in combinations) {
+        final tokens = tokensOf(combination.$1, combination.$2);
+        // In Brescia the credit is green: the accent is close to the debt.
+        expect(distance(tokens.credito, tokens.debito), greaterThan(0.1));
+        for (final MapEntry(key: role, value: color) in {
+          'credito': tokens.credito,
+          'debito': tokens.debito,
+          'avviso': tokens.avviso,
+          'onSurface': tokens.onSurface,
+        }.entries) {
+          expect(
+            distance(tokens.fuoriBilancio, color),
+            greaterThan(0.05),
+            reason: '${describeCombination(combination)} $role',
+          );
+        }
+      }
+    });
 
     test('the fixed colours do not depend on the palette', () {
       for (final (palette, brightness) in combinations) {
@@ -112,6 +139,7 @@ void main() {
           'avviso': colors.avviso,
           'credito': colors.credito,
           'debito': colors.debito,
+          'fuoriBilancio': colors.fuoriBilancio,
         }, tokens.byRole);
         expect(scheme.surfaceTint.a, 0);
       });

@@ -14,6 +14,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.avviso,
     required this.credito,
     required this.debito,
+    required this.fuoriBilancio,
     required this.nastroGiallo,
     required this.nastroNero,
     required this.ciambella,
@@ -30,6 +31,7 @@ class AppColors extends ThemeExtension<AppColors> {
       avviso: t.avviso,
       credito: t.credito,
       debito: t.debito,
+      fuoriBilancio: t.fuoriBilancio,
       nastroGiallo: tokens.nastroGiallo,
       nastroNero: tokens.nastroNero,
       ciambella: dark ? tokens.ciambellaScuro : tokens.ciambellaChiaro,
@@ -57,6 +59,10 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Debt in balances and settlement: never the only signal.
   final Color debito;
 
+  /// A movement out of the budget, in the lists: far from [credito],
+  /// [debito] and [avviso] in every palette, never the only signal.
+  final Color fuoriBilancio;
+
   /// Construction-site tape.
   final Color nastroGiallo;
   final Color nastroNero;
@@ -76,6 +82,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? avviso,
     Color? credito,
     Color? debito,
+    Color? fuoriBilancio,
     Color? nastroGiallo,
     Color? nastroNero,
     List<Color>? ciambella,
@@ -88,6 +95,7 @@ class AppColors extends ThemeExtension<AppColors> {
     avviso: avviso ?? this.avviso,
     credito: credito ?? this.credito,
     debito: debito ?? this.debito,
+    fuoriBilancio: fuoriBilancio ?? this.fuoriBilancio,
     nastroGiallo: nastroGiallo ?? this.nastroGiallo,
     nastroNero: nastroNero ?? this.nastroNero,
     ciambella: ciambella ?? this.ciambella,
@@ -105,6 +113,7 @@ class AppColors extends ThemeExtension<AppColors> {
       avviso: Color.lerp(avviso, other.avviso, t)!,
       credito: Color.lerp(credito, other.credito, t)!,
       debito: Color.lerp(debito, other.debito, t)!,
+      fuoriBilancio: Color.lerp(fuoriBilancio, other.fuoriBilancio, t)!,
       nastroGiallo: Color.lerp(nastroGiallo, other.nastroGiallo, t)!,
       nastroNero: Color.lerp(nastroNero, other.nastroNero, t)!,
       ciambella: [

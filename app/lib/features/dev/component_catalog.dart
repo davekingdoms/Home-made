@@ -995,6 +995,18 @@ Widget _transactionRow(BuildContext context) => Card(
       ),
       TransactionRow(
         icon: Symbols.shopping_cart_rounded,
+        title: 'Negozio di prova',
+        subtitle: 'Alimentari · Banca Uno',
+        amount: const Money(-6480).format(),
+        tone: TransactionRowTone.offBudget,
+        tags: const [
+          RowTag(Symbols.block_rounded, 'Fuori dal bilancio', offBudget: true),
+        ],
+        semanticLabel:
+            'Negozio di prova, 64,80 euro in uscita, fuori dal bilancio',
+      ),
+      TransactionRow(
+        icon: Symbols.shopping_cart_rounded,
         title: 'Mercato del Borgo',
         subtitle: 'Alimentari · Banca Uno',
         amount: const Money(-2210).format(),

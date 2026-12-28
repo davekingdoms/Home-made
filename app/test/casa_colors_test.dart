@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'helpers/spec.dart';
 
-/// Every colour written in the tokens: the six combinations, the fixed
+/// Every colour written in the tokens: the eight combinations, the fixed
 /// colours and the house.
 List<Color> _tokenColors() => [
   for (final (palette, brightness) in combinations)
@@ -143,6 +143,7 @@ void main() {
           AppPalette.teal: const Color(0xFF162A2C),
           AppPalette.dollari: const Color(0xFF20291D),
           AppPalette.mauriziani: const Color(0xFF282331),
+          AppPalette.brescia: const Color(0xFF322124),
         },
       );
     });
@@ -163,6 +164,11 @@ void main() {
           Color(0xFF8B7248),
           Color(0xFF725D3F),
           Color(0xFFA28450),
+        ],
+        AppPalette.brescia: [
+          Color(0xFF90713F),
+          Color(0xFF775B36),
+          Color(0xFFA78246),
         ],
       };
       for (final MapEntry(key: palette, value: colors) in expected.entries) {
@@ -204,7 +210,7 @@ void main() {
     });
 
     test('the other palettes turn the hue by that of their primary', () {
-      for (final palette in [AppPalette.dollari, AppPalette.mauriziani]) {
+      for (final palette in AppPalette.values.skip(1)) {
         final shift = CasaColors.paletteHueShift(palette);
         final primaryHue = Oklab.fromColor(paletteTokens[palette]!.dark.primary)
             .hue;

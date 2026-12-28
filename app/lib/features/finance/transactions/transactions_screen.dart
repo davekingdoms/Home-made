@@ -786,6 +786,7 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
       tone: switch (item.tone) {
         AmountTone.income => TransactionRowTone.income,
         AmountTone.expense => TransactionRowTone.expense,
+        AmountTone.offBudget => TransactionRowTone.offBudget,
         AmountTone.muted => TransactionRowTone.muted,
       },
       share: item.share,

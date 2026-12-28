@@ -9,12 +9,12 @@ import 'package:material_ui/material_ui.dart';
 import '../helpers/design_harness.dart';
 import '../helpers/spec.dart';
 
-/// Room for the six combinations side by side, each as wide as a phone, and
+/// Room for the eight combinations side by side, each as wide as a phone, and
 /// for the tallest component with the text at 200%.
-const _surface = Size(phoneWidth * 6, 3000);
+const _surface = Size(phoneWidth * 8, 3000);
 
 /// One picture per component of section 8 of `docs/spec/stile.md`, with the
-/// six combinations side by side, plus one with the text at 200% for the
+/// eight combinations side by side, plus one with the text at 200% for the
 /// components that have text. They are the catalog of the specification.
 ///
 /// The reference pictures are drawn on Linux, by the CI: to regenerate them,
@@ -29,13 +29,13 @@ void main() {
     }
   });
 
-  test('the pictures show the six combinations of section 2.1', () {
-    expect(combinations, hasLength(6));
+  test('the pictures show the eight combinations of section 2.1', () {
+    expect(combinations, hasLength(8));
     expect(_surface.width, phoneWidth * combinations.length);
   });
 
   for (final entry in componentCatalog.where((entry) => entry.hasGolden)) {
-    testWidgets('${entry.id} in the six combinations', (tester) async {
+    testWidgets('${entry.id} in the eight combinations', (tester) async {
       await _pumpGolden(tester, entry.builder);
       await expectLater(
         find.byKey(goldenKey),
@@ -69,6 +69,6 @@ Future<void> _pumpGolden(
   debugDisableShadows = false;
   addTearDown(() => debugDisableShadows = true);
 
-  await tester.pumpWidget(sixCombinations(builder, textScale: textScale));
+  await tester.pumpWidget(allCombinations(builder, textScale: textScale));
   await tester.pumpAndSettle();
 }
