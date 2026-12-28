@@ -884,6 +884,9 @@ void main() {
         'my_spending_by_month' => [
           {'month': '2031-06-01', 'shared_cents': 8120, 'personal_cents': 4225},
         ],
+        'my_analysis' => {
+          'income': {'own_cents': 215000, 'cents': 398000},
+        },
         'member_balances' => [
           {'member_id': 'member-1', 'net_cents': -4730},
           {'member_id': 'member-2', 'net_cents': 4000},
@@ -945,6 +948,16 @@ void main() {
         (request) => request.url.path.endsWith('my_spending_by_month'),
       );
       expect(jsonDecode(spending.body), {'today': '2031-06-09', 'months': 1});
+      // The incomes of the whole month, as the Analysis asks them.
+      expect(data.incomeCents, 215000);
+      final analysis = requests.singleWhere(
+        (request) => request.url.path.endsWith('my_analysis'),
+      );
+      expect(jsonDecode(analysis.body), {
+        'from_date': '2031-06-01',
+        'to_date': '2031-06-30',
+        'today': '2031-06-09',
+      });
       final byTable = {
         for (final request in requests)
           request.url.pathSegments.last: request.url.queryParameters,

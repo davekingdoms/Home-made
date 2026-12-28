@@ -103,6 +103,15 @@ class LineFilters {
   new fromSummary(SplitFilter split)
     : this(split: {split}, kinds: const {'expense'}, withExcluded: false);
 
+  /// "Entrate personali" of the Summary (D2.2): the incomes in the budget
+  /// with an own share, not the ones of the others.
+  const new ownIncome()
+    : this(
+        split: const {SplitFilter.personal, SplitFilter.shared},
+        kinds: const {'income'},
+        withExcluded: false,
+      );
+
   final Set<SplitFilter> split;
 
   /// Member ids.

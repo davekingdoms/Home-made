@@ -74,7 +74,7 @@ Valori con le correzioni di contrasto della sezione 2.3. `surfaceContainer` è l
 ### 2.2 Regole d'uso
 - **Accento tenue** (`tertiary`): solo come riempimento (biscotto, segnaposti, icona di Finanze) con sopra `onTertiary`. Nel tema chiaro non è mai testo, icona o unico segnale di stato.
 - **Testo terziario**: solo su `surface`, `surfaceContainerLow` e `surfaceContainerHigh`; mai su `surfaceContainerHighest` (usare `onSurfaceVariant`).
-- **Card in evidenza** (`primaryContainer` con banda diagonale `AppColors.banda`): testo bianco o `suPrimarioTenue`, leggibili anche sopra la banda.
+- **Card in evidenza** (`primaryContainer` con banda diagonale `AppColors.banda`): testo bianco o `suPrimarioTenue`, leggibili anche sopra la banda. È la card del numero principale di una pagina: hub, Analisi, "Il tuo saldo" (C1 e C2), "I tuoi conti" (H1). Dentro, `credito`, `debito` e `onSurface` diventano bianchi, `onSurfaceVariant` e i bottoni di testo `suPrimarioTenue`, il bottone tonale `suPrimarioTenue` con testo `primaryContainer`.
 - **Credito e debito:** credito = `AppColors.credito` (= `primary`: accento tenue nel tema scuro, accento pieno nel chiaro); debito = `AppColors.debito` (= `error`). Vale per barre e importi dei Saldi e per il conguaglio. **In Movimenti** gli importi seguono il segno: entrate in `credito` con "+", uscite in `onSurface` con "−", **mai `debito`** (una spesa non è un debito); il piano a rate, che non è un movimento, in `onSurfaceVariant` ([`movimenti.md`](movimenti.md), sezione 2). **Il colore non è mai l'unico segnale:** sempre segno +/− e testo ("Devi", "Ti devono", per gli anticipi "Condiviso con Bruno").
 - **Avviso** (`AppColors.avviso`): icone e testi di avvertimento; #E8C872 nel tema scuro, #765500 nel chiaro.
 

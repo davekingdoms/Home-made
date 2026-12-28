@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:homemade/core/money/money.dart';
 import 'package:homemade/design/content_column.dart';
 import 'package:homemade/design/cookie.dart';
+import 'package:homemade/design/highlight_card.dart';
 import 'package:homemade/features/finance/accounts/account_parts.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/finance/accounts/bank_link_return.dart';
@@ -515,45 +516,46 @@ class _Head extends StatelessWidget {
   final bool othersSeeTheirs;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => HighlightCard(
+    band: HighlightBand.end,
+    child: OnHighlight(child: Builder(builder: _content)),
+  );
+
+  Widget _content(BuildContext context) {
     final theme = Theme.of(context);
-    final variant = theme.colorScheme.onSurfaceVariant;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.cardPadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: AppSpacing.xxs,
-          children: [
-            Text(
-              accountsTitle,
-              style: theme.textTheme.labelLarge?.copyWith(color: variant),
+    final small = theme.textTheme.bodySmall?.amount.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    return Column(
+      // As wide as the page while there is only the title.
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(accountsTitle, style: small),
+        if (total case final total?)
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(total, style: theme.textTheme.displaySmall?.amount),
+          ),
+        if (withInvestments case final all?)
+          Text(
+            'Con gli investimenti $all',
+            style: withWeight(
+              theme.textTheme.bodyMedium!.amount,
+              FontWeight.w500,
             ),
-            if (total case final total?)
-              Text(total, style: theme.textTheme.headlineMedium?.amount),
-            if (withInvestments case final all?)
-              Text(
-                'Con gli investimenti $all',
-                style: theme.textTheme.bodySmall?.amount.copyWith(
-                  color: variant,
-                ),
-              ),
-            if (updated case final updated?)
-              Text(
-                'Aggiornato $updated',
-                style: theme.textTheme.bodySmall?.copyWith(color: variant),
-              ),
-            if (othersSeeTheirs)
-              const Padding(
-                padding: EdgeInsets.only(top: AppSpacing.xs),
-                child: AccountLabel(
-                  icon: Symbols.lock_rounded,
-                  text: othersSeeTheirsText,
-                ),
-              ),
-          ],
-        ),
-      ),
+          ),
+        if (updated case final updated?)
+          Text('Aggiornato $updated', style: small),
+        if (othersSeeTheirs)
+          const Padding(
+            padding: EdgeInsets.only(top: AppSpacing.xs),
+            child: AccountLabel(
+              icon: Symbols.lock_rounded,
+              text: othersSeeTheirsText,
+            ),
+          ),
+      ],
     );
   }
 }

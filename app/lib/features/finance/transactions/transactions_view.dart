@@ -101,16 +101,13 @@ class TransactionsViewController extends _$TransactionsViewController {
   void clearFilters() =>
       setFilters(const TransactionFilters(period: TransactionPeriod.all()));
 
-  /// "Condivise (tua quota)" or "Personali" of the Summary (D2.2): "Tutti"
-  /// with the current month, Spesa, that sharing and only the lines in the
-  /// budget, in place of the filters of "Tutti".
-  void openFromSummary(SplitFilter split) {
+  /// "Condivise (tua quota)", "Personali" or "Entrate personali" of the
+  /// Summary (D2.2): "Tutti" with the current month and [lines], in place
+  /// of the filters of "Tutti".
+  void openFromSummary(LineFilters lines) {
     final today = dateOnly(ref.read(wallClockProvider)());
     _openAll(
-      TransactionFilters(
-        period: TransactionPeriod.month(today),
-        lines: LineFilters.fromSummary(split),
-      ),
+      TransactionFilters(period: TransactionPeriod.month(today), lines: lines),
     );
   }
 

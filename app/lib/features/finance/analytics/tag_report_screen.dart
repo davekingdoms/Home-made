@@ -122,7 +122,7 @@ class _TagHero extends StatelessWidget {
       AppSpacing.lg,
       AppSpacing.lg,
     ),
-    band: SpendingHero.band,
+    band: HighlightBand.end,
     // Inside the card the text styles of the theme are white.
     child: Builder(
       builder: (context) {

@@ -332,12 +332,6 @@ class SpendingHero extends StatelessWidget {
   final AnalysisSpending spending;
   final ValueChanged<AnalysisPart> onPart;
 
-  /// The band of the card, as in the board of G1.
-  static const band = HighlightBand(
-    offset: Offset(236, -110),
-    size: Size(92, 360),
-  );
-
   @override
   Widget build(BuildContext context) => HighlightCard(
     padding: const EdgeInsets.fromLTRB(
@@ -346,7 +340,7 @@ class SpendingHero extends StatelessWidget {
       AppSpacing.lg,
       AppSpacing.lg,
     ),
-    band: band,
+    band: HighlightBand.end,
     // Inside the card the text styles of the theme are white.
     child: Builder(builder: _content),
   );

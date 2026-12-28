@@ -1,4 +1,5 @@
 import 'package:homemade/core/money/money.dart';
+import 'package:homemade/design/highlight_card.dart';
 import 'package:homemade/design/payment_row.dart';
 import 'package:homemade/features/finance/accounts/account_detail_screen.dart'
     show needsConnectionText;
@@ -168,8 +169,8 @@ PaymentRow settlementRow(
   );
 }
 
-/// The card of the settlement (C1.4), the same in C1 and C2: the own
-/// balance, how many payments, one row for each payment of the plan of the
+/// The highlighted card of the settlement (C1.4), the same in C1 and C2: the
+/// own balance, how many payments, one row for each payment of the plan of the
 /// own member; [onBalances] adds the link "Saldi" (C1 only).
 class SettlementCard extends StatelessWidget {
   const new({
@@ -186,88 +187,97 @@ class SettlementCard extends StatelessWidget {
   final VoidCallback? onBalances;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => HighlightCard(
+    band: HighlightBand.end,
+    padding: EdgeInsets.zero,
+    child: OnHighlight(
+      // The rows reach the edges: what a tap draws stays in the card.
+      child: Material(
+        type: MaterialType.transparency,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(AppRadii.card)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.cardPadding),
+          child: Builder(builder: _content),
+        ),
+      ),
+    ),
+  );
+
+  Widget _content(BuildContext context) {
     final theme = Theme.of(context);
-    final variant = theme.colorScheme.onSurfaceVariant;
+    final faint = theme.colorScheme.onSurfaceVariant;
+    final small = theme.textTheme.bodySmall?.copyWith(color: faint);
     final own = data.ownBalance;
     final payments = data.ownPayments;
     final count = paymentsText(own, payments.length);
     final amount = Money(own).format(sign: MoneySign.always);
     final caption = balanceCaption(own);
     final link = onBalances;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.cardPadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpacing.xs,
-          children: [
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.xs,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.cardPadding,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Semantics(
+                  label: '$ownBalanceLabel: $amount, $caption',
+                  excludeSemantics: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(ownBalanceLabel, style: small),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          amount,
+                          style: theme.textTheme.displaySmall?.amount,
+                        ),
+                      ),
+                      Text(
+                        caption,
+                        style: withWeight(
+                          theme.textTheme.bodyMedium!,
+                          FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (link != null)
+                TextButton(onPressed: link, child: const Text(balancesLabel)),
+            ],
+          ),
+        ),
+        if (payments.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.cardPadding,
+            ),
+            child: Text(noPaymentsText, style: small),
+          )
+        else ...[
+          if (count != null)
             Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.cardPadding,
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      label: '$ownBalanceLabel: $amount, $caption',
-                      excludeSemantics: true,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            ownBalanceLabel,
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              color: variant,
-                            ),
-                          ),
-                          Text(
-                            amount,
-                            style: theme.textTheme.headlineMedium?.amount
-                                .copyWith(color: balanceColor(context, own)),
-                          ),
-                          Text(caption, style: theme.textTheme.bodyMedium),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (link != null)
-                    TextButton(
-                      onPressed: link,
-                      child: const Text(balancesLabel),
-                    ),
-                ],
-              ),
+              child: Text(count, style: small),
             ),
-            if (payments.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.cardPadding,
-                ),
-                child: Text(
-                  noPaymentsText,
-                  style: theme.textTheme.bodyMedium?.copyWith(color: variant),
-                ),
-              )
-            else ...[
-              if (count != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.cardPadding,
-                  ),
-                  child: Text(
-                    count,
-                    style: theme.textTheme.bodySmall?.copyWith(color: variant),
-                  ),
-                ),
-              for (final payment in payments)
-                plannedPaymentRow(data, payment, online: online, open: open),
-            ],
-          ],
-        ),
-      ),
+          for (final payment in payments)
+            plannedPaymentRow(data, payment, online: online, open: open),
+        ],
+      ],
     );
   }
 }

@@ -136,7 +136,7 @@ Foglio di livello 3, maniglia, titolo **"Filtri"**, scorrimento interno. Si apre
 
 ### D2.2 Regole
 - I filtri valgono **solo in Tutti**; in Da classificare ci sono solo Periodo e Conti (il chip "Filtri" non c'è).
-- **Aperti dal Riepilogo:** "Condivise (tua quota)" → `/finance/transactions?view=all&split=shared` = Tutti con mese corrente, Tipo = Spesa, Ripartizione = Condivise, fuori dal bilancio esclusi; "Personali" → `?view=all&split=personal`, lo stesso con Ripartizione = Personali. **Sostituiscono** i filtri di Tutti; poi l'indirizzo torna `/finance/transactions`. Si azzerano con "Azzera" o togliendo i chip.
+- **Aperti dal Riepilogo:** "Condivise (tua quota)" → `/finance/transactions?view=all&split=shared` = Tutti con mese corrente, Tipo = Spesa, Ripartizione = Condivise, fuori dal bilancio esclusi; "Personali" → `?view=all&split=personal`, lo stesso con Ripartizione = Personali; "Entrate personali" → `?view=all&kind=income`, mese corrente, Tipo = Entrata, Ripartizione = Personali e Condivise, fuori dal bilancio esclusi. **Sostituiscono** i filtri di Tutti; poi l'indirizzo torna `/finance/transactions`. Si azzerano con "Azzera" o togliendo i chip.
 - Restano per la vista Tutti come Periodo e Conti; si applicano sulla cache con le operazioni in attesa sopra, come l'elenco.
 - Con un membro: niente Ripartizione, Pagato da, Condivisa con.
 - **Tablet:** foglio largo al massimo 640 dp (nella classe estesa sopra l'elenco).
