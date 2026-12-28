@@ -1,3 +1,3 @@
 # Home-made — app
 
-App Flutter di Home-made: vedi il [README della radice](../README.md).
+Flutter app of Home-made: see the [main README](../README.md).
