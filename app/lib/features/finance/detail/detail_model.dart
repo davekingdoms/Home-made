@@ -261,6 +261,24 @@ String? bookingText(CachedTransaction transaction) {
       '${italianMonth(date).substring(0, 3)}';
 }
 
+/// "3 gen", "1° gen": a short date of the texts.
+String shortDayText(String date) {
+  final day = DateTime.parse(date);
+  final number = day.day == 1 ? '1°' : '${day.day}';
+  return '$number ${italianMonth(day).substring(0, 3)}';
+}
+
+/// "Pagamento PayPal del 28 nov a Negozio di prova, prima della data di
+/// inizio": the payment of a charge, when the app does not have it because
+/// it came before the start date (`docs/spec/dettaglio.md`, E1.2).
+String? earlyPaymentText(CachedTransaction transaction) {
+  final day = transaction.earlyPaymentOn;
+  if (day == null) return null;
+  final name = transaction.earlyPaymentName;
+  return 'Pagamento PayPal del ${shortDayText(day)}'
+      '${name == null ? '' : ' a $name'}, prima della data di inizio';
+}
+
 /// The name the bank gave to [transaction], when who paid wrote another one.
 String? bankName(CachedTransaction transaction) =>
     transaction.source == 'bank' && transaction.customName != null
@@ -343,10 +361,12 @@ String? ineligibleMember(
 }
 
 /// The initial state of a line to classify (E1.4): the kind by the sign,
-/// "Mia", no category, no tag, 730 from the category, in the budget.
+/// "Mia", no category, no tag, 730 from the category, in the budget unless
+/// the server left it out (a payment made before the start date).
 LineState initialState(CachedLine line) => LineState(
   kind: line.amountCents < 0 ? 'expense' : 'income',
   shares: const PayerOnlyShares(),
+  excludedFromBudget: line.excludedFromBudget,
 );
 
 /// Whether [state] can be saved: a saving, a refund without an advance, or
