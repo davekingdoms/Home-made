@@ -545,6 +545,9 @@ void main() {
         'Fuori dal bilancio',
         '730',
       ]);
+      expect(instalment.tone, AmountTone.offBudget);
+      expect(instalment.tags.map((tag) => tag.offBudget), [false, true, false]);
+      expect(transfer.tone, isNot(AmountTone.offBudget));
       // The plan bought before the start date has no row of its own.
       expect(items.where((item) => item.planId != null), isEmpty);
     });

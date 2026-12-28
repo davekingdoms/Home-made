@@ -79,6 +79,7 @@ class AppearanceScreen extends ConsumerWidget {
                     AppPalette.teal => 'Turchese, la base',
                     AppPalette.dollari => 'Verde banconota',
                     AppPalette.mauriziani => 'Viola',
+                    AppPalette.brescia => 'Bordeaux',
                   },
                 ),
             ],

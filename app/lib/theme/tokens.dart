@@ -4,7 +4,8 @@ import 'dart:ui';
 enum AppPalette {
   teal('Teal'),
   dollari('Dollari'),
-  mauriziani('Soldi mauriziani');
+  mauriziani('Soldi mauriziani'),
+  brescia('Brescia');
 
   new(this.label);
 
@@ -58,6 +59,7 @@ class PaletteTokens {
     required this.avviso,
     required this.credito,
     required this.debito,
+    required this.fuoriBilancio,
   });
 
   final Color primary;
@@ -100,6 +102,7 @@ class PaletteTokens {
   final Color avviso;
   final Color credito;
   final Color debito;
+  final Color fuoriBilancio;
 
   /// Tokens by role name, as written in the specification table.
   Map<String, Color> get byRole => {
@@ -143,6 +146,7 @@ class PaletteTokens {
     'avviso': avviso,
     'credito': credito,
     'debito': debito,
+    'fuoriBilancio': fuoriBilancio,
   };
 }
 
@@ -190,6 +194,7 @@ const tealDark = PaletteTokens(
   avviso: Color(0xFFE8C872),
   credito: Color(0xFFA6EEF6),
   debito: Color(0xFFFFB4AB),
+  fuoriBilancio: Color(0xFFFFB072),
 );
 
 const tealLight = PaletteTokens(
@@ -233,6 +238,7 @@ const tealLight = PaletteTokens(
   avviso: Color(0xFF765500),
   credito: Color(0xFF006A73),
   debito: Color(0xFFBA1A1A),
+  fuoriBilancio: Color(0xFF9C4700),
 );
 
 const dollariDark = PaletteTokens(
@@ -276,6 +282,7 @@ const dollariDark = PaletteTokens(
   avviso: Color(0xFFE8C872),
   credito: Color(0xFFB5E8A9),
   debito: Color(0xFFFFB4AB),
+  fuoriBilancio: Color(0xFFE9ADE3),
 );
 
 const dollariLight = PaletteTokens(
@@ -319,6 +326,7 @@ const dollariLight = PaletteTokens(
   avviso: Color(0xFF765500),
   credito: Color(0xFF2F6B3E),
   debito: Color(0xFFBA1A1A),
+  fuoriBilancio: Color(0xFF892784),
 );
 
 const maurizianiDark = PaletteTokens(
@@ -362,6 +370,7 @@ const maurizianiDark = PaletteTokens(
   avviso: Color(0xFFE8C872),
   credito: Color(0xFFD6C2FF),
   debito: Color(0xFFFFB4AB),
+  fuoriBilancio: Color(0xFFB9D06B),
 );
 
 const maurizianiLight = PaletteTokens(
@@ -405,12 +414,102 @@ const maurizianiLight = PaletteTokens(
   avviso: Color(0xFF765500),
   credito: Color(0xFF5B3F8C),
   debito: Color(0xFFBA1A1A),
+  fuoriBilancio: Color(0xFF516000),
+);
+
+const bresciaDark = PaletteTokens(
+  primary: Color(0xFFFDB8C4),
+  onPrimary: Color(0xFF4A0E20),
+  primaryContainer: Color(0xFF7D1E3A),
+  onPrimaryContainer: Color(0xFFFFFFFF),
+  secondary: Color(0xFFFDB8C4),
+  onSecondary: Color(0xFF4A0E20),
+  secondaryContainer: Color(0xFF572B34),
+  onSecondaryContainer: Color(0xFFF5E7E9),
+  tertiary: Color(0xFFFDB8C4),
+  onTertiary: Color(0xFF4A0E20),
+  tertiaryContainer: Color(0xFFFDB8C4),
+  onTertiaryContainer: Color(0xFF4A0E20),
+  error: Color(0xFFFFB4AB),
+  onError: Color(0xFF690005),
+  errorContainer: Color(0xFF93000A),
+  onErrorContainer: Color(0xFFFFDAD6),
+  surface: Color(0xFF1D1617),
+  onSurface: Color(0xFFF5E7E9),
+  onSurfaceVariant: Color(0xFFCEB3B6),
+  surfaceContainerLowest: Color(0xFF1D1617),
+  surfaceContainerLow: Color(0xFF271C1E),
+  surfaceContainer: Color(0xFF2E1F22),
+  surfaceContainerHigh: Color(0xFF362326),
+  surfaceContainerHighest: Color(0xFF422C2F),
+  surfaceDim: Color(0xFF1D1617),
+  surfaceBright: Color(0xFF422C2F),
+  outline: Color(0xFF7E6468),
+  outlineVariant: Color(0xFF422C2F),
+  inverseSurface: Color(0xFFF5E7E9),
+  onInverseSurface: Color(0xFF1D1617),
+  inversePrimary: Color(0xFF7D1E3A),
+  shadow: Color(0xFF000000),
+  scrim: Color(0xFF000000),
+  surfaceTint: Color(0x00000000),
+  testoTerziario: Color(0xFFAB9194),
+  banda: Color(0xFF912946),
+  suPrimarioTenue: Color(0xFFFEDADF),
+  avviso: Color(0xFFE8C872),
+  credito: Color(0xFFB5E8A9),
+  debito: Color(0xFFFFB4AB),
+  fuoriBilancio: Color(0xFF89CEF6),
+);
+
+const bresciaLight = PaletteTokens(
+  primary: Color(0xFF7D1E3A),
+  onPrimary: Color(0xFFFFFFFF),
+  primaryContainer: Color(0xFF7D1E3A),
+  onPrimaryContainer: Color(0xFFFFFFFF),
+  secondary: Color(0xFF7D1E3A),
+  onSecondary: Color(0xFFFFFFFF),
+  secondaryContainer: Color(0xFFFAD2D8),
+  onSecondaryContainer: Color(0xFF211819),
+  tertiary: Color(0xFFFDB8C4),
+  onTertiary: Color(0xFF4A0E20),
+  tertiaryContainer: Color(0xFFFDB8C4),
+  onTertiaryContainer: Color(0xFF4A0E20),
+  error: Color(0xFFBA1A1A),
+  onError: Color(0xFFFFFFFF),
+  errorContainer: Color(0xFFFFDAD6),
+  onErrorContainer: Color(0xFF93000A),
+  surface: Color(0xFFFEF6F7),
+  onSurface: Color(0xFF211819),
+  onSurfaceVariant: Color(0xFF584044),
+  surfaceContainerLowest: Color(0xFFFEF6F7),
+  surfaceContainerLow: Color(0xFFF9ECEE),
+  surfaceContainer: Color(0xFFF6E4E7),
+  surfaceContainerHigh: Color(0xFFF2DDE0),
+  surfaceContainerHighest: Color(0xFFEBCFD3),
+  surfaceDim: Color(0xFFEBCFD3),
+  surfaceBright: Color(0xFFFEF6F7),
+  outline: Color(0xFF8A6F73),
+  outlineVariant: Color(0xFFEAD5D8),
+  inverseSurface: Color(0xFF211819),
+  onInverseSurface: Color(0xFFFEF6F7),
+  inversePrimary: Color(0xFFFDB8C4),
+  shadow: Color(0xFF000000),
+  scrim: Color(0xFF000000),
+  surfaceTint: Color(0x00000000),
+  testoTerziario: Color(0xFF73585C),
+  banda: Color(0xFF912946),
+  suPrimarioTenue: Color(0xFFFEDADF),
+  avviso: Color(0xFF765500),
+  credito: Color(0xFF2F6B3E),
+  debito: Color(0xFFBA1A1A),
+  fuoriBilancio: Color(0xFF025F86),
 );
 
 const paletteTokens = <AppPalette, PaletteVariants>{
   AppPalette.teal: (light: tealLight, dark: tealDark),
   AppPalette.dollari: (light: dollariLight, dark: dollariDark),
   AppPalette.mauriziani: (light: maurizianiLight, dark: maurizianiDark),
+  AppPalette.brescia: (light: bresciaLight, dark: bresciaDark),
 };
 
 /// Tokens of [palette] in [brightness].
@@ -550,6 +649,7 @@ const casaNightSky = <AppPalette, Color>{
   AppPalette.teal: Color(0xFF111718),
   AppPalette.dollari: Color(0xFF121712),
   AppPalette.mauriziani: Color(0xFF141218),
+  AppPalette.brescia: Color(0xFF181112),
 };
 
 /// The bottom of the night sky behind the hub house, per palette
@@ -558,6 +658,7 @@ const casaNightSkyLow = <AppPalette, Color>{
   AppPalette.teal: Color(0xFF112629),
   AppPalette.dollari: Color(0xFF18261A),
   AppPalette.mauriziani: Color(0xFF231D2D),
+  AppPalette.brescia: Color(0xFF2E1A1D),
 };
 
 /// The yellow light of a lit room, the same in every palette (section 9.1).

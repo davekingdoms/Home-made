@@ -1,7 +1,7 @@
 """Controllo dei contrasti WCAG AA sui token di docs/spec/stile.md (sezione 2.1).
 
 Uso: python3 tools/contrasti/contrasti.py docs/spec/stile.md
-Legge la tabella dei ruoli e verifica 26 coppie per ciascuna delle sei combinazioni,
+Legge la tabella dei ruoli e verifica 29 coppie per ciascuna delle otto combinazioni,
 più i cinque colori della ciambella sulle card (almeno 3:1).
 Esce con codice 1 se un controllo fallisce (adatto alla CI).
 """
@@ -9,7 +9,7 @@ import re
 import sys
 
 COMBO = ["Teal scuro", "Teal chiaro", "Dollari scuro", "Dollari chiaro",
-         "Mauriziani scuro", "Mauriziani chiaro"]
+         "Mauriziani scuro", "Mauriziani chiaro", "Brescia scuro", "Brescia chiaro"]
 
 # (testo o primo piano, sfondo, soglia)
 COPPIE = [
@@ -29,6 +29,8 @@ COPPIE = [
     ("avviso", "surface", 3), ("avviso", "surfaceContainerHigh", 3),
     ("outline", "surface", 3), ("outline", "surfaceContainerLow", 3),
     ("error", "surfaceContainerHigh", 4.5),
+    ("fuoriBilancio", "surface", 4.5), ("fuoriBilancio", "surfaceContainerLow", 4.5),
+    ("fuoriBilancio", "secondaryContainer", 4.5),
 ]
 
 
@@ -52,7 +54,7 @@ def leggi_ruoli(percorso):
         if not m:
             continue
         valori = [v.strip() for v in m.group(2).split("|")]
-        if len(valori) == 6 and all(re.fullmatch(r"#[0-9A-Fa-f]{6}", v) for v in valori):
+        if len(valori) == len(COMBO) and all(re.fullmatch(r"#[0-9A-Fa-f]{6}", v) for v in valori):
             ruoli[m.group(1)] = dict(zip(COMBO, valori))
     return ruoli
 

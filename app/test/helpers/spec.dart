@@ -3,7 +3,7 @@ import 'dart:ui';
 
 import 'package:homemade/theme/tokens.dart';
 
-/// The six combinations of palette and brightness, in the order of the
+/// The eight combinations of palette and brightness, in the order of the
 /// columns of the table in section 2.1 of the style specification.
 const combinations = <(AppPalette, Brightness)>[
   (AppPalette.teal, Brightness.dark),
@@ -12,6 +12,8 @@ const combinations = <(AppPalette, Brightness)>[
   (AppPalette.dollari, Brightness.light),
   (AppPalette.mauriziani, Brightness.dark),
   (AppPalette.mauriziani, Brightness.light),
+  (AppPalette.brescia, Brightness.dark),
+  (AppPalette.brescia, Brightness.light),
 ];
 
 /// Headers of those columns in the specification.
@@ -22,6 +24,8 @@ const combinationHeaders = [
   'Dollari chiaro',
   'Mauriziani scuro',
   'Mauriziani chiaro',
+  'Brescia scuro',
+  'Brescia chiaro',
 ];
 
 /// Name of a combination in the test descriptions.

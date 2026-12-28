@@ -9,7 +9,7 @@ import 'package:homemade/theme/tokens.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Theme of [palette] for [brightness]: one of the six combinations of
+/// Theme of [palette] for [brightness]: one of the eight combinations of
 /// `docs/spec/stile.md` (section 10).
 ThemeData buildAppTheme(AppPalette palette, Brightness brightness) {
   final tokens = tokensOf(palette, brightness);

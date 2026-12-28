@@ -263,6 +263,9 @@ enum AmountTone {
   /// Negative amount: `onSurface`, with "−".
   expense,
 
+  /// Out of the budget, with its sign: `fuoriBilancio`.
+  offBudget,
+
   /// A plan, which is not a movement: `onSurfaceVariant`.
   muted,
 }
@@ -1004,7 +1007,11 @@ class _Rows {
         transaction,
       ),
       if (line.excludedFromBudget)
-        const RowTag(Symbols.block_rounded, 'Fuori dal bilancio'),
+        const RowTag(
+          Symbols.block_rounded,
+          'Fuori dal bilancio',
+          offBudget: true,
+        ),
       if (line.deductible730) const RowTag(Symbols.receipt_rounded, '730'),
       ...markTags([?marks[line.id]]),
     ];
@@ -1032,7 +1039,11 @@ class _Rows {
       subtitle: subtitle,
       secondLine: sharing,
       amount: money.format(sign: MoneySign.always),
-      tone: money.isNegative ? AmountTone.expense : AmountTone.income,
+      tone: line.excludedFromBudget
+          ? AmountTone.offBudget
+          : money.isNegative
+          ? AmountTone.expense
+          : AmountTone.income,
       share: share == null ? null : 'tua quota ${share.format()}',
       tags: tags,
       lines: [line],

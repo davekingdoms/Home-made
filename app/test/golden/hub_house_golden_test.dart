@@ -88,6 +88,7 @@ void main() {
   golden('hub_house_icons_99plus_teal', unclassified: 120);
   golden('hub_house_icons_dollari', palette: AppPalette.dollari);
   golden('hub_house_icons_mauriziani', palette: AppPalette.mauriziani);
+  golden('hub_house_icons_brescia', palette: AppPalette.brescia);
   golden('hub_house_icons_teal_light', brightness: Brightness.light);
   golden('hub_house_expanded_teal', card: _expanded, largeLabel: true);
   golden('hub_house_small_teal', card: _small);

@@ -799,6 +799,8 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                                 AmountTone.income => TransactionRowTone.income,
                                 AmountTone.expense =>
                                   TransactionRowTone.expense,
+                                AmountTone.offBudget =>
+                                  TransactionRowTone.offBudget,
                                 AmountTone.muted => TransactionRowTone.muted,
                               },
                               share: item.share,

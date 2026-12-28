@@ -90,9 +90,9 @@ Future<void> pumpInTheme(
 /// Key of the area that a golden test compares.
 const ValueKey<String> goldenKey = ValueKey('golden');
 
-/// [builder] in the six combinations side by side, each as wide as a phone
+/// [builder] in the eight combinations side by side, each as wide as a phone
 /// and with the text at [textScale]: the picture of a golden test.
-Widget sixCombinations(WidgetBuilder builder, {double textScale = 1}) {
+Widget allCombinations(WidgetBuilder builder, {double textScale = 1}) {
   return MaterialApp(
     debugShowCheckedModeBanner: false,
     locale: const Locale('it'),

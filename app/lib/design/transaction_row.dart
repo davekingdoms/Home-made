@@ -7,24 +7,31 @@ import 'package:material_ui/material_ui.dart';
 
 /// A small label of a [TransactionRow] (labelSmall with an icon 14):
 /// "Automatico", "Rata 2/3", "Da inviare"; [error] in `error`, as
-/// "Non salvato".
+/// "Non salvato"; [offBudget] in `fuoriBilancio`, "Fuori dal bilancio".
 @immutable
 class RowTag {
-  const new(this.icon, this.label, {this.error = false});
+  const new(
+    this.icon,
+    this.label, {
+    this.error = false,
+    this.offBudget = false,
+  });
 
   final IconData icon;
   final String label;
   final bool error;
+  final bool offBudget;
 
   @override
   bool operator ==(Object other) =>
       other is RowTag &&
       other.icon == icon &&
       other.label == label &&
-      other.error == error;
+      other.error == error &&
+      other.offBudget == offBudget;
 
   @override
-  int get hashCode => Object.hash(icon, label, error);
+  int get hashCode => Object.hash(icon, label, error, offBudget);
 }
 
 /// Colour of the amount of a [TransactionRow]: never the only signal, the
@@ -35,6 +42,10 @@ enum TransactionRowTone {
 
   /// Expense, with "−": `onSurface`, never `debito`.
   expense,
+
+  /// Out of the budget, with its sign: `fuoriBilancio`, the title too. The
+  /// label "Fuori dal bilancio" says it in words.
+  offBudget,
 
   /// What is not a movement, such as an instalment plan: `onSurfaceVariant`.
   muted,
@@ -149,6 +160,7 @@ class TransactionRow extends StatelessWidget {
         color: switch (tone) {
           TransactionRowTone.income => context.appColors.credito,
           TransactionRowTone.expense => scheme.onSurface,
+          TransactionRowTone.offBudget => context.appColors.fuoriBilancio,
           TransactionRowTone.muted => variant,
         },
       ),
@@ -182,12 +194,20 @@ class TransactionRow extends StatelessWidget {
       overflow: stacked ? null : TextOverflow.ellipsis,
     );
 
+    Color tagColor(RowTag tag) => tag.error
+        ? scheme.error
+        : tag.offBudget
+        ? context.appColors.fuoriBilancio
+        : variant;
+
     final texts = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           title,
-          style: text.bodyLarge,
+          style: tone == TransactionRowTone.offBudget
+              ? text.bodyLarge?.copyWith(color: context.appColors.fuoriBilancio)
+              : text.bodyLarge,
           maxLines: stacked ? null : 1,
           overflow: stacked ? null : TextOverflow.ellipsis,
         ),
@@ -204,16 +224,10 @@ class TransactionRow extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   spacing: AppSpacing.xxs,
                   children: [
-                    Icon(
-                      tag.icon,
-                      size: tagIconSize,
-                      color: tag.error ? scheme.error : variant,
-                    ),
+                    Icon(tag.icon, size: tagIconSize, color: tagColor(tag)),
                     Text(
                       tag.label,
-                      style: text.labelSmall?.copyWith(
-                        color: tag.error ? scheme.error : variant,
-                      ),
+                      style: text.labelSmall?.copyWith(color: tagColor(tag)),
                     ),
                   ],
                 ),
