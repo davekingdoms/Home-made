@@ -16,6 +16,7 @@ import 'package:homemade/features/household/invite_link.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
 import 'package:homemade/features/location/location_routes.dart';
 import 'package:homemade/features/news/news_screen.dart';
+import 'package:homemade/features/pets/pet_care_routes.dart';
 import 'package:homemade/features/settings/settings_routes.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:homemade/features/startup/startup_screen.dart';
@@ -92,6 +93,7 @@ GoRouter buildAppRouter({
         routes: [
           financeRoute(rootKey),
           manualEntryRoute(rootKey),
+          petCareRoute(),
           settingsRoute(flavor: flavor),
           screenIndexRoute(),
           componentCatalogRoute(),

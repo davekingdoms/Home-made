@@ -1,0 +1,668 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:homemade/features/auth/auth_repository.dart';
+import 'package:homemade/features/dev/screen_index_screen.dart';
+import 'package:homemade/features/development/development_feature.dart';
+import 'package:homemade/features/finance/accounts/accounts_screen.dart'
+    show offlineText;
+import 'package:homemade/features/finance/detail/detail_actions.dart';
+import 'package:homemade/features/hub/hub_screen.dart';
+import 'package:homemade/features/pets/done_sheet.dart';
+import 'package:homemade/features/pets/event_sheet.dart';
+import 'package:homemade/features/pets/pet.dart';
+import 'package:homemade/features/pets/pet_care.dart';
+import 'package:homemade/features/pets/pet_care_parts.dart';
+import 'package:homemade/features/pets/pet_care_repository.dart';
+import 'package:homemade/features/pets/pet_care_screen.dart';
+import 'package:homemade/features/pets/pet_details_sheet.dart';
+import 'package:homemade/features/pets/pet_screen.dart';
+import 'package:homemade/features/pets/pets_repository.dart';
+import 'package:homemade/features/pets/reminder_sheet.dart';
+import 'package:homemade/features/settings/pet_sheet.dart';
+import 'package:homemade/features/settings/pets_screen.dart';
+import 'package:homemade/theme/app_colors.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'helpers/fake_auth_repository.dart';
+import 'helpers/fakes.dart';
+import 'helpers/pet_care_fakes.dart';
+import 'helpers/pump_app.dart';
+
+const _offline = PostgrestException(message: 'no network', code: 'x');
+
+Finder _inSheet(Finder finder) =>
+    find.descendant(of: find.byType(BottomSheet), matching: finder);
+
+void main() {
+  usePhoneWindow();
+
+  Future<FakePetCareRepository> pump(
+    WidgetTester tester, {
+    String location = petCarePath,
+    FakePetCareRepository? care,
+    FakePetsRepository? pets,
+    List<Uri>? openedLinks,
+    FakeDevelopmentFeaturesRepository? development,
+  }) async {
+    final repository =
+        care ??
+        FakePetCareRepository(
+          reminders: [fidoParasite, miciaOther, fidoVaccine, miciaVisit],
+          events: [fidoParasiteDone, fidoVisitDone],
+        );
+    await pumpApp(
+      tester,
+      location: location,
+      flavor: 'dev',
+      development:
+          development ??
+          FakeDevelopmentFeaturesRepository({DevelopmentFeature.pets}),
+      pets: pets ?? FakePetsRepository(pets: [fido, micia]),
+      petCare: repository,
+      now: petToday,
+      openedLinks: openedLinks,
+    );
+    return repository;
+  }
+
+  Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  group('texts', () {
+    test('age', () {
+      final today = DateTime(2031, 12, 28);
+      expect(petAge(DateTime(2027, 5, 12), today), '4 anni');
+      expect(petAge(DateTime(2030, 12, 28), today), '1 anno');
+      expect(petAge(DateTime(2030, 12, 29), today), '11 mesi');
+      expect(petAge(DateTime(2031, 11, 28), today), '1 mese');
+      expect(petAge(DateTime(2031, 12), today), 'meno di un mese');
+      expect(fido.describedOn(today), 'Cane · Labrador · Miele · 4 anni');
+      expect(micia.describedOn(today), 'Gatto');
+    });
+
+    test('repetitions and notices', () {
+      expect(const PetRepeat(1, PetRepeatUnit.month).label, 'ogni mese');
+      expect(const PetRepeat(3, PetRepeatUnit.month).label, 'ogni 3 mesi');
+      expect(
+        nextNote(const PetRepeat(1, PetRepeatUnit.week)),
+        "Una settimana dal giorno in cui l'hai fatto. Puoi cambiare la data.",
+      );
+      expect(noticeText(null), 'Mai');
+      expect(noticeText(3), '3 giorni prima e il giorno stesso');
+    });
+
+    test('due days', () {
+      final today = DateTime(2031, 12, 28);
+      PetReminder due(DateTime date, [String? time]) => PetReminder(
+        id: 'x',
+        petId: 'pet-a',
+        kind: PetCareKind.visit,
+        name: 'Visita',
+        dueDate: date,
+        dueTime: time,
+      );
+      expect(overdueText(due(DateTime(2031, 12, 27)), today), contains('da 1'));
+      expect(overdueText(due(DateTime(2031, 12, 28)), today), 'oggi');
+      expect(
+        overdueText(due(DateTime(2031, 12, 28), '10:30'), today),
+        'oggi alle 10:30',
+      );
+      expect(untilText(due(DateTime(2031, 12, 29)), today), 'domani');
+      expect(untilText(due(DateTime(2032, 1, 4)), today), 'tra 7 giorni');
+      expect(untilText(due(DateTime(2032, 4, 28)), today), 'tra 4 mesi');
+      expect(untilText(due(DateTime(2034, 12, 28)), today), 'tra 3 anni');
+      expect(dueDayText(due(DateTime(2032, 1, 4)), today), '4 gen');
+      expect(dueDayText(due(DateTime(2032, 12, 28)), today), '28 dic 2032');
+      expect(doneText(DateTime(2032, 1, 28), today), contains('28 gen 2032'));
+      expect(doneText(DateTime(2031, 12, 31), today), contains('il 31 dic.'));
+      expect(doneText(null, today), 'Fatto.');
+    });
+
+    test('microchip and phone', () {
+      expect(microchipText('000000000000000'), '000 000 000 000 000');
+      expect(phoneUri('+00 000 (000)').toString(), 'tel:+00000000');
+      expect(vetPhonePattern.hasMatch('000 000 0000'), isTrue);
+      expect(vetPhonePattern.hasMatch('abc'), isFalse);
+    });
+  });
+
+  group('the feature off', () {
+    testWidgets('leads to the hub and hides the screens', (tester) async {
+      await pump(tester, development: FakeDevelopmentFeaturesRepository());
+      expect(find.byType(HubScreen), findsOneWidget);
+      expect(find.byType(PetCareScreen), findsNothing);
+
+      await pumpApp(tester, location: screenIndexPath, flavor: 'dev');
+      expect(find.byKey(const ValueKey('index-M1')), findsNothing);
+    });
+
+    testWidgets('leaves M2 too', (tester) async {
+      await pump(
+        tester,
+        location: petPath('pet-a'),
+        development: FakeDevelopmentFeaturesRepository(),
+      );
+      expect(find.byType(HubScreen), findsOneWidget);
+    });
+
+    testWidgets('out of dev never opens it', (tester) async {
+      await pumpApp(
+        tester,
+        location: petCarePath,
+        development: FakeDevelopmentFeaturesRepository({
+          DevelopmentFeature.pets,
+        }),
+      );
+      expect(find.byType(HubScreen), findsOneWidget);
+    });
+  });
+
+  group('M1', () {
+    testWidgets('has what to do, what comes next and the animals', (
+      tester,
+    ) async {
+      await pump(tester);
+
+      expect(find.text(toDoTitle), findsOneWidget);
+      final late = find.text('Fido · scaduto da 2 giorni');
+      expect(late, findsOneWidget);
+      expect(
+        tester.widget<Text>(late).style?.color,
+        tester.element(late).appColors.avviso,
+      );
+      expect(find.text('Micia · oggi'), findsOneWidget);
+      expect(find.text(nextTitle), findsOneWidget);
+      expect(find.text('Fido · ogni anno'), findsOneWidget);
+      expect(find.text('4 gen\ntra 7 giorni'), findsOneWidget);
+      expect(find.text('Micia · alle 10:30'), findsOneWidget);
+      expect(find.text('Cane · Labrador · Miele · 4 anni'), findsOneWidget);
+      expect(find.text('Gatto'), findsOneWidget);
+    });
+
+    testWidgets('shows the first five to come', (tester) async {
+      await pump(
+        tester,
+        care: FakePetCareRepository(
+          reminders: [
+            for (var day = 1; day <= 7; day++)
+              PetReminder(
+                id: 'reminder-$day',
+                petId: 'pet-b',
+                kind: PetCareKind.other,
+                name: 'Cosa $day',
+                dueDate: DateTime(2032, 1, day),
+              ),
+            // Of an animal deleted meanwhile.
+            PetReminder(
+              id: 'gone',
+              petId: 'pet-gone',
+              kind: PetCareKind.other,
+              name: 'Sparito',
+              dueDate: DateTime(2031, 12, 20),
+            ),
+          ],
+        ),
+      );
+
+      expect(find.text(toDoTitle), findsNothing);
+      expect(find.text('Sparito'), findsNothing);
+      expect(find.text('Cosa 5'), findsOneWidget);
+      expect(find.text('Cosa 6'), findsNothing);
+    });
+
+    testWidgets('without animals offers the first one', (tester) async {
+      await pump(tester, pets: FakePetsRepository());
+
+      expect(find.text(noPetsText), findsOneWidget);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      await tap(tester, find.text(addPetLabel));
+      expect(find.byType(PetSheet), findsOneWidget);
+    });
+
+    testWidgets('says why it cannot read, then reads again', (tester) async {
+      final care = FakePetCareRepository()..readError = _offline;
+      await pump(tester, care: care);
+
+      expect(find.text(petCareReadFailed), findsOneWidget);
+      care.readError = null;
+      await tap(tester, find.text('Riprova'));
+      expect(find.text(yourPetsTitle), findsOneWidget);
+    });
+
+    testWidgets('offline keeps the last reading, without changes', (
+      tester,
+    ) async {
+      final care = await pump(tester);
+      care.readError = const _NoNetwork();
+      await tester.fling(find.text(toDoTitle), const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+
+      expect(find.text(offlineText), findsOneWidget);
+      expect(find.text('Micia · oggi'), findsOneWidget);
+      final done = find.byKey(const ValueKey('done-reminder-parasite'));
+      expect(tester.widget<FilledButton>(done).onPressed, isNull);
+      await tap(tester, find.byType(FloatingActionButton));
+      expect(find.text(needsConnection), findsOneWidget);
+    });
+  });
+
+  group('"Fatto"', () {
+    testWidgets('writes it, says the next one and undoes it', (tester) async {
+      final care = await pump(tester);
+      await tap(tester, find.byKey(const ValueKey('done-reminder-parasite')));
+
+      expect(find.text('Fido · era per il 26 dicembre'), findsOneWidget);
+      expect(find.text('Si ripete ogni mese'), findsOneWidget);
+      expect(find.text('28 gen 2032'), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('pet-care-done')));
+
+      final done = care.completions.single;
+      expect(done.reminder.id, 'reminder-parasite');
+      expect(done.doneOn, DateTime(2031, 12, 28));
+      // The database computes it.
+      expect(done.nextDueDate, isNull);
+      expect(done.stop, isFalse);
+      expect(done.note, isNull);
+      expect(find.text('Fatto. Il prossimo è il 28 gen 2032.'), findsOneWidget);
+
+      await tester.tap(find.text(undoLabel));
+      await tester.pumpAndSettle();
+      expect(care.undone, [(done.eventId, 1)]);
+      expect(find.text(undoneText), findsOneWidget);
+    });
+
+    testWidgets('undoes it from another screen', (tester) async {
+      final care = await pump(tester);
+      await tap(tester, find.byKey(const ValueKey('pet-pet-a')));
+      await tap(tester, find.byKey(const ValueKey('done-reminder-parasite')));
+      await tap(tester, find.byKey(const ValueKey('pet-care-done')));
+      await systemBack(tester);
+      expect(find.byType(PetScreen), findsNothing);
+      await tester.tap(find.text(undoLabel));
+      await tester.pumpAndSettle();
+      expect(care.undone, hasLength(1));
+      expect(find.text(undoneText), findsOneWidget);
+    });
+
+    testWidgets('changed after a lost answer is another one', (tester) async {
+      final care = await pump(tester);
+      care.error = const _NoNetwork();
+      await tap(tester, find.byKey(const ValueKey('done-reminder-parasite')));
+      await tap(tester, find.byKey(const ValueKey('pet-care-done')));
+      expect(_inSheet(find.text(needsConnection)), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('pet-care-note')),
+        'Nota',
+      );
+      care.error = null;
+      await tap(tester, find.byKey(const ValueKey('pet-care-done')));
+      expect(
+        care.completions.map((done) => done.eventId).toSet(),
+        hasLength(2),
+      );
+    });
+
+    testWidgets('can stop it, with a note', (tester) async {
+      final care = await pump(tester);
+      await tap(tester, find.byKey(const ValueKey('done-reminder-parasite')));
+      await tap(tester, _inSheet(find.byType(Switch)));
+      expect(find.byKey(const ValueKey('done-next')), findsNothing);
+      await tester.enterText(
+        find.byKey(const ValueKey('pet-care-note')),
+        ' Mezza dose ',
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, find.byKey(const ValueKey('pet-care-done')));
+
+      expect(care.completions.single.stop, isTrue);
+      expect(care.completions.single.note, 'Mezza dose');
+      expect(find.text('Fatto.'), findsOneWidget);
+    });
+
+    testWidgets('sends a next date chosen by hand', (tester) async {
+      final care = await pump(tester);
+      await tap(tester, find.byKey(const ValueKey('done-reminder-parasite')));
+      await tap(tester, find.byKey(const ValueKey('done-next')));
+      await tester.tap(find.text('30'));
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('30 gen 2032'), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('pet-care-done')));
+
+      expect(care.completions.single.nextDueDate, DateTime(2032, 1, 30));
+    });
+
+    testWidgets('of a single one has no next', (tester) async {
+      final care = await pump(tester);
+      await tap(tester, find.byKey(const ValueKey('done-reminder-other')));
+      expect(_inSheet(find.byType(Switch)), findsNothing);
+      await tap(tester, find.byKey(const ValueKey('pet-care-done')));
+
+      expect(care.completions.single.stop, isFalse);
+      expect(find.text('Fatto.'), findsOneWidget);
+    });
+
+    testWidgets('stays open when somebody changed it, and sends the same '
+        'thing again', (tester) async {
+      final care = await pump(tester);
+      care.error = const PetCareRefused(PetCareRefused.conflict);
+      await tap(tester, find.byKey(const ValueKey('done-reminder-parasite')));
+      await tap(tester, find.byKey(const ValueKey('pet-care-done')));
+      expect(find.text(petCareChanged), findsOneWidget);
+
+      care.error = null;
+      await tap(tester, find.byKey(const ValueKey('pet-care-done')));
+      expect(
+        care.completions.map((done) => done.eventId).toSet(),
+        hasLength(1),
+      );
+    });
+
+    testWidgets('works without the next date computed', (tester) async {
+      final care = await pump(tester);
+      care.nextError = _offline;
+      await tap(tester, find.byKey(const ValueKey('done-reminder-parasite')));
+      expect(find.text(nextUnknownText), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('pet-care-done')));
+      expect(care.completions.single.nextDueDate, isNull);
+      // What it does not know it does not say.
+      expect(find.text('Fatto.'), findsOneWidget);
+    });
+
+    testWidgets('says why the undo is refused', (tester) async {
+      final care = await pump(tester);
+      await tap(tester, find.byKey(const ValueKey('done-reminder-parasite')));
+      await tap(tester, find.byKey(const ValueKey('pet-care-done')));
+      care.error = const PetCareRefused('reminder_changed');
+      await tester.tap(find.text(undoLabel));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(petCareFailure(const PetCareRefused('reminder_changed'))),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('the sheet of a reminder', () {
+    testWidgets('adds a visit of Micia with its time, repeated', (
+      tester,
+    ) async {
+      final care = await pump(tester, care: FakePetCareRepository());
+      await tap(tester, find.byType(FloatingActionButton));
+      await tap(tester, find.text(addReminderLabel));
+      expect(find.text(newReminderTitle), findsOneWidget);
+      await tap(tester, _inSheet(find.widgetWithText(ChoiceChip, 'Micia')));
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Visita'));
+      expect(find.text('Visita di controllo'), findsOneWidget);
+
+      await tap(tester, find.text('Ora'));
+      await tester.enterText(find.byType(TextField).last, '10:30');
+      await tester.tap(find.text('Salva').last);
+      await tester.pumpAndSettle();
+      expect(find.text('10:30'), findsOneWidget);
+
+      await tap(tester, find.text(repeatTitle));
+      await tap(
+        tester,
+        find.widgetWithText(ChoiceChip, customRepeatLabel).last,
+      );
+      await tester.enterText(find.byKey(const ValueKey('repeat-every')), '0');
+      await tester.pumpAndSettle();
+      expect(find.text(repeatError), findsOneWidget);
+      await tester.enterText(find.byKey(const ValueKey('repeat-every')), '2');
+      await tester.pumpAndSettle();
+      await tap(tester, find.widgetWithText(ChoiceChip, 'settimane'));
+      await tap(tester, find.text(confirmLabel));
+      expect(find.text('Ogni 2 settimane'), findsOneWidget);
+
+      await tap(tester, find.text(noticeTitle));
+      await tap(tester, find.text(noticeText(null)).last);
+      await tap(tester, find.byKey(const ValueKey('pet-care-save')));
+
+      final saved = care.reminders.single;
+      expect(saved.petId, 'pet-b');
+      expect(saved.kind, PetCareKind.visit);
+      expect(saved.name, 'Visita di controllo');
+      expect(saved.dueDate, DateTime(2031, 12, 28));
+      expect(saved.dueTime, '10:30');
+      expect(saved.repeat, const PetRepeat(2, PetRepeatUnit.week));
+      expect(saved.noticeDays, isNull);
+      expect(saved.note, isNull);
+      expect(saved.version, isNull);
+      expect(find.text('Promemoria salvato'), findsOneWidget);
+    });
+
+    testWidgets('keeps a name written by hand', (tester) async {
+      await pump(tester, care: FakePetCareRepository());
+      await tap(tester, find.byType(FloatingActionButton));
+      await tap(tester, find.text(addReminderLabel));
+      final name = find.byKey(const ValueKey('pet-care-name'));
+      await tester.enterText(name, 'Richiamo');
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Visita'));
+      expect(tester.widget<TextField>(name).controller?.text, 'Richiamo');
+
+      await tester.enterText(name, '  ');
+      await tester.pumpAndSettle();
+      final save = find.byKey(const ValueKey('pet-care-save'));
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    });
+
+    testWidgets('changes one, with its version', (tester) async {
+      final care = await pump(tester);
+      await tap(tester, find.byKey(const ValueKey('reminder-reminder-visit')));
+      // The animal does not change.
+      expect(_inSheet(find.widgetWithText(ChoiceChip, 'Fido')), findsNothing);
+      await tester.enterText(
+        find.byKey(const ValueKey('pet-care-note')),
+        'Digiuno',
+      );
+      await tap(tester, find.byKey(const ValueKey('pet-care-save')));
+
+      final saved = care.reminders.firstWhere((r) => r.id == miciaVisit.id);
+      expect(saved.note, 'Digiuno');
+      expect(saved.version, 1);
+      expect(saved.dueTime, '10:30');
+      expect(saved.noticeDays, defaultPetNoticeDays);
+    });
+
+    testWidgets('deletes one, once sure', (tester) async {
+      final care = await pump(tester);
+      await tap(tester, find.byKey(const ValueKey('reminder-reminder-visit')));
+      await tap(tester, find.byKey(const ValueKey('pet-care-delete')));
+      expect(find.text(deleteReminderText), findsOneWidget);
+      await tester.tap(find.text(deleteLabel).last);
+      await tester.pumpAndSettle();
+
+      expect(care.reminders.map((r) => r.id), isNot(contains(miciaVisit.id)));
+      expect(find.text('Promemoria eliminato'), findsOneWidget);
+    });
+
+    testWidgets('marks as done one still to come, once saved', (tester) async {
+      await pump(tester);
+      await tap(tester, find.byKey(const ValueKey('reminder-reminder-visit')));
+      final note = find.byKey(const ValueKey('pet-care-note'));
+      await tester.enterText(note, 'Nota');
+      await tester.pumpAndSettle();
+      expect(find.text(saveFirstText), findsOneWidget);
+      final done = find.widgetWithText(TextButton, markDoneLabel);
+      expect(tester.widget<TextButton>(done).onPressed, isNull);
+      await tester.enterText(note, '');
+      await tester.pumpAndSettle();
+      expect(find.text(saveFirstText), findsNothing);
+      await tap(tester, find.text(markDoneLabel));
+      expect(find.byType(DoneSheet), findsOneWidget);
+      expect(find.text('Micia · è per il 18 gennaio 2032'), findsOneWidget);
+    });
+  });
+
+  testWidgets('another account never sees the animals of the last one', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository();
+    final pets = FakePetsRepository(pets: [fido]);
+    final container = ProviderContainer(
+      overrides: [
+        authRepositoryProvider.overrideWithValue(auth),
+        petsRepositoryProvider.overrideWithValue(pets),
+      ],
+      retry: (_, _) => null,
+    );
+    addTearDown(container.dispose);
+    expect(await container.read(petsProvider.future), hasLength(1));
+    await tester.pump();
+    expect(container.read(petsProvider).value, hasLength(1));
+
+    await auth.signOut();
+    await tester.pump(const Duration(milliseconds: 1));
+    pets.readError = const _NoNetwork();
+    expect(container.read(petsProvider).value, isNull);
+  });
+
+  group('M2', () {
+    testWidgets('has the details, the reminders and the history', (
+      tester,
+    ) async {
+      final links = <Uri>[];
+      await pump(tester, openedLinks: links);
+      await tap(tester, find.byKey(const ValueKey('pet-pet-a')));
+
+      expect(find.byType(PetScreen), findsOneWidget);
+      expect(find.text('12 maggio 2027'), findsOneWidget);
+      expect(find.text('000 000 000 000 000'), findsOneWidget);
+      expect(find.text('Ambulatorio Esempio'), findsOneWidget);
+      expect(find.text('Ogni mese · scaduto da 2 giorni'), findsOneWidget);
+      expect(find.text('Ogni anno'), findsOneWidget);
+      expect(find.text('Vermifugo'), findsNothing);
+      await tester.tap(find.byTooltip(callVetTooltip));
+      expect(links.single.toString(), 'tel:0000000000');
+
+      await tester.scrollUntilVisible(find.text('14 ott 2030'), 200);
+      expect(find.text('26 nov · segnato da Anna'), findsOneWidget);
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Visite'));
+      expect(find.text('26 nov · segnato da Anna'), findsNothing);
+      expect(find.text('14 ott 2030'), findsOneWidget);
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Vaccini'));
+      expect(find.text(noHistoryOfKindText), findsOneWidget);
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Altro'));
+      expect(find.text('26 nov · segnato da Anna'), findsOneWidget);
+    });
+
+    testWidgets('of an animal without anything', (tester) async {
+      await pump(
+        tester,
+        location: petPath('pet-b'),
+        care: FakePetCareRepository(),
+      );
+      expect(find.text(missingDetailText), findsNWidgets(3));
+      expect(find.byTooltip(callVetTooltip), findsNothing);
+      expect(find.text(noRemindersText), findsOneWidget);
+      expect(find.text(noHistoryText), findsOneWidget);
+    });
+
+    testWidgets('changes the details', (tester) async {
+      final pets = FakePetsRepository(pets: [micia]);
+      await pump(tester, location: petPath('pet-b'), pets: pets);
+      await tap(tester, find.text(microchipLabel));
+      await tester.enterText(find.byKey(const ValueKey('pet-microchip')), '12');
+      await tester.enterText(find.byKey(const ValueKey('pet-vet-phone')), '1');
+      await tap(tester, find.byKey(const ValueKey('pet-details-save')));
+      expect(find.text(microchipError), findsOneWidget);
+      expect(find.text(vetPhoneError), findsOneWidget);
+      expect(pets.pets.single.details, const PetDetails());
+
+      await tester.enterText(
+        find.byKey(const ValueKey('pet-microchip')),
+        '000000000000001',
+      );
+      await tester.enterText(find.byKey(const ValueKey('pet-vet-phone')), '');
+      await tester.enterText(
+        find.byKey(const ValueKey('pet-vet-name')),
+        'Ambulatorio Esempio',
+      );
+      await tap(tester, find.byKey(const ValueKey('pet-details-save')));
+      expect(
+        pets.pets.single.details,
+        const PetDetails(
+          microchip: '000000000000001',
+          vetName: 'Ambulatorio Esempio',
+        ),
+      );
+      expect(find.text('Dati salvati'), findsOneWidget);
+      expect(find.text('Ambulatorio Esempio'), findsOneWidget);
+    });
+
+    testWidgets('renames the animal and keeps its details', (tester) async {
+      final pets = FakePetsRepository(pets: [fido]);
+      await pump(tester, location: petPath('pet-a'), pets: pets);
+      await tap(tester, find.byType(PopupMenuButton<VoidCallback>));
+      await tap(tester, find.text(editPetLabel));
+      await tester.enterText(_inSheet(find.byType(TextField)), 'Fido II');
+      await tap(tester, _inSheet(find.text('Salva')));
+      expect(pets.pets.single.name, 'Fido II');
+      expect(pets.pets.single.details, fido.details);
+      expect(find.text('Fido II'), findsOneWidget);
+    });
+
+    testWidgets('deletes the animal and goes back to M1', (tester) async {
+      final pets = FakePetsRepository(pets: [fido, micia]);
+      await pump(tester, location: petPath('pet-a'), pets: pets);
+      await tap(tester, find.byType(PopupMenuButton<VoidCallback>));
+      await tap(tester, find.text(deleteLabel));
+      expect(find.text(deletePetWithCareText), findsOneWidget);
+      await tester.tap(find.text(deleteLabel).last);
+      await tester.pumpAndSettle();
+
+      expect(pets.pets.single.id, 'pet-b');
+      expect(find.byType(PetScreen), findsNothing);
+      expect(find.text(yourPetsTitle), findsOneWidget);
+      expect(find.text('Antiparassitario'), findsNothing);
+    });
+
+    testWidgets('adds a thing done of this animal', (tester) async {
+      final care = await pump(
+        tester,
+        location: petPath('pet-b'),
+        care: FakePetCareRepository(),
+      );
+      await tap(tester, find.byType(FloatingActionButton));
+      await tap(tester, find.text(addEventLabel));
+      expect(_inSheet(find.widgetWithText(ChoiceChip, 'Micia')), findsNothing);
+      await tap(tester, find.byKey(const ValueKey('pet-care-save')));
+
+      final event = care.events.single;
+      expect(event.petId, 'pet-b');
+      expect(event.name, 'Vaccino');
+      expect(event.date, DateTime(2031, 12, 28));
+      expect(find.text('Salvato nello storico'), findsOneWidget);
+    });
+
+    testWidgets('puts a thing done back among the reminders', (tester) async {
+      final care = await pump(tester, location: petPath('pet-a'));
+      await tap(tester, find.byKey(const ValueKey('event-event-parasite')));
+      await tap(tester, find.text(backToRemindersLabel));
+      expect(care.undone, [('event-parasite', 2)]);
+      expect(find.text(undoneText), findsOneWidget);
+    });
+
+    testWidgets('deletes one written by hand', (tester) async {
+      final care = await pump(tester, location: petPath('pet-a'));
+      await tap(tester, find.byKey(const ValueKey('event-event-visit')));
+      expect(find.text(backToRemindersLabel), findsNothing);
+      await tap(tester, find.byKey(const ValueKey('pet-care-delete')));
+      expect(find.text(deleteEventText), findsOneWidget);
+      await tester.tap(find.text(deleteLabel).last);
+      await tester.pumpAndSettle();
+      expect(care.events.map((event) => event.id), ['event-parasite']);
+    });
+  });
+}
+
+/// The network is not there.
+class _NoNetwork implements Exception {
+  const new();
+}

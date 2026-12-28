@@ -1416,7 +1416,18 @@ class FakePetsRepository implements PetsRepository {
     if (error case final error?) throw error;
     _checkDog(id, draft);
     final index = pets.indexWhere((pet) => pet.id == id);
-    pets[index] = Pet(id: id, draft: draft);
+    pets[index] = Pet(id: id, draft: draft, details: pets[index].details);
+  }
+
+  @override
+  Future<void> updateDetails(
+    String id,
+    PetDetails details, {
+    required PetDetails before,
+  }) async {
+    if (error case final error?) throw error;
+    final index = pets.indexWhere((pet) => pet.id == id);
+    pets[index] = Pet(id: id, draft: pets[index].draft, details: details);
   }
 
   @override

@@ -40,7 +40,9 @@ import 'package:homemade/features/hub/supabase_hub_repository.dart';
 import 'package:homemade/features/location/city_license.dart';
 import 'package:homemade/features/notifications/app_release.dart';
 import 'package:homemade/features/notifications/supabase_app_release_repository.dart';
+import 'package:homemade/features/pets/pet_care_repository.dart';
 import 'package:homemade/features/pets/pets_repository.dart';
+import 'package:homemade/features/pets/supabase_pet_care_repository.dart';
 import 'package:homemade/features/pets/supabase_pets_repository.dart';
 import 'package:homemade/features/profile_photo/profile_photo_repository.dart';
 import 'package:homemade/features/profile_photo/supabase_profile_photo_repository.dart';
@@ -153,6 +155,9 @@ Future<void> main() async {
       ),
       petsRepositoryProvider.overrideWithValue(
         SupabasePetsRepository(supabase.client),
+      ),
+      petCareRepositoryProvider.overrideWithValue(
+        SupabasePetCareRepository(supabase.client),
       ),
       developmentFeaturesRepositoryProvider.overrideWithValue(
         SupabaseDevelopmentFeaturesRepository(supabase.client),

@@ -3,6 +3,8 @@
 /// tests all read it.
 library;
 
+import 'package:homemade/features/development/development_feature.dart';
+
 /// Navigation level of a screen (section 1 of the specification).
 enum ScreenLevel {
   /// Level 0: no bottom bar.
@@ -56,9 +58,10 @@ class ScreenEntry {
     this.otherPaths = const {},
     this.opens = const [],
     this.opensOnTop = false,
+    this.feature,
   });
 
-  /// Inventory code (A1–I13), or the code of a development screen.
+  /// Inventory code (A1–M2), or the code of a development screen.
   final String code;
 
   /// Italian title shown in the interface.
@@ -81,6 +84,10 @@ class ScreenEntry {
   /// Whether the route is pushed on top of the current screen instead of
   /// rebuilding the stack from its path.
   final bool opensOnTop;
+
+  /// The feature still being built this screen belongs to: with it off the
+  /// screen does not open and the screen index does not show it.
+  final DevelopmentFeature? feature;
 
   bool get isSheet => level == ScreenLevel.sheet;
 
@@ -248,6 +255,21 @@ const screenCatalog = <ScreenEntry>[
     'Novità',
     ScreenLevel.global,
     path: '/settings/info/news',
+  ),
+  ScreenEntry(
+    'M1',
+    'Animali',
+    ScreenLevel.global,
+    path: '/pets',
+    opens: ['M2'],
+    feature: DevelopmentFeature.pets,
+  ),
+  ScreenEntry(
+    'M2',
+    "Scheda dell'animale",
+    ScreenLevel.global,
+    path: '/pets/:petId',
+    feature: DevelopmentFeature.pets,
   ),
 
   // Level 1: Finance tabs. The "+" button of C1 and D1 opens F2 on Spesa:

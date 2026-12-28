@@ -1,6 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homemade/core/router/screen_catalog.dart';
 import 'package:homemade/design/placeholder_screen.dart';
+import 'package:homemade/features/development/development_features.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Path of the screen index. Temporary: it goes away when every screen is
@@ -25,12 +27,14 @@ class ScreenIndexLink extends StatelessWidget {
   );
 }
 
-/// Development list of every screen and sheet, to open them directly.
-class ScreenIndexScreen extends StatelessWidget {
+/// Development list of every screen and sheet, to open them directly; the
+/// screens of a feature still being built only with it on.
+class ScreenIndexScreen extends ConsumerWidget {
   const new({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final features = ref.watch(developmentFeaturesProvider);
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Indice delle schermate')),
@@ -48,7 +52,9 @@ class ScreenIndexScreen extends StatelessWidget {
                 ),
               ),
               for (final entry in screenCatalog.where(
-                (e) => e.level == level,
+                (e) =>
+                    e.level == level &&
+                    (e.feature == null || features.contains(e.feature)),
               )) ...[
                 ListTile(
                   key: ValueKey('index-${entry.code}'),

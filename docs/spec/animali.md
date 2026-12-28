@@ -43,7 +43,7 @@ Foglio dal basso, titolo "Nuovo animale" o il nome dell'animale.
 
 ## 4. Promemoria e storico (in sviluppo)
 
-La sezione Animali: vaccini, visite e altre cose da ricordare. Si vede solo nella build `dev`, con l'interruttore "Animali" di "In sviluppo" ([`impostazioni.md`](impostazioni.md), I1); le sezioni 1–3 valgono sempre. Per ora c'è solo il database (`schema.md`, sezione 3): schermate, hub e notifiche arrivano dopo.
+La sezione Animali: vaccini, visite e altre cose da ricordare. Si vede solo nella build `dev`, con l'interruttore "Animali" di "In sviluppo" ([`impostazioni.md`](impostazioni.md), I1); le sezioni 1–3 valgono sempre. Ci sono il database (`schema.md`, sezione 3) e le schermate; hub e notifiche arrivano dopo.
 
 - **Dati dell'animale**, tutti facoltativi: data di nascita (fino a domani, un giorno di tolleranza per i fusi), microchip (15 cifre), nome (1–80 caratteri) e telefono del veterinario.
 - **Promemoria** = una cosa da fare per un animale: tipo (Vaccino, Visita, Antiparassitario, Altro), nome (1–60 caratteri), data, ora facoltativa, ripetizione facoltativa (ogni N giorni, settimane, mesi o anni, N da 1 a 365), avviso (solo il giorno stesso, 1, 3 o 7 giorni prima, mai; predefinito 3 giorni prima), nota (fino a 500 caratteri). L'app non suggerisce scadenze mediche: date e ripetizioni le sceglie la persona.
@@ -57,8 +57,31 @@ La sezione Animali: vaccini, visite e altre cose da ricordare. Si vede solo nell
 - **"Annulla"**, subito dopo o dallo storico ("Rimetti tra i promemoria"): la voce si elimina e il promemoria torna aperto alla data che aveva. Vale solo per l'ultima voce di quel promemoria e finché il promemoria è come "Fatto" l'ha lasciato: se intanto qualcuno ne ha cambiato la data, o l'ha eliminato, non si annulla e la data scelta resta. Una voce annullata non torna. Eliminare una voce senza annullarla non sposta il promemoria.
 - **Da fare** = promemoria aperti di oggi o scaduti. **Prossima visita** = il primo promemoria aperto di tipo Visita, da oggi in poi. **Prossimo promemoria** = il primo dopo oggi. "Oggi" è il giorno del dispositivo.
 
+### Schermate
+
+Tavola "Animali (M1–M2)". Leggono dal server a ogni apertura e tirando giù; senza rete resta l'ultima lettura con "Offline" in alto e le modifiche spente ("Serve la connessione"). Con la funzione spenta, anche mentre sono aperte, si torna all'hub.
+
+- **Animali (M1, `/pets`)**, card dopo card:
+  - **Da fare**, nascosta se vuota: i promemoria di oggi e scaduti, con "Micia · oggi" (con l'ora "oggi alle 10:30") o "Fido · scaduto da 2 giorni" nel colore `avviso`, e il tasto "Fatto".
+  - **Prossimi**, nascosta se vuota: i primi 5, con la ripetizione e l'ora sotto il nome, e a destra il giorno e quanto manca ("domani", "tra 7 giorni"; oltre 60 giorni in mesi, da due anni in anni). Il giorno ha l'anno se manca quasi un anno (oltre 330 giorni).
+  - **I tuoi animali**: ogni riga apre la scheda; in fondo "Aggiungi un animale", con il foglio di I4.1. Senza animali c'è solo l'invito ad aggiungerne uno.
+  - Il tocco su un promemoria apre il suo foglio. Il **"+"** chiede "Promemoria" o "Cosa fatta".
+- **Scheda dell'animale (M2, `/pets/:petId`)**: titolo con il nome; nel menu ⋮ "Modifica" (foglio di I4.1) ed "Elimina", che avvisa che spariscono anche promemoria e storico. Poi:
+  - specie, razza, mantello ed età ("4 anni", "7 mesi", "meno di un mese"), se c'è la nascita;
+  - nascita, microchip (a gruppi di tre cifre) e veterinario: un tocco apre il foglio "Dati", "Aggiungi" dove manca. Con il telefono c'è il tasto che apre il telefono sul numero;
+  - **Promemoria**: tutti quelli aperti, come in M1;
+  - **Storico**, dal più recente: data, con l'anno se è un altro, e chi l'ha segnato (niente nome per chi è uscito dalla casa); filtri Tutto, Vaccini, Visite, Altro (con gli antiparassitari). Il tocco apre la voce.
+  - Il "+" come in M1, per questo animale.
+
+### Fogli
+
+- **Promemoria**: animale (solo nuovo e con più di un animale), tipo, nome (proposto dal tipo finché non lo si scrive), data, ora, "Si ripete" (Mai, Ogni mese, Ogni 3 mesi, Ogni 6 mesi, Ogni anno, o "Altro" con numero e unità), "Avvisami", nota. Su uno salvato anche "Segna come fatto", spento finché ci sono modifiche non salvate, ed "Elimina".
+- **Fatto**: "Fatto il" (oggi, o un giorno prima), nota e, se si ripete, l'interruttore "Si ripete ogni mese" ("Spento, il promemoria finisce qui") e "Il prossimo", che calcola il database e si può cambiare. Dopo: "Fatto. Il prossimo è il 28 gen." con "Annulla", che vale anche dopo aver cambiato schermata.
+- **Cosa fatta**: animale come sopra, tipo, nome, data fino a oggi, nota. Su una salvata "Elimina" e, se viene da un promemoria, "Rimetti tra i promemoria".
+- **Dati**: nascita, microchip, nome e telefono del veterinario. Si salvano solo i campi cambiati, così non si perde quello che un altro membro ha appena scritto.
+
 ## 5. In arrivo
 
 - Il Labrador Nero e Marrone; altre pose del cane (fermo, seduto, sdraiato) e il cambio di posizione ogni 2 ore, con le scene della tavola "Animali della casa · Labrador".
 - Altre razze di cani e i gatti, ciascuno con il suo disegno e i suoi colori.
-- Della sezione Animali: le schermate, la card nell'hub e le notifiche (sezione 4). Prima che esca dalla build `dev`: dati degli animali e del veterinario nell'informativa.
+- Della sezione Animali: la card nell'hub e le notifiche (sezione 4). Prima che esca dalla build `dev`: dati degli animali e del veterinario nell'informativa.

@@ -82,13 +82,42 @@ class PetDraft {
   int get hashCode => Object.hash(name, species, breed, coat);
 }
 
+/// The optional details of an animal, the sheet "Dati" of M2.
+@immutable
+class PetDetails {
+  const new({this.birthDate, this.microchip, this.vetName, this.vetPhone});
+
+  final DateTime? birthDate;
+
+  /// 15 digits.
+  final String? microchip;
+  final String? vetName;
+  final String? vetPhone;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PetDetails &&
+      other.birthDate == birthDate &&
+      other.microchip == microchip &&
+      other.vetName == vetName &&
+      other.vetPhone == vetPhone;
+
+  @override
+  int get hashCode => Object.hash(birthDate, microchip, vetName, vetPhone);
+}
+
 /// An animal of the household, not deleted.
 @immutable
 class Pet {
-  const new({required this.id, required this.draft});
+  const new({
+    required this.id,
+    required this.draft,
+    this.details = const PetDetails(),
+  });
 
   final String id;
   final PetDraft draft;
+  final PetDetails details;
 
   String get name => draft.name;
   PetSpecies get species => draft.species;
@@ -101,6 +130,27 @@ class Pet {
     if (breed != null) breed!.label,
     if (coat != null) coat!.label,
   ].join(' · ');
+
+  /// [description] with the age on [today], when the birth date is known:
+  /// "Cane · Labrador · Miele · 4 anni".
+  String describedOn(DateTime today) => [
+    description,
+    if (details.birthDate case final birth?) petAge(birth, today),
+  ].join(' · ');
+}
+
+/// The age on [today] of an animal born on [birth]: "4 anni", "7 mesi",
+/// "meno di un mese".
+String petAge(DateTime birth, DateTime today) {
+  var months = (today.year - birth.year) * 12 + today.month - birth.month;
+  if (today.day < birth.day) months--;
+  return switch (months) {
+    < 1 => 'meno di un mese',
+    1 => '1 mese',
+    < 12 => '$months mesi',
+    < 24 => '1 anno',
+    _ => '${months ~/ 12} anni',
+  };
 }
 
 /// What "Animali di casa" of I4 says of [count] animals.

@@ -1,3 +1,4 @@
+import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/pets/pet.dart';
 import 'package:homemade/features/pets/pets_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -16,10 +17,13 @@ class SupabasePetsRepository implements PetsRepository {
   Future<List<Pet>> read() async {
     final rows = await _client
         .from('pets')
-        .select('id, name, species, breed, coat')
+        .select(
+          'id, name, species, breed, coat, birth_date, microchip, vet_name, '
+          'vet_phone',
+        )
         .isFilter('deleted_at', null)
-        .order('created_at')
-        .order('id')
+        .order('created_at', ascending: true)
+        .order('id', ascending: true)
         .retry(enabled: false);
     return [
       for (final row in rows)
@@ -32,6 +36,15 @@ class SupabasePetsRepository implements PetsRepository {
               breed: PetBreed.fromCode(row['breed'] as String?),
               coat: PetCoat.fromCode(row['coat'] as String?),
             ),
+            details: PetDetails(
+              birthDate: switch (row['birth_date']) {
+                final String date => DateTime.parse(date),
+                _ => null,
+              },
+              microchip: row['microchip'] as String?,
+              vetName: row['vet_name'] as String?,
+              vetPhone: row['vet_phone'] as String?,
+            ),
           ),
     ];
   }
@@ -43,6 +56,32 @@ class SupabasePetsRepository implements PetsRepository {
   @override
   Future<void> update(String id, PetDraft draft) =>
       _write(() => _client.from('pets').update(_row(draft)).eq('id', id));
+
+  @override
+  Future<void> updateDetails(
+    String id,
+    PetDetails details, {
+    required PetDetails before,
+  }) async {
+    if (details == before) return;
+    await _write(
+      () => _client
+          .from('pets')
+          .update({
+            if (details.birthDate != before.birthDate)
+              'birth_date': switch (details.birthDate) {
+                final date? => isoDate(date),
+                null => null,
+              },
+            if (details.microchip != before.microchip)
+              'microchip': details.microchip,
+            if (details.vetName != before.vetName) 'vet_name': details.vetName,
+            if (details.vetPhone != before.vetPhone)
+              'vet_phone': details.vetPhone,
+          })
+          .eq('id', id),
+    );
+  }
 
   @override
   Future<void> delete(String id) => _client
