@@ -1,7 +1,8 @@
 /**
  * The texts of the notifications (notifiche.md, section 3), by kind. The
  * ones of the bank movements and of the versions never have an amount, a
- * bank or a counterparty; the ones on what the members do together say them.
+ * bank or a counterparty; the ones on what the members do together say them,
+ * and the ones of the animals say the animal and the reminder.
  */
 
 import { isRecord } from "../_shared/http.ts";
@@ -21,6 +22,7 @@ const TRANSACTIONS = "/finance/transactions";
 const BALANCES = "/finance/summary/balances";
 const PIGGY_BANKS = "/finance/summary/savings";
 const ANALYSIS = "/finance/analytics";
+const PETS = "/pets";
 const MONTHS = [
   "gen",
   "feb",
@@ -99,6 +101,16 @@ export function textOf(kind: string, data: unknown): NotificationText | null {
         body,
         channel: "spending",
         link: `${ANALYSIS}?view=personal`,
+      };
+    }
+    case "pet_reminders": {
+      const body = petBody(data);
+      const pet = countOf(data) === 1 ? text(data.pet) : null;
+      return body === null ? null : {
+        title: "Animali",
+        body,
+        channel: "pets",
+        link: pet === null ? PETS : `${PETS}/${pet}`,
       };
     }
   }
@@ -408,15 +420,44 @@ function consentText(kind: string, data: Data): NotificationText | null {
   if (kind === "consent_expiring") {
     const days = data.days;
     if (typeof days !== "number" || !Number.isInteger(days)) return null;
-    const when = days <= 0
-      ? "oggi"
-      : days === 1
-      ? "domani"
-      : `tra ${days} giorni`;
-    body =
-      `Il consenso di ${bank} scade ${when}. Rinnovalo per continuare a ricevere i movimenti.`;
+    body = `Il consenso di ${bank} scade ${
+      inDays(days)
+    }. Rinnovalo per continuare a ricevere i movimenti.`;
   }
   return { title: "Banche", body, channel: "banks", link: "/finance/accounts" };
+}
+
+/** What is due: the reminder when it is only one, else how many. */
+function petBody(data: Data): string | null {
+  const count = countOf(data);
+  if (count === null) return null;
+  if (count > 1) {
+    const today = data.today;
+    if (typeof today !== "number" || !Number.isInteger(today)) return null;
+    const later = count - today;
+    if (later <= 0) return `${count} promemoria per oggi.`;
+    return today <= 0
+      ? `${count} promemoria nei prossimi giorni.`
+      : `${today} promemoria per oggi, ${later} nei prossimi giorni.`;
+  }
+  const pet = text(data.pet_name);
+  const name = text(data.name);
+  const days = data.days;
+  if (
+    pet === null || name === null || typeof days !== "number" ||
+    !Number.isInteger(days)
+  ) {
+    return null;
+  }
+  const time = days <= 1 ? text(data.time) : null;
+  return `${pet}: ${name}, ${inDays(days)}${
+    time === null ? "" : ` alle ${time}`
+  }.`;
+}
+
+/** "oggi", "domani", "tra 3 giorni". */
+function inDays(days: number): string {
+  return days <= 0 ? "oggi" : days === 1 ? "domani" : `tra ${days} giorni`;
 }
 
 function text(value: unknown): string | null {

@@ -36,6 +36,14 @@ class MainActivity : FlutterFragmentActivity() {
                         openNotificationSettings()
                         result.success(null)
                     }
+                    "setNotificationChannel" -> {
+                        val id = call.argument<String>("id")
+                        val name = call.argument<String>("name")
+                        if (id != null && name != null) {
+                            setNotificationChannel(id, name, call.argument<Boolean>("on") == true)
+                        }
+                        result.success(null)
+                    }
                     "appBuild" -> result.success(versionCode())
                     "appVersion" -> result.success(versionName())
                     "canHideRecents" -> result.success(canHideRecents())
@@ -82,7 +90,8 @@ class MainActivity : FlutterFragmentActivity() {
 
     // One channel for each switch of I11 (docs/spec/notifiche.md): the ids
     // are the ones the notify function sends. Creating them again only
-    // updates the names.
+    // updates the names. The ones of what is still being built come from
+    // setNotificationChannel.
     private fun createNotificationChannels() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         getSystemService(NotificationManager::class.java).createNotificationChannels(
@@ -100,6 +109,18 @@ class MainActivity : FlutterFragmentActivity() {
                 NotificationChannel(id, name, NotificationManager.IMPORTANCE_DEFAULT)
             },
         )
+    }
+
+    private fun setNotificationChannel(id: String, name: String, on: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = getSystemService(NotificationManager::class.java)
+        if (on) {
+            manager.createNotificationChannel(
+                NotificationChannel(id, name, NotificationManager.IMPORTANCE_DEFAULT),
+            )
+        } else {
+            manager.deleteNotificationChannel(id)
+        }
     }
 
     private fun openNotificationSettings() {

@@ -453,3 +453,45 @@ Deno.test("texts: the analysis and the piggy banks", () => {
     ["Bruno ti ha aggiunto a 2 salvadanai.", "/finance/summary/savings"],
   );
 });
+
+Deno.test("texts: the reminders of the animals", () => {
+  const pet = "00000000-0000-4000-8000-0000000000e1";
+  const one = (days: number, time?: string) =>
+    textOf("pet_reminders", {
+      date: "2031-05-10",
+      count: 1,
+      pet,
+      pet_name: "Micia",
+      name: "Vaccino annuale",
+      days,
+      ...(time === undefined ? {} : { time }),
+    });
+  assertEquals(one(3, "10:30"), {
+    title: "Animali",
+    body: "Micia: Vaccino annuale, tra 3 giorni.",
+    channel: "pets",
+    link: `/pets/${pet}`,
+  });
+  assertEquals(one(1)?.body, "Micia: Vaccino annuale, domani.");
+  assertEquals(
+    one(0, "10:30")?.body,
+    "Micia: Vaccino annuale, oggi alle 10:30.",
+  );
+
+  const more = (count: number, today: number) =>
+    textOf("pet_reminders", { date: "2031-05-10", count, today });
+  assertEquals(more(2, 2), {
+    title: "Animali",
+    body: "2 promemoria per oggi.",
+    channel: "pets",
+    link: "/pets",
+  });
+  assertEquals(more(2, 0)?.body, "2 promemoria nei prossimi giorni.");
+  assertEquals(
+    more(3, 1)?.body,
+    "1 promemoria per oggi, 2 nei prossimi giorni.",
+  );
+  assertEquals(textOf("pet_reminders", { count: 1 }), null);
+  assertEquals(textOf("pet_reminders", { count: 2 }), null);
+  assertEquals(textOf("pet_reminders", {}), null);
+});

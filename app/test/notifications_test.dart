@@ -4,6 +4,8 @@ import 'package:homemade/app.dart';
 import 'package:homemade/design/hub_notice.dart';
 import 'package:homemade/features/auth/device_lock.dart';
 import 'package:homemade/features/auth/unlock_screen.dart';
+import 'package:homemade/features/development/development_feature.dart';
+import 'package:homemade/features/development/development_features.dart';
 import 'package:homemade/features/device/device_registry.dart';
 import 'package:homemade/features/finance/analytics/analysis_controller.dart';
 import 'package:homemade/features/finance/analytics/analysis_screen.dart';
@@ -19,6 +21,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers/design_harness.dart';
+import 'helpers/fake_auth_repository.dart';
 import 'helpers/fakes.dart';
 import 'helpers/pump_app.dart';
 
@@ -148,6 +151,33 @@ void main() {
           view,
         );
       }
+    });
+
+    testWidgets('on an animal opens it, only with the feature on', (
+      tester,
+    ) async {
+      final push = FakePushMessaging();
+      final router = await pumpApp(
+        tester,
+        push: push,
+        flavor: 'dev',
+        development: FakeDevelopmentFeaturesRepository({
+          DevelopmentFeature.pets,
+        }),
+      );
+      for (final path in ['/pets/micia', '/pets']) {
+        push.opened.add(path);
+        await tester.pumpAndSettle();
+        expect(router.location, path);
+      }
+
+      await _container(tester)
+          .read(developmentFeaturesProvider.notifier)
+          .choose(DevelopmentFeature.pets, on: false);
+      await tester.pumpAndSettle();
+      push.opened.add('/pets/micia');
+      await tester.pumpAndSettle();
+      expect(router.location, '/');
     });
 
     testWidgets('on the new movements opens the ones to classify', (
@@ -328,6 +358,7 @@ void main() {
         path,
       );
       expect(find.byType(Switch), findsNWidgets(9));
+      expect(find.text('Animali'), findsNothing);
       await tester.tap(find.text('Nuovi movimenti'));
       await tester.pumpAndSettle();
       expect(preferences.account['notifications.movements'], 'off');
@@ -360,11 +391,81 @@ void main() {
       expect(find.text('Android blocca le notifiche'), findsNothing);
     });
 
+    testWidgets('has the animals only with the feature on', (tester) async {
+      final settings = FakeSystemSettings();
+      final preferences = FakePreferencesRepository(
+        account: const {'notifications.pets': 'off'},
+      );
+      await pumpApp(
+        tester,
+        location: path,
+        push: FakePushMessaging(),
+        preferences: preferences,
+        systemSettings: settings,
+        flavor: 'dev',
+        development: FakeDevelopmentFeaturesRepository({
+          DevelopmentFeature.pets,
+        }),
+      );
+      final features = _container(tester)
+          .read(developmentFeaturesProvider.notifier);
+      await features.refresh();
+      await tester.pumpAndSettle();
+      expect(settings.channels, {'pets': 'Animali'});
+      expect(find.byType(Switch), findsNWidgets(10));
+      await systemBack(tester);
+      expect(find.text('1 spenta'), findsOne);
+
+      await features.choose(DevelopmentFeature.pets, on: false);
+      await tester.pumpAndSettle();
+      expect(settings.channels, isEmpty);
+      expect(find.text('Tutte attive'), findsOne);
+    });
+
+    testWidgets('keeps the channel of the animals at the start', (
+      tester,
+    ) async {
+      final settings = FakeSystemSettings();
+      await pumpApp(
+        tester,
+        push: FakePushMessaging(),
+        store: MemoryLocalStore()
+          ..values[developmentFeaturesKey(anna.id)] = 'pets',
+        systemSettings: settings,
+        flavor: 'dev',
+        development: FakeDevelopmentFeaturesRepository({
+          DevelopmentFeature.pets,
+        }),
+      );
+      expect(settings.channels, {'pets': 'Animali'});
+      expect(settings.channelsRemoved, 0);
+
+      await _container(tester).read(startupGateProvider).signOut();
+      await tester.pumpAndSettle();
+      expect(settings.channels, isEmpty);
+    });
+
+    testWidgets('never has the animals in the real app', (tester) async {
+      final settings = FakeSystemSettings();
+      await pumpApp(
+        tester,
+        location: path,
+        push: FakePushMessaging(),
+        systemSettings: settings,
+        flavor: 'prod',
+        development: FakeDevelopmentFeaturesRepository({
+          DevelopmentFeature.pets,
+        }),
+      );
+      expect(settings.channels, isEmpty);
+      expect(find.byType(Switch), findsNWidgets(9));
+    });
+
     test('its subtitle in I1', () {
       expect(notificationsSubtitle(const {}, allowed: true), 'Tutte attive');
       expect(
         notificationsSubtitle(NotificationGroup.values.toSet(), allowed: true),
-        '9 spente',
+        '10 spente',
       );
       expect(
         notificationsSubtitle(const {}, allowed: false),

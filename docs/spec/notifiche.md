@@ -6,11 +6,11 @@ Stato: nel codice.
 
 ## 1. Regole
 
-- **Mai a chi fa l'azione**, solo ai membri attivi. Solo in italiano.
-- **Testi:** i nuovi movimenti, il riassunto del mese e la nuova versione non dicono mai importi, banche, esercenti o nomi; la categoria sopra il solito dice solo il nome della categoria. Le notifiche su ciò che fanno gli altri membri dicono chi, l'esercente e la **propria** quota o l'importo; chi viene tolto da una spesa ne riceve solo la data. Quelle delle banche dicono il nome della banca, solo al proprietario.
+- **Mai a chi fa l'azione**, solo ai membri attivi. Solo in italiano. I promemoria degli animali non sono un'azione: arrivano a tutti, anche a chi li ha scritti.
+- **Testi:** i nuovi movimenti, il riassunto del mese e la nuova versione non dicono mai importi, banche, esercenti o nomi; la categoria sopra il solito dice solo il nome della categoria. Le notifiche su ciò che fanno gli altri membri dicono chi, l'esercente e la **propria** quota o l'importo; chi viene tolto da una spesa ne riceve solo la data. Quelle delle banche dicono il nome della banca, solo al proprietario; quelle degli animali il nome dell'animale e del promemoria.
 - **Una per autore e tipo:** la prima modifica di un membro apre una finestra di **2 minuti**; alla fine l'altro riceve una notifica per ogni tipo, con il totale se sono più di una ("Anna ti ha aggiunto a 12 spese."). Si confronta com'era prima con com'è adesso: ciò che nel frattempo è stato annullato non si racconta. Chi modifica a sua volta la stessa cosa non riceve più la notifica: sa già com'è.
 - **Solo le azioni di una persona:** sincronizzazioni, job e abbinamenti automatici non avvisano gli altri membri.
-- **Un interruttore per gruppo, sull'account**, tutti accesi all'inizio: chiave `notifications.<gruppo>` di `user_settings.preferences`, `off` o `on` (assente = acceso). Il server non mette in coda quelle spente. Ogni gruppo è anche un **canale Android** con lo stesso nome, così ogni dispositivo lo silenzia da sé.
+- **Un interruttore per gruppo, sull'account**, tutti accesi all'inizio: chiave `notifications.<gruppo>` di `user_settings.preferences`, `off` o `on` (assente = acceso). Il server non mette in coda quelle spente. Ogni gruppo è anche un **canale Android** con lo stesso nome, così ogni dispositivo lo silenzia da sé. Il gruppo `pets` "Animali" c'è, in I11 e tra i canali, solo con la funzione in sviluppo accesa.
 - **Schermata di blocco:** visibilità privata; se la persona nasconde i contenuti sensibili, Android mostra solo il nome dell'app e "Nuova notifica".
 - Una notifica non consegnata in **24 ore** si perde.
 
@@ -27,6 +27,7 @@ Stato: nel codice.
 | `piggy_bank_added` | `shared` | un altro membro ti aggiunge a un salvadanaio, nuovo o già esistente ([`riepilogo-saldi.md`](riepilogo-saldi.md), C4) | il membro aggiunto |
 | `month_closed` | `month` "Riassunto del mese" | il 1°, dopo il giro del mattino, per il mese appena finito | i membri che nel mese hanno spese in "Personale" ([`analisi.md`](analisi.md)) |
 | `spending_above` | `spending` "Categoria sopra il solito" | dopo il giro del mattino, quando la spesa del mese in una macrocategoria ha già superato la propria media | il membro, sui numeri di "Personale" |
+| `pet_reminders` | `pets` "Animali" | alle 8:00 in Italia: il giorno del promemoria e i giorni prima scelti nel promemoria ([`animali.md`](animali.md), sezione 4). **Una al giorno per persona**, con tutti i promemoria insieme. Solo con la funzione in sviluppo accesa | tutti i membri |
 | `consent_expiring`, `consent_expired` | `banks` "Banche" | dopo il giro del mattino: mancano 7 giorni o meno alla fine del consenso, o è finito (da non più di 7 giorni). Una volta ciascuna; un rinnovo ricomincia da capo | il proprietario |
 | `member_joined`, `member_left`, `default_shares_changed`, `household_renamed` | `household` "Casa e membri" | ingresso, uscita, quote predefinite salvate, nome della casa | gli altri membri |
 | `category_renamed`, `category_archived`, `category_merged`, `category_shared` e gli stessi con `tag_` | `categories` "Categorie e tag" | modifiche a categorie e tag condivisi, o resi condivisi | gli altri membri |
@@ -47,6 +48,7 @@ Stato: nel codice.
 | `app_release` | "Nuova versione di Home-made" | "La versione 1.1.0 è pronta da installare." | la pagina di Firebase App Distribution, nel browser |
 | `month_closed` | "Settembre è chiuso" | "Guarda quanto hai speso e in cosa." | G1, "Personale", su quel mese (`?month=2031-09&view=personal`) |
 | `spending_above` | "Categoria sopra il solito" | "«Cibo» ha già superato la tua media mensile." · "«Cibo» e «Casa» hanno già superato la tua media mensile." · con più di tre "4 categorie hanno già superato la tua media mensile." | G1, "Personale", mese in corso (`?view=personal`) |
+| `pet_reminders` | "Animali" | "Micia: Vaccino annuale, tra 3 giorni." ("domani", "oggi", con l'ora se c'è "oggi alle 10:30") · con più di uno "2 promemoria per oggi." · "2 promemoria nei prossimi giorni." · "1 promemoria per oggi, 2 nei prossimi giorni." | M2 dell'animale; M1 se sono più di uno; l'hub con la funzione spenta |
 
 Quelle su ciò che fanno gli altri (titolo: "Spese condivise", "Conguagli", "Saldo iniziale", "Banche", "Casa e membri", "Categorie", "Tag", "Salvadanai"):
 
@@ -81,6 +83,7 @@ Per un'entrata: "a un'entrata", "una tua entrata", "3 entrate"; spese ed entrate
 - **`notification_changes`:** ciò che un membro ha cambiato negli ultimi minuti: argomento, oggetto, chi deve saperlo, chi l'ha fatto e com'era prima. La scrivono i trigger sulle tabelle, quindi vale da qualunque schermata o funzione. Ogni minuto il job `notify-changes` (`notify_household_changes()`) prende le modifiche che hanno 2 minuti, le confronta con lo stato di adesso e mette in coda le notifiche. L'app non la legge.
 - **`notify_bank_consents()`:** job `notify-consents`, 25 minuti dopo il giro del mattino.
 - **`notify_analysis(today)`:** job `notify-analysis`, insieme ai consensi, con la data italiana: mese chiuso e categorie sopra il solito, con le righe di `analysis_lines` ([`schema.md`](schema.md), sezione 10).
+- **`notify_pet_reminders(today)`:** job `notify-pets`, alle 8:00 in Italia, solo per le case con la funzione accesa (`development_features`). Un promemoria scaduto non avvisa più.
 
 - **`notifications`:** la coda, una riga per notifica e persona: `kind`, `data` (solo ciò che serve al testo), `status` (`pending`, `sent`, `no_device`, `failed`), tentativi. L'app non la legge. Si tiene 30 giorni.
 - **`app_releases`:** `build` (numero di build di Android), `name` ("1.1.0"), `url`, `released_at`. La scrive `release.yml` dopo la distribuzione e, su `dev`, `distribute.yml` con la build nel nome ("1.1.0 (66)"), perché più build di prova hanno la stessa versione; la leggono tutti gli utenti con l'accesso. Un errore lì è un avviso nel log, non ferma il rilascio.
@@ -96,6 +99,7 @@ Per un'entrata: "a un'entrata", "una tua entrata", "3 entrate"; spese ed entrate
 - **Permesso** (Android 13 e successivi): si chiede da solo **una volta**, la prima volta che si arriva all'hub sbloccato; poi solo da I11.
 - **Indirizzo del dispositivo:** con il permesso l'app si registra e salva l'indirizzo in `devices.fcm_token` con `set_device_token(device_id, token)`; senza permesso lo toglie. Si ricontrolla a ogni avvio e al ritorno in primo piano. Un indirizzo sta su un dispositivo solo. "Esci" cancella la riga del dispositivo e la registrazione; senza rete la registrazione si chiude al primo avvio o ritorno in primo piano con la rete.
 - **Tocco:** un percorso dell'app passa dal router, che apre prima gli eventuali passi mancanti; lo sblocco copre tutto come sempre. Un indirizzo `https` si apre nel browser. Il resto si ignora.
+- **Canale "Animali":** l'app lo crea quando legge che la funzione in sviluppo è accesa e lo toglie quando è spenta o si esce dall'account; su un dispositivo che non l'ha ancora letta la notifica usa il canale "Aggiornamenti dell'app".
 - **App aperta:** Android non mostra la notifica; l'app rilegge i numeri dell'hub, le finanze e la versione.
 
 ## 6. Criteri di accettazione
@@ -110,3 +114,4 @@ Per un'entrata: "a un'entrata", "una tua entrata", "3 entrate"; spese ed entrate
 8. Anna spende di solito 100 € al mese in Cibo; il 20 maggio è a 120 €: una notifica ad Anna, nessuna il giorno dopo.
 9. Il 1° ottobre: "Settembre è chiuso" a chi ha spese in settembre; il tocco apre Analisi su settembre.
 10. Il consenso di Anna scade tra 7 giorni: una notifica ad Anna la mattina, nessuna a Bruno e nessuna il giorno dopo.
+11. Il vaccino di Micia è il 13 maggio, avviso 3 giorni prima: una notifica ad Anna e una a Bruno il 10 e il 13, nessuna negli altri giorni. Funzione spenta: nessuna.

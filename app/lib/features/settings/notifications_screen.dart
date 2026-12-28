@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:homemade/core/push/push_messaging.dart';
 import 'package:homemade/core/router/screen_catalog.dart';
 import 'package:homemade/core/system/system_settings.dart';
+import 'package:homemade/features/development/development_features.dart';
 import 'package:homemade/features/notifications/push_registration.dart';
 import 'package:homemade/features/settings/preferences.dart';
 import 'package:homemade/features/settings/preferences_store.dart';
@@ -45,6 +46,9 @@ class NotificationsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final allowed = ref.watch(pushRegistrationProvider);
     final store = ref.watch(preferencesStoreProvider);
+    final groups = NotificationGroup.shown(
+      ref.watch(developmentFeaturesProvider),
+    );
     return SettingsPage(
       title: screenByCode('I11').title,
       children: [
@@ -66,7 +70,7 @@ class NotificationsScreen extends ConsumerWidget {
           listenable: store,
           builder: (context, _) => SettingsCard(
             children: [
-              for (final group in NotificationGroup.values)
+              for (final group in groups)
                 SettingsSwitchTile(
                   key: ValueKey('notifications-${group.name}'),
                   icon: switch (group) {
@@ -78,6 +82,7 @@ class NotificationsScreen extends ConsumerWidget {
                     NotificationGroup.banks => Symbols.account_balance_rounded,
                     NotificationGroup.household => Symbols.home_rounded,
                     NotificationGroup.categories => Symbols.category_rounded,
+                    NotificationGroup.pets => Symbols.pets_rounded,
                     NotificationGroup.updates => Symbols.system_update_rounded,
                   },
                   title: group.title,

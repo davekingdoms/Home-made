@@ -4,7 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:homemade/core/links/link_opener.dart';
 import 'package:homemade/core/push/push_messaging.dart';
 import 'package:homemade/core/router/app_router.dart';
+import 'package:homemade/core/system/system_settings.dart';
 import 'package:homemade/features/auth/auth_repository.dart';
+import 'package:homemade/features/development/development_feature.dart';
+import 'package:homemade/features/development/development_features.dart';
 import 'package:homemade/features/finance/analytics/analysis_screen.dart'
     show analysisPath;
 import 'package:homemade/features/finance/cache/finance_controller.dart';
@@ -13,6 +16,7 @@ import 'package:homemade/features/finance/transactions/transactions_view.dart';
 import 'package:homemade/features/hub/hub_controller.dart';
 import 'package:homemade/features/notifications/app_release.dart';
 import 'package:homemade/features/notifications/push_registration.dart';
+import 'package:homemade/features/settings/preferences.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:homemade/features/startup/startup_state.dart';
 import 'package:material_ui/material_ui.dart';
@@ -63,6 +67,12 @@ class _NotificationsHostState extends ConsumerState<NotificationsHost> {
       },
     );
     unawaited(_listen());
+    // Not the features of the start, always none until they are read:
+    // taking a channel away also clears its notifications.
+    ref.listenManual(
+      developmentFeaturesProvider,
+      (_, features) => _setChannels(features),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) => _onGate());
   }
 
@@ -85,6 +95,22 @@ class _NotificationsHostState extends ConsumerState<NotificationsHost> {
       ..add(push.received.listen((_) => _refresh()));
     final link = await push.initialLink();
     if (link != null) _open(link);
+  }
+
+  /// The channels of Android of the groups of what is still being built:
+  /// there only with their feature on.
+  void _setChannels(Set<DevelopmentFeature> features) {
+    final settings = ref.read(systemSettingsProvider);
+    for (final group in NotificationGroup.values) {
+      if (group.feature == null) continue;
+      unawaited(
+        settings.setNotificationChannel(
+          group.name,
+          group.title,
+          on: features.contains(group.feature),
+        ),
+      );
+    }
   }
 
   void _onGate() {

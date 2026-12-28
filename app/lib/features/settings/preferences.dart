@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:homemade/design/hub_house.dart';
+import 'package:homemade/features/development/development_feature.dart';
 import 'package:homemade/theme/tokens.dart';
 import 'package:material_ui/material_ui.dart' show ThemeMode;
 
@@ -29,12 +30,27 @@ enum NotificationGroup {
     'Ingressi, uscite, quote predefinite e nome della casa',
   ),
   categories('Categorie e tag', 'Modifiche a quelli condivisi'),
+  pets(
+    'Animali',
+    'Vaccini, visite e promemoria in arrivo',
+    feature: DevelopmentFeature.pets,
+  ),
   updates("Aggiornamenti dell'app", "Quando c'è una versione da installare");
 
-  new(this.title, this.description);
+  new(this.title, this.description, {this.feature});
 
   final String title;
   final String description;
+
+  /// The feature still being built it belongs to: without it, it does not
+  /// show.
+  final DevelopmentFeature? feature;
+
+  /// The groups to show with the features [on].
+  static List<NotificationGroup> shown(Set<DevelopmentFeature> on) => [
+    for (final group in values)
+      if (group.feature == null || on.contains(group.feature)) group,
+  ];
 
   /// Key in `preferences`: `off` or `on`; on without it.
   String get key => 'notifications.$name';

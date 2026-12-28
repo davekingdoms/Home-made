@@ -25,6 +25,7 @@ import 'package:homemade/features/settings/notifications_screen.dart'
 import 'package:homemade/features/settings/paypal_repository.dart';
 import 'package:homemade/features/settings/people_screen.dart'
     show peopleSubtitle, peopleTitle;
+import 'package:homemade/features/settings/preferences.dart';
 import 'package:homemade/features/settings/preferences_store.dart';
 import 'package:homemade/features/settings/security_screen.dart';
 import 'package:homemade/features/settings/settings_parts.dart';
@@ -233,7 +234,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 icon: Symbols.notifications_rounded,
                 title: screenByCode('I11').title,
                 subtitle: notificationsSubtitle(
-                  preferences.value.notificationsOff,
+                  preferences.value.notificationsOff.intersection(
+                    NotificationGroup.shown(development).toSet(),
+                  ),
                   allowed: notificationsAllowed,
                 ),
                 onTap: () => open('I11'),
