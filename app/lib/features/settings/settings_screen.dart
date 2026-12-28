@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homemade/core/config/app_flavor.dart';
+import 'package:homemade/core/remote/remote_failure.dart';
 import 'package:homemade/core/router/screen_catalog.dart';
 import 'package:homemade/core/system/system_settings.dart';
 import 'package:homemade/design/account_photo.dart';
@@ -10,6 +11,8 @@ import 'package:homemade/design/hub_house.dart';
 import 'package:homemade/design/placeholder_screen.dart';
 import 'package:homemade/features/auth/auth_repository.dart';
 import 'package:homemade/features/dev/screen_index_screen.dart';
+import 'package:homemade/features/development/development_feature.dart';
+import 'package:homemade/features/development/development_features.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/hub/hub_controller.dart';
@@ -83,6 +86,15 @@ String lockSubtitle(Duration after, {required bool secure}) {
   return 'Blocco ${lockChoiceLabel(after).toLowerCase()}';
 }
 
+/// The note under "In sviluppo" of I1.
+const developmentNote =
+    'Solo in questa app di prova. Valgono per tutti i membri della casa: una '
+    'funzione spenta non la vede nessuno.';
+
+/// What I1 says when a feature of "In sviluppo" could not be changed.
+const developmentOffline = 'Serve la connessione';
+const developmentFailed = 'Modifica non salvata. Riprova.';
+
 /// Settings (I1), opened from the avatar of the hub: the groups App, Casa
 /// and Finanze (`docs/spec/impostazioni.md`, I1). A row appears when its
 /// screen is built: the switch of the income comes with its iteration.
@@ -90,7 +102,8 @@ String lockSubtitle(Duration after, {required bool secure}) {
 class SettingsScreen extends ConsumerStatefulWidget {
   const new({this.flavor = AppFlavor.current, super.key});
 
-  /// The flavor of the build: in `dev` I1 ends with the screen index.
+  /// The flavor of the build: in `dev` I1 ends with the features still being
+  /// built and the screen index.
   final String? flavor;
 
   @override
@@ -110,7 +123,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (hub.freshness == HubFreshness.loading && hub.data == null) {
         unawaited(ref.read(hubControllerProvider.notifier).refresh());
       }
+      unawaited(ref.read(developmentFeaturesProvider.notifier).refresh());
     });
+  }
+
+  Future<void> _chooseDevelopment(
+    DevelopmentFeature feature, {
+    required bool on,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref
+          .read(developmentFeaturesProvider.notifier)
+          .choose(feature, on: on);
+    } on Object catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(switch (RemoteFailure.of(error)) {
+              RemoteFailure.connection => developmentOffline,
+              RemoteFailure.server => developmentFailed,
+            }),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
   }
 
   @override
@@ -123,6 +161,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final appearance = ref.watch(appearanceControllerProvider);
     final labels = ref.watch(hubLabelsProvider);
     final preferences = ref.watch(preferencesStoreProvider);
+    final development = ref.watch(developmentFeaturesProvider);
     final notificationsAllowed = ref.watch(pushRegistrationProvider);
     final summary = ref.watch(settingsSummaryProvider).value;
     final version = ref.watch(appVersionProvider).value;
@@ -274,6 +313,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ],
         ),
         if (flavor == AppFlavor.dev) ...[
+          const SettingsGroupTitle('In sviluppo'),
+          SettingsCard(
+            children: [
+              for (final feature in DevelopmentFeature.values)
+                SettingsSwitchTile(
+                  key: ValueKey('development-${feature.name}'),
+                  icon: switch (feature) {
+                    DevelopmentFeature.pets => Symbols.pets_rounded,
+                  },
+                  title: feature.title,
+                  subtitle: feature.description,
+                  value: development.contains(feature),
+                  onChanged: (on) =>
+                      unawaited(_chooseDevelopment(feature, on: on)),
+                ),
+            ],
+          ),
+          const SettingsNote(developmentNote),
           const SizedBox(height: AppSpacing.sectionGap),
           const ScreenIndexLink(),
         ],

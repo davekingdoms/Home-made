@@ -45,4 +45,4 @@ Foglio dal basso, titolo "Nuovo animale" o il nome dell'animale.
 
 - Il Labrador Nero e Marrone; altre pose del cane (fermo, seduto, sdraiato) e il cambio di posizione ogni 2 ore, con le scene della tavola "Animali della casa · Labrador".
 - Altre razze di cani e i gatti, ciascuno con il suo disegno e i suoi colori.
-- La sezione Animali (fasi successive).
+- La sezione Animali: vaccini, visite e promemoria. Finché si costruisce si vede solo nella build `dev`, con l'interruttore "Animali" di "In sviluppo" ([`impostazioni.md`](impostazioni.md), I1). L'interruttore riguarda solo la sezione nuova: le sezioni 1–3 valgono sempre.
