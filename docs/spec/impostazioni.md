@@ -33,7 +33,18 @@ Barra "Impostazioni" con l'indietro (torna all'hub). Tre gruppi con un titolo e 
 | Finanze | Rubrica | "Persone esterne per gli anticipi" | I8 |
 
 - Nome, foto, nome della casa e numero dei membri sono quelli che legge l'hub; le quote quelle della cache delle Finanze; se I1 si apre prima che l'hub li abbia mai letti, li legge I1. Banche e PayPal.Me si leggono a ogni apertura; senza risposta la riga resta senza sottotitolo.
-- Nella build `dev` in fondo c'è il link all'indice delle schermate.
+- Nella build `dev` in fondo ci sono il gruppo "In sviluppo" e il link all'indice delle schermate.
+
+### In sviluppo (solo build `dev`)
+
+Le funzioni che si stanno costruendo, un interruttore ciascuna, **spente all'inizio**. Oggi: **Animali** · "Vaccini, visite e promemoria" ([`animali.md`](animali.md), sezione 4).
+
+- **Spenta, non se ne vede niente** da nessuna parte dell'app: né sezione, né righe, né rotte, né avvisi. Tutto ciò che appartiene alla funzione chiede prima a `developmentFeaturesProvider`.
+- **Vale per tutti i membri della casa:** se uno la accende o la spegne, cambia per tutti (`development_features`, [`schema.md`](schema.md), sezione 3). Si rilegge quando l'hub torna in vista e quando si apre I1; senza rete resta com'era all'ultima lettura di quell'account sul dispositivo.
+- **Nella build `prod`** il gruppo non c'è, le funzioni sono sempre spente e il server non si legge.
+- Il cambio si vede subito; se non si salva, l'interruttore torna com'era, con "Serve la connessione" o "Modifica non salvata. Riprova.".
+- Una funzione pronta per tutti esce dall'elenco e il suo interruttore sparisce.
+- Nota: "Solo in questa app di prova. Valgono per tutti i membri della casa: una funzione spenta non la vede nessuno."
 
 ## I2 — Account
 

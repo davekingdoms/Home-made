@@ -37,13 +37,22 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
-    number: 27,
+    number: 28,
     version: '0.8.0',
     icon: Symbols.payments_rounded,
     title: 'Entrate nel Riepilogo',
     text:
         'Le tue entrate del mese sotto le spese. Il tuo saldo e il totale '
         'dei conti sono in una card più visibile.',
+  ),
+  NewsEntry(
+    number: 27,
+    version: '0.8.0',
+    icon: Symbols.block_rounded,
+    title: 'Pagamenti prima dell’inizio',
+    text:
+        'Un addebito PayPal di un pagamento precedente alla data di inizio '
+        'resta fuori dal bilancio, e il dettaglio lo spiega.',
   ),
   NewsEntry(
     number: 26,

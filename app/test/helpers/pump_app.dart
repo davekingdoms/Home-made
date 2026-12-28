@@ -16,6 +16,8 @@ import 'package:homemade/design/hub_feature_card.dart';
 import 'package:homemade/design/hub_header.dart';
 import 'package:homemade/features/auth/auth_repository.dart';
 import 'package:homemade/features/auth/device_lock.dart';
+import 'package:homemade/features/development/development_feature.dart';
+import 'package:homemade/features/development/development_features.dart';
 import 'package:homemade/features/device/device_repository.dart';
 import 'package:homemade/features/finance/accounts/bank_link_flow.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
@@ -142,6 +144,7 @@ Future<GoRouter> pumpApp(
   ProfilePhotoRepository? photos,
   PhotoPicker? photoPicker,
   PetsRepository? pets,
+  DevelopmentFeaturesRepository? development,
   SystemSettings? systemSettings,
   FakeFinanceRemote? finance,
   FakeClassificationRemote? classification,
@@ -264,10 +267,14 @@ Future<GoRouter> pumpApp(
       ),
       photoPickerProvider.overrideWithValue(photoPicker ?? () async => null),
       petsRepositoryProvider.overrideWithValue(pets ?? FakePetsRepository()),
+      developmentFeaturesRepositoryProvider.overrideWithValue(
+        development ?? FakeDevelopmentFeaturesRepository(),
+      ),
       systemSettingsProvider.overrideWithValue(
         systemSettings ?? FakeSystemSettings(),
       ),
       citySourceProvider.overrideWithValue(cities ?? FakeCitySource()),
+      buildFlavorProvider.overrideWithValue(flavor),
       inviteLinksProvider.overrideWithValue(
         InviteLinks(pagesBaseUrl: config.pagesBaseUrl, flavor: flavor),
       ),

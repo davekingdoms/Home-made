@@ -7,6 +7,7 @@ import 'package:homemade/core/push/push_messaging.dart';
 import 'package:homemade/core/storage/local_store.dart';
 import 'package:homemade/core/system/system_settings.dart';
 import 'package:homemade/features/auth/device_lock.dart';
+import 'package:homemade/features/development/development_feature.dart';
 import 'package:homemade/features/device/device_repository.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/finance/summary/summary_repository.dart';
@@ -1335,6 +1336,41 @@ class FakeWeatherRepository implements WeatherRepository {
     asked.add(place);
     if (fails) throw StateError('no weather');
     return weather;
+  }
+}
+
+/// In-memory [DevelopmentFeaturesRepository]: the choice of one household.
+class FakeDevelopmentFeaturesRepository
+    implements DevelopmentFeaturesRepository {
+  new([Set<DevelopmentFeature> on = const {}]) : on = {...on};
+
+  /// The features on for the household.
+  Set<DevelopmentFeature> on;
+
+  /// When set, every call throws it.
+  Exception? error;
+
+  /// When set, [set] waits for it.
+  Completer<void>? setGate;
+
+  int reads = 0;
+
+  @override
+  Future<Set<DevelopmentFeature>> read() async {
+    reads++;
+    if (error case final error?) throw error;
+    return {...on};
+  }
+
+  @override
+  Future<void> set(DevelopmentFeature feature, {required bool on}) async {
+    await setGate?.future;
+    if (error case final error?) throw error;
+    if (on) {
+      this.on.add(feature);
+    } else {
+      this.on.remove(feature);
+    }
   }
 }
 

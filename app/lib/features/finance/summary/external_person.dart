@@ -14,6 +14,7 @@ import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/detail/advance_model.dart';
 import 'package:homemade/features/finance/detail/category_sheet.dart';
 import 'package:homemade/features/finance/detail/detail_actions.dart';
+import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/finance_bar.dart';
 import 'package:homemade/features/finance/summary/balances_screen.dart'

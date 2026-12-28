@@ -6,6 +6,7 @@ import 'package:homemade/core/links/link_opener.dart';
 import 'package:homemade/core/router/screen_catalog.dart';
 import 'package:homemade/core/system/system_settings.dart';
 import 'package:homemade/design/hub_header.dart';
+import 'package:homemade/features/development/development_features.dart';
 import 'package:homemade/features/finance/accounts/sync_snack.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
@@ -89,6 +90,8 @@ class _HubScreenState extends ConsumerState<HubScreen> {
         unawaited(ref.read(newAppReleaseProvider.notifier).refresh());
         // The sky is checked only when the hub comes into view.
         unawaited(ref.read(hubSkyProvider.notifier).refresh());
+        // What is still being built: another member may have turned it on.
+        unawaited(ref.read(developmentFeaturesProvider.notifier).refresh());
         // The dog too: someone else in the household may have changed it.
         ref.invalidate(petsProvider);
       }

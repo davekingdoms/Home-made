@@ -669,6 +669,46 @@ void main() {
       expect(find.text('2'), findsWidgets);
     });
 
+    testWidgets('a movement the server left out of the budget stays out', (
+      tester,
+    ) async {
+      final finance = _finances();
+      final line = finance.lines.values.firstWhere(
+        (line) => line.counterparty == 'Alimentari Uno',
+      );
+      finance.lines[line.id] = line.copyWith(excludedFromBudget: true);
+      final server = FakeClassificationRemote(finance);
+      await pumpApp(
+        tester,
+        location: transactionsPath,
+        now: _now,
+        finance: finance,
+        classification: server,
+      );
+      await _tap(tester, 'Seleziona');
+      await _tap(tester, 'Alimentari Uno');
+      await _tap(tester, 'Negozio Online');
+      await _tap(tester, 'Classifica 2 movimenti');
+      await _tap(tester, 'Scegli una categoria');
+      await _tap(tester, 'Cibo');
+      await _tap(tester, 'Alimentari');
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Classifica 2 movimenti').last,
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        {
+          for (final op in server.calls.single)
+            op['line_id']: op['excluded_from_budget'],
+        },
+        {
+          for (final op in server.calls.single)
+            op['line_id']: op['line_id'] == line.id,
+        },
+      );
+    });
+
     testWidgets('a conflict: the row stays chosen, out of the queue, with '
         '"modificati altrove"', (tester) async {
       final finance = _finances();

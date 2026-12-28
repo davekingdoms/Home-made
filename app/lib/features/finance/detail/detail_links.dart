@@ -4,6 +4,7 @@ import 'package:homemade/features/finance/accounts/account_name.dart';
 import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/detail/detail_actions.dart';
+import 'package:homemade/features/finance/detail/detail_model.dart';
 
 /// A PayPal payment funded by a charge of the bank (A55-16, A55-17): the
 /// entry Collegamenti of its E1.

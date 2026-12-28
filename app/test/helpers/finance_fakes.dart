@@ -175,6 +175,8 @@ CachedTransaction transactionOf(
   int? originalCents,
   String? originalCurrency,
   String? exchangeRate,
+  String? earlyPaymentOn,
+  String? earlyPaymentName,
   int version = 1,
 }) => CachedTransaction(
   id: id,
@@ -189,6 +191,8 @@ CachedTransaction transactionOf(
   originalAmountCents: originalCents,
   originalCurrency: originalCurrency,
   exchangeRate: exchangeRate,
+  earlyPaymentOn: earlyPaymentOn,
+  earlyPaymentName: earlyPaymentName,
   description: description,
   counterparty: counterparty,
   customName: customName,

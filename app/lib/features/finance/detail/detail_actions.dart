@@ -36,7 +36,6 @@ import 'package:homemade/features/finance/manual_entry/movement_texts.dart'
         separateText,
         separateTitle,
         separatedSnack;
-import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/theme/app_text_theme.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -755,13 +754,6 @@ class _LineAmountSheetState extends State<LineAmountSheet> {
 }
 
 // Cambio di data (E1.7)
-
-/// "3 gen", "1° gen": a short date of the texts.
-String shortDayText(String date) {
-  final day = DateTime.parse(date);
-  final number = day.day == 1 ? '1°' : '${day.day}';
-  return '$number ${italianMonth(day).substring(0, 3)}';
-}
 
 /// [weights] in proportions: each weight over their sum.
 Map<String, double> _proportions(Map<String, String> weights) {

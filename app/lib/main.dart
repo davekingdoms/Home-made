@@ -10,6 +10,8 @@ import 'package:homemade/core/display/orientation_policy.dart';
 import 'package:homemade/core/storage/local_store.dart';
 import 'package:homemade/features/auth/auth_repository.dart';
 import 'package:homemade/features/auth/supabase_auth_repository.dart';
+import 'package:homemade/features/development/development_feature.dart';
+import 'package:homemade/features/development/supabase_development_features_repository.dart';
 import 'package:homemade/features/device/device_repository.dart';
 import 'package:homemade/features/device/supabase_device_repository.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
@@ -151,6 +153,9 @@ Future<void> main() async {
       ),
       petsRepositoryProvider.overrideWithValue(
         SupabasePetsRepository(supabase.client),
+      ),
+      developmentFeaturesRepositoryProvider.overrideWithValue(
+        SupabaseDevelopmentFeaturesRepository(supabase.client),
       ),
       appReleaseRepositoryProvider.overrideWithValue(
         SupabaseAppReleaseRepository(supabase.client),
