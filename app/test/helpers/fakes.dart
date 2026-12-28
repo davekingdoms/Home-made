@@ -964,8 +964,28 @@ class FakeSystemSettings implements SystemSettings {
   @override
   Future<void> openSecuritySettings() async => opened++;
 
+  /// The channels added with [setNotificationChannel], by id.
+  final channels = <String, String>{};
+
+  /// How many times [setNotificationChannel] took one away.
+  int channelsRemoved = 0;
+
   @override
   Future<void> openNotificationSettings() async => notificationsOpened++;
+
+  @override
+  Future<void> setNotificationChannel(
+    String id,
+    String name, {
+    required bool on,
+  }) async {
+    if (on) {
+      channels[id] = name;
+    } else {
+      channelsRemoved++;
+      channels.remove(id);
+    }
+  }
 
   @override
   Future<int?> appBuild() async => build;

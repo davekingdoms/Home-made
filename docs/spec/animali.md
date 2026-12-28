@@ -43,7 +43,7 @@ Foglio dal basso, titolo "Nuovo animale" o il nome dell'animale.
 
 ## 4. Promemoria e storico (in sviluppo)
 
-La sezione Animali: vaccini, visite e altre cose da ricordare. Si vede solo nella build `dev`, con l'interruttore "Animali" di "In sviluppo" ([`impostazioni.md`](impostazioni.md), I1); le sezioni 1–3 valgono sempre. Ci sono il database (`schema.md`, sezione 3), le schermate e la sezione nell'hub ([`hub.md`](hub.md), sezione 3.3); le notifiche arrivano dopo.
+La sezione Animali: vaccini, visite e altre cose da ricordare. Si vede solo nella build `dev`, con l'interruttore "Animali" di "In sviluppo" ([`impostazioni.md`](impostazioni.md), I1); le sezioni 1–3 valgono sempre. Ci sono il database (`schema.md`, sezione 3), le schermate, la sezione nell'hub ([`hub.md`](hub.md), sezione 3.3) e le notifiche ([`notifiche.md`](notifiche.md)).
 
 - **Dati dell'animale**, tutti facoltativi: data di nascita (fino a domani, un giorno di tolleranza per i fusi), microchip (15 cifre), nome (1–80 caratteri) e telefono del veterinario.
 - **Promemoria** = una cosa da fare per un animale: tipo (Vaccino, Visita, Antiparassitario, Altro), nome (1–60 caratteri), data, ora facoltativa, ripetizione facoltativa (ogni N giorni, settimane, mesi o anni, N da 1 a 365), avviso (solo il giorno stesso, 1, 3 o 7 giorni prima, mai; predefinito 3 giorni prima), nota (fino a 500 caratteri). L'app non suggerisce scadenze mediche: date e ripetizioni le sceglie la persona.
@@ -56,6 +56,7 @@ La sezione Animali: vaccini, visite e altre cose da ricordare. Si vede solo nell
   - Se intanto il promemoria è cambiato (un altro membro l'ha già segnato o modificato) non si salva niente e l'app rilegge.
 - **"Annulla"**, subito dopo o dallo storico ("Rimetti tra i promemoria"): la voce si elimina e il promemoria torna aperto alla data che aveva. Vale solo per l'ultima voce di quel promemoria e finché il promemoria è come "Fatto" l'ha lasciato: se intanto qualcuno ne ha cambiato la data, o l'ha eliminato, non si annulla e la data scelta resta. Una voce annullata non torna. Eliminare una voce senza annullarla non sposta il promemoria.
 - **Da fare** = promemoria aperti di oggi o scaduti. **Prossima visita** = il primo promemoria aperto di tipo Visita, da oggi in poi. **Prossimo promemoria** = il primo dopo oggi. "Oggi" è il giorno del dispositivo.
+- **Avviso:** la mattina alle 8:00, a tutti i membri, tanti giorni prima quanti ne chiede il promemoria e il giorno stesso; "mai" non avvisa neanche quel giorno. Un promemoria scaduto non avvisa più ([`notifiche.md`](notifiche.md), `pet_reminders`).
 
 ### Schermate
 
@@ -84,4 +85,4 @@ Tavola "Animali (M1–M2)". Leggono dal server a ogni apertura e tirando giù; s
 
 - Il Labrador Nero e Marrone; altre pose del cane (fermo, seduto, sdraiato) e il cambio di posizione ogni 2 ore, con le scene della tavola "Animali della casa · Labrador".
 - Altre razze di cani e i gatti, ciascuno con il suo disegno e i suoi colori.
-- Della sezione Animali: le notifiche (sezione 4). Prima che esca dalla build `dev`: dati degli animali e del veterinario nell'informativa.
+- Della sezione Animali, prima che esca dalla build `dev`: dati degli animali e del veterinario nell'informativa; la condizione su `development_features` tolta da `notify_pet_reminders()`.

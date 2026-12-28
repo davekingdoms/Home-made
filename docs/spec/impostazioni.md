@@ -149,6 +149,7 @@ Quali notifiche ricevere ([`notifiche.md`](notifiche.md)). Valori dell'account: 
   - **Banche** · "Consenso in scadenza o scaduto"
   - **Casa e membri** · "Ingressi, uscite, quote predefinite e nome della casa"
   - **Categorie e tag** · "Modifiche a quelli condivisi"
+  - **Animali** · "Vaccini, visite e promemoria in arrivo", solo con la funzione in sviluppo accesa (I1); spenta non conta neanche nel sottotitolo di I1
   - **Aggiornamenti dell'app** · "Quando c'è una versione da installare"
 - **Senza il permesso di Android**, in cima la riga "Android blocca le notifiche" ("Tocca per consentirle."): apre la richiesta di Android o, se non si può più chiedere, le sue impostazioni. Al ritorno nell'app lo stato si rilegge. Gli interruttori restano attivi: sono dell'account.
 - Note: "Valgono su tutti i tuoi dispositivi. Non ricevi mai notifiche per le tue azioni. Sulla schermata di blocco Android può mostrare solo «Nuova notifica», se nelle sue impostazioni nascondi i contenuti sensibili." e "Su questo dispositivo puoi silenziarle anche dalle impostazioni di Android."

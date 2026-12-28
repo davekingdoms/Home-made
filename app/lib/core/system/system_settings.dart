@@ -15,6 +15,15 @@ abstract interface class SystemSettings {
   /// never throws: a failure does nothing.
   Future<void> openNotificationSettings();
 
+  /// Adds the channel [id] of the notifications to the ones of the app, or
+  /// takes it away: for a group that does not always show. Android keeps
+  /// what the user chose for it. It never throws.
+  Future<void> setNotificationChannel(
+    String id,
+    String name, {
+    required bool on,
+  });
+
   /// The version name of the installed app ("1.0.0"); null when it cannot
   /// be read. It never throws.
   Future<String?> appVersion();
@@ -47,6 +56,14 @@ class ChannelSystemSettings implements SystemSettings {
   @override
   Future<void> openNotificationSettings() =>
       _call<void>('openNotificationSettings', null);
+
+  @override
+  Future<void> setNotificationChannel(
+    String id,
+    String name, {
+    required bool on,
+  }) =>
+      _call<void>('setNotificationChannel', {'id': id, 'name': name, 'on': on});
 
   @override
   Future<int?> appBuild() => _call<int>('appBuild', null);
