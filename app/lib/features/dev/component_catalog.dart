@@ -29,7 +29,10 @@ import 'package:homemade/design/quick_tiles.dart';
 import 'package:homemade/design/section_rail.dart';
 import 'package:homemade/design/selection_bar.dart';
 import 'package:homemade/design/share_list.dart';
+import 'package:homemade/design/swipe_pages.dart';
 import 'package:homemade/design/transaction_row.dart';
+import 'package:homemade/design/trend_chart.dart';
+import 'package:homemade/design/trend_periods.dart';
 import 'package:homemade/features/hub/bank_problems.dart';
 import 'package:homemade/features/hub/finance_section.dart';
 import 'package:homemade/features/hub/hub_notices.dart';
@@ -112,6 +115,7 @@ const componentCatalog = <CatalogEntry>[
     'Colonne dei mesi piccole',
     _miniMonthColumns,
   ),
+  CatalogEntry('trend_chart', 'Grafico di andamento', _trendChart),
   CatalogEntry('avatar_stack', 'Avatar sovrapposti', _avatarStack),
   CatalogEntry(
     'highlight_segments',
@@ -1154,6 +1158,75 @@ Widget _miniMonthColumns(BuildContext context) => _Variants([
       MonthColumn(value: cents, amount: Money(cents).format(), label: label),
   ], semanticLabel: 'Accantonato a fine mese'),
 ]);
+
+/// Invented days: a balance that goes down with two incomes, a value over
+/// its cost and the steps of a piggy bank.
+Widget _trendChart(BuildContext context) {
+  final balance = [
+    for (var day = 0; day < 60; day++)
+      160000 - (day % 30) * 3100 + (day * 37 % 11) * 500 + day * 300,
+  ];
+  final value = [
+    for (var day = 0; day < 60; day++)
+      (day < 30 ? 150000 : 200000) + day * 90 + (day * 29 % 7) * 400,
+  ];
+  final cost = [...List.filled(30, 148000), ...List.filled(30, 198000)];
+  final steps = [
+    for (var day = 0; day < 60; day++) const [50000, 80000, 120000][day ~/ 20],
+  ];
+  Widget chart(
+    List<int> values, {
+    List<int>? second,
+    int estimated = 0,
+    bool highlighted = false,
+  }) => TrendChart(
+    values: values,
+    secondValues: second,
+    valueName: 'Valore',
+    secondName: 'Costo',
+    estimated: estimated,
+    startLabel: '10 gen',
+    endLabel: 'oggi',
+    dayLabelOf: (index) => 'giorno ${index + 1}',
+    semanticLabel: 'Andamento',
+    highlighted: highlighted,
+  );
+  Widget periods({bool highlighted = false}) => TrendPeriods(
+    values: const ['1 mese', '3 mesi', '1 anno', 'Tutto'],
+    labelOf: (label) => label,
+    selected: '3 mesi',
+    onSelected: (_) {},
+    highlighted: highlighted,
+  );
+  return _Variants([
+    Column(children: [chart(balance, estimated: 20), periods()]),
+    chart(value, second: cost),
+    chart(steps),
+    HighlightCard(
+      band: HighlightBand.end,
+      child: OnHighlight(
+        child: Column(
+          children: [
+            SwipePages(
+              page: 0,
+              onPage: (_) {},
+              children: [
+                chart(balance, highlighted: true),
+                chart(value, second: cost, highlighted: true),
+              ],
+            ),
+            periods(highlighted: true),
+            PageDots(
+              labels: const ['I tuoi conti', 'Investimenti'],
+              page: 0,
+              onPage: (_) {},
+            ),
+          ],
+        ),
+      ),
+    ),
+  ]);
+}
 
 Widget _avatarStack(BuildContext context) => _Variants([
   for (final names in const [
