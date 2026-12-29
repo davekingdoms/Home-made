@@ -23,7 +23,7 @@ const emptyPetNameError = 'Scrivi un nome.';
 const deletePetText = "Sparisce dall'elenco e dalla casa dell'hub.";
 const deletePetWithCareText =
     "Sparisce dall'elenco e dalla casa dell'hub, con i suoi promemoria, lo "
-    'storico e le patologie.';
+    'storico, le medicine e le patologie.';
 
 /// Opens the sheet of [pet], or of a new animal, over the household's
 /// [pets]; the message for the snackbar when something changed.

@@ -9,6 +9,7 @@ import 'package:homemade/features/finance/detail/detail_parts.dart'
     show DetailEntry;
 import 'package:homemade/features/pets/pet_care.dart';
 import 'package:homemade/features/pets/pet_care_repository.dart';
+import 'package:homemade/features/pets/pet_medicine.dart';
 import 'package:homemade/theme/app_button_styles.dart';
 import 'package:homemade/theme/app_colors.dart';
 import 'package:homemade/theme/dimens.dart';
@@ -37,6 +38,13 @@ const addTitle = 'Aggiungi';
 const onceText = 'Una volta';
 const addReminderLabel = 'Promemoria';
 const addEventLabel = 'Cosa fatta';
+const medicinesTitle = 'Medicine';
+const medicineDoseLabel = 'Dose';
+const addMedicineLabel = 'Aggiungi una medicina';
+const doseUndoneText = 'La dose è di nuovo da segnare';
+
+/// "Sciroppo Finto delle 08:00: segnata.".
+String doseDoneText(String name, String time) => '$name delle $time: segnata.';
 
 /// "Fatto. Il prossimo è il 28 gen.".
 String doneText(DateTime? next, DateTime today) => switch (next) {
@@ -81,6 +89,12 @@ String petCareFailure(Object error, {String otherwise = petCareNotSaved}) {
     'reminder_changed' =>
       'Il promemoria è cambiato nel frattempo: correggi la data a mano.',
     'reminder_deleted' => 'Il promemoria è stato eliminato.',
+    'already_given' => 'È già segnata.',
+    'dose_not_expected' =>
+      'La medicina è cambiata nel frattempo: chiudi e riprova.',
+    'medicine_never_given' =>
+      'In questi mesi non cadrebbe mai una dose: cambia i mesi o la prima '
+          'dose.',
     'not_last_event' => "C'è una voce più recente: annulla prima quella.",
     _ => otherwise,
   };
@@ -372,6 +386,96 @@ class ReminderRow extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
+    );
+  }
+}
+
+/// [medicine] in a list, with its period on the right.
+class MedicineRow extends StatelessWidget {
+  const new({
+    required this.medicine,
+    required this.today,
+    required this.onOpen,
+    this.next,
+    super.key,
+  });
+
+  final PetMedicine medicine;
+  final DateTime today;
+
+  /// Its next day with a dose to give.
+  final DateTime? next;
+
+  /// Null without network.
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return PetCareRow(
+      icon: Symbols.pill_rounded,
+      title: medicine.name,
+      subtitle: capitalized(medicineText(medicine)),
+      onTap: onOpen,
+      trailing: switch (medicinePeriodText(medicine, today, next: next)) {
+        final text? => Text(
+          text,
+          textAlign: MediaQuery.textScalerOf(context).scale(1) > 1.3
+              ? TextAlign.start
+              : TextAlign.end,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        null => null,
+      },
+    );
+  }
+}
+
+/// A dose of today to give, in M1: late when its time has come.
+class DoseRow extends StatelessWidget {
+  const new({
+    required this.dose,
+    required this.medicine,
+    required this.petName,
+    required this.now,
+    required this.onOpen,
+    required this.onDone,
+    super.key,
+  });
+
+  final PetDose dose;
+  final PetMedicine medicine;
+  final String petName;
+  final DateTime now;
+
+  /// Null without network.
+  final VoidCallback? onOpen;
+  final VoidCallback? onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final late = dose.isDue(now);
+    return PetCareRow(
+      icon: Symbols.pill_rounded,
+      title: medicine.name,
+      subtitle: [
+        petName,
+        ?medicine.dose,
+        'alle ${dose.time}${late ? ', da segnare' : ''}',
+      ].join(' · '),
+      late: late,
+      onTap: onOpen,
+      trailing: FilledButton(
+        key: ValueKey('dose-${dose.medicineId}-${dose.time}'),
+        style: context.buttonStyles.compact,
+        onPressed: onDone,
+        child: Text(
+          doneLabel,
+          semanticsLabel: '$doneLabel: ${medicine.name}, alle ${dose.time}',
+        ),
+      ),
     );
   }
 }

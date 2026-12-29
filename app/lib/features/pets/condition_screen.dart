@@ -19,6 +19,7 @@ import 'package:homemade/features/pets/pet_care_actions.dart';
 import 'package:homemade/features/pets/pet_care_parts.dart';
 import 'package:homemade/features/pets/pet_care_repository.dart';
 import 'package:homemade/features/pets/pet_care_screen.dart';
+import 'package:homemade/features/pets/pet_medicine.dart';
 import 'package:homemade/features/pets/pet_screen.dart';
 import 'package:homemade/features/pets/reminder_sheet.dart' show deleteLabel;
 import 'package:homemade/theme/dimens.dart';
@@ -37,10 +38,11 @@ const noConditionHistoryText =
     'Ancora niente. Aggiungi qui le visite e le operazioni, o collegale dal '
     'loro foglio.';
 const deleteConditionText =
-    'Sparisce dalla scheda. I promemoria e lo storico collegati restano.';
+    'Sparisce dalla scheda. Le medicine, i promemoria e lo storico collegati '
+    'restano.';
 
-/// The page of a condition of an animal (M3): its state, its reminders and
-/// its history.
+/// The page of a condition of an animal (M3): its state, its medicines,
+/// its reminders and its history.
 class ConditionScreen extends ConsumerStatefulWidget {
   const new({required this.petId, required this.conditionId, super.key});
 
@@ -184,10 +186,44 @@ class _ConditionScreenState extends ConsumerState<ConditionScreen>
       for (final reminder in care.reminders)
         if (reminder.conditionId == condition.id) reminder,
     ];
-    final history = [
-      for (final event in care.events)
-        if (event.conditionId == condition.id) event,
+    final medicines = [
+      for (final medicine in care.medicines)
+        if (medicine.conditionId == condition.id) medicine,
     ];
+    // The things done and the medicines that are over, from the last.
+    final history = <(DateTime, Widget)>[
+      for (final event in care.events)
+        if (event.conditionId == condition.id)
+          (
+            event.date,
+            PetEventRow(
+              key: ValueKey('event-${event.id}'),
+              event: event,
+              today: today,
+              onOpen: offline
+                  ? null
+                  : () => unawaited(openEvent([pet], event: event)),
+            ),
+          ),
+      for (final medicine in medicines)
+        if (medicine.isOver(today))
+          (
+            medicine.end!,
+            PetCareRow(
+              key: ValueKey('medicine-${medicine.id}'),
+              icon: Symbols.pill_rounded,
+              title: medicine.name,
+              subtitle: medicineOverText(medicine, today),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xxs,
+                vertical: AppSpacing.xs,
+              ),
+              onTap: offline
+                  ? null
+                  : () => unawaited(openMedicine(pet, medicine)),
+            ),
+          ),
+    ]..sort((a, b) => b.$1.compareTo(a.$1));
     final still = offline || _busy;
     final edit = still ? null : () => unawaited(openCondition(pet, condition));
     return [
@@ -235,6 +271,28 @@ class _ConditionScreenState extends ConsumerState<ConditionScreen>
           ),
         ],
       ),
+      PetCareCard(
+        title: medicinesTitle,
+        children: [
+          for (final medicine in medicines)
+            if (!medicine.isOver(today))
+              MedicineRow(
+                key: ValueKey('medicine-${medicine.id}'),
+                medicine: medicine,
+                today: today,
+                next: care.nextDoses[medicine.id],
+                onOpen: offline
+                    ? null
+                    : () => unawaited(openMedicine(pet, medicine)),
+              ),
+          PetCareAdd(
+            addMedicineLabel,
+            onPressed: offline
+                ? null
+                : () => unawaited(editMedicine(pet, conditionId: condition.id)),
+          ),
+        ],
+      ),
       if (reminders.isNotEmpty)
         PetCareCard(
           title: petRemindersTitle,
@@ -257,19 +315,7 @@ class _ConditionScreenState extends ConsumerState<ConditionScreen>
       if (history.isEmpty)
         const PetCareQuiet(noConditionHistoryText)
       else
-        Column(
-          children: [
-            for (final event in history)
-              PetEventRow(
-                key: ValueKey('event-${event.id}'),
-                event: event,
-                today: today,
-                onOpen: offline
-                    ? null
-                    : () => unawaited(openEvent([pet], event: event)),
-              ),
-          ],
-        ),
+        Column(children: [for (final (_, row) in history) row]),
     ];
   }
 }

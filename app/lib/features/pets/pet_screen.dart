@@ -60,12 +60,16 @@ enum HistoryFilter {
   final List<PetCareKind> kinds;
 }
 
+/// "Mostra quella finita", "Mostra le 3 finite".
+String showOverText(int count) =>
+    count == 1 ? 'Mostra quella finita' : 'Mostra le $count finite';
+
 /// The microchip in groups of three digits.
 String microchipText(String digits) =>
     digits.replaceAllMapped(RegExp(r'\d{3}(?=\d)'), (group) => '${group[0]} ');
 
-/// The page of an animal (M2): its details, its conditions, its reminders
-/// and its history.
+/// The page of an animal (M2): its details, its medicines, its
+/// conditions, its reminders and its history.
 class PetScreen extends ConsumerStatefulWidget {
   const new({required this.petId, super.key});
 
@@ -77,6 +81,9 @@ class PetScreen extends ConsumerStatefulWidget {
 
 class _PetScreenState extends ConsumerState<PetScreen> with PetCareActions {
   HistoryFilter _filter = HistoryFilter.all;
+
+  /// Whether the medicines that are over show too.
+  bool _showOver = false;
 
   @override
   void initState() {
@@ -193,6 +200,14 @@ class _PetScreenState extends ConsumerState<PetScreen> with PetCareActions {
       for (final event in history)
         if (_filter.kinds.contains(event.kind)) event,
     ];
+    final medicines = [
+      for (final medicine in care.medicines)
+        if (medicine.petId == pet.id && !medicine.isOver(today)) medicine,
+    ];
+    final over = [
+      for (final medicine in care.medicines)
+        if (medicine.petId == pet.id && medicine.isOver(today)) medicine,
+    ];
     // The history starts from the last.
     final heat = history
         .where((event) => event.kind == PetCareKind.heat)
@@ -274,6 +289,30 @@ class _PetScreenState extends ConsumerState<PetScreen> with PetCareActions {
                     ),
                     icon: const Icon(Symbols.call_rounded),
                   ),
+          ),
+        ],
+      ),
+      PetCareCard(
+        title: medicinesTitle,
+        children: [
+          for (final medicine in [...medicines, if (_showOver) ...over])
+            MedicineRow(
+              key: ValueKey('medicine-${medicine.id}'),
+              medicine: medicine,
+              today: today,
+              next: care.nextDoses[medicine.id],
+              onOpen: offline
+                  ? null
+                  : () => unawaited(openMedicine(pet, medicine)),
+            ),
+          if (over.isNotEmpty && !_showOver)
+            PetCareAdd(
+              showOverText(over.length),
+              onPressed: () => setState(() => _showOver = true),
+            ),
+          PetCareAdd(
+            addMedicineLabel,
+            onPressed: offline ? null : () => unawaited(editMedicine(pet)),
           ),
         ],
       ),

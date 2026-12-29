@@ -154,14 +154,49 @@ RLS: **select**, **insert** (`name`, `species`, `breed`, `coat`, `sex`, `neutere
 | `deleted_at` | timestamptz null | eliminazione logica |
 | comuni | | |
 
-RLS delle tre tabelle: **select**, **insert** (solo per un animale non eliminato; una voce `heat` solo con `sex` = `female`) e **update** (non `pet_id`) i membri attivi della casa; nessun delete.
+### `pet_medicines` — medicine di un animale
+| Colonna | Tipo | Note |
+|---|---|---|
+| `id` | uuid PK | dal dispositivo |
+| `household_id`, `pet_id`, `condition_id` | uuid | come in `pet_reminders` |
+| `name` | text | 1–60 caratteri |
+| `dose` | text null | testo libero, 1–60 caratteri |
+| `times` | time[] | da 1 a 4 orari italiani diversi, in ordine; più di uno solo se è di ogni giorno |
+| `repeat_every`, `repeat_unit` | int, text | ogni 1–365 `day`, 1–52 `week` o 1–12 `month`; predefinito ogni giorno |
+| `start_date`, `end_date` | date, date null | primo e ultimo giorno; la ripetizione si conta dal primo |
+| `from_month`, `to_month` | int null | solo in quei mesi di ogni anno, anche a cavallo (11–2); tutti e due o nessuno, mai con `end_date`; se la ripetizione non ci cade mai: `medicine_never_given` |
+| `suspended` | boolean | |
+| `notify` | boolean | avviso all'ora della dose; predefinito `true` |
+| `note` | text null | 1–500 caratteri |
+| `expected_since` | timestamptz | da quando contano le dosi; la riscrive solo un trigger, quando cambiano orari, ripetizione, primo giorno o mesi, finisce una sospensione o si riapre una medicina finita |
+| `created_by` | uuid null | come in `pets` |
+| `deleted_at` | timestamptz null | eliminazione logica |
+| comuni | | |
+
+### `pet_doses` — dosi date
+| Colonna | Tipo | Note |
+|---|---|---|
+| `id` | uuid PK | dal dispositivo |
+| `household_id`, `medicine_id` | uuid | → `pet_medicines` (`on delete cascade`) |
+| `dose_date`, `dose_time` | date, time | il giorno e l'orario previsti; **una riga non eliminata** per medicina, giorno e orario |
+| `given_at` | timestamptz | quando è stata segnata |
+| `created_by` | uuid null | chi l'ha segnata |
+| `deleted_at` | timestamptz null | annullata |
+| comuni | | |
+
+RLS delle cinque tabelle: **select**, **insert** (solo per un animale non eliminato; una voce `heat` solo con `sex` = `female`; nessun insert diretto in `pet_doses`) e **update** (non `pet_id`; di `pet_doses` solo `deleted_at`) i membri attivi della casa; nessun delete.
 
 | Funzione | Cosa fa | Errori |
 |---|---|---|
 | `complete_pet_reminder(reminder_id, version, event_id, done_on, note, next_due_date, stop)` | "Fatto": scrive la voce, con la patologia del promemoria, e sposta il promemoria alla data successiva, o lo chiude se non si ripete o con `stop`. `next_due_date` sostituisce la data calcolata. Esito `{status, error, version}` (sezione 5), con la versione del promemoria; lo stesso `event_id` due volte: `unchanged`. Security definer. | `not_found`, `reminder_closed`, `done_in_future`, `invalid_note`, `next_date_not_valid`, `invalid_event_id` |
 | `undo_pet_event(event_id, version)` | Annulla l'ultimo "Fatto" di un promemoria: elimina la voce e riapre il promemoria alla data che aveva. Esito con la versione della voce; già annullata: `unchanged`. Security definer. | `not_found` (anche per una voce a mano), `event_deleted`, `reminder_deleted`, `not_last_event`, `reminder_changed` (la data è cambiata dopo "Fatto") |
 | `pet_next_due_date(done_on, repeat_every, repeat_unit)` | La data successiva, contata da `done_on`: la mostra il foglio "Fatto" prima di salvare. Security invoker. | — |
-| `my_pet_summary(today)` | Per l'hub, sempre una riga: animali, promemoria da fare (di oggi e scaduti), data e ora della prossima visita, data e nome del prossimo promemoria dopo oggi. Security invoker. | — |
+| `give_pet_dose(dose_id, medicine_id, dose_date, dose_time)` | "Fatto" di una dose. Esito `{status, error}`; lo stesso `dose_id` due volte: `unchanged`. Security definer. | `not_found`, `already_given`, `dose_not_expected` (medicina cambiata o sospesa, o giorno futuro), `invalid_dose_id` |
+| `my_pet_doses(from_date, to_date, medicine)` | Le dosi tra due giorni (al massimo 400), di una medicina o di tutte: quelle previste, date o no, e quelle date che non sono più previste, con chi le ha date. Security invoker. | — |
+| `my_pet_last_doses(medicine, today, now_time)` | Le ultime 14 dosi di una medicina, date o con l'ora passata, dalla più recente; se è finita, a ritroso dal suo ultimo giorno. Security invoker. | — |
+| `my_pet_next_doses(today)` | Per ogni medicina non sospesa il prossimo giorno con una dose da dare, entro due anni. Security invoker. | — |
+| `pet_medicine_on(medicine, day)` | Se una medicina si dà in un giorno: periodo, mesi e ripetizione. Security invoker. | — |
+| `my_pet_summary(today, now_time)` | Per l'hub, sempre una riga: animali, cose da fare (promemoria di oggi e scaduti, più le dosi di oggi non date con l'ora passata; senza `now_time` solo i promemoria), data e ora della prossima visita, data e nome del prossimo promemoria dopo oggi. Security invoker. | — |
 | `my_pet_next_heats()` | La data stimata del prossimo calore, una riga per ogni femmina non sterilizzata che ha abbastanza calori segnati ([`animali.md`](animali.md), sezione 4). Security invoker. | — |
 
 ### `development_features` — funzioni in sviluppo accese dalla casa ([`impostazioni.md`](impostazioni.md), I1)
@@ -762,6 +797,12 @@ Utenti inventati: **Anna**, **Bruno**, **Carla**; "Casa di prova" con 1, 2 e 3 m
 **Animali: patologie** (`pet_conditions_test.sql`)
 - Date in ordine e non nel futuro, animale che non cambia, nessun delete, un'altra casa e `anon` esclusi.
 - Promemoria e voci collegati solo a una patologia dello stesso animale; "Fatto" la passa alla voce.
+
+**Animali: medicine** (`pet_medicines_test.sql`)
+- Orari in ordine e al massimo quattro, più di uno solo ogni giorno, mesi mai con un ultimo giorno, patologia dello stesso animale; un'altra casa e `anon` esclusi.
+- Giorni previsti: ogni giorno, settimane, mese corto, mesi a cavallo dell'anno; dosi solo da quando la medicina esiste, da capo dopo una modifica o una sospensione, non dopo un altro ultimo giorno; le ultime dosi anche di una finita.
+- `give_pet_dose`: una volta sola anche tra due membri, ripetizione `unchanged`, annullata e ridata, giorno futuro, orario sbagliato e medicina sospesa rifiutati.
+- Il numero dell'hub e l'avviso all'ora: uno per orario, anche nella notte del cambio dell'ora, non se già data, spento o sospesa, solo con la funzione accesa; l'invio non dopo mezz'ora né dopo che è stata data.
 
 **Conti e transazioni**
 - Conti, saldi, connessioni e transazioni visibili solo al proprietario; grezzo e credenziali invisibili all'app.

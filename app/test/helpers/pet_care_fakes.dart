@@ -1,6 +1,7 @@
 import 'package:homemade/features/pets/pet.dart';
 import 'package:homemade/features/pets/pet_care.dart';
 import 'package:homemade/features/pets/pet_care_repository.dart';
+import 'package:homemade/features/pets/pet_medicine.dart';
 
 /// The day of the tests of the animals, invented.
 final petToday = DateTime(2031, 12, 28, 9);
@@ -166,6 +167,72 @@ final fidoVisitDone = PetEvent(
   version: 1,
 );
 
+/// Twice a day until 10 January, for [miciaCondition].
+final miciaSyrup = PetMedicine(
+  id: 'medicine-syrup',
+  petId: 'pet-b',
+  conditionId: 'condition-a',
+  name: 'Sciroppo Finto',
+  dose: '5 ml',
+  times: const ['08:00', '20:00'],
+  start: DateTime(2031, 12, 27),
+  end: DateTime(2032, 1, 10),
+  version: 1,
+);
+
+/// Every month, from April to October.
+final miciaTablet = PetMedicine(
+  id: 'medicine-tablet',
+  petId: 'pet-b',
+  name: 'Compressa Esempio',
+  dose: '1 compressa',
+  times: const ['09:00'],
+  repeat: const PetRepeat(1, PetRepeatUnit.month),
+  start: DateTime(2031, 4, 5),
+  fromMonth: 4,
+  toMonth: 10,
+  version: 3,
+);
+
+/// Over since September, for [miciaCondition].
+final miciaLotion = PetMedicine(
+  id: 'medicine-lotion',
+  petId: 'pet-b',
+  conditionId: 'condition-a',
+  name: 'Lozione Finta',
+  times: const ['08:00'],
+  start: DateTime(2031, 9, 5),
+  end: DateTime(2031, 9, 30),
+  version: 1,
+);
+
+/// Yesterday and today of [miciaSyrup]: the evening was missed.
+final miciaDoses = [
+  PetDose(
+    medicineId: 'medicine-syrup',
+    date: DateTime(2031, 12, 27),
+    time: '08:00',
+    id: 'dose-a',
+    givenAt: DateTime(2031, 12, 27, 8, 5),
+    givenBy: 'Bruno',
+  ),
+  PetDose(
+    medicineId: 'medicine-syrup',
+    date: DateTime(2031, 12, 27),
+    time: '20:00',
+  ),
+  PetDose(
+    medicineId: 'medicine-syrup',
+    date: DateTime(2031, 12, 28),
+    time: '08:00',
+  ),
+  PetDose(
+    medicineId: 'medicine-syrup',
+    date: DateTime(2031, 12, 28),
+    time: '20:00',
+  ),
+];
+
 /// What was asked of [FakePetCareRepository.complete].
 typedef Completion = ({
   PetReminder reminder,
@@ -182,19 +249,38 @@ class FakePetCareRepository implements PetCareRepository {
     List<PetReminder>? reminders,
     List<PetEvent>? events,
     List<PetCondition>? conditions,
+    List<PetMedicine>? medicines,
+    List<PetDose>? doses,
+    this.nextDoses = const {},
     this.nextHeats = const {},
   }) : reminders = [...?reminders],
        events = [...?events],
-       conditions = [...?conditions];
+       conditions = [...?conditions],
+       medicines = [...?medicines],
+       doses = [...?doses];
 
   final List<PetReminder> reminders;
   final List<PetEvent> events;
   final List<PetCondition> conditions;
+  final List<PetMedicine> medicines;
+
+  /// The doses of every day, by time.
+  final List<PetDose> doses;
+
+  /// The next day of each medicine.
+  Map<String, DateTime> nextDoses;
 
   /// The estimates of the next heats, by animal.
   Map<String, DateTime> nextHeats;
   final completions = <Completion>[];
   final undone = <(String, int)>[];
+  final suspended = <(String, bool)>[];
+
+  /// How many times a dose was given.
+  int given = 0;
+
+  /// When set, [giveDose] throws it.
+  Exception? doseError;
 
   /// When set, [read] throws it.
   Exception? readError;
@@ -212,21 +298,28 @@ class FakePetCareRepository implements PetCareRepository {
   int pets = 2;
 
   @override
-  Future<PetCare> read() async {
+  Future<PetCare> read(DateTime today) async {
     reads++;
     if (readError case final error?) throw error;
     return PetCare(
       reminders: [...reminders],
       events: [...events],
       conditions: [...conditions],
+      medicines: [...medicines],
+      doses: [
+        for (final dose in doses)
+          if (dose.date == today) dose,
+      ],
+      nextDoses: nextDoses,
       nextHeats: nextHeats,
     );
   }
 
   /// The summary comes from [reminders], as in the database.
   @override
-  Future<PetSummary> readSummary(DateTime today) async {
+  Future<PetSummary> readSummary(DateTime now) async {
     summaryReads++;
+    final today = DateTime(now.year, now.month, now.day);
     if (readError case final error?) throw error;
     final open = [...reminders]..sort((a, b) => a.dueDate.compareTo(b.dueDate));
     final visit = open
@@ -235,7 +328,11 @@ class FakePetCareRepository implements PetCareRepository {
     final next = open.where((r) => !r.isToDo(today)).firstOrNull;
     return PetSummary(
       pets: pets,
-      toDo: open.where((r) => r.isToDo(today)).length,
+      toDo:
+          open.where((r) => r.isToDo(today)).length +
+          doses
+              .where((d) => d.date == today && !d.given && d.isDue(now))
+              .length,
       nextVisitDate: visit?.dueDate,
       nextVisitTime: visit?.dueTime,
       nextReminderDate: next?.dueDate,
@@ -287,6 +384,70 @@ class FakePetCareRepository implements PetCareRepository {
   Future<void> deleteCondition(String id) async {
     _check();
     conditions.removeWhere((condition) => condition.id == id);
+  }
+
+  @override
+  Future<void> saveMedicine(PetMedicine medicine) async {
+    _check();
+    medicines
+      ..removeWhere((other) => other.id == medicine.id)
+      ..add(medicine);
+  }
+
+  @override
+  Future<void> suspendMedicine(
+    PetMedicine medicine, {
+    required bool suspended,
+  }) async {
+    _check();
+    this.suspended.add((medicine.id, suspended));
+  }
+
+  @override
+  Future<void> deleteMedicine(String id) async {
+    _check();
+    medicines.removeWhere((medicine) => medicine.id == id);
+  }
+
+  @override
+  Future<List<PetDose>> readLastDoses(String id, DateTime now) async {
+    _check();
+    return [
+      for (final dose in doses.reversed)
+        if (dose.medicineId == id && (dose.given || dose.isDue(now))) dose,
+    ];
+  }
+
+  @override
+  Future<void> giveDose(PetDose dose, String doseId) async {
+    if (doseError case final error?) throw error;
+    given++;
+    final index = doses.indexWhere(
+      (other) =>
+          other.medicineId == dose.medicineId &&
+          other.date == dose.date &&
+          other.time == dose.time,
+    );
+    doses[index] = PetDose(
+      medicineId: dose.medicineId,
+      date: dose.date,
+      time: dose.time,
+      id: doseId,
+      givenAt: petToday,
+      givenBy: 'Anna',
+    );
+  }
+
+  @override
+  Future<void> undoDose(String id) async {
+    _check();
+    final index = doses.indexWhere((dose) => dose.id == id);
+    final dose = doses[index];
+    doses[index] = PetDose(
+      medicineId: dose.medicineId,
+      date: dose.date,
+      time: dose.time,
+    );
   }
 
   @override

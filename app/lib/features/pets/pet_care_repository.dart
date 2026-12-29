@@ -1,5 +1,9 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/pets/pet_care.dart';
+import 'package:homemade/features/pets/pet_medicine.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'pet_care_repository.g.dart';
@@ -15,16 +19,18 @@ class PetCareRefused implements Exception {
 }
 
 /// The reminders, the history and the conditions of the animals of the
-/// household (`pet_reminders`, `pet_events`, `pet_conditions`;
+/// household (`pet_reminders`, `pet_events`, `pet_conditions`,
+/// `pet_medicines`, `pet_doses`;
 /// `docs/spec/animali.md`, section 4): every
 /// active member reads and changes them. Every call throws when Supabase
 /// cannot be reached or answers with an error, and [PetCareRefused] when a
 /// change is refused.
 abstract interface class PetCareRepository {
-  Future<PetCare> read();
+  /// Everything, with the doses of [today].
+  Future<PetCare> read(DateTime today);
 
-  /// What the hub says on [today].
-  Future<PetSummary> readSummary(DateTime today);
+  /// What the hub says at [now].
+  Future<PetSummary> readSummary(DateTime now);
 
   /// Adds [reminder], or changes it when it has a version. The same new one
   /// twice is saved once, with the last values; its animal does not change.
@@ -47,6 +53,27 @@ abstract interface class PetCareRepository {
   /// Deletes the condition [id], logically; its reminders and its things
   /// done stay.
   Future<void> deleteCondition(String id);
+
+  /// Adds [medicine], or changes it when it has a version; whether it is
+  /// suspended changes only with [suspendMedicine]. The same new one twice
+  /// is saved once.
+  Future<void> saveMedicine(PetMedicine medicine);
+
+  /// Suspends [medicine], or takes it up again.
+  Future<void> suspendMedicine(PetMedicine medicine, {required bool suspended});
+
+  /// Deletes the medicine [id], logically, with its doses.
+  Future<void> deleteMedicine(String id);
+
+  /// The last 14 doses of the medicine [id] at [now], from the latest: the
+  /// ones given and the ones whose time has passed.
+  Future<List<PetDose>> readLastDoses(String id, DateTime now);
+
+  /// "Fatto" of [dose], as [doseId]: only once, whoever gives it.
+  Future<void> giveDose(PetDose dose, String doseId);
+
+  /// "Annulla": the dose [id] is to give again.
+  Future<void> undoDose(String id);
 
   /// The date after [doneOn] of a reminder that repeats: the database
   /// decides it.
@@ -78,9 +105,23 @@ PetCareRepository petCareRepository(Ref ref) =>
 /// the hub reads again when it comes back into view.
 Duration? _noRetry(int count, Object error) => null;
 
-/// The last reading of [PetCareRepository.read], while M1, M2 or M3 is open.
+/// The last reading of [PetCareRepository.read], while M1, M2 or M3 is open:
+/// it is read again when the app comes back into view and at midnight, so
+/// the doses to give are always today's.
 @Riverpod(retry: _noRetry)
-Future<PetCare> petCare(Ref ref) => ref.watch(petCareRepositoryProvider).read();
+Future<PetCare> petCare(Ref ref) {
+  final now = ref.watch(wallClockProvider)();
+  final lifecycle = AppLifecycleListener(onShow: ref.invalidateSelf);
+  final midnight = Timer(
+    DateTime(now.year, now.month, now.day + 1).difference(now),
+    ref.invalidateSelf,
+  );
+  ref.onDispose(() {
+    lifecycle.dispose();
+    midnight.cancel();
+  });
+  return ref.watch(petCareRepositoryProvider).read(dateOnly(now));
+}
 
 /// Longest wait for [petSummary], as for the numbers of the hub.
 const petSummaryTimeout = Duration(seconds: 8);
@@ -90,5 +131,5 @@ const petSummaryTimeout = Duration(seconds: 8);
 @Riverpod(retry: _noRetry)
 Future<PetSummary> petSummary(Ref ref) => ref
     .watch(petCareRepositoryProvider)
-    .readSummary(dateOnly(ref.watch(wallClockProvider)()))
+    .readSummary(ref.watch(wallClockProvider)())
     .timeout(petSummaryTimeout);

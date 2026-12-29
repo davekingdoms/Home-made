@@ -10,6 +10,7 @@ import 'package:homemade/features/pets/pet_care.dart';
 import 'package:homemade/features/pets/pet_care_parts.dart';
 import 'package:homemade/features/pets/pet_care_screen.dart';
 import 'package:homemade/features/pets/pet_details_sheet.dart';
+import 'package:homemade/features/pets/pet_medicine.dart';
 import 'package:homemade/features/pets/pet_screen.dart';
 import 'package:homemade/features/pets/reminder_sheet.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,6 +40,7 @@ void main() {
     List<PetEvent>? events,
     List<PetReminder>? reminders,
     List<PetCondition>? conditions,
+    List<PetMedicine>? medicines,
   }) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -58,6 +60,8 @@ void main() {
         reminders:
             reminders ?? [fidoParasite, miciaOther, fidoVaccine, miciaVisit],
         conditions: conditions,
+        medicines: medicines,
+        doses: medicines == null ? null : miciaDoses,
         events: events ?? [fidoParasiteDone, fidoVisitDone],
         nextHeats: {'pet-b': DateTime(2032, 5, 14)},
       ),
@@ -121,6 +125,71 @@ void main() {
     await matches(PetScreen, 'conditions_phone_dark');
   });
 
+  testWidgets('M1 with doses to give', (tester) async {
+    await open(tester, medicines: [miciaSyrup]);
+    await matches(PetCareScreen, 'doses_phone_dark');
+  });
+
+  testWidgets('M1 with doses and the text at 200%', (tester) async {
+    await open(
+      tester,
+      textScale: 2,
+      width: 340,
+      height: 1500,
+      reminders: [],
+      medicines: [miciaSyrup],
+    );
+    await matches(PetCareScreen, 'doses_text_200');
+  });
+
+  testWidgets('M2 with its medicines', (tester) async {
+    await open(
+      tester,
+      location: petPath('pet-b'),
+      height: 1100,
+      conditions: [miciaCondition],
+      medicines: [miciaTablet, miciaLotion, miciaSyrup],
+    );
+    await matches(PetScreen, 'medicines_phone_dark');
+  });
+
+  testWidgets('the sheet of a medicine', (tester) async {
+    await open(
+      tester,
+      location: petPath('pet-b'),
+      height: 1000,
+      conditions: [miciaCondition],
+      medicines: [miciaSyrup],
+    );
+    await tap(tester, find.text('Sciroppo Finto'));
+    await matches(MaterialApp, 'medicine_phone_dark');
+  });
+
+  testWidgets('"Nuova medicina"', (tester) async {
+    await open(
+      tester,
+      location: petPath('pet-b'),
+      height: 1100,
+      conditions: [miciaCondition],
+      medicines: [miciaSyrup],
+    );
+    await tap(tester, find.text(addMedicineLabel));
+    await tap(tester, find.text('Certi mesi'));
+    await matches(MaterialApp, 'medicine_form_phone_dark');
+  });
+
+  testWidgets('a medicine for some days', (tester) async {
+    await open(
+      tester,
+      location: petPath('pet-b'),
+      height: 1100,
+      medicines: [miciaSyrup],
+    );
+    await tap(tester, find.text('Sciroppo Finto'));
+    await tap(tester, find.byKey(const ValueKey('medicine-edit')));
+    await matches(MaterialApp, 'medicine_form_days_phone_dark');
+  });
+
   testWidgets('M3', (tester) async {
     await open(
       tester,
@@ -128,6 +197,7 @@ void main() {
       conditions: [miciaCondition, miciaResolved],
       reminders: [miciaConditionReminder],
       events: [miciaConditionVisit],
+      medicines: [miciaLotion, miciaSyrup],
     );
     await matches(ConditionScreen, 'condition_phone_dark');
   });

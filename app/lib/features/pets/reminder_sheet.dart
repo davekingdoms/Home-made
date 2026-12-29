@@ -16,6 +16,7 @@ import 'package:homemade/features/pets/pet.dart';
 import 'package:homemade/features/pets/pet_care.dart';
 import 'package:homemade/features/pets/pet_care_parts.dart';
 import 'package:homemade/features/pets/pet_care_repository.dart';
+import 'package:homemade/features/pets/pet_medicine.dart';
 import 'package:homemade/theme/app_text_theme.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -35,8 +36,11 @@ const saveFirstText = 'Per segnarlo come fatto salva prima le modifiche.';
 const deleteReminderText =
     "Sparisce dai promemoria. Quello che c'è nello storico resta.";
 const customRepeatLabel = 'Altro';
-const repeatError = 'Scrivi un numero da 1 a $maxPetRepeatEvery.';
+const medicineRepeatTitle = 'Ogni quanto';
 const confirmLabel = 'Conferma';
+
+/// "Scrivi un numero da 1 a 365.".
+String repeatErrorText(int most) => 'Scrivi un numero da 1 a $most.';
 
 /// How the sheet of a reminder closed.
 enum ReminderResult { saved, deleted, done }
@@ -343,11 +347,12 @@ class RepeatChoice {
 }
 
 /// "Si ripete": the common choices, or a number of days, weeks, months or
-/// years.
+/// years. With [medicine] only the number, as far as a medicine goes.
 class RepeatSheet extends StatefulWidget {
-  const new({required this.repeat, super.key});
+  const new({required this.repeat, this.medicine = false, super.key});
 
   final PetRepeat? repeat;
+  final bool medicine;
 
   /// The choices without a number to write.
   static const common = [
@@ -363,11 +368,17 @@ class RepeatSheet extends StatefulWidget {
 
 class _RepeatSheetState extends State<RepeatSheet> {
   late bool _custom =
+      widget.medicine ||
       widget.repeat != null && !RepeatSheet.common.contains(widget.repeat);
   late PetRepeat? _chosen = widget.repeat;
   late PetRepeatUnit _unit = widget.repeat?.unit ?? PetRepeatUnit.month;
   late final _every = TextEditingController(
-    text: '${widget.repeat?.every ?? 2}',
+    // A medicine comes here to write another number than 1.
+    text: switch (widget.repeat?.every) {
+      null => '2',
+      1 when widget.medicine => '2',
+      final every => '$every',
+    },
   );
 
   @override
@@ -376,9 +387,12 @@ class _RepeatSheetState extends State<RepeatSheet> {
     super.dispose();
   }
 
+  int get _most =>
+      widget.medicine ? maxMedicineEvery(_unit) : maxPetRepeatEvery;
+
   /// The number written, when it is one to use.
   int? get _number => switch (int.tryParse(_every.text)) {
-    final number? when number >= 1 && number <= maxPetRepeatEvery => number,
+    final number? when number >= 1 && number <= _most => number,
     _ => null,
   };
 
@@ -387,29 +401,30 @@ class _RepeatSheetState extends State<RepeatSheet> {
     final number = _number;
     return InvestmentSheet(
       children: [
-        const SheetTitle(repeatTitle),
-        Wrap(
-          spacing: AppSpacing.xs,
-          runSpacing: AppSpacing.xs,
-          children: [
-            for (final repeat in [null, ...RepeatSheet.common])
-              ChoiceChip(
-                label: Text(
-                  repeat == null ? neverText : capitalized(repeat.label),
+        SheetTitle(widget.medicine ? medicineRepeatTitle : repeatTitle),
+        if (!widget.medicine)
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              for (final repeat in [null, ...RepeatSheet.common])
+                ChoiceChip(
+                  label: Text(
+                    repeat == null ? neverText : capitalized(repeat.label),
+                  ),
+                  selected: !_custom && repeat == _chosen,
+                  onSelected: (_) => setState(() {
+                    _custom = false;
+                    _chosen = repeat;
+                  }),
                 ),
-                selected: !_custom && repeat == _chosen,
-                onSelected: (_) => setState(() {
-                  _custom = false;
-                  _chosen = repeat;
-                }),
+              ChoiceChip(
+                label: const Text(customRepeatLabel),
+                selected: _custom,
+                onSelected: (_) => setState(() => _custom = true),
               ),
-            ChoiceChip(
-              label: const Text(customRepeatLabel),
-              selected: _custom,
-              onSelected: (_) => setState(() => _custom = true),
-            ),
-          ],
-        ),
+            ],
+          ),
         if (_custom) ...[
           TextField(
             key: const ValueKey('repeat-every'),
@@ -421,12 +436,15 @@ class _RepeatSheetState extends State<RepeatSheet> {
             ],
             decoration: InputDecoration(
               labelText: 'Ogni',
-              errorText: number == null ? repeatError : null,
+              errorText: number == null ? repeatErrorText(_most) : null,
             ),
             onChanged: (_) => setState(() {}),
           ),
           PetCareChips<PetRepeatUnit>(
-            values: PetRepeatUnit.values,
+            values: [
+              for (final unit in PetRepeatUnit.values)
+                if (!widget.medicine || unit != PetRepeatUnit.year) unit,
+            ],
             labelOf: (unit) => number == 1 ? unit.one : unit.many,
             selected: _unit,
             onSelected: (unit) => setState(() => _unit = unit),

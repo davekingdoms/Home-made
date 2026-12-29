@@ -16,6 +16,7 @@ import 'package:homemade/features/finance/transactions/transactions_view.dart';
 import 'package:homemade/features/hub/hub_controller.dart';
 import 'package:homemade/features/notifications/app_release.dart';
 import 'package:homemade/features/notifications/push_registration.dart';
+import 'package:homemade/features/pets/pet_care_repository.dart';
 import 'package:homemade/features/settings/preferences.dart';
 import 'package:homemade/features/startup/startup_gate.dart';
 import 'package:homemade/features/startup/startup_state.dart';
@@ -165,6 +166,8 @@ class _NotificationsHostState extends ConsumerState<NotificationsHost> {
     unawaited(ref.read(hubControllerProvider.notifier).refresh());
     unawaited(ref.read(financeControllerProvider.notifier).refresh());
     unawaited(ref.read(newAppReleaseProvider.notifier).refresh());
+    // The pages of the animals, when one is open.
+    ref.invalidate(petCareProvider);
   }
 
   @override
