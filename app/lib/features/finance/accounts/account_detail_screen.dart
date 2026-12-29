@@ -27,6 +27,9 @@ import 'package:homemade/features/finance/classification/classification_remote.d
 import 'package:homemade/features/finance/detail/detail_actions.dart'
     show directMessage;
 import 'package:homemade/features/finance/detail/detail_parts.dart';
+import 'package:homemade/features/finance/history/history_chart.dart';
+import 'package:homemade/features/finance/history/history_controller.dart';
+import 'package:homemade/features/finance/history/history_model.dart';
 import 'package:homemade/features/finance/manual_entry/manual_movement.dart';
 import 'package:homemade/features/finance/manual_entry/movement_texts.dart'
     show deleteLabel, movementRefusalSnack, queuedSnack;
@@ -155,6 +158,11 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
           _overview = overview;
           _failed = false;
         });
+        unawaited(
+          ref
+              .read(historyControllerProvider.notifier)
+              .refresh(HistoryKind.account, widget.accountId),
+        );
       }
     } on Object catch (error) {
       developer.log(
@@ -584,6 +592,12 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
         ),
     ];
 
+    final history = ref.watch(
+      historyControllerProvider.select(
+        (state) => state.chart(HistoryKind.account, account.id),
+      ),
+    );
+
     final otherBalances = <Widget>[
       if (paypal) ...[
         for (final other in currencyBalances(account))
@@ -760,6 +774,7 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                     spacing: AppSpacing.xxs,
                     children: head,
                   ),
+                  if (history != null) HistoryChart(history),
                   if (otherBalances.isNotEmpty)
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -16,6 +16,9 @@ import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/finance_bar.dart';
+import 'package:homemade/features/finance/history/history_chart.dart';
+import 'package:homemade/features/finance/history/history_controller.dart';
+import 'package:homemade/features/finance/history/history_model.dart';
 import 'package:homemade/features/finance/savings/link_saving_sheets.dart';
 import 'package:homemade/features/finance/savings/piggy_bank_form.dart';
 import 'package:homemade/features/finance/savings/piggy_bank_model.dart';
@@ -146,6 +149,17 @@ class _PiggyBankScreenState extends ConsumerState<PiggyBankScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(piggyBanksControllerProvider.select((state) => state.data), (
+      _,
+      data,
+    ) {
+      if (data == null) return;
+      unawaited(
+        ref
+            .read(historyControllerProvider.notifier)
+            .refresh(HistoryKind.piggyBank, widget.bankId),
+      );
+    });
     final state = ref.watch(piggyBanksControllerProvider);
     final data = state.data;
     final bank = data?.bank(widget.bankId);
@@ -237,6 +251,11 @@ class _PiggyBankScreenState extends ConsumerState<PiggyBankScreen> {
     return [
       _Hero(
         bank: bank,
+        history: ref.watch(
+          historyControllerProvider.select(
+            (state) => state.chart(HistoryKind.piggyBank, bank.id),
+          ),
+        ),
         onPutAside: enabled ? () => open(PutAsideSheet(bank: bank)) : null,
         // Nothing to take out of what was never put in.
         onTakeOut:
@@ -316,6 +335,7 @@ class _PiggyBankScreenState extends ConsumerState<PiggyBankScreen> {
 class _Hero extends StatelessWidget {
   const new({
     required this.bank,
+    required this.history,
     required this.onPutAside,
     required this.onTakeOut,
     required this.onLink,
@@ -323,6 +343,9 @@ class _Hero extends StatelessWidget {
   });
 
   final PiggyBank bank;
+
+  /// Null without a chart.
+  final HistoryLine? history;
 
   /// Null offline and while saving.
   final VoidCallback? onPutAside;
@@ -376,6 +399,7 @@ class _Hero extends StatelessWidget {
             if (target != null)
               SavingsBar(part: bank.totalCents, whole: target),
             const SizedBox.shrink(),
+            if (history case final history?) HistoryChart(history),
             if (bank.archived) ...[
               Text(
                 archivedPiggyBankText,

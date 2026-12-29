@@ -29,6 +29,7 @@ import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_remote.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
 import 'package:homemade/features/finance/detail/transfer_suggestion.dart';
+import 'package:homemade/features/finance/history/history_repository.dart';
 import 'package:homemade/features/finance/investments/investments_repository.dart';
 import 'package:homemade/features/finance/savings/piggy_banks_repository.dart';
 import 'package:homemade/features/finance/summary/summary_repository.dart';
@@ -58,6 +59,7 @@ import 'bank_fakes.dart';
 import 'fake_auth_repository.dart';
 import 'fakes.dart';
 import 'finance_fakes.dart';
+import 'history_fakes.dart';
 import 'investment_fakes.dart';
 import 'pet_care_fakes.dart';
 import 'reports_fakes.dart';
@@ -157,6 +159,7 @@ Future<GoRouter> pumpApp(
   AnalysisRepository? analysis,
   ReportsRepository? reports,
   PiggyBanksRepository? piggyBanks,
+  HistoryRepository? history,
   FileSharer? fileSharer,
   KeyFilePicker? keyPicker,
   FakeAppShortcuts? shortcuts,
@@ -199,6 +202,9 @@ Future<GoRouter> pumpApp(
       ),
       reportsRepositoryProvider.overrideWithValue(
         reports ?? FakeReportsRepository(),
+      ),
+      historyRepositoryProvider.overrideWithValue(
+        history ?? FakeHistoryRepository(),
       ),
       piggyBanksRepositoryProvider.overrideWithValue(
         piggyBanks ?? FakePiggyBanksRepository(),

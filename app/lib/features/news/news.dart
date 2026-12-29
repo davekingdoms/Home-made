@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 30,
+    version: '0.8.0',
+    icon: Symbols.show_chart_rounded,
+    title: 'Grafici di andamento',
+    text:
+        'Conti, investimenti e salvadanai nel tempo. In Conti scorri la card '
+        'in alto; tieni premuto per leggere un giorno.',
+  ),
+  NewsEntry(
     number: 29,
     version: '0.8.0',
     icon: Symbols.palette_rounded,

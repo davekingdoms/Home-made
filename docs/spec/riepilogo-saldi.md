@@ -112,7 +112,7 @@ Regole in [`categorie.md`](categorie.md), sezione 11; tabelle e funzioni in [`sc
 - **Vuoto:** "Nessun salvadanaio" · "Accantona una parte dei tuoi soldi per un obiettivo: resta sul tuo conto, l'app tiene il conto.", tasto **"Crea un salvadanaio"**.
 
 ### C4.1 Dettaglio
-- **Card in alto:** totale, "di 3.000 €" (o "accantonati"), barra; **"Accantona"** e **"Preleva"** affiancati (uno sopra l'altro con il testo molto grande), sotto **"Collega un movimento"**.
+- **Card in alto:** totale, "di 3.000 €" (o "accantonati"), barra, grafico a gradini ([`grafici.md`](grafici.md)); **"Accantona"** e **"Preleva"** affiancati (uno sopra l'altro con il testo molto grande), sotto **"Collega un movimento"**.
 - **"Quanto ha messo ciascuno"**, quando ha messo soldi più di un membro: nome, importo, barra sul totale. Chi è uscito dal salvadanaio resta con quello che ha messo.
 - **"Storico"**, dal più recente: chi, "18 nov · accantonato · Banca Uno" (**accantonato**, **versato** con un movimento, **prelevato**), importo con il segno. Il conto si vede solo sulle proprie voci. Tocco su una propria voce: accantonata → foglio per modificarla o eliminarla; da un movimento → E1.
 - **Menu ⋮:** **"Modifica"** (nome, obiettivo, membri) e **"Archivia"** o **"Ripristina"**. Ogni membro può farlo.

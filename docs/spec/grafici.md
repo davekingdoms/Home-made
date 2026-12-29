@@ -45,12 +45,12 @@ L'ultimo valore è sempre il numero mostrato nella schermata.
 - **Periodo:** "1 mese", "3 mesi" (predefinito), "1 anno", "Tutto"; l'ultima scelta resta sul dispositivo e vale per tutti i grafici. Un periodo più lungo dei dati li mostra tutti e la variazione dice "dal 2 gen".
 - **Asse verticale:** da 2 a 4 valori tondi a sinistra ("6.000 €"), ognuno con una linea sottile. La scala non parte da zero, ma copre almeno il 20% del valore più alto: un'oscillazione piccola resta piccola.
 - **Asse orizzontale:** primo giorno e "oggi".
-- **Con il dito** sulla linea: giorno e importo ("1.218,37 € · 5 feb"), anche il costo per gli investimenti; tolto il dito torna l'ultimo giorno.
+- **Con il dito** sulla linea: giorno e importo ("1.218,37 € · 5 feb"), anche il costo per gli investimenti; tolto il dito torna l'ultimo giorno. Trascinando in orizzontale si scorrono i giorni; in H1 con più pagine il trascinamento cambia pagina e i giorni si leggono tenendo premuto.
 - **Colore:** quello della palette, mai verde o rosso: `credito` e `debito` restano ai saldi tra membri.
 
 ## 4. Stati
 
-- **Meno di 7 giorni di dati:** nessun grafico, la schermata resta com'era.
+- **Meno di 7 giorni di dati:** nessun grafico, la schermata resta com'era. In H1 vale per tutte e tre le linee: se almeno una basta ci sono le pagine, e quella troppo corta ha solo l'importo.
 - **Caricamento, offline ed errore:** resta l'ultima linea letta nella sessione, altrimenti il grafico non c'è; mai un errore solo per il grafico.
 - **TalkBack:** periodo, primo e ultimo valore, minimo e massimo con il loro giorno; i periodi e le pagine sono pulsanti.
-- **Testo grande:** i valori dell'asse al massimo al 130%. **Tablet:** la larghezza della colonna, 640 dp.
+- **Testo grande:** i valori dell'asse e i periodi al massimo al 130%. **Tablet:** la larghezza della colonna, 640 dp.
