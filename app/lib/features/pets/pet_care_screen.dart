@@ -145,15 +145,41 @@ class _PetCareScreenState extends ConsumerState<PetCareScreen>
     }
 
     final toDo = reminders.where((entry) => entry.$1.isToDo(today)).toList();
+    final now = ref.watch(wallClockProvider)();
+    final medicines = {
+      for (final medicine in care.medicines) medicine.id: medicine,
+    };
+    final doses = [
+      for (final dose in care.doses)
+        // The last reading may be of yesterday.
+        if (!dose.given && dose.date == today)
+          if (medicines[dose.medicineId] case final medicine?)
+            if (byId[medicine.petId] case final pet?) (dose, medicine, pet),
+    ];
     final next = reminders
         .where((entry) => !entry.$1.isToDo(today))
         .take(nextRemindersShown)
         .toList();
     return [
-      if (toDo.isNotEmpty)
+      if (toDo.isNotEmpty || doses.isNotEmpty)
         PetCareCard(
           title: toDoTitle,
-          children: [for (final entry in toDo) row(entry)],
+          children: [
+            for (final entry in toDo) row(entry),
+            for (final (dose, medicine, pet) in doses)
+              DoseRow(
+                dose: dose,
+                medicine: medicine,
+                petName: pet.name,
+                now: now,
+                onOpen: offline
+                    ? null
+                    : () => unawaited(openMedicine(pet, medicine)),
+                onDone: offline
+                    ? null
+                    : () => unawaited(giveDose(dose, medicine)),
+              ),
+          ],
         ),
       if (next.isNotEmpty)
         PetCareCard(

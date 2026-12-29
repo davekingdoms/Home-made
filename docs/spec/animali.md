@@ -54,30 +54,40 @@ La sezione Animali: vaccini, visite e altre cose da ricordare. Si vede solo nell
   - con uno solo, per un cane **7 mesi** dopo, [la media indicata dal Merck Veterinary Manual](https://www.merckvetmanual.com/management-and-nutrition/management-of-reproduction-dogs-and-cats/breeding-management-of-bitches) (che va da 4 a 13 mesi); per gli altri animali nessuna stima finché non ce ne sono due;
   - l'app lo dice sempre in modo approssimativo: "Verso metà maggio, tra 5 mesi" (inizio fino al 10, metà fino al 20, poi fine; con l'anno se è lontana quasi un anno). Passata la data senza un calore nuovo: "Era previsto verso metà maggio".
 - **Patologia** = nome (1–60 caratteri), "Dal" facoltativo, il giorno in cui si è risolta (vuoto finché è in corso; non prima di "Dal", tutti e due fino a domani) e nota (fino a 500 caratteri). Un promemoria o una voce dello storico può appartenere a **una** patologia dello stesso animale, facoltativa (mai un calore); "Fatto" la passa alla voce che scrive. Eliminandola, i promemoria e le voci collegate restano, senza patologia.
-- **Tutti i membri attivi** della casa vedono, aggiungono, cambiano ed eliminano tutto, come per gli animali. L'animale di un promemoria o di una voce non cambia dopo averlo scelto. Eliminazione sempre logica. Con l'animale eliminato promemoria, storico e patologie spariscono con lui.
+- **Medicina** = nome (1–60 caratteri), dose scritta a mano ("5 ml", fino a 60 caratteri), ogni quanto, a che ora, periodo, avviso, patologia facoltativa dello stesso animale e nota (fino a 500 caratteri). L'app non calcola e non suggerisce mai dosi: si scrive quello che dice il veterinario.
+  - **Ogni quanto:** ogni giorno, con **da 1 a 4 orari** diversi; oppure ogni N giorni (fino a 365), settimane (fino a 52) o mesi (fino a 12), con un orario solo. Si conta dal primo giorno; ogni mese è lo stesso giorno del primo, l'ultimo in un mese più corto.
+  - **Periodo:** "Sempre", "Dal … al …" (ultimo giorno compreso) o "Certi mesi" di ogni anno, anche a cavallo dell'anno ("da ottobre ad aprile"); mai i mesi insieme a un ultimo giorno. Mesi in cui la ripetizione non cadrebbe mai si rifiutano.
+  - **Sospesa:** niente dosi e niente avvisi finché non si riprende.
+  - **Finita** = passato l'ultimo giorno. Resta, con le sue dosi.
+- **Dose** = una medicina, un giorno e un orario. "Fatto" la segna **una volta sola**, con chi l'ha data e quando: se un altro membro l'ha già segnata, l'app lo dice e rilegge. "Annulla" la rimette da dare, e si può segnare di nuovo.
+  - Contano solo le dosi da quando la medicina esiste (un'ora di margine): cambiando orari, ripetizione, primo giorno o mesi, riprendendola dopo una sospensione o riaprendola dopo l'ultimo giorno, si riparte da lì e i giorni prima non risultano dimenticati. Le dosi già segnate restano.
+  - Una dose non segnata non si sposta e non si somma: il giorno dopo ci sono quelle del giorno. Si può ancora segnare dal foglio della medicina.
+- **Tutti i membri attivi** della casa vedono, aggiungono, cambiano ed eliminano tutto, come per gli animali. L'animale di un promemoria o di una voce non cambia dopo averlo scelto. Eliminazione sempre logica. Con l'animale eliminato promemoria, storico, patologie e medicine spariscono con lui. Eliminando una patologia le sue medicine restano, senza patologia; eliminando una medicina spariscono anche le sue dosi.
 - **"Fatto"** scrive la voce nello storico, con chi l'ha segnata, e:
   - senza ripetizione chiude il promemoria;
   - con la ripetizione lo sposta alla data successiva, contata **dal giorno in cui la cosa è stata fatta**, non da quello previsto; in un mese più corto è l'ultimo giorno. La data si può correggere prima di salvare, purché sia dopo il giorno in cui è stata fatta;
   - con "Non si ripete più" lo chiude.
   - Se intanto il promemoria è cambiato (un altro membro l'ha già segnato o modificato) non si salva niente e l'app rilegge.
 - **"Annulla"**, subito dopo o dallo storico ("Rimetti tra i promemoria"): la voce si elimina e il promemoria torna aperto alla data che aveva. Vale solo per l'ultima voce di quel promemoria e finché il promemoria è come "Fatto" l'ha lasciato: se intanto qualcuno ne ha cambiato la data, o l'ha eliminato, non si annulla e la data scelta resta. Una voce annullata non torna. Eliminare una voce senza annullarla non sposta il promemoria.
-- **Da fare** = promemoria aperti di oggi o scaduti. **Prossima visita** = il primo promemoria aperto di tipo Visita, da oggi in poi. **Prossimo promemoria** = il primo dopo oggi. "Oggi" è il giorno del dispositivo.
+- **Da fare** = promemoria aperti di oggi o scaduti, più le dosi di oggi: in M1 tutte quelle non segnate, nel numero dell'hub solo quelle con l'ora passata. **Prossima visita** = il primo promemoria aperto di tipo Visita, da oggi in poi. **Prossimo promemoria** = il primo dopo oggi. "Oggi" è il giorno del dispositivo.
 - **Avviso:** la mattina alle 8:00, a tutti i membri, tanti giorni prima quanti ne chiede il promemoria e il giorno stesso; "mai" non avvisa neanche quel giorno. Un promemoria scaduto non avvisa più ([`notifiche.md`](notifiche.md), `pet_reminders`).
+- **Avviso di una dose:** alla sua ora italiana, a tutti i membri, solo se nessuno l'ha già segnata; una volta sola, e una notifica sola per le medicine della stessa ora. Se l'invio non riesce si riprova per mezz'ora al massimo, e non più dopo che la dose è stata segnata: un avviso in ritardo potrebbe farla dare due volte. Si spegne medicina per medicina (`pet_doses`).
 
 ### Schermate
 
-Tavole "Animali (M1–M2)" e "Animali: salute (M1–M3)". Leggono dal server a ogni apertura e tirando giù; senza rete resta l'ultima lettura con "Offline" in alto e le modifiche spente ("Serve la connessione"). Con la funzione spenta, anche mentre sono aperte, si torna all'hub.
+Tavole "Animali (M1–M2)" e "Animali: salute (M1–M3)". Leggono dal server a ogni apertura, quando l'app torna in vista, a mezzanotte e tirando giù; senza rete resta l'ultima lettura con "Offline" in alto e le modifiche spente ("Serve la connessione"). Con la funzione spenta, anche mentre sono aperte, si torna all'hub.
 
 - **Animali (M1, `/pets`)**, card dopo card:
-  - **Da fare**, nascosta se vuota: i promemoria di oggi e scaduti, con "Micia · oggi" (con l'ora "oggi alle 10:30") o "Fido · scaduto da 2 giorni" nel colore `avviso`, e il tasto "Fatto".
+  - **Da fare**, nascosta se vuota: i promemoria di oggi e scaduti, con "Micia · oggi" (con l'ora "oggi alle 10:30") o "Fido · scaduto da 2 giorni" nel colore `avviso`, e il tasto "Fatto". Dopo i promemoria **le dosi di oggi** non ancora segnate, in ordine di orario: "Micia · 5 ml · alle 20:00", o "alle 08:00, da segnare" nel colore `avviso` se l'ora è passata. Qui "Fatto" segna subito, senza foglio, poi "Annulla"; il tocco sulla riga apre la medicina.
   - **Prossimi**, nascosta se vuota: i primi 5, con la ripetizione e l'ora sotto il nome, e a destra il giorno e quanto manca ("domani", "tra 7 giorni"; oltre 60 giorni in mesi, da due anni in anni). Il giorno ha l'anno se manca quasi un anno (oltre 330 giorni).
   - **I tuoi animali**: ogni riga apre la scheda; in fondo "Aggiungi un animale", con il foglio di I4.1. Senza animali c'è solo l'invito ad aggiungerne uno.
   - Il tocco su un promemoria apre il suo foglio. Il **"+"** chiede "Promemoria" o "Cosa fatta".
-- **Scheda dell'animale (M2, `/pets/:petId`)**: titolo con il nome; nel menu ⋮ "Modifica" (foglio di I4.1) ed "Elimina", che avvisa che spariscono anche promemoria, storico e patologie. Poi:
+- **Scheda dell'animale (M2, `/pets/:petId`)**: titolo con il nome; nel menu ⋮ "Modifica" (foglio di I4.1) ed "Elimina", che avvisa che spariscono anche promemoria, storico, medicine e patologie. Poi:
   - specie, razza, mantello, sesso ed età ("4 anni", "7 mesi", "meno di un mese"), se c'è la nascita;
   - "Sesso" con "Aggiungi" finché manca, poi "Sterilizzata" o "Castrato": Sì, No, Non so;
   - per una femmina non sterilizzata "Ultimo calore" ("12 ott, 3 mesi fa"), che apre quella voce o ne aggiunge una, e "Prossimo calore (stima)", solo quando c'è una stima;
   - nascita, microchip (a gruppi di tre cifre) e veterinario: un tocco apre il foglio "Dati", "Aggiungi" dove manca. Con il telefono c'è il tasto che apre il telefono sul numero;
+  - **Medicine**, in ordine di nome: "5 ml · alle 08:00 e alle 20:00" e a destra "fino al 10 gen", "da aprile a ottobre", "dall'8 gen" se deve cominciare, "sospesa", o il giorno della prossima dose se non è di ogni giorno. Quelle finite stanno dietro "Mostra quella finita" o "Mostra le 2 finite". Il tocco apre il foglio della medicina, in fondo "Aggiungi una medicina";
   - **Patologie**: prima quelle in corso ("In corso · dal 3 set"), poi le risolte ("Risolta · 20 mar"); il tocco apre M3, in fondo "Aggiungi una patologia";
   - **Promemoria**: tutti quelli aperti, come in M1;
   - **Storico**, dal più recente: data, con l'anno se è un altro, e chi l'ha segnato (niente nome per chi è uscito dalla casa); filtri Tutto, Vaccini, Visite, Operazioni, Altro (con antiparassitari e calori); un calore ha i due giorni ("12 ott – 19 ott"). Il tocco apre la voce.
@@ -85,8 +95,9 @@ Tavole "Animali (M1–M2)" e "Animali: salute (M1–M3)". Leggono dal server a o
 - **Patologia (M3, `/pets/:petId/:conditionId`)**: titolo con il nome; nel menu ⋮ "Modifica" ed "Elimina". Poi:
   - il nome dell'animale;
   - "Stato" con "Segna come risolta" (oggi; il giorno si corregge dal foglio) o "Riapri", "Dal" e "Nota": un tocco apre il foglio "Patologia";
+  - **Medicine** collegate, come in M2, con "Aggiungi una medicina" che ha già la patologia;
   - **Promemoria** collegati, nascosta se non ce ne sono;
-  - **Cronologia**: le voci dello storico collegate, dalla più recente, come in M2;
+  - **Cronologia**: le voci dello storico collegate e le medicine finite ("Dal 5 set al 30 set · finita"), dalla più recente, come in M2;
   - il "+" come in M1, con la patologia già scelta e il tipo Visita.
 
 ### Fogli
@@ -96,10 +107,12 @@ Tavole "Animali (M1–M2)" e "Animali: salute (M1–M3)". Leggono dal server a o
 - **Cosa fatta**: animale come sopra, tipo, nome, data fino a oggi, nota. Con "Calore", che c'è solo per chi li tiene, al posto di nome e data ci sono "Inizio" e "Fine", e una riga dice come nasce la stima. Su una salvata "Elimina" e, se viene da un promemoria, "Rimetti tra i promemoria".
 - In "Promemoria" e "Cosa fatta" c'è anche **"Patologia"**: una riga con "Nessuna" o il nome, solo se l'animale ne ha; cambiando animale si toglie.
 - **Patologia** (nuova o da modificare): nome, "Dal", "Risolta il" (tutti e due si possono togliere), nota.
+- **Medicina**: dose, "Quando", "Periodo", "Prossima dose" se non è di ogni giorno, patologia e nota; poi **"Ultime dosi"**, le ultime 14 con l'ora già passata o segnate, anche di una medicina finita, con "Data da Bruno alle 08:05" (con il giorno se è un altro) o "Non segnata", e il tasto "Annulla" o "Fatto". In fondo "Modifica", "Sospendi" o "Riprendi" (non per una finita) ed "Elimina".
+- **Nuova medicina** (o da modificare): nome, dose, "Ogni quanto" (Ogni giorno, Ogni settimana, Ogni mese, o "Altro" con numero e unità), "A che ora", "Periodo" con i suoi campi ("Prima dose" al posto di "Dal" se non è di ogni giorno), "Avvisa all'ora della dose" (acceso), "Patologia" se l'animale ne ha, nota.
 - **Dati**: sesso (un secondo tocco lo toglie), "Sterilizzata" o "Castrato" quando il sesso c'è, nascita, microchip, nome e telefono del veterinario. Si salvano solo i campi cambiati, così non si perde quello che un altro membro ha appena scritto.
 
 ## 5. In arrivo
 
 - Il Labrador Nero e Marrone; altre pose del cane (fermo, seduto, sdraiato) e il cambio di posizione ogni 2 ore, con le scene della tavola "Animali della casa · Labrador".
 - Altre razze di cani e i gatti, ciascuno con il suo disegno e i suoi colori.
-- Della sezione Animali, prima che esca dalla build `dev`: dati degli animali e del veterinario nell'informativa; la condizione su `development_features` tolta da `notify_pet_reminders()`.
+- Della sezione Animali, prima che esca dalla build `dev`: dati degli animali e del veterinario nell'informativa; la condizione su `development_features` tolta da `notify_pet_reminders()` e `notify_pet_doses()`.

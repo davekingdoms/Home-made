@@ -1,12 +1,14 @@
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/pets/pet_care.dart';
 import 'package:homemade/features/pets/pet_care_repository.dart';
+import 'package:homemade/features/pets/pet_medicine.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// [PetCareRepository] on `pet_reminders`, `pet_events` and
-/// `pet_conditions`: the household and the author come from the session
-/// (column defaults), a delete sets `deleted_at`. "Fatto", "Annulla" and the
-/// next date are functions of the database.
+/// [PetCareRepository] on `pet_reminders`, `pet_events`, `pet_conditions`,
+/// `pet_medicines` and `pet_doses`: the household and the author come from
+/// the session (column defaults), a delete sets `deleted_at`. "Fatto",
+/// "Annulla", the next dates and the days of the medicines are functions of
+/// the database.
 class SupabasePetCareRepository implements PetCareRepository {
   const new(this._client);
 
@@ -15,9 +17,20 @@ class SupabasePetCareRepository implements PetCareRepository {
   /// The code of a unique violation: the row is already there.
   static const _uniqueViolation = '23505';
 
+  /// The code of an error the database raises: its message is the key.
+  static const _raised = 'P0001';
+
   @override
-  Future<PetCare> read() async {
-    final [reminders, events, conditions, heats] = await Future.wait([
+  Future<PetCare> read(DateTime today) async {
+    final [
+      reminders,
+      events,
+      conditions,
+      heats,
+      medicines,
+      doses,
+      nextDoses,
+    ] = await Future.wait([
       _client
           .from('pet_reminders')
           .select(
@@ -51,11 +64,42 @@ class SupabasePetCareRepository implements PetCareRepository {
       _client
           .rpc<List<Map<String, dynamic>>>('my_pet_next_heats')
           .retry(enabled: false),
+      _client
+          .from('pet_medicines')
+          .select(
+            'id, pet_id, condition_id, name, dose, times, repeat_every, '
+            'repeat_unit, start_date, end_date, from_month, to_month, '
+            'suspended, notify, note, version',
+          )
+          .isFilter('deleted_at', null)
+          .order('name', ascending: true)
+          .order('id', ascending: true)
+          .retry(enabled: false),
+      _client
+          .rpc<List<Map<String, dynamic>>>(
+            'my_pet_doses',
+            params: {'from_date': isoDate(today), 'to_date': isoDate(today)},
+          )
+          .retry(enabled: false),
+      _client
+          .rpc<List<Map<String, dynamic>>>(
+            'my_pet_next_doses',
+            params: {'today': isoDate(today)},
+          )
+          .retry(enabled: false),
     ]);
     return PetCare(
       reminders: [for (final row in reminders) _reminder(row)],
       events: [for (final row in events) _event(row)],
       conditions: [for (final row in conditions) _condition(row)],
+      medicines: [for (final row in medicines) _medicine(row)],
+      doses: [for (final row in doses) _dose(row)],
+      nextDoses: {
+        for (final row in nextDoses)
+          row['medicine_id'] as String: DateTime.parse(
+            row['next_date'] as String,
+          ),
+      },
       nextHeats: {
         for (final row in heats)
           row['pet_id'] as String: DateTime.parse(
@@ -66,11 +110,11 @@ class SupabasePetCareRepository implements PetCareRepository {
   }
 
   @override
-  Future<PetSummary> readSummary(DateTime today) async {
+  Future<PetSummary> readSummary(DateTime now) async {
     final row = await _client
         .rpc<List<Map<String, dynamic>>>(
           'my_pet_summary',
-          params: {'today': isoDate(today)},
+          params: {'today': isoDate(now), 'now_time': _time(now)},
         )
         .single()
         .retry(enabled: false);
@@ -130,6 +174,44 @@ class SupabasePetCareRepository implements PetCareRepository {
     version: row['version'] as int,
   );
 
+  static PetMedicine _medicine(Map<String, dynamic> row) => PetMedicine(
+    id: row['id'] as String,
+    petId: row['pet_id'] as String,
+    conditionId: row['condition_id'] as String?,
+    name: row['name'] as String,
+    dose: row['dose'] as String?,
+    times: [
+      for (final time in row['times'] as List<dynamic>)
+        (time as String).substring(0, 5),
+    ],
+    repeat: PetRepeat(
+      row['repeat_every'] as int,
+      PetRepeatUnit.fromCode(row['repeat_unit'] as String?) ??
+          PetRepeatUnit.day,
+    ),
+    start: DateTime.parse(row['start_date'] as String),
+    end: _date(row['end_date']),
+    fromMonth: row['from_month'] as int?,
+    toMonth: row['to_month'] as int?,
+    suspended: row['suspended'] as bool,
+    notify: row['notify'] as bool,
+    note: row['note'] as String?,
+    version: row['version'] as int,
+  );
+
+  static PetDose _dose(Map<String, dynamic> row) => PetDose(
+    medicineId: row['medicine_id'] as String,
+    date: DateTime.parse(row['dose_date'] as String),
+    time: (row['dose_time'] as String).substring(0, 5),
+    id: row['dose_id'] as String?,
+    givenAt: _date(row['given_at'])?.toLocal(),
+    givenBy: row['given_by'] as String?,
+  );
+
+  /// "08:05".
+  static String _time(DateTime at) =>
+      [at.hour, at.minute].map((part) => '$part'.padLeft(2, '0')).join(':');
+
   static DateTime? _date(Object? value) =>
       value is String ? DateTime.parse(value) : null;
 
@@ -174,6 +256,73 @@ class SupabasePetCareRepository implements PetCareRepository {
       'note': condition.note,
     },
   );
+
+  @override
+  Future<void> saveMedicine(PetMedicine medicine) async {
+    try {
+      await _save(
+        'pet_medicines',
+        medicine.id,
+        medicine.petId,
+        medicine.version,
+        {
+          'condition_id': medicine.conditionId,
+          'name': medicine.name.trim(),
+          'dose': medicine.dose,
+          'times': medicine.times,
+          'repeat_every': medicine.repeat.every,
+          'repeat_unit': medicine.repeat.unit.code,
+          'start_date': isoDate(medicine.start),
+          'end_date': _isoOrNull(medicine.end),
+          'from_month': medicine.fromMonth,
+          'to_month': medicine.toMonth,
+          'notify': medicine.notify,
+          'note': medicine.note,
+        },
+      );
+    } on PostgrestException catch (error) {
+      if (error.code == _raised) throw PetCareRefused(error.message);
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> suspendMedicine(
+    PetMedicine medicine, {
+    required bool suspended,
+  }) => _update('pet_medicines', medicine.id, medicine.version ?? 1, {
+    'suspended': suspended,
+  });
+
+  @override
+  Future<void> deleteMedicine(String id) => _delete('pet_medicines', id);
+
+  @override
+  Future<List<PetDose>> readLastDoses(String id, DateTime now) async => [
+    for (final row
+        in await _client
+            .rpc<List<Map<String, dynamic>>>(
+              'my_pet_last_doses',
+              params: {
+                'medicine': id,
+                'today': isoDate(now),
+                'now_time': _time(now),
+              },
+            )
+            .retry(enabled: false))
+      _dose(row),
+  ];
+
+  @override
+  Future<void> giveDose(PetDose dose, String doseId) => _call('give_pet_dose', {
+    'dose_id': doseId,
+    'medicine_id': dose.medicineId,
+    'dose_date': isoDate(dose.date),
+    'dose_time': dose.time,
+  });
+
+  @override
+  Future<void> undoDose(String id) => _delete('pet_doses', id);
 
   /// Adds the row, or changes it when it is still at [version]. The animal
   /// is chosen once, but for a new row.

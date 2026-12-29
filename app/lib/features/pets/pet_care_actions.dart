@@ -6,16 +6,20 @@ import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/features/pets/condition_sheet.dart';
 import 'package:homemade/features/pets/done_sheet.dart';
 import 'package:homemade/features/pets/event_sheet.dart';
+import 'package:homemade/features/pets/medicine_form_sheet.dart';
+import 'package:homemade/features/pets/medicine_sheet.dart';
 import 'package:homemade/features/pets/pet.dart';
 import 'package:homemade/features/pets/pet_care.dart';
 import 'package:homemade/features/pets/pet_care_parts.dart';
 import 'package:homemade/features/pets/pet_care_repository.dart';
+import 'package:homemade/features/pets/pet_medicine.dart';
 import 'package:homemade/features/pets/pets_repository.dart';
 import 'package:homemade/features/pets/reminder_sheet.dart';
 import 'package:homemade/features/settings/manage_parts.dart';
 import 'package:homemade/features/settings/pet_sheet.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
 
 /// What M1, M2 and M3 do on the reminders and on the history: the sheets, the
 /// message after them and a new reading.
@@ -74,20 +78,28 @@ mixin PetCareActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       doneText(done.next, today),
       action: SnackBarAction(
         label: undoLabel,
-        onPressed: () => unawaited(_undo(container, messenger, done.eventId)),
+        onPressed: () => unawaited(
+          _undoing(
+            container,
+            messenger,
+            // A new event is at its first version.
+            (repository) => repository.undo(done.eventId, 1),
+            undoneText,
+          ),
+        ),
       ),
     );
   }
 
-  static Future<void> _undo(
+  static Future<void> _undoing(
     ProviderContainer container,
     ScaffoldMessengerState messenger,
-    String eventId,
+    Future<void> Function(PetCareRepository repository) undo,
+    String undone,
   ) async {
-    var text = undoneText;
+    var text = undone;
     try {
-      // A new event is at its first version.
-      await container.read(petCareRepositoryProvider).undo(eventId, 1);
+      await undo(container.read(petCareRepositoryProvider));
     } on Object catch (error) {
       text = petCareFailure(error);
     }
@@ -133,6 +145,83 @@ mixin PetCareActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   Future<void> openCondition(Pet pet, [PetCondition? condition]) async {
     final message = await _sheet<String>(
       ConditionSheet(pet: pet, condition: condition),
+    );
+    if (message != null) say(message);
+  }
+
+  /// The doses on their way, until the page has read them again: another tap
+  /// does nothing.
+  final _giving = <(String, DateTime, String)>{};
+
+  /// Until the page shows the new reading.
+  Future<void> _readAgain((String, DateTime, String) dose) async {
+    await refresh();
+    await WidgetsBinding.instance.endOfFrame;
+    _giving.remove(dose);
+  }
+
+  /// "Fatto" of [dose], at once; then "Annulla" for a while.
+  Future<void> giveDose(PetDose dose, PetMedicine medicine) async {
+    final key = (dose.medicineId, dose.date, dose.time);
+    if (!_giving.add(key)) return;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+    final id = const Uuid().v4();
+    try {
+      await ref.read(petCareRepositoryProvider).giveDose(dose, id);
+    } on Object catch (error) {
+      // Somebody else may have given it.
+      if (!mounted) return;
+      say(petCareFailure(error));
+      await _readAgain(key);
+      return;
+    }
+    if (!mounted) return;
+    say(
+      doseDoneText(medicine.name, dose.time),
+      action: SnackBarAction(
+        label: undoLabel,
+        onPressed: () => unawaited(
+          _undoing(
+            container,
+            messenger,
+            (repository) => repository.undoDose(id),
+            doseUndoneText,
+          ),
+        ),
+      ),
+    );
+    await _readAgain(key);
+  }
+
+  /// The sheet of [medicine] with its doses, then the one to change it.
+  Future<void> openMedicine(Pet pet, PetMedicine medicine) async {
+    final result = await _sheet<MedicineResult>(
+      MedicineSheet(pet: pet, medicine: medicine),
+    );
+    switch (result) {
+      case null:
+        return;
+      case MedicineResult.edit:
+        await editMedicine(pet, medicine: medicine);
+      case MedicineResult.suspended:
+        say('Medicina sospesa');
+      case MedicineResult.resumed:
+        say('Medicina ripresa');
+      case MedicineResult.deleted:
+        say('Medicina eliminata');
+    }
+  }
+
+  /// The sheet to change [medicine], or of a new one of [pet], of
+  /// [conditionId] to begin with.
+  Future<void> editMedicine(
+    Pet pet, {
+    PetMedicine? medicine,
+    String? conditionId,
+  }) async {
+    final message = await _sheet<String>(
+      MedicineFormSheet(pet: pet, medicine: medicine, conditionId: conditionId),
     );
     if (message != null) say(message);
   }

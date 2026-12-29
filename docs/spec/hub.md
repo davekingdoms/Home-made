@@ -46,9 +46,9 @@ Con 3 o 4 sezioni ogni card ha icona, nome e due dati rapidi.
 Il numero dei pagamenti viene dal piano dei pagamenti di C2 ([`riepilogo-saldi.md`](riepilogo-saldi.md), sezione 0), calcolato nell'app dai saldi di `member_balances()`.
 
 ### 3.3 Animali (in sviluppo)
-Solo con la funzione "Animali" accesa ([`animali.md`](animali.md), sezione 4); tutto apre M1. I numeri vengono da `my_pet_summary()` con il giorno del telefono, letti con quelli dell'hub e di nuovo a mezzanotte; una lettura fallita lascia i valori di prima, senza un avviso proprio. Non si salvano sul dispositivo: a un nuovo avvio senza rete sono "—".
+Solo con la funzione "Animali" accesa ([`animali.md`](animali.md), sezione 4); tutto apre M1. I numeri vengono da `my_pet_summary()` con il giorno e l'ora del telefono, letti con quelli dell'hub e di nuovo a mezzanotte; una lettura fallita lascia i valori di prima, senza un avviso proprio. Non si salvano sul dispositivo: a un nuovo avvio senza rete sono "—".
 - **Card:** "Prossima visita" e il giorno ("18 gennaio", con l'anno oltre 330 giorni; "Oggi, 10:30" e "Domani, 10:30" con l'ora, se c'è), o "Nessuna". Senza animali la pillola "Per iniziare".
-- **Biscotto:** il numero dei promemoria di oggi e scaduti, "99+" da 100, e "da fare". Lettore: "Animali, 2 cose da fare".
+- **Biscotto:** il numero dei promemoria di oggi e scaduti e delle dosi di oggi con l'ora passata e non segnate, "99+" da 100, e "da fare". Lettore: "Animali, 2 cose da fare".
 - **Pillola:** "Prossimo", il giorno del primo promemoria dopo oggi ("4 gen") e il suo nome; "Nessuno" se non ce ne sono.
 
 ## 4. Finestre

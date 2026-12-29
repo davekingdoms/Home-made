@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:homemade/features/finance/accounts/account_parts.dart'
     show dayMonth, dayMonthYear;
 import 'package:homemade/features/household/household_dates.dart';
+import 'package:homemade/features/pets/pet_medicine.dart';
 
 /// Longest name of a reminder or of a thing done (`pet_reminders`,
 /// `pet_events`), and longest note.
@@ -224,12 +225,24 @@ class PetCare {
     this.reminders = const [],
     this.events = const [],
     this.conditions = const [],
+    this.medicines = const [],
+    this.doses = const [],
+    this.nextDoses = const {},
     this.nextHeats = const {},
   });
 
   final List<PetReminder> reminders;
   final List<PetEvent> events;
   final List<PetCondition> conditions;
+
+  /// By name.
+  final List<PetMedicine> medicines;
+
+  /// The doses of today, given or not, by time.
+  final List<PetDose> doses;
+
+  /// The next day with a dose to give, by medicine.
+  final Map<String, DateTime> nextDoses;
 
   /// About when the next heat comes, by animal: the database estimates it.
   final Map<String, DateTime> nextHeats;

@@ -11,12 +11,15 @@ import 'package:homemade/features/pets/condition_screen.dart';
 import 'package:homemade/features/pets/condition_sheet.dart';
 import 'package:homemade/features/pets/done_sheet.dart';
 import 'package:homemade/features/pets/event_sheet.dart';
+import 'package:homemade/features/pets/medicine_form_sheet.dart';
+import 'package:homemade/features/pets/medicine_sheet.dart';
 import 'package:homemade/features/pets/pet.dart';
 import 'package:homemade/features/pets/pet_care.dart';
 import 'package:homemade/features/pets/pet_care_parts.dart';
 import 'package:homemade/features/pets/pet_care_repository.dart';
 import 'package:homemade/features/pets/pet_care_screen.dart';
 import 'package:homemade/features/pets/pet_details_sheet.dart';
+import 'package:homemade/features/pets/pet_medicine.dart';
 import 'package:homemade/features/pets/pet_screen.dart';
 import 'package:homemade/features/pets/pets_repository.dart';
 import 'package:homemade/features/pets/reminder_sheet.dart';
@@ -171,6 +174,93 @@ void main() {
       expect(sinceText('8 set'), "dall'8 set");
       expect(sinceText('11 set 2030'), "dall'11 set 2030");
       expect(sinceText('18 set'), 'dal 18 set');
+    });
+
+    test('medicines', () {
+      final today = DateTime(2031, 12, 28);
+      expect(medicineText(miciaSyrup), '5 ml · alle 08:00 e alle 20:00');
+      expect(medicineText(miciaTablet), '1 compressa · ogni mese alle 09:00');
+      expect(
+        timesText(const ['08:00', '14:00', '20:00']),
+        'alle 08:00, alle 14:00 e alle 20:00',
+      );
+      expect(medicinePeriodText(miciaSyrup, today), 'fino al\n10 gen');
+      expect(medicinePeriodText(miciaTablet, today), 'da aprile\na ottobre');
+      expect(medicinePeriodText(miciaLotion, today), 'finita');
+      PetMedicine one({
+        DateTime? start,
+        DateTime? end,
+        PetRepeat repeat = everyDay,
+        bool suspended = false,
+      }) => PetMedicine(
+        id: 'x',
+        petId: 'pet-b',
+        name: 'Prova',
+        times: const ['08:00'],
+        start: start ?? today,
+        end: end,
+        repeat: repeat,
+        suspended: suspended,
+      );
+      const monthly = PetRepeat(1, PetRepeatUnit.month);
+      expect(medicinePeriodText(one(), today), isNull);
+      expect(medicinePeriodText(one(suspended: true), today), 'sospesa');
+      expect(
+        medicinePeriodText(one(start: DateTime(2032, 1, 8)), today),
+        "dall'8 gen",
+      );
+      expect(
+        medicinePeriodText(one(end: DateTime(2032, 1, 8)), today),
+        "fino\nall'8 gen",
+      );
+      // Its last day too.
+      expect(medicinePeriodText(one(end: today), today), 'fino al\n28 dic');
+      expect(
+        medicinePeriodText(
+          one(repeat: monthly),
+          today,
+          next: DateTime(2032, 1, 4),
+        ),
+        'prossima\n4 gen',
+      );
+      expect(
+        medicinePeriodText(one(repeat: monthly), today, next: today),
+        'oggi',
+      );
+      expect(seasonText(10, 4), 'da ottobre ad aprile');
+      expect(
+        medicineWholePeriodText(miciaSyrup),
+        'Dal 27 dicembre 2031 al 10 gennaio 2032',
+      );
+      expect(
+        medicineWholePeriodText(miciaTablet),
+        'Ogni anno da aprile a ottobre',
+      );
+      expect(medicineWholePeriodText(one()), 'Sempre, dal 28 dicembre 2031');
+      expect(
+        medicineOverText(miciaLotion, today),
+        'Dal 5 set al 30 set · finita',
+      );
+    });
+
+    test('doses', () {
+      final [morning, evening, next, _] = miciaDoses;
+      expect(doseGivenText(morning), 'Data da Bruno alle 08:05');
+      expect(doseGivenText(evening), 'Non segnata');
+      expect(
+        doseGivenText(
+          PetDose(
+            medicineId: 'x',
+            date: evening.date,
+            time: '20:00',
+            id: 'y',
+            givenAt: DateTime(2031, 12, 28, 7),
+          ),
+        ),
+        'Data il 28 dic alle 07:00',
+      );
+      expect(next.isDue(DateTime(2031, 12, 28, 7, 59)), isFalse);
+      expect(next.isDue(DateTime(2031, 12, 28, 8)), isTrue);
     });
 
     test('only a female not neutered has heats', () {
@@ -473,7 +563,7 @@ void main() {
       );
       await tester.enterText(find.byKey(const ValueKey('repeat-every')), '0');
       await tester.pumpAndSettle();
-      expect(find.text(repeatError), findsOneWidget);
+      expect(find.text(repeatErrorText(maxPetRepeatEvery)), findsOneWidget);
       await tester.enterText(find.byKey(const ValueKey('repeat-every')), '2');
       await tester.pumpAndSettle();
       await tap(tester, find.widgetWithText(ChoiceChip, 'settimane'));
@@ -1009,6 +1099,306 @@ void main() {
             .onPressed,
         isNull,
       );
+    });
+  });
+
+  group('medicines', () {
+    FakePetCareRepository withMedicines() => FakePetCareRepository(
+      reminders: [fidoParasite],
+      conditions: [miciaCondition],
+      medicines: [miciaTablet, miciaLotion, miciaSyrup],
+      doses: miciaDoses,
+      nextDoses: {'medicine-tablet': DateTime(2032, 4, 5)},
+    );
+    final morning = find.byKey(const ValueKey('dose-medicine-syrup-08:00'));
+    final evening = find.byKey(const ValueKey('dose-medicine-syrup-20:00'));
+
+    testWidgets("M1 has today's doses to give, and undoes one", (tester) async {
+      final care = await pump(tester, care: withMedicines());
+      expect(
+        find.text('Micia · 5 ml · alle 08:00, da segnare'),
+        findsOneWidget,
+      );
+      expect(find.text('Micia · 5 ml · alle 20:00'), findsOneWidget);
+
+      await tap(tester, morning);
+      expect(care.doses[2].given, isTrue);
+      expect(morning, findsNothing);
+      expect(evening, findsOneWidget);
+      expect(
+        find.text(doseDoneText('Sciroppo Finto', '08:00')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text(undoLabel));
+      await tester.pumpAndSettle();
+      expect(care.doses[2].given, isFalse);
+      expect(find.text(doseUndoneText), findsOneWidget);
+      expect(morning, findsOneWidget);
+    });
+
+    testWidgets('M1 reads again when the app comes back', (tester) async {
+      final care = await pump(tester, care: withMedicines());
+      expect(morning, findsOneWidget);
+      // Given from another phone meanwhile.
+      await care.giveDose(care.doses[2], 'dose-z');
+      [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ].forEach(tester.binding.handleAppLifecycleStateChanged);
+      await tester.pumpAndSettle();
+      expect(morning, findsNothing);
+      expect(evening, findsOneWidget);
+    });
+
+    testWidgets('two quick taps give one dose, with its "Annulla"', (
+      tester,
+    ) async {
+      final care = await pump(tester, care: withMedicines());
+      await tester.tap(morning);
+      await tester.tap(morning);
+      await tester.pumpAndSettle();
+      expect(care.given, 1);
+      expect(find.text(undoLabel), findsOneWidget);
+    });
+
+    testWidgets('one given meanwhile by somebody else is not given twice', (
+      tester,
+    ) async {
+      final care = await pump(tester, care: withMedicines());
+      care
+        ..doseError = const PetCareRefused('already_given')
+        ..doses[2] = PetDose(
+          medicineId: 'medicine-syrup',
+          date: DateTime(2031, 12, 28),
+          time: '08:00',
+          id: 'dose-z',
+        );
+      await tap(tester, morning);
+      expect(find.text('È già segnata.'), findsOneWidget);
+      expect(find.text(undoLabel), findsNothing);
+      expect(morning, findsNothing);
+    });
+
+    testWidgets('M2 lists them, the ones that are over apart', (tester) async {
+      await pump(tester, location: petPath('pet-b'), care: withMedicines());
+      expect(find.text('5 ml · alle 08:00 e alle 20:00'), findsOneWidget);
+      expect(find.text('da aprile\na ottobre'), findsOneWidget);
+      expect(find.text('Lozione Finta'), findsNothing);
+      await tap(tester, find.text(showOverText(1)));
+      expect(find.text('Lozione Finta'), findsOneWidget);
+      expect(find.text(showOverText(1)), findsNothing);
+    });
+
+    testWidgets('M3 has its own, the ones that are over in the history', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        location: petConditionPath('pet-b', 'condition-a'),
+        care: withMedicines(),
+      );
+      expect(find.text('Sciroppo Finto'), findsOneWidget);
+      expect(find.text('Compressa Esempio'), findsNothing);
+      expect(find.text('Dal 5 set al 30 set · finita'), findsOneWidget);
+    });
+
+    testWidgets('its sheet has the last doses, to mark and to undo', (
+      tester,
+    ) async {
+      final care = await pump(
+        tester,
+        location: petPath('pet-b'),
+        care: withMedicines(),
+      );
+      await tap(tester, find.text('Sciroppo Finto'));
+      expect(find.text('Dal 27 dicembre 2031 al 10 gennaio 2032'), findsOne);
+      expect(_inSheet(find.text('Dermatite')), findsOneWidget);
+      expect(find.text('Oggi alle 08:00'), findsOneWidget);
+      // Not yet.
+      expect(find.text('Oggi alle 20:00'), findsNothing);
+      expect(find.text('Data da Bruno alle 08:05'), findsOneWidget);
+
+      Finder row(String key) => find.descendant(
+        of: find.byKey(ValueKey('dose-$key')),
+        matching: find.byType(TextButton),
+      );
+      await tap(tester, row('2031-12-27-20:00'));
+      expect(care.doses[1].given, isTrue);
+      await tap(tester, row('2031-12-27-08:00'));
+      expect(care.doses[0].given, isFalse);
+      expect(find.text('Data da Bruno alle 08:05'), findsNothing);
+      expect(find.byType(MedicineSheet), findsOneWidget);
+    });
+
+    testWidgets('is suspended, then deleted', (tester) async {
+      final care = await pump(
+        tester,
+        location: petPath('pet-b'),
+        care: withMedicines(),
+      );
+      await tap(tester, find.text('Sciroppo Finto'));
+      await tap(tester, find.text(suspendMedicineLabel));
+      expect(care.suspended, [('medicine-syrup', true)]);
+      expect(find.text('Medicina sospesa'), findsOneWidget);
+
+      await tap(tester, find.text('Compressa Esempio'));
+      expect(find.text('5 aprile 2032'), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('pet-care-delete')));
+      expect(find.text(deleteMedicineText), findsOneWidget);
+      await tester.tap(find.text(deleteLabel).last);
+      await tester.pumpAndSettle();
+      expect(
+        care.medicines.map((m) => m.id),
+        isNot(contains('medicine-tablet')),
+      );
+      expect(find.text('Medicina eliminata'), findsOneWidget);
+    });
+
+    testWidgets('changes one from its sheet', (tester) async {
+      final care = await pump(
+        tester,
+        location: petPath('pet-b'),
+        care: withMedicines(),
+      );
+      await tap(tester, find.text('Sciroppo Finto'));
+      await tap(tester, find.byKey(const ValueKey('medicine-edit')));
+      await tester.enterText(
+        find.byKey(const ValueKey('medicine-dose')),
+        '6 ml',
+      );
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Sempre'));
+      await tap(tester, find.byKey(const ValueKey('pet-care-save')));
+      final saved = care.medicines.last;
+      expect(saved.id, 'medicine-syrup');
+      expect(saved.version, 1);
+      expect(saved.dose, '6 ml');
+      expect(saved.times, ['08:00', '20:00']);
+      expect(saved.end, isNull);
+      expect(saved.conditionId, 'condition-a');
+      expect(find.text('Medicina salvata'), findsOneWidget);
+    });
+
+    testWidgets('adds one with two times', (tester) async {
+      final care = await pump(
+        tester,
+        location: petPath('pet-a'),
+        care: FakePetCareRepository(),
+      );
+      await tap(tester, find.text(addMedicineLabel));
+      final save = find.byKey(const ValueKey('pet-care-save'));
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      await tester.enterText(
+        find.byKey(const ValueKey('pet-care-name')),
+        'Gocce Finte',
+      );
+      await tap(tester, find.text(addDoseTimeLabel));
+      await tester.enterText(find.byType(TextField).last, '0630');
+      await tap(tester, find.text('Salva').last);
+      expect(find.widgetWithText(InputChip, '06:30'), findsOneWidget);
+      await tap(tester, save);
+      final saved = care.medicines.single;
+      expect(saved.petId, 'pet-a');
+      expect(saved.name, 'Gocce Finte');
+      expect(saved.dose, isNull);
+      expect(saved.times, ['06:30', '08:00']);
+      expect(saved.repeat, everyDay);
+      expect(saved.start, DateTime(2031, 12, 28));
+      expect(saved.notify, isTrue);
+    });
+
+    testWidgets('adds one every three weeks, only in some months', (
+      tester,
+    ) async {
+      final care = await pump(
+        tester,
+        location: petPath('pet-a'),
+        care: FakePetCareRepository(),
+      );
+      await tap(tester, find.text(addMedicineLabel));
+      await tester.enterText(
+        find.byKey(const ValueKey('pet-care-name')),
+        'Compressa Finta',
+      );
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Altro'));
+      expect(find.text('anni'), findsNothing);
+      await tap(tester, find.widgetWithText(ChoiceChip, 'settimane'));
+      await tester.enterText(find.byKey(const ValueKey('repeat-every')), '53');
+      await tester.pumpAndSettle();
+      expect(find.text(repeatErrorText(52)), findsOneWidget);
+      await tester.enterText(find.byKey(const ValueKey('repeat-every')), '3');
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Conferma'));
+      expect(find.widgetWithText(ChoiceChip, 'Ogni 3 settimane'), findsOne);
+      // One time only.
+      expect(find.text(addDoseTimeLabel), findsNothing);
+      expect(find.text(medicineFirstLabel), findsOneWidget);
+
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Certi mesi'));
+      await tap(tester, find.text(fromMonthLabel));
+      await tap(tester, find.text('Marzo'));
+      await tap(tester, find.byType(Switch));
+      await tap(tester, find.byKey(const ValueKey('pet-care-save')));
+      final saved = care.medicines.single;
+      expect(saved.repeat, const PetRepeat(3, PetRepeatUnit.week));
+      expect(saved.times, ['08:00']);
+      expect((saved.fromMonth, saved.toMonth), (3, 12));
+      expect(saved.end, isNull);
+      expect(saved.notify, isFalse);
+    });
+
+    testWidgets('months without a dose are said', (tester) async {
+      final care = await pump(
+        tester,
+        location: petPath('pet-b'),
+        care: withMedicines(),
+      );
+      care.error = const PetCareRefused('medicine_never_given');
+      await tap(tester, find.text(addMedicineLabel));
+      await tester.enterText(
+        find.byKey(const ValueKey('pet-care-name')),
+        'Gocce Finte',
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, find.byKey(const ValueKey('pet-care-save')));
+      expect(find.textContaining('non cadrebbe mai una dose'), findsOneWidget);
+      expect(find.byType(MedicineFormSheet), findsOneWidget);
+    });
+
+    testWidgets('a period needs its last day', (tester) async {
+      final care = await pump(
+        tester,
+        location: petConditionPath('pet-b', 'condition-a'),
+        care: withMedicines(),
+      );
+      await tap(tester, find.text(addMedicineLabel));
+      await tester.enterText(
+        find.byKey(const ValueKey('pet-care-name')),
+        'Gocce Finte',
+      );
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Dal … al …'));
+      final save = find.byKey(const ValueKey('pet-care-save'));
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      await tap(tester, find.text(medicineUntilLabel));
+      await tap(tester, find.text('OK'));
+      await tap(tester, save);
+      expect(care.medicines.last.end, DateTime(2031, 12, 28));
+      expect(care.medicines.last.conditionId, 'condition-a');
+    });
+
+    testWidgets('the doses not read are said', (tester) async {
+      final care = await pump(
+        tester,
+        location: petPath('pet-b'),
+        care: withMedicines(),
+      );
+      care.error = const _NoNetwork();
+      await tap(tester, find.text('Sciroppo Finto'));
+      expect(find.text(dosesNotReadText), findsOneWidget);
     });
   });
 }
