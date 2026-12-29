@@ -2,7 +2,8 @@
  * The texts of the notifications (notifiche.md, section 3), by kind. The
  * ones of the bank movements and of the versions never have an amount, a
  * bank or a counterparty; the ones on what the members do together say them,
- * and the ones of the animals say the animal and the reminder.
+ * and the ones of the animals say the animal and the reminder, or the
+ * medicine.
  */
 
 import { isRecord } from "../_shared/http.ts";
@@ -14,6 +15,8 @@ export interface NotificationText {
   channel: string;
   /** What the tap opens: a path of the app, or an address. */
   link?: string;
+  /** Seconds it is worth on a device that is off; a day without it. */
+  ttl?: number;
 }
 
 type Data = Record<string, unknown>;
@@ -111,6 +114,17 @@ export function textOf(kind: string, data: unknown): NotificationText | null {
         body,
         channel: "pets",
         link: pet === null ? PETS : `${PETS}/${pet}`,
+      };
+    }
+    case "pet_doses": {
+      const body = doseBody(data);
+      return body === null ? null : {
+        title: "Animali",
+        body,
+        channel: "pets",
+        // M1 has "Fatto" of today's doses.
+        link: PETS,
+        ttl: 2 * 3600,
       };
     }
   }
@@ -425,6 +439,21 @@ function consentText(kind: string, data: Data): NotificationText | null {
     }. Rinnovalo per continuare a ricevere i movimenti.`;
   }
   return { title: "Banche", body, channel: "banks", link: "/finance/accounts" };
+}
+
+/** "Micia: Sciroppo Finto, 5 ml, alle 08:00.", or how many there are at the same time. */
+function doseBody(data: Data): string | null {
+  const count = countOf(data);
+  if (count === null) return null;
+  // The phone may get it later: the text says which dose it is.
+  const time = /^\S+ (\d{2}:\d{2})/.exec(text(data.slot) ?? "")?.[1];
+  if (time === undefined) return null;
+  if (count > 1) return `${count} medicine da dare alle ${time}.`;
+  const pet = text(data.pet_name);
+  const name = text(data.name);
+  if (pet === null || name === null) return null;
+  const dose = text(data.dose);
+  return `${pet}: ${name}${dose === null ? "" : `, ${dose}`}, alle ${time}.`;
 }
 
 /** What is due: the reminder when it is only one, else how many. */

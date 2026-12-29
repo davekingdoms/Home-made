@@ -193,7 +193,7 @@ reset role;
 
 -- Jobs
 select is(
-  (select count(*)::int from cron.job where jobname like 'notify-%' and active), 9, 'nine jobs'
+  (select count(*)::int from cron.job where jobname like 'notify-%' and active), 10, 'ten jobs'
 );
 select ok(not public.request_notifications(), 'without the URL of the project nothing is asked, and nothing raises');
 

@@ -133,7 +133,7 @@ export function messageOf(fid: string, text: NotificationText) {
     data: text.link === undefined ? {} : { link: text.link },
     android: {
       priority: "HIGH",
-      ttl: TTL,
+      ttl: text.ttl === undefined ? TTL : `${text.ttl}s`,
       notification: {
         channel_id: text.channel,
         visibility: "PRIVATE",

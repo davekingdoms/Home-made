@@ -9,7 +9,7 @@ import {
 } from "../_shared/testing/fake_supabase.ts";
 import { json } from "../_shared/testing/fake_fetch.ts";
 import { generateTestKeys, verifyJwt } from "../_shared/testing/rsa.ts";
-import { FCM_URL, GOOGLE_TOKEN_URL } from "./fcm.ts";
+import { FCM_URL, GOOGLE_TOKEN_URL, messageOf } from "./fcm.ts";
 import { createHandler } from "./handler.ts";
 import { textOf } from "./texts.ts";
 
@@ -494,4 +494,31 @@ Deno.test("texts: the reminders of the animals", () => {
   assertEquals(textOf("pet_reminders", { count: 1 }), null);
   assertEquals(textOf("pet_reminders", { count: 2 }), null);
   assertEquals(textOf("pet_reminders", {}), null);
+});
+
+Deno.test("texts: the doses of the medicines, worth two hours", () => {
+  const one = (more: Record<string, unknown> = {}) =>
+    textOf("pet_doses", {
+      slot: "2031-05-10 08:00:00",
+      count: 1,
+      pet: "00000000-0000-4000-8000-0000000000e1",
+      pet_name: "Micia",
+      name: "Sciroppo Finto",
+      ...more,
+    });
+  assertEquals(one({ dose: "5 ml" }), {
+    title: "Animali",
+    body: "Micia: Sciroppo Finto, 5 ml, alle 08:00.",
+    channel: "pets",
+    link: "/pets",
+    ttl: 7200,
+  });
+  assertEquals(one()?.body, "Micia: Sciroppo Finto, alle 08:00.");
+  assertEquals(messageOf("token-uno", one()!).android.ttl, "7200s");
+  assertEquals(
+    textOf("pet_doses", { slot: "2031-05-10 08:00:00", count: 2 })?.body,
+    "2 medicine da dare alle 08:00.",
+  );
+  assertEquals(textOf("pet_doses", { count: 2 }), null);
+  assertEquals(textOf("pet_doses", { count: 1, name: "Sciroppo" }), null);
 });

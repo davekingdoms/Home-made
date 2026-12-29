@@ -6,8 +6,8 @@ Stato: nel codice.
 
 ## 1. Regole
 
-- **Mai a chi fa l'azione**, solo ai membri attivi. Solo in italiano. I promemoria degli animali non sono un'azione: arrivano a tutti, anche a chi li ha scritti.
-- **Testi:** i nuovi movimenti, il riassunto del mese e la nuova versione non dicono mai importi, banche, esercenti o nomi; la categoria sopra il solito dice solo il nome della categoria. Le notifiche su ciò che fanno gli altri membri dicono chi, l'esercente e la **propria** quota o l'importo; chi viene tolto da una spesa ne riceve solo la data. Quelle delle banche dicono il nome della banca, solo al proprietario; quelle degli animali il nome dell'animale e del promemoria.
+- **Mai a chi fa l'azione**, solo ai membri attivi. Solo in italiano. I promemoria e le medicine degli animali non sono un'azione: arrivano a tutti, anche a chi li ha scritti.
+- **Testi:** i nuovi movimenti, il riassunto del mese e la nuova versione non dicono mai importi, banche, esercenti o nomi; la categoria sopra il solito dice solo il nome della categoria. Le notifiche su ciò che fanno gli altri membri dicono chi, l'esercente e la **propria** quota o l'importo; chi viene tolto da una spesa ne riceve solo la data. Quelle delle banche dicono il nome della banca, solo al proprietario; quelle degli animali il nome dell'animale e del promemoria, o della medicina con la dose.
 - **Una per autore e tipo:** la prima modifica di un membro apre una finestra di **2 minuti**; alla fine l'altro riceve una notifica per ogni tipo, con il totale se sono più di una ("Anna ti ha aggiunto a 12 spese."). Si confronta com'era prima con com'è adesso: ciò che nel frattempo è stato annullato non si racconta. Chi modifica a sua volta la stessa cosa non riceve più la notifica: sa già com'è.
 - **Solo le azioni di una persona:** sincronizzazioni, job e abbinamenti automatici non avvisano gli altri membri.
 - **Un interruttore per gruppo, sull'account**, tutti accesi all'inizio: chiave `notifications.<gruppo>` di `user_settings.preferences`, `off` o `on` (assente = acceso). Il server non mette in coda quelle spente. Ogni gruppo è anche un **canale Android** con lo stesso nome, così ogni dispositivo lo silenzia da sé. Il gruppo `pets` "Animali" c'è, in I11 e tra i canali, solo con la funzione in sviluppo accesa.
@@ -28,6 +28,7 @@ Stato: nel codice.
 | `month_closed` | `month` "Riassunto del mese" | il 1°, dopo il giro del mattino, per il mese appena finito | i membri che nel mese hanno spese in "Personale" ([`analisi.md`](analisi.md)) |
 | `spending_above` | `spending` "Categoria sopra il solito" | dopo il giro del mattino, quando la spesa del mese in una macrocategoria ha già superato la propria media | il membro, sui numeri di "Personale" |
 | `pet_reminders` | `pets` "Animali" | alle 8:00 in Italia: il giorno del promemoria e i giorni prima scelti nel promemoria ([`animali.md`](animali.md), sezione 4). **Una al giorno per persona**, con tutti i promemoria insieme. Solo con la funzione in sviluppo accesa | tutti i membri |
+| `pet_doses` | `pets` | all'ora di una dose che nessuno ha ancora segnato, se la medicina ha l'avviso acceso ([`animali.md`](animali.md), sezione 4). **Una per orario**, con tutte le medicine di quell'ora. Solo con la funzione in sviluppo accesa | tutti i membri |
 | `consent_expiring`, `consent_expired` | `banks` "Banche" | dopo il giro del mattino: mancano 7 giorni o meno alla fine del consenso, o è finito (da non più di 7 giorni). Una volta ciascuna; un rinnovo ricomincia da capo | il proprietario |
 | `member_joined`, `member_left`, `default_shares_changed`, `household_renamed` | `household` "Casa e membri" | ingresso, uscita, quote predefinite salvate, nome della casa | gli altri membri |
 | `category_renamed`, `category_archived`, `category_merged`, `category_shared` e gli stessi con `tag_` | `categories` "Categorie e tag" | modifiche a categorie e tag condivisi, o resi condivisi | gli altri membri |
@@ -49,6 +50,7 @@ Stato: nel codice.
 | `month_closed` | "Settembre è chiuso" | "Guarda quanto hai speso e in cosa." | G1, "Personale", su quel mese (`?month=2031-09&view=personal`) |
 | `spending_above` | "Categoria sopra il solito" | "«Cibo» ha già superato la tua media mensile." · "«Cibo» e «Casa» hanno già superato la tua media mensile." · con più di tre "4 categorie hanno già superato la tua media mensile." | G1, "Personale", mese in corso (`?view=personal`) |
 | `pet_reminders` | "Animali" | "Micia: Vaccino annuale, tra 3 giorni." ("domani", "oggi", con l'ora se c'è "oggi alle 10:30") · con più di uno "2 promemoria per oggi." · "2 promemoria nei prossimi giorni." · "1 promemoria per oggi, 2 nei prossimi giorni." | M2 dell'animale; M1 se sono più di uno; l'hub con la funzione spenta |
+| `pet_doses` | "Animali" | "Micia: Sciroppo Finto, 5 ml, alle 08:00." · con più di una "2 medicine da dare alle 08:00." | M1; l'hub con la funzione spenta |
 
 Quelle su ciò che fanno gli altri (titolo: "Spese condivise", "Conguagli", "Saldo iniziale", "Banche", "Casa e membri", "Categorie", "Tag", "Salvadanai"):
 
@@ -84,13 +86,14 @@ Per un'entrata: "a un'entrata", "una tua entrata", "3 entrate"; spese ed entrate
 - **`notify_bank_consents()`:** job `notify-consents`, 25 minuti dopo il giro del mattino.
 - **`notify_analysis(today)`:** job `notify-analysis`, insieme ai consensi, con la data italiana: mese chiuso e categorie sopra il solito, con le righe di `analysis_lines` ([`schema.md`](schema.md), sezione 10).
 - **`notify_pet_reminders(today)`:** job `notify-pets`, alle 8:00 in Italia, solo per le case con la funzione accesa (`development_features`). Un promemoria scaduto non avvisa più.
+- **`notify_pet_doses(moment)`:** job `notify-pet-doses`, ogni minuto, con l'ora italiana e per le stesse case: le dosi la cui ora è arrivata negli ultimi 10 minuti. `claim_notifications()` non manda più quelle in coda da oltre mezz'ora, né quelle con tutte le medicine già date.
 
 - **`notifications`:** la coda, una riga per notifica e persona: `kind`, `data` (solo ciò che serve al testo), `status` (`pending`, `sent`, `no_device`, `failed`), tentativi. L'app non la legge. Si tiene 30 giorni.
 - **`app_releases`:** `build` (numero di build di Android), `name` ("1.1.0"), `url`, `released_at`. La scrive `release.yml` dopo la distribuzione e, su `dev`, `distribute.yml` con la build nel nome ("1.1.0 (66)"), perché più build di prova hanno la stessa versione; la leggono tutti gli utenti con l'accesso. Un errore lì è un avviso nel log, non ferma il rilascio.
 - **Job** (`pg_cron`, come quelli delle banche): `notify-movements-morning` e `notify-movements` 5, 15 e 25 minuti dopo ogni giro (`notify_new_movements()`): finché un'altra banca della stessa persona si sta sincronizzando (al più 20 minuti) si aspetta, così la notifica resta una; `notify-pending` ogni 10 minuti, se c'è qualcosa da mandare; `notify-cleanup` ogni domenica; `notify-cleanup-runs` ogni notte, che toglie lo storico dei job più vecchio di 7 giorni.
 - **`sync_runs.notified_at`:** il giro già contato; ogni esecuzione conta una volta sola, e quelle iniziate più di un'ora prima non contano più.
 - **Edge Function `notify`** (`POST` senza parametri): dai job con `x-sync-secret`, o con una chiave segreta in `apikey`; altrimenti `401`. Risponde subito (`202`) e invia dopo, come `eb-sync`. `claim_notifications()` prenota per 5 minuti le notifiche in attesa con i dispositivi di ogni persona; `finish_notification()` le chiude. Riuscita se arriva ad almeno un dispositivo; se nessuno può per ora, resta in coda: al più 5 tentativi, sempre più distanti, e 24 ore. Un dispositivo che Firebase non conosce più (`UNREGISTERED`) perde il suo indirizzo.
-- **Firebase Cloud Messaging, HTTP v1:** token OAuth dall'account di servizio nel secret `FCM_SERVICE_ACCOUNT` (JSON, solo il ruolo di invio), un messaggio per dispositivo con il **Firebase Installation ID** (`fid`). Senza il secret, o se Google rifiuta l'accesso, la coda resta com'è e nessun tentativo si consuma (`fcm_not_configured`, `fcm_sign_in_failed`).
+- **Firebase Cloud Messaging, HTTP v1:** token OAuth dall'account di servizio nel secret `FCM_SERVICE_ACCOUNT` (JSON, solo il ruolo di invio), un messaggio per dispositivo con il **Firebase Installation ID** (`fid`). Su un dispositivo spento vale un giorno, l'avviso di una dose 2 ore. Senza il secret, o se Google rifiuta l'accesso, la coda resta com'è e nessun tentativo si consuma (`fcm_not_configured`, `fcm_sign_in_failed`).
 - Nei log solo passi, codici e conteggi: mai testi, indirizzi né account.
 
 ## 5. App
