@@ -4,9 +4,11 @@ import 'package:homemade/design/trend_chart.dart';
 import 'package:homemade/features/finance/accounts/account_detail_screen.dart';
 import 'package:homemade/features/finance/accounts/accounts_screen.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
+import 'package:homemade/features/finance/analytics/analysis_screen.dart';
 import 'package:homemade/features/finance/history/history_chart.dart';
 import 'package:homemade/features/finance/history/history_controller.dart';
 import 'package:homemade/features/finance/history/history_model.dart';
+import 'package:homemade/features/finance/history/history_pages.dart';
 import 'package:homemade/features/finance/history/supabase_history_repository.dart';
 import 'package:homemade/features/finance/investments/investment_detail_screen.dart';
 import 'package:homemade/features/finance/investments/investment_parts.dart';
@@ -16,6 +18,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
+import 'helpers/analysis_fakes.dart';
 import 'helpers/bank_fakes.dart';
 import 'helpers/fakes.dart';
 import 'helpers/history_fakes.dart';
@@ -325,6 +328,52 @@ void main() {
       expect(find.byType(TrendChart), findsNothing);
       expect(find.text('6.400,00\u00a0€'), findsWidgets);
       expect(find.text(readAccountsFailedMessage), findsNothing);
+    });
+  });
+
+  group('G1', () {
+    Future<void> open(
+      WidgetTester tester,
+      Map<HistoryKind, HistoryLine> totals,
+    ) => pumpApp(
+      tester,
+      location: analysisPath,
+      now: analysisNow,
+      window: const Size(400, 2600),
+      history: FakeHistoryRepository(totals: totals),
+    );
+
+    testWidgets('has the totals in Personale, never in Comune', (tester) async {
+      await open(tester, _totals().totals);
+      expect(find.byType(HistoryTotalsCard), findsNothing);
+      await tester.tap(find.text('Personale'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HistoryTotalsCard), findsOneWidget);
+      expect(find.text('6.400,00\u00a0€').hitTestable(), findsOneWidget);
+      expect(find.byType(PageDots), findsOneWidget);
+      await tester.drag(find.byType(SwipePages), const Offset(-250, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('3.600,00\u00a0€').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('without investments left has only the accounts', (
+      tester,
+    ) async {
+      await open(tester, {
+        ..._totals().totals,
+        HistoryKind.investments: _line([...List.filled(20, 5000), 0]),
+      });
+      await tester.tap(find.text('Personale'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TrendChart), findsOneWidget);
+      expect(find.byType(PageDots), findsNothing);
+    });
+
+    testWidgets('with less than a week of data has no card', (tester) async {
+      await open(tester, {HistoryKind.accounts: _line(List.filled(6, 1000))});
+      await tester.tap(find.text('Personale'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HistoryTotalsCard), findsNothing);
     });
   });
 

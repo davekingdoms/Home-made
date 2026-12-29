@@ -1,6 +1,6 @@
 # Grafici di andamento
 
-Linea del saldo o del valore nel tempo in **Conti** (H1), dettaglio del conto (H2), dettaglio dell'investimento (H7) e dettaglio del salvadanaio (C4.1). Schermate in [`conti.md`](conti.md), [`investimenti.md`](investimenti.md) e [`riepilogo-saldi.md`](riepilogo-saldi.md), componente in [`stile.md`](stile.md), funzioni in [`schema.md`](schema.md). Esempi inventati.
+Linea del saldo o del valore nel tempo in **Conti** (H1), **Analisi** (G1), dettaglio del conto (H2), dettaglio dell'investimento (H7) e dettaglio del salvadanaio (C4.1). Schermate in [`conti.md`](conti.md), [`investimenti.md`](investimenti.md) e [`riepilogo-saldi.md`](riepilogo-saldi.md), componente in [`stile.md`](stile.md), funzioni in [`schema.md`](schema.md). Esempi inventati.
 
 **Quando arriva cosa.** GRAF.1: saldo di ogni giorno e funzioni di lettura, senza schermate. GRAF.2: componente e schermate.
 
@@ -9,11 +9,13 @@ Linea del saldo o del valore nel tempo in **Conti** (H1), dettaglio del conto (H
 | Schermata | Linea | Sotto l'importo |
 |---|---|---|
 | **H1**, card in alto, tre pagine da scorrere con i pallini | "I tuoi conti", "Investimenti", "Patrimonio" (conti e investimenti insieme) | "+120,00 € in 3 mesi" |
+| **G1**, in Personale, ultima card | Le stesse tre pagine di H1 | Come in H1 |
 | **H2** | Saldo del conto | — |
 | **H7** | Valore dell'investimento e, tratteggiato, il **costo** | — |
 | **C4.1** | Totale del salvadanaio, a gradini | — |
 
 - La pagina "Patrimonio" prende il posto della riga "Con gli investimenti …". Senza investimenti c'è solo la prima pagina, senza pallini.
+- **G1:** mai in Comune, perché i conti sono solo di chi li ha; da soli in casa tutto è Personale. La card ha i periodi suoi: non segue il periodo scelto in alto. Senza una linea di almeno 7 giorni non c'è.
 - Niente grafici nell'hub e in C1; nessun totale dei salvadanai, che hanno obiettivi diversi e membri diversi.
 - Visibilità: quella dei dati. Conti, investimenti e patrimonio solo del proprietario; il salvadanaio a tutti i suoi membri. Uguale con 1, 2, 3 o più membri.
 
@@ -45,12 +47,12 @@ L'ultimo valore è sempre il numero mostrato nella schermata.
 - **Periodo:** "1 mese", "3 mesi" (predefinito), "1 anno", "Tutto"; l'ultima scelta resta sul dispositivo e vale per tutti i grafici. Un periodo più lungo dei dati li mostra tutti e la variazione dice "dal 2 gen".
 - **Asse verticale:** da 2 a 4 valori tondi a sinistra ("6.000 €"), ognuno con una linea sottile. La scala non parte da zero, ma copre almeno il 20% del valore più alto: un'oscillazione piccola resta piccola.
 - **Asse orizzontale:** primo giorno e "oggi".
-- **Con il dito** sulla linea: giorno e importo ("1.218,37 € · 5 feb"), anche il costo per gli investimenti; tolto il dito torna l'ultimo giorno. Trascinando in orizzontale si scorrono i giorni; in H1 con più pagine il trascinamento cambia pagina e i giorni si leggono tenendo premuto.
+- **Con il dito** sulla linea: giorno e importo ("1.218,37 € · 5 feb"), anche il costo per gli investimenti; tolto il dito torna l'ultimo giorno. Trascinando in orizzontale si scorrono i giorni; in H1 e G1 con più pagine il trascinamento cambia pagina e i giorni si leggono tenendo premuto.
 - **Colore:** quello della palette, mai verde o rosso: `credito` e `debito` restano ai saldi tra membri.
 
 ## 4. Stati
 
-- **Meno di 7 giorni di dati:** nessun grafico, la schermata resta com'era. In H1 vale per tutte e tre le linee: se almeno una basta ci sono le pagine, e quella troppo corta ha solo l'importo.
+- **Meno di 7 giorni di dati:** nessun grafico, la schermata resta com'era. In H1 e G1 vale per tutte e tre le linee: se almeno una basta ci sono le pagine, e quella troppo corta ha solo l'importo.
 - **Caricamento, offline ed errore:** resta l'ultima linea letta nella sessione, altrimenti il grafico non c'è; mai un errore solo per il grafico.
 - **TalkBack:** periodo, primo e ultimo valore, minimo e massimo con il loro giorno; i periodi e le pagine sono pulsanti.
 - **Testo grande:** i valori dell'asse e i periodi al massimo al 130%. **Tablet:** la larghezza della colonna, 640 dp.

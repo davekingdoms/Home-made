@@ -16,7 +16,7 @@ Nel codice con l'iterazione 10, per parti: server (10.1), G1 (10.2), G2 (10.3), 
 
 ## G1 — Analisi
 
-**Comune:** numero in alto, categorie, andamento, entrate, rate, ricorrenti, salvadanai condivisi. **Personale:** numero in alto, categorie, andamento, rate, ricorrenti, salvadanai propri. In alto a destra "Report" → G2.
+**Comune:** numero in alto, categorie, andamento, entrate, rate, ricorrenti, salvadanai condivisi. **Personale:** numero in alto, categorie, andamento, rate, ricorrenti, salvadanai propri, conti e investimenti nel tempo. In alto a destra "Report" → G2.
 
 ### G1.1 Periodo
 Si apre sul **mese in corso**; dalla notifica del mese chiuso su quel mese ([`notifiche.md`](notifiche.md)). Foglio "Periodo": mese, trimestre, anno, intervallo libero; frecce per il periodo prima e dopo, mai nel futuro né prima della data di inizio.
@@ -57,6 +57,9 @@ Si apre sul **mese in corso**; dalla notifica del mese chiuso su quel mese ([`no
 
 ### G1.9 Storico dei salvadanai
 Card in fondo, **"Salvadanai condivisi"** in Comune (quelli con altri membri) e **"I tuoi salvadanai"** in Personale (quelli di un membro solo); da soli in casa tutti, in "I tuoi salvadanai". Per ogni salvadanaio attivo, ai suoi soli membri: nome, totale accantonato alla fine dell'ultimo mese del periodo e le colonne degli ultimi tre mesi ("lug", "ago", "set"), senza importi (li legge TalkBack). Prima della prima voce il salvadanaio non c'è. Tocco → C4.1.
+
+### G1.10 Conti e investimenti nel tempo (solo Personale)
+Ultima card: le tre pagine di Conti ("I tuoi conti", "Investimenti", "Patrimonio") con il grafico di andamento ([`grafici.md`](grafici.md)). Mai in Comune: i saldi li vede solo chi ha i conti. Ha i periodi suoi e non segue G1.1.
 
 ## G2 — Report
 

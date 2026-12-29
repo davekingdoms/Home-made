@@ -7,7 +7,6 @@ import 'package:homemade/core/money/money.dart';
 import 'package:homemade/design/content_column.dart';
 import 'package:homemade/design/cookie.dart';
 import 'package:homemade/design/highlight_card.dart';
-import 'package:homemade/design/swipe_pages.dart';
 import 'package:homemade/features/finance/accounts/account_parts.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/finance/accounts/bank_link_return.dart';
@@ -20,9 +19,9 @@ import 'package:homemade/features/finance/accounts/sync_snack.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart'
     show showDetailSheet;
 import 'package:homemade/features/finance/finance_bar.dart';
-import 'package:homemade/features/finance/history/history_chart.dart';
 import 'package:homemade/features/finance/history/history_controller.dart';
 import 'package:homemade/features/finance/history/history_model.dart';
+import 'package:homemade/features/finance/history/history_pages.dart';
 import 'package:homemade/features/finance/investments/investment_detail_screen.dart'
     show readInvestmentsFailedText, retryInvestmentsLabel, savedInvestmentSnack;
 import 'package:homemade/features/finance/investments/investment_model.dart';
@@ -42,8 +41,7 @@ export 'package:homemade/features/finance/accounts/sync_snack.dart'
     show accountsPath, renewPath;
 
 /// Texts of H1 (`docs/spec/conti.md`).
-const accountsTitle = 'I tuoi conti';
-const wealthTitle = 'Patrimonio';
+const String accountsTitle = accountsTotalTitle;
 const linkBankLabel = 'Collega banca';
 const manualAccountLabel = 'Conto manuale';
 const firstBankTitle = 'Collega la tua prima banca';
@@ -518,7 +516,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
 /// the banks were last updated and, with other members, that they see their
 /// own accounts. With a trend chart (`docs/spec/grafici.md`) the investments
 /// and everything together have a page each. A null [total] while loading.
-class _Head extends ConsumerStatefulWidget {
+class _Head extends ConsumerWidget {
   const new({
     this.total,
     this.investments,
@@ -539,33 +537,23 @@ class _Head extends ConsumerStatefulWidget {
   final bool othersSeeTheirs;
 
   @override
-  ConsumerState<_Head> createState() => _HeadState();
-}
-
-class _HeadState extends ConsumerState<_Head> {
-  int _page = 0;
-
-  void _open(int page) => setState(() => _page = page);
-
-  @override
-  Widget build(BuildContext context) => HighlightCard(
+  Widget build(BuildContext context, WidgetRef ref) => HighlightCard(
     band: HighlightBand.end,
-    child: OnHighlight(child: Builder(builder: _content)),
+    child: OnHighlight(
+      child: Builder(
+        builder: (context) =>
+            _content(context, ref.watch(historyControllerProvider)),
+      ),
+    ),
   );
 
-  Widget _content(BuildContext context) {
+  Widget _content(BuildContext context, HistoryState history) {
     final theme = Theme.of(context);
     final small = theme.textTheme.bodySmall?.amount.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    Widget number(String text) => FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: AlignmentDirectional.centerStart,
-      child: Text(text, style: theme.textTheme.displaySmall?.amount),
-    );
-    final updated = widget.updated;
     final lock = [
-      if (widget.othersSeeTheirs)
+      if (othersSeeTheirs)
         const Padding(
           padding: EdgeInsets.only(top: AppSpacing.xs),
           child: AccountLabel(
@@ -575,24 +563,29 @@ class _HeadState extends ConsumerState<_Head> {
         ),
     ];
 
-    final history = ref.watch(historyControllerProvider);
-    final pages = [
-      for (final (kind, title, total) in [
-        (HistoryKind.accounts, accountsTitle, widget.total),
-        (HistoryKind.investments, investmentsTitle, widget.investments),
-        (HistoryKind.netWorth, wealthTitle, widget.withInvestments),
+    final pages = <HistoryPage>[
+      for (final (kind, total) in [
+        (HistoryKind.accounts, total),
+        (HistoryKind.investments, investments),
+        (HistoryKind.netWorth, withInvestments),
       ])
-        if (total != null) (kind, title, total, history.chart(kind)),
+        if (total != null)
+          (kind: kind, total: total, line: history.chart(kind)),
     ];
-    final charts = widget.total != null && pages.any((page) => page.$4 != null);
+    final charts = total != null && pages.any((page) => page.line != null);
     if (!charts) {
       return Column(
         // As wide as the page while there is only the title.
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(accountsTitle, style: small),
-          if (widget.total case final total?) number(total),
-          if (widget.withInvestments case final all?)
+          if (total case final total?)
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(total, style: theme.textTheme.displaySmall?.amount),
+            ),
+          if (withInvestments case final all?)
             Text(
               'Con gli investimenti $all',
               style: withWeight(
@@ -606,49 +599,16 @@ class _HeadState extends ConsumerState<_Head> {
       );
     }
 
-    final page = _page.clamp(0, pages.length - 1);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SwipePages(
-          page: page,
-          onPage: _open,
-          children: [
-            for (final (kind, title, total, line) in pages)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    kind == HistoryKind.accounts && updated != null
-                        ? '$title · aggiornato $updated'
-                        : title,
-                    style: small,
-                  ),
-                  number(total),
-                  if (line != null) ...[
-                    HistoryChange(
-                      line,
-                      withoutPayments: kind == HistoryKind.investments,
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    HistoryLineChart(
-                      line,
-                      highlighted: true,
-                      dragReads: pages.length == 1,
-                    ),
-                  ],
-                ],
-              ),
-          ],
+        HistoryPages(
+          pages: pages,
+          titleStyle: small,
+          totalStyle: theme.textTheme.displaySmall,
+          accountsNote: updated == null ? null : 'aggiornato $updated',
+          highlighted: true,
         ),
-        const HistoryPeriods(highlighted: true),
-        if (pages.length > 1)
-          PageDots(
-            labels: [for (final (_, title, _, _) in pages) title],
-            page: page,
-            onPage: _open,
-          ),
-        if (pages[page].$4 case final line?) HistoryNote(line),
         ...lock,
       ],
     );
