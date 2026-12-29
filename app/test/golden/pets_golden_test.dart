@@ -178,6 +178,18 @@ void main() {
     await matches(MaterialApp, 'medicine_form_phone_dark');
   });
 
+  testWidgets('a medicine for some days', (tester) async {
+    await open(
+      tester,
+      location: petPath('pet-b'),
+      height: 1100,
+      medicines: [miciaSyrup],
+    );
+    await tap(tester, find.text('Sciroppo Finto'));
+    await tap(tester, find.byKey(const ValueKey('medicine-edit')));
+    await matches(MaterialApp, 'medicine_form_days_phone_dark');
+  });
+
   testWidgets('M3', (tester) async {
     await open(
       tester,

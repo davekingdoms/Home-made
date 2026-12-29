@@ -1390,6 +1390,51 @@ void main() {
       expect(care.medicines.last.conditionId, 'condition-a');
     });
 
+    testWidgets('a period of some days finds its last one', (tester) async {
+      final care = await pump(
+        tester,
+        location: petPath('pet-a'),
+        care: FakePetCareRepository(),
+      );
+      await tap(tester, find.text(addMedicineLabel));
+      await tester.enterText(
+        find.byKey(const ValueKey('pet-care-name')),
+        'Gocce Finte',
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Dal … al …'));
+      final days = find.byKey(const ValueKey('medicine-days'));
+      final save = find.byKey(const ValueKey('pet-care-save'));
+      String written() => tester.widget<TextField>(days).controller!.text;
+
+      await tester.enterText(days, '10');
+      await tester.pumpAndSettle();
+      // The first day counts.
+      expect(find.text('6 gen 2032'), findsOneWidget);
+      // Another first day keeps the length.
+      await tap(tester, find.text(medicineFromLabel));
+      await tester.tap(find.text('27').last);
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('OK'));
+      expect(find.text('5 gen 2032'), findsOneWidget);
+      expect(written(), '10');
+      // Another last day changes it.
+      await tap(tester, find.text(medicineUntilLabel));
+      await tester.tap(find.text('8').last);
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('OK'));
+      expect(written(), '13');
+
+      await tester.enterText(days, '0');
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      await tester.enterText(days, '7');
+      await tester.pumpAndSettle();
+      await tap(tester, save);
+      expect(care.medicines.single.start, DateTime(2031, 12, 27));
+      expect(care.medicines.single.end, DateTime(2032, 1, 2));
+    });
+
     testWidgets('the doses not read are said', (tester) async {
       final care = await pump(
         tester,

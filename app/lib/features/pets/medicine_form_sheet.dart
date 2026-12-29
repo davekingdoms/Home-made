@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:homemade/features/finance/detail/detail_actions.dart'
     show capitalized;
@@ -32,6 +33,7 @@ const removeDoseTimeTooltip = "Togli l'orario";
 const medicineFirstLabel = 'Prima dose';
 const medicineFromLabel = 'Dal';
 const medicineUntilLabel = 'Al';
+const medicineDaysLabel = 'Per quanti giorni';
 const fromMonthLabel = 'Da';
 const toMonthLabel = 'A';
 const doseNoticeTitle = "Avvisa all'ora della dose";
@@ -91,6 +93,7 @@ class _MedicineFormSheetState extends ConsumerState<MedicineFormSheet> {
   };
   late DateTime _start = widget.medicine?.start ?? _today;
   late DateTime? _end = widget.medicine?.end;
+  late final _days = TextEditingController(text: _daysText);
   late int _fromMonth = widget.medicine?.fromMonth ?? _today.month;
   late int _toMonth = widget.medicine?.toMonth ?? _today.month;
   late bool _notify = widget.medicine?.notify ?? true;
@@ -105,6 +108,7 @@ class _MedicineFormSheetState extends ConsumerState<MedicineFormSheet> {
     _name.dispose();
     _dose.dispose();
     _note.dispose();
+    _days.dispose();
     super.dispose();
   }
 
@@ -164,6 +168,33 @@ class _MedicineFormSheetState extends ConsumerState<MedicineFormSheet> {
   static String _monthName(int month) =>
       capitalized(italianMonth(DateTime(2000, month)));
 
+  /// How many days the period has, with its first and its last.
+  String get _daysText => switch (_end) {
+    final end? when !end.isBefore(_start) => '${daysBetween(_start, end) + 1}',
+    _ => '',
+  };
+
+  /// The last day after as many days as written; none without a number.
+  void _setDays() {
+    final days = int.tryParse(_days.text) ?? 0;
+    setState(
+      () => _end = days == 0
+          ? null
+          : DateTime(_start.year, _start.month, _start.day + days - 1),
+    );
+  }
+
+  /// Another first day: a period keeps its length.
+  void _setStart(DateTime date) {
+    _start = date;
+    _setDays();
+  }
+
+  void _setEnd(DateTime date) => setState(() {
+    _end = date;
+    _days.text = _daysText;
+  });
+
   /// Whether the period ends before it starts, or has no end yet.
   bool get _wrongDays =>
       _period == MedicinePeriod.dates && (_end?.isBefore(_start) ?? false);
@@ -218,7 +249,7 @@ class _MedicineFormSheetState extends ConsumerState<MedicineFormSheet> {
       date: _start,
       today: _today,
       last: DateTime(_today.year + 5, 12, 31),
-      onChanged: _busy ? null : (date) => setState(() => _start = date),
+      onChanged: _busy ? null : _setStart,
     );
     return InvestmentSheet(
       children: [
@@ -303,7 +334,7 @@ class _MedicineFormSheetState extends ConsumerState<MedicineFormSheet> {
               ? null
               : (period) => setState(() => _period = period),
         ),
-        if (_period == MedicinePeriod.dates)
+        if (_period == MedicinePeriod.dates) ...[
           FieldPair(
             startField,
             DayField(
@@ -312,10 +343,22 @@ class _MedicineFormSheetState extends ConsumerState<MedicineFormSheet> {
               today: _today,
               first: _start,
               last: DateTime(_start.year + 5, 12, 31),
-              onChanged: _busy ? null : (date) => setState(() => _end = date),
+              onChanged: _busy ? null : _setEnd,
             ),
-          )
-        else ...[
+          ),
+          TextField(
+            key: const ValueKey('medicine-days'),
+            controller: _days,
+            enabled: !_busy,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(3),
+            ],
+            decoration: const InputDecoration(labelText: medicineDaysLabel),
+            onChanged: (_) => _setDays(),
+          ),
+        ] else ...[
           if (_period == MedicinePeriod.months)
             EntryGroup(
               children: [
