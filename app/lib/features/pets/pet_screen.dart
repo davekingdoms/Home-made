@@ -34,6 +34,8 @@ const backToPetsLabel = 'Torna agli animali';
 const editPetLabel = 'Modifica';
 const petRemindersTitle = 'Promemoria';
 const historyTitle = 'Storico';
+const conditionsTitle = 'Patologie';
+const addConditionLabel = 'Aggiungi una patologia';
 const noRemindersText = 'Nessun promemoria.';
 const noHistoryText = 'Ancora niente nello storico.';
 const noHistoryOfKindText = 'Niente di questo tipo.';
@@ -62,7 +64,8 @@ enum HistoryFilter {
 String microchipText(String digits) =>
     digits.replaceAllMapped(RegExp(r'\d{3}(?=\d)'), (group) => '${group[0]} ');
 
-/// The page of an animal (M2): its details, its reminders and its history.
+/// The page of an animal (M2): its details, its conditions, its reminders
+/// and its history.
 class PetScreen extends ConsumerStatefulWidget {
   const new({required this.petId, super.key});
 
@@ -196,13 +199,6 @@ class _PetScreenState extends ConsumerState<PetScreen> with PetCareActions {
         .firstOrNull;
     final phone = details.vetPhone;
     final openDetails = offline ? null : () => unawaited(_openDetails(pet));
-    Widget quiet(String text) => Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Text(
-        text,
-        style: theme.textTheme.bodyMedium?.copyWith(color: variant),
-      ),
-    );
     return [
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
@@ -282,9 +278,27 @@ class _PetScreenState extends ConsumerState<PetScreen> with PetCareActions {
         ],
       ),
       PetCareCard(
+        title: conditionsTitle,
+        children: [
+          for (final condition in care.conditions)
+            if (condition.petId == pet.id)
+              PetCareRow(
+                key: ValueKey('condition-${condition.id}'),
+                icon: Symbols.healing_rounded,
+                title: condition.name,
+                subtitle: conditionText(condition, today),
+                onTap: () => context.go(petConditionPath(pet.id, condition.id)),
+              ),
+          PetCareAdd(
+            addConditionLabel,
+            onPressed: offline ? null : () => unawaited(openCondition(pet)),
+          ),
+        ],
+      ),
+      PetCareCard(
         title: petRemindersTitle,
         children: [
-          if (reminders.isEmpty) quiet(noRemindersText),
+          if (reminders.isEmpty) const PetCareQuiet(noRemindersText),
           for (final reminder in reminders)
             ReminderRow(
               key: ValueKey('reminder-${reminder.id}'),
@@ -297,23 +311,9 @@ class _PetScreenState extends ConsumerState<PetScreen> with PetCareActions {
             ),
         ],
       ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xxs,
-          AppSpacing.xs,
-          AppSpacing.xxs,
-          0,
-        ),
-        child: Semantics(
-          header: true,
-          child: Text(
-            historyTitle,
-            style: theme.textTheme.titleSmall?.copyWith(color: variant),
-          ),
-        ),
-      ),
+      const PetCareSection(historyTitle),
       if (history.isEmpty)
-        quiet(noHistoryText)
+        const PetCareQuiet(noHistoryText)
       else ...[
         PetCareChips<HistoryFilter>(
           values: HistoryFilter.values,
@@ -321,24 +321,15 @@ class _PetScreenState extends ConsumerState<PetScreen> with PetCareActions {
           selected: _filter,
           onSelected: (filter) => setState(() => _filter = filter),
         ),
-        if (shown.isEmpty) quiet(noHistoryOfKindText),
+        if (shown.isEmpty) const PetCareQuiet(noHistoryOfKindText),
         Column(
           children: [
             for (final event in shown)
-              PetCareRow(
+              PetEventRow(
                 key: ValueKey('event-${event.id}'),
-                icon: petCareIcon(event.kind),
-                title: event.name,
-                subtitle: [
-                  eventDayText(event, today),
-                  if (event.markedBy case final name?)
-                    '${event.kind.marked} da $name',
-                ].join(' · '),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.xxs,
-                  vertical: AppSpacing.xs,
-                ),
-                onTap: offline
+                event: event,
+                today: today,
+                onOpen: offline
                     ? null
                     : () => unawaited(openEvent([pet], event: event)),
               ),

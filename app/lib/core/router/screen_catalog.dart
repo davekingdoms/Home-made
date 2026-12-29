@@ -61,7 +61,7 @@ class ScreenEntry {
     this.feature,
   });
 
-  /// Inventory code (A1–M2), or the code of a development screen.
+  /// Inventory code (A1–M3), or the code of a development screen.
   final String code;
 
   /// Italian title shown in the interface.
@@ -269,6 +269,14 @@ const screenCatalog = <ScreenEntry>[
     "Scheda dell'animale",
     ScreenLevel.global,
     path: '/pets/:petId',
+    opens: ['M3'],
+    feature: DevelopmentFeature.pets,
+  ),
+  ScreenEntry(
+    'M3',
+    'Patologia',
+    ScreenLevel.global,
+    path: '/pets/:petId/:conditionId',
     feature: DevelopmentFeature.pets,
   ),
 

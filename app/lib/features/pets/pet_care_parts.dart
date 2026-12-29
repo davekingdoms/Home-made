@@ -15,11 +15,15 @@ import 'package:homemade/theme/dimens.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Path of M1 and of M2 (`docs/spec/navigazione.md`).
+/// Path of M1, before the one of M2 (`docs/spec/navigazione.md`).
 const petCarePath = '/pets';
 
 /// Path of M2 of [petId].
 String petPath(String petId) => '$petCarePath/$petId';
+
+/// Path of M3 of [conditionId], a condition of [petId].
+String petConditionPath(String petId, String conditionId) =>
+    '${petPath(petId)}/$conditionId';
 
 /// Texts of M1, M2 and of their sheets (`docs/spec/animali.md`, section 4).
 const doneLabel = 'Fatto';
@@ -205,6 +209,106 @@ class PetCareRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// [event] in the history: its day and who marked it.
+class PetEventRow extends StatelessWidget {
+  const new({
+    required this.event,
+    required this.today,
+    required this.onOpen,
+    super.key,
+  });
+
+  final PetEvent event;
+  final DateTime today;
+
+  /// Null without network.
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) => PetCareRow(
+    icon: petCareIcon(event.kind),
+    title: event.name,
+    subtitle: [
+      eventDayText(event, today),
+      if (event.markedBy case final name?) '${event.kind.marked} da $name',
+    ].join(' · '),
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.xxs,
+      vertical: AppSpacing.xs,
+    ),
+    onTap: onOpen,
+  );
+}
+
+/// The title over the history, out of the cards.
+class PetCareSection extends StatelessWidget {
+  const new(this.title, {super.key});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.xxs,
+        AppSpacing.xs,
+        AppSpacing.xxs,
+        0,
+      ),
+      child: Semantics(
+        header: true,
+        child: Text(
+          title,
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What a part without rows says.
+class PetCareQuiet extends StatelessWidget {
+  const new(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Text(
+        text,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
+/// The last row of a card, which adds one more.
+class PetCareAdd extends StatelessWidget {
+  const new(this.label, {required this.onPressed, super.key});
+
+  final String label;
+
+  /// Null without network.
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpacing.xs),
+      child: TextButton(onPressed: onPressed, child: Text(label)),
+    ),
+  );
 }
 
 /// [reminder] in a list: "Fatto" when it is to do, otherwise its day. With
@@ -419,6 +523,7 @@ class PetCareEntry extends StatelessWidget {
     this.strongValue = false,
     this.icon,
     this.trailing,
+    this.wideTrailing = false,
     super.key,
   });
 
@@ -433,56 +538,66 @@ class PetCareEntry extends StatelessWidget {
   /// A button on the right, apart from the row.
   final Widget? trailing;
 
+  /// Whether [trailing] has a text: with large text it goes under the value.
+  final bool wideTrailing;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final variant = theme.colorScheme.onSurfaceVariant;
     final small = theme.textTheme.bodySmall?.copyWith(color: variant);
     final large = theme.textTheme.bodyLarge;
-    return Material(
-      color: theme.colorScheme.surfaceContainerHigh,
-      child: Row(
-        children: [
-          Expanded(
-            child: MergeSemantics(
-              child: Semantics(
-                button: onTap != null,
-                child: InkWell(
-                  onTap: onTap,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minHeight: DetailEntry.minHeight,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: 6,
-                      ),
-                      child: Row(
-                        spacing: AppSpacing.sm,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(title, style: strongValue ? small : large),
-                                Text(value, style: strongValue ? large : small),
-                              ],
-                            ),
-                          ),
-                          if (icon case final icon?) Icon(icon, color: variant),
-                        ],
-                      ),
+    final below =
+        wideTrailing && MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final entry = MergeSemantics(
+      child: Semantics(
+        button: onTap != null,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: DetailEntry.minHeight),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: 6,
+              ),
+              child: Row(
+                spacing: AppSpacing.sm,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(title, style: strongValue ? small : large),
+                        Text(value, style: strongValue ? large : small),
+                      ],
                     ),
                   ),
-                ),
+                  if (icon case final icon?) Icon(icon, color: variant),
+                ],
               ),
             ),
           ),
-          ?trailing,
-        ],
+        ),
       ),
+    );
+    return Material(
+      color: theme.colorScheme.surfaceContainerHigh,
+      child: below
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                entry,
+                Align(alignment: Alignment.centerLeft, child: trailing),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: entry),
+                ?trailing,
+              ],
+            ),
     );
   }
 }

@@ -3,10 +3,10 @@ import 'package:homemade/features/pets/pet_care.dart';
 import 'package:homemade/features/pets/pet_care_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// [PetCareRepository] on `pet_reminders` and `pet_events`: the household and
-/// the author come from the session (column defaults), a delete sets
-/// `deleted_at`. "Fatto", "Annulla" and the next date are functions of the
-/// database.
+/// [PetCareRepository] on `pet_reminders`, `pet_events` and
+/// `pet_conditions`: the household and the author come from the session
+/// (column defaults), a delete sets `deleted_at`. "Fatto", "Annulla" and the
+/// next date are functions of the database.
 class SupabasePetCareRepository implements PetCareRepository {
   const new(this._client);
 
@@ -17,12 +17,12 @@ class SupabasePetCareRepository implements PetCareRepository {
 
   @override
   Future<PetCare> read() async {
-    final [reminders, events, heats] = await Future.wait([
+    final [reminders, events, conditions, heats] = await Future.wait([
       _client
           .from('pet_reminders')
           .select(
             'id, pet_id, kind, name, due_date, due_time, repeat_every, '
-            'repeat_unit, notify_days_before, note, version',
+            'repeat_unit, notify_days_before, note, condition_id, version',
           )
           .isFilter('deleted_at', null)
           .isFilter('closed_at', null)
@@ -34,10 +34,18 @@ class SupabasePetCareRepository implements PetCareRepository {
           .from('pet_events')
           .select(
             'id, pet_id, kind, name, event_date, end_date, note, reminder_id, '
-            'version, profile:profiles(display_name)',
+            'condition_id, version, profile:profiles(display_name)',
           )
           .isFilter('deleted_at', null)
           .order('event_date')
+          .order('created_at')
+          .retry(enabled: false),
+      _client
+          .from('pet_conditions')
+          .select('id, pet_id, name, start_date, resolved_date, note, version')
+          .isFilter('deleted_at', null)
+          .order('resolved_date', nullsFirst: true)
+          .order('start_date')
           .order('created_at')
           .retry(enabled: false),
       _client
@@ -47,6 +55,7 @@ class SupabasePetCareRepository implements PetCareRepository {
     return PetCare(
       reminders: [for (final row in reminders) _reminder(row)],
       events: [for (final row in events) _event(row)],
+      conditions: [for (final row in conditions) _condition(row)],
       nextHeats: {
         for (final row in heats)
           row['pet_id'] as String: DateTime.parse(
@@ -65,16 +74,12 @@ class SupabasePetCareRepository implements PetCareRepository {
         )
         .single()
         .retry(enabled: false);
-    DateTime? date(String column) => switch (row[column]) {
-      final String date => DateTime.parse(date),
-      _ => null,
-    };
     return PetSummary(
       pets: row['pets'] as int,
       toDo: row['to_do'] as int,
-      nextVisitDate: date('next_visit_date'),
+      nextVisitDate: _date(row['next_visit_date']),
       nextVisitTime: (row['next_visit_time'] as String?)?.substring(0, 5),
-      nextReminderDate: date('next_reminder_date'),
+      nextReminderDate: _date(row['next_reminder_date']),
       nextReminderName: row['next_reminder_name'] as String?,
     );
   }
@@ -93,6 +98,7 @@ class SupabasePetCareRepository implements PetCareRepository {
       repeat: unit == null || every == null ? null : PetRepeat(every, unit),
       noticeDays: row['notify_days_before'] as int?,
       note: row['note'] as String?,
+      conditionId: row['condition_id'] as String?,
       version: row['version'] as int,
     );
   }
@@ -103,18 +109,32 @@ class SupabasePetCareRepository implements PetCareRepository {
     kind: PetCareKind.fromCode(row['kind'] as String?),
     name: row['name'] as String,
     date: DateTime.parse(row['event_date'] as String),
-    endDate: switch (row['end_date']) {
-      final String date => DateTime.parse(date),
-      _ => null,
-    },
+    endDate: _date(row['end_date']),
     note: row['note'] as String?,
     markedBy: switch (row['profile']) {
       {'display_name': final String name} => name,
       _ => null,
     },
     fromReminder: row['reminder_id'] != null,
+    conditionId: row['condition_id'] as String?,
     version: row['version'] as int,
   );
+
+  static PetCondition _condition(Map<String, dynamic> row) => PetCondition(
+    id: row['id'] as String,
+    petId: row['pet_id'] as String,
+    name: row['name'] as String,
+    start: _date(row['start_date']),
+    resolved: _date(row['resolved_date']),
+    note: row['note'] as String?,
+    version: row['version'] as int,
+  );
+
+  static DateTime? _date(Object? value) =>
+      value is String ? DateTime.parse(value) : null;
+
+  static String? _isoOrNull(DateTime? date) =>
+      date == null ? null : isoDate(date);
 
   @override
   Future<void> saveReminder(PetReminder reminder) =>
@@ -127,6 +147,7 @@ class SupabasePetCareRepository implements PetCareRepository {
         'repeat_unit': reminder.repeat?.unit.code,
         'notify_days_before': reminder.noticeDays,
         'note': reminder.note,
+        'condition_id': reminder.conditionId,
       });
 
   @override
@@ -135,12 +156,24 @@ class SupabasePetCareRepository implements PetCareRepository {
         'kind': event.kind.code,
         'name': event.name.trim(),
         'event_date': isoDate(event.date),
-        'end_date': switch (event.endDate) {
-          final date? => isoDate(date),
-          null => null,
-        },
+        'end_date': _isoOrNull(event.endDate),
         'note': event.note,
+        'condition_id': event.conditionId,
       });
+
+  @override
+  Future<void> saveCondition(PetCondition condition) => _save(
+    'pet_conditions',
+    condition.id,
+    condition.petId,
+    condition.version,
+    {
+      'name': condition.name.trim(),
+      'start_date': _isoOrNull(condition.start),
+      'resolved_date': _isoOrNull(condition.resolved),
+      'note': condition.note,
+    },
+  );
 
   /// Adds the row, or changes it when it is still at [version]. The animal
   /// is chosen once, but for a new row.
@@ -192,6 +225,9 @@ class SupabasePetCareRepository implements PetCareRepository {
   @override
   Future<void> deleteEvent(String id) => _delete('pet_events', id);
 
+  @override
+  Future<void> deleteCondition(String id) => _delete('pet_conditions', id);
+
   Future<void> _delete(String table, String id) => _client
       .from(table)
       .update({'deleted_at': DateTime.now().toUtc().toIso8601String()})
@@ -227,7 +263,7 @@ class SupabasePetCareRepository implements PetCareRepository {
     'event_id': eventId,
     'done_on': isoDate(doneOn),
     'note': note,
-    'next_due_date': nextDueDate == null ? null : isoDate(nextDueDate),
+    'next_due_date': _isoOrNull(nextDueDate),
     'stop': stop,
   });
 

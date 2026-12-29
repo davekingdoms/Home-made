@@ -14,8 +14,9 @@ class PetCareRefused implements Exception {
   final String key;
 }
 
-/// The reminders and the history of the animals of the household
-/// (`pet_reminders`, `pet_events`; `docs/spec/animali.md`, section 4): every
+/// The reminders, the history and the conditions of the animals of the
+/// household (`pet_reminders`, `pet_events`, `pet_conditions`;
+/// `docs/spec/animali.md`, section 4): every
 /// active member reads and changes them. Every call throws when Supabase
 /// cannot be reached or answers with an error, and [PetCareRefused] when a
 /// change is refused.
@@ -38,6 +39,14 @@ abstract interface class PetCareRepository {
 
   /// Deletes the thing done [id], logically; its reminder does not move.
   Future<void> deleteEvent(String id);
+
+  /// Adds [condition], or changes it when it has a version. The same new one
+  /// twice is saved once.
+  Future<void> saveCondition(PetCondition condition);
+
+  /// Deletes the condition [id], logically; its reminders and its things
+  /// done stay.
+  Future<void> deleteCondition(String id);
 
   /// The date after [doneOn] of a reminder that repeats: the database
   /// decides it.
@@ -69,7 +78,7 @@ PetCareRepository petCareRepository(Ref ref) =>
 /// the hub reads again when it comes back into view.
 Duration? _noRetry(int count, Object error) => null;
 
-/// The last reading of [PetCareRepository.read], while M1 or M2 is open.
+/// The last reading of [PetCareRepository.read], while M1, M2 or M3 is open.
 @Riverpod(retry: _noRetry)
 Future<PetCare> petCare(Ref ref) => ref.watch(petCareRepositoryProvider).read();
 

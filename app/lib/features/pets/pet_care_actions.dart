@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/household/household_dates.dart';
+import 'package:homemade/features/pets/condition_sheet.dart';
 import 'package:homemade/features/pets/done_sheet.dart';
 import 'package:homemade/features/pets/event_sheet.dart';
 import 'package:homemade/features/pets/pet.dart';
@@ -16,7 +17,7 @@ import 'package:homemade/features/settings/pet_sheet.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// What M1 and M2 do on the reminders and on the history: the sheets, the
+/// What M1, M2 and M3 do on the reminders and on the history: the sheets, the
 /// message after them and a new reading.
 mixin PetCareActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   /// Reads again the animals, their reminders and their history.
@@ -97,10 +98,15 @@ mixin PetCareActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     if (messenger.mounted) _show(messenger, text);
   }
 
-  /// The sheet of [reminder], or of a new one for one of [pets].
-  Future<void> openReminder(List<Pet> pets, {PetReminder? reminder}) async {
+  /// The sheet of [reminder], or of a new one for one of [pets], of
+  /// [conditionId] to begin with.
+  Future<void> openReminder(
+    List<Pet> pets, {
+    PetReminder? reminder,
+    String? conditionId,
+  }) async {
     final result = await _sheet<ReminderResult>(
-      ReminderSheet(pets: pets, reminder: reminder),
+      ReminderSheet(pets: pets, reminder: reminder, conditionId: conditionId),
     );
     switch (result) {
       case null:
@@ -123,20 +129,36 @@ mixin PetCareActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     if (message != null) say(message);
   }
 
-  /// The sheet of [event], or of a new one of [kind] for one of [pets].
-  Future<void> openEvent(
-    List<Pet> pets, {
-    PetEvent? event,
-    PetCareKind kind = PetCareKind.vaccine,
-  }) async {
+  /// The sheet of [condition], or of a new one of [pet].
+  Future<void> openCondition(Pet pet, [PetCondition? condition]) async {
     final message = await _sheet<String>(
-      EventSheet(pets: pets, event: event, kind: kind),
+      ConditionSheet(pet: pet, condition: condition),
     );
     if (message != null) say(message);
   }
 
-  /// "+": a reminder or a thing done, for one of [pets].
-  Future<void> add(List<Pet> pets) async {
+  /// The sheet of [event], or of a new one of [kind] for one of [pets], of
+  /// [conditionId] to begin with.
+  Future<void> openEvent(
+    List<Pet> pets, {
+    PetEvent? event,
+    PetCareKind kind = PetCareKind.vaccine,
+    String? conditionId,
+  }) async {
+    final message = await _sheet<String>(
+      EventSheet(
+        pets: pets,
+        event: event,
+        kind: kind,
+        conditionId: conditionId,
+      ),
+    );
+    if (message != null) say(message);
+  }
+
+  /// "+": a reminder or a thing done, for one of [pets], of [conditionId] in
+  /// M3.
+  Future<void> add(List<Pet> pets, {String? conditionId}) async {
     final reminder = await showDetailSheet<bool>(
       context,
       (_) => const ManageSheet(
@@ -160,6 +182,13 @@ mixin PetCareActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       ),
     );
     if (reminder == null || !mounted) return;
-    await (reminder ? openReminder(pets) : openEvent(pets));
+    // For a condition the first thing is a visit.
+    await (reminder
+        ? openReminder(pets, conditionId: conditionId)
+        : openEvent(
+            pets,
+            kind: conditionId == null ? PetCareKind.vaccine : PetCareKind.visit,
+            conditionId: conditionId,
+          ));
   }
 }

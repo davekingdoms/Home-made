@@ -412,6 +412,11 @@ insert into public.pet_reminders (id, pet_id, kind, name, due_date)
   from public.pets p where p.name = 'Micia';
 select public.complete_pet_reminder(
   '00000000-0000-4000-8000-0000000e0001', 1, '00000000-0000-4000-8000-0000000e0002', current_date);
+insert into public.pet_conditions (id, pet_id, name)
+  select '00000000-0000-4000-8000-0000000e0003', p.id, 'Otite'
+  from public.pets p where p.name = 'Micia';
+update public.pet_events set condition_id = '00000000-0000-4000-8000-0000000e0003'
+  where id = '00000000-0000-4000-8000-0000000e0002';
 -- It goes with the household (on delete cascade).
 insert into public.development_features (feature) values ('pets');
 select public.set_recurring('Bar Finto', true);
@@ -506,6 +511,7 @@ as $$
   union all select 'contacts', count(*) from public.contacts where household_id = (select id from h)
   union all select 'pets', count(*) from public.pets where household_id = (select id from h)
   union all select 'pet_reminders', count(*) from public.pet_reminders where household_id = (select id from h)
+  union all select 'pet_conditions', count(*) from public.pet_conditions where household_id = (select id from h)
   union all select 'pet_events', count(*) from public.pet_events where household_id = (select id from h)
   union all select 'development_features', count(*) from public.development_features
     where household_id = (select id from h)
@@ -567,7 +573,7 @@ select set_eq(
     'line_shares', 'line_tags', 'line_notes', 'transfers', 'default_share_sets', 'default_share_weights',
     'settlements', 'initial_balances', 'piggy_banks', 'piggy_bank_members',
     'piggy_bank_entries', 'contacts', 'advances', 'advance_repayments', 'pets',
-    'pet_reminders', 'pet_events',
+    'pet_reminders', 'pet_conditions', 'pet_events',
     'notification_changes',
     'investments', 'investment_operations', 'investment_prices',
     'investment_auto_prices', 'investment_plans',

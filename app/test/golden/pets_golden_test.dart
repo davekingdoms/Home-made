@@ -4,6 +4,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homemade/features/development/development_feature.dart';
 import 'package:homemade/features/hub/hub_screen.dart';
+import 'package:homemade/features/pets/condition_screen.dart';
 import 'package:homemade/features/pets/pet.dart';
 import 'package:homemade/features/pets/pet_care.dart';
 import 'package:homemade/features/pets/pet_care_parts.dart';
@@ -36,6 +37,8 @@ void main() {
     double width = 390,
     List<Pet>? pets,
     List<PetEvent>? events,
+    List<PetReminder>? reminders,
+    List<PetCondition>? conditions,
   }) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -52,7 +55,9 @@ void main() {
       now: petToday,
       pets: FakePetsRepository(pets: pets ?? [fido, micia]),
       petCare: FakePetCareRepository(
-        reminders: [fidoParasite, miciaOther, fidoVaccine, miciaVisit],
+        reminders:
+            reminders ?? [fidoParasite, miciaOther, fidoVaccine, miciaVisit],
+        conditions: conditions,
         events: events ?? [fidoParasiteDone, fidoVisitDone],
         nextHeats: {'pet-b': DateTime(2032, 5, 14)},
       ),
@@ -103,6 +108,52 @@ void main() {
       events: [miciaSurgery, miciaHeat],
     );
     await matches(PetScreen, 'female_phone_dark');
+  });
+
+  testWidgets('M2 with its conditions', (tester) async {
+    await open(
+      tester,
+      location: petPath('pet-b'),
+      height: 1100,
+      conditions: [miciaCondition, miciaResolved],
+      events: [miciaConditionVisit],
+    );
+    await matches(PetScreen, 'conditions_phone_dark');
+  });
+
+  testWidgets('M3', (tester) async {
+    await open(
+      tester,
+      location: petConditionPath('pet-b', 'condition-a'),
+      conditions: [miciaCondition, miciaResolved],
+      reminders: [miciaConditionReminder],
+      events: [miciaConditionVisit],
+    );
+    await matches(ConditionScreen, 'condition_phone_dark');
+  });
+
+  testWidgets('M3 with the text at 200% on a small phone', (tester) async {
+    await open(
+      tester,
+      location: petConditionPath('pet-b', 'condition-a'),
+      textScale: 2,
+      width: 340,
+      height: 1500,
+      conditions: [miciaCondition, miciaResolved],
+      reminders: [miciaConditionReminder],
+      events: [miciaConditionVisit],
+    );
+    await matches(ConditionScreen, 'condition_text_200');
+  });
+
+  testWidgets('"Patologia"', (tester) async {
+    await open(
+      tester,
+      location: petConditionPath('pet-b', 'condition-a'),
+      conditions: [miciaCondition, miciaResolved],
+    );
+    await tap(tester, find.text(conditionNoteLabel));
+    await matches(MaterialApp, 'condition_sheet_phone_dark');
   });
 
   testWidgets('"Cosa fatta" for a heat', (tester) async {

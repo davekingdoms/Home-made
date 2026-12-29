@@ -11,6 +11,7 @@ import 'package:homemade/features/finance/investments/investment_parts.dart'
     show DayField, FieldPair, InvestmentSheet;
 import 'package:homemade/features/finance/manual_entry/entry_sheets.dart';
 import 'package:homemade/features/household/household_dates.dart';
+import 'package:homemade/features/pets/condition_sheet.dart';
 import 'package:homemade/features/pets/pet.dart';
 import 'package:homemade/features/pets/pet_care.dart';
 import 'package:homemade/features/pets/pet_care_parts.dart';
@@ -44,13 +45,16 @@ enum ReminderResult { saved, deleted, done }
 /// name, day and time, repetition, notice and note. It saves by itself; a
 /// failure stays in the sheet.
 class ReminderSheet extends ConsumerStatefulWidget {
-  const new({required this.pets, this.reminder, super.key});
+  const new({required this.pets, this.reminder, this.conditionId, super.key});
 
   /// The animals to choose from, one at least.
   final List<Pet> pets;
 
   /// Null for a new one.
   final PetReminder? reminder;
+
+  /// The first condition of a new one.
+  final String? conditionId;
 
   @override
   ConsumerState<ReminderSheet> createState() => _ReminderSheetState();
@@ -62,7 +66,9 @@ class _ReminderSheetState extends ConsumerState<ReminderSheet> {
   /// The same id when the save goes again: never two reminders.
   late final String _id = widget.reminder?.id ?? const Uuid().v4();
   late String _petId = widget.reminder?.petId ?? widget.pets.first.id;
-  late PetCareKind _kind = widget.reminder?.kind ?? PetCareKind.vaccine;
+  late PetCareKind _kind =
+      widget.reminder?.kind ??
+      (widget.conditionId == null ? PetCareKind.vaccine : PetCareKind.visit);
   late final _name = TextEditingController(
     text: widget.reminder?.name ?? _kind.defaultName,
   );
@@ -70,6 +76,9 @@ class _ReminderSheetState extends ConsumerState<ReminderSheet> {
   late DateTime _date = widget.reminder?.dueDate ?? _today;
   late String? _time = widget.reminder?.dueTime;
   late PetRepeat? _repeat = widget.reminder?.repeat;
+  late String? _conditionId = widget.reminder == null
+      ? widget.conditionId
+      : widget.reminder!.conditionId;
   late int? _notice = switch (widget.reminder) {
     final reminder? => reminder.noticeDays,
     null => defaultPetNoticeDays,
@@ -157,6 +166,7 @@ class _ReminderSheetState extends ConsumerState<ReminderSheet> {
       _time != reminder.dueTime ||
       _repeat != reminder.repeat ||
       _notice != reminder.noticeDays ||
+      _conditionId != reminder.conditionId ||
       textOrNull(_note.text) != reminder.note;
 
   Future<void> _save() => _run(
@@ -171,6 +181,7 @@ class _ReminderSheetState extends ConsumerState<ReminderSheet> {
         repeat: _repeat,
         noticeDays: _notice,
         note: textOrNull(_note.text),
+        conditionId: _conditionId,
         version: widget.reminder?.version,
       ),
     ),
@@ -198,6 +209,7 @@ class _ReminderSheetState extends ConsumerState<ReminderSheet> {
     final reminder = widget.reminder;
     final pets = widget.pets;
     final pet = pets.where((pet) => pet.id == _petId).firstOrNull;
+    final conditions = watchConditions(ref, _petId);
     return InvestmentSheet(
       children: [
         SheetTitle(
@@ -210,7 +222,12 @@ class _ReminderSheetState extends ConsumerState<ReminderSheet> {
             values: pets,
             labelOf: (pet) => pet.name,
             selected: pet,
-            onSelected: _busy ? null : (pet) => setState(() => _petId = pet.id),
+            onSelected: _busy
+                ? null
+                : (pet) => setState(() {
+                    _petId = pet.id;
+                    _conditionId = null;
+                  }),
           ),
         PetCareChips<PetCareKind>(
           values: PetCareKind.toDo,
@@ -268,6 +285,12 @@ class _ReminderSheetState extends ConsumerState<ReminderSheet> {
             ),
           ],
         ),
+        if (conditions.isNotEmpty)
+          ConditionField(
+            conditions: conditions,
+            selected: _conditionId,
+            onChanged: _busy ? null : (id) => setState(() => _conditionId = id),
+          ),
         PetCareNoteField(
           controller: _note,
           enabled: !_busy,

@@ -105,6 +105,7 @@ class PetReminder {
     this.repeat,
     this.noticeDays = defaultPetNoticeDays,
     this.note,
+    this.conditionId,
     this.version,
   });
 
@@ -121,6 +122,9 @@ class PetReminder {
   /// Days before of the first notice, one of [petNoticeDays]; null = never.
   final int? noticeDays;
   final String? note;
+
+  /// The condition it belongs to, if any.
+  final String? conditionId;
 
   /// Null for one not saved yet.
   final int? version;
@@ -145,6 +149,7 @@ class PetEvent {
     this.note,
     this.markedBy,
     this.fromReminder = false,
+    this.conditionId,
     this.version,
   });
 
@@ -164,22 +169,67 @@ class PetEvent {
   /// Whether it comes from a reminder marked as done, so it can be undone.
   final bool fromReminder;
 
+  /// The condition it belongs to, if any.
+  final String? conditionId;
+
   /// Null for one not saved yet.
   final int? version;
 }
 
+/// A condition of an animal (`pet_conditions`).
+@immutable
+class PetCondition {
+  const new({
+    required this.id,
+    required this.petId,
+    required this.name,
+    this.start,
+    this.resolved,
+    this.note,
+    this.version,
+  });
+
+  final String id;
+  final String petId;
+  final String name;
+
+  /// Since when, if it is known.
+  final DateTime? start;
+
+  /// Null while it goes on.
+  final DateTime? resolved;
+  final String? note;
+
+  /// Null for one not saved yet.
+  final int? version;
+
+  /// The same one, resolved on [day] or going on again with null.
+  PetCondition resolvedOn(DateTime? day) => PetCondition(
+    id: id,
+    petId: petId,
+    name: name,
+    start: start,
+    resolved: day,
+    note: note,
+    version: version,
+  );
+}
+
 /// The reminders and the history of the household: the open reminders from
-/// the first due, the things done from the last.
+/// the first due, the things done from the last, the conditions going on
+/// before the resolved ones.
 @immutable
 class PetCare {
   const new({
     this.reminders = const [],
     this.events = const [],
+    this.conditions = const [],
     this.nextHeats = const {},
   });
 
   final List<PetReminder> reminders;
   final List<PetEvent> events;
+  final List<PetCondition> conditions;
 
   /// About when the next heat comes, by animal: the database estimates it.
   final Map<String, DateTime> nextHeats;
@@ -263,6 +313,19 @@ String eventDayText(PetEvent event, DateTime today) => [
 /// [date], with the year when it is not the one of [today].
 String pastDayText(DateTime date, DateTime today) =>
     date.year == today.year ? dayMonth(date) : dayMonthYear(date);
+
+/// What the list of the conditions says of [condition]: "In corso · dal 3
+/// set", "Risolta · 20 mar".
+String conditionText(PetCondition condition, DateTime today) =>
+    switch ((condition.resolved, condition.start)) {
+      (final resolved?, _) => 'Risolta · ${pastDayText(resolved, today)}',
+      (_, final start?) => 'In corso · ${sinceText(pastDayText(start, today))}',
+      _ => 'In corso',
+    };
+
+/// "dal 3 set", "dall'8 set".
+String sinceText(String day) =>
+    day.startsWith('8 ') || day.startsWith('11 ') ? "dall'$day" : 'dal $day';
 
 /// How long ago [date] was: "oggi", "ieri", "7 giorni fa", "3 mesi fa".
 String agoText(DateTime date, DateTime today) =>
