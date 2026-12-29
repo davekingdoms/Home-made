@@ -191,7 +191,7 @@ Alla creazione il trigger dello schema crea la riga al 100% di chi paga, senza t
 | `display_name` | **nome predefinito**: nome della banca + spazio + ultime 4 cifre dell'IBAN ("Banca Alfa 1234"); per una carta il prodotto (o "Carta") + spazio + ultime 4 cifre; per PayPal **"PayPal"** (l'app aggiunge l'email solo quando il proprietario ha più di un conto PayPal, [`schema.md`](schema.md), sezione 4; l'email resta in `identifier` e in `paypal_emails`). Il nome mandato dalla banca, ripulito degli spazi in coda, non si usa come nome predefinito (spesso è l'intestatario) |
 
 ### 6.5 Saldi
-Ogni saldo di `GET /accounts/{uid}/balances` va in `account_balances` (`account_id`, `currency`, `balance_type`) con il segno, `reference_date` e `fetched_at`: si tiene l'ultimo valore. Una carta di credito ha il debito negativo. Un conto multivaluta ha un saldo per valuta. **Il saldo non si calcola mai dai movimenti.**
+Ogni saldo di `GET /accounts/{uid}/balances` va in `account_balances` (`account_id`, `currency`, `balance_type`) con il segno, `reference_date` e `fetched_at`: si tiene l'ultimo valore, e uno per giorno in `account_balance_days` (trigger, per i grafici: [`grafici.md`](grafici.md)). Una carta di credito ha il debito negativo. Un conto multivaluta ha un saldo per valuta. **Il saldo non si calcola mai dai movimenti**, tranne i giorni passati del grafico.
 
 ## 7. Abbinamenti dopo la sincronizzazione
 

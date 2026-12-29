@@ -482,6 +482,8 @@ as $$
   union all select 'accounts', count(*) from public.accounts where household_id = (select id from h)
   union all select 'account_balances', count(*) from public.account_balances
     where account_id in (select id from pg_temp.demo_ids where kind = 'account')
+  union all select 'account_balance_days', count(*) from public.account_balance_days
+    where account_id in (select id from pg_temp.demo_ids where kind = 'account')
   union all select 'bank_raw_transactions', count(*) from public.bank_raw_transactions
     where account_id in (select id from pg_temp.demo_ids where kind = 'account')
   union all select 'bank_connections', count(*) from public.bank_connections
@@ -574,7 +576,7 @@ select set_eq(
     select cl.relname::text from reach join pg_class cl on cl.oid = reach.oid
     where cl.oid <> 'public.households'::regclass$$,
   array[
-    'members', 'invites', 'accounts', 'account_balances', 'bank_raw_transactions',
+    'members', 'invites', 'accounts', 'account_balances', 'account_balance_days', 'bank_raw_transactions',
     'bank_connections', 'bank_link_requests', 'sync_runs', 'categories', 'tags',
     'installment_plans', 'installment_plan_shares', 'transactions', 'transaction_lines',
     'line_shares', 'line_tags', 'line_notes', 'transfers', 'default_share_sets', 'default_share_weights',
