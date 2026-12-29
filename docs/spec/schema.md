@@ -311,6 +311,7 @@ RLS: **select** il membro proprietario; scrittura solo lato server.
 | `excluded_from_total` | bool | predefinito `false` |
 | `opening_balance_cents` | bigint null | solo `cash` e `manual`: saldo iniziale alla **data di inizio del membro**, fuori dal bilancio |
 | `archived_at` | timestamptz null | |
+| `history_from` | date null | primo giorno dei movimenti dato dalla banca al primo aggiornamento riuscito (trigger `sync_runs_save_history_start`): `sync_runs` lo tiene solo per circa 180 giorni, i grafici sempre ([`grafici.md`](grafici.md)) |
 | `archived_by_server` | boolean, default false | `true` se l'ha archiviato `complete_bank_link` perché un rinnovo non l'ha più restituito; un rinnovo che lo restituisce lo riprende. Vincolo: `true` solo con `archived_at` (il proprietario non lo ripristina) |
 | `deleted_at` | timestamptz null | conto manuale eliminato dal proprietario con i suoi movimenti (`delete_manual_account`). Vincolo: solo `kind = 'manual'` e solo con `archived_at`, così chi salta gli archiviati salta anche gli eliminati |
 | `funding_account_id` | uuid null | solo `paypal`: il conto `bank` o `card` dello stesso proprietario che lo **addebita** (I13); → `accounts`, `on delete set null` |
@@ -334,7 +335,10 @@ RLS: **select** e **update** solo `is_account_owner` e non eliminati (`is_accoun
 | `reference_date` | date null | |
 | `fetched_at` | timestamptz | |
 
-PK (`account_id`, `currency`, `balance_type`): si tiene l'ultimo valore. Il saldo di un conto bancario **non si calcola mai dai movimenti**. Il totale di Conti somma solo gli EUR. RLS: **select** `is_account_owner`; scrittura solo lato server.
+PK (`account_id`, `currency`, `balance_type`): si tiene l'ultimo valore. Il saldo di un conto bancario **non si calcola mai dai movimenti** (unica eccezione: i giorni passati del grafico, [`grafici.md`](grafici.md)). Il totale di Conti somma solo gli EUR. RLS: **select** `is_account_owner`; scrittura solo lato server.
+
+### `account_balance_days` — un saldo per giorno
+`account_id`, `currency`, `balance_type`, `day` (giorno italiano della lettura), `amount_cents`; PK le prime quattro. Lo scrive il trigger `account_balances_save_day` a ogni saldo salvato in `account_balances` (`save_balance_day`, security definer): l'ultimo del giorno. Serve ai grafici ([`grafici.md`](grafici.md)). Si cancella a cascata con il conto. RLS: **select** `is_account_owner`; scrittura solo lato server.
 
 ### `bank_raw_transactions` — grezzo delle banche
 | Colonna | Tipo | Note |
@@ -679,6 +683,18 @@ I numeri dell'hub, con **una sola definizione** per l'hub, il badge di Movimenti
 | `my_accounts()` | Una riga per conto di chi chiama, anche archiviato o escluso dal totale: `account_id`, `balance_cents`, `balance_type` e `balance_fetched_at` del saldo mostrato, con le regole di `my_accounts_total()`; nessuna riga per un conto senza saldo in EUR (contanti e manuali: tipo e data null). Security invoker. | — |
 | `my_accounts_total()` | Totale in centesimi di EUR dei conti di chi chiama (`owner_member_id`), non archiviati e non esclusi dal totale: la somma di `my_accounts()`, così riga e totale non divergono. **Conti delle banche** (`bank`, `card`, `paypal`): il saldo in EUR di `account_balances` del tipo `preferred_balance_type`; se è null o il conto non ha un saldo in EUR di quel tipo, il primo presente tra `ITAV`, `CLAV`, `XPCD`, `ITBD`, `CLBD`, poi qualunque altro tipo in ordine alfabetico; senza un saldo in EUR, 0. Il saldo negativo di una carta resta negativo; PayPal solo in EUR. **Contanti e manuali** in EUR: `coalesce(opening_balance_cents, 0)` + `amount_cents` delle transazioni del conto non eliminate e in EUR; in un'altra valuta, 0. Security invoker. | — |
 
+### Grafici di andamento ([`grafici.md`](grafici.md))
+Una riga per linea, con il primo giorno e **un valore per ogni giorno** fino a `today` (il giorno del dispositivo, al massimo domani) in un array: l'API dà al massimo 1.000 righe. L'ultimo valore è il numero mostrato. Nessuna riga senza dati. `estimated_until` = ultimo giorno con una parte calcolata dai movimenti. `change_cents`: la variazione di un periodo è il suo ultimo valore meno il primo. Tutte **security definer**, solo per il membro attivo di chi chiama e con il proprietario controllato dentro (le policy, riga per riga su anni di dati, costano secondi); `execute` solo ad `authenticated`.
+
+| Funzione | Restituisce |
+|---|---|
+| `my_account_history(account_id, today)` | H2: `first_day`, `cents`, `estimated_until`. Niente per un conto senza saldo in EUR, di un altro membro o eliminato. |
+| `my_investment_history(investment_id, today)` | H7, anche archiviato: `first_day`, `cents`, `cost_cents`, `change_cents` (senza acquisti, vendite e posizione iniziale). |
+| `my_wealth_history(today)` | H1: una riga per `kind` = `accounts`, `investments`, `net_worth`, con `first_day`, `cents`, `cost_cents` (solo `investments`), `change_cents` (null per `accounts`: vale `cents`), `estimated_until`. |
+| `my_piggy_bank_history(piggy_bank_id, today)` | C4.1: `first_day`, `cents`; solo ai membri del salvadanaio. |
+
+Interne, senza `execute` per nessun ruolo: `chart_end`, `account_days`, `investment_days`.
+
 ### Analisi e Report ([`analisi.md`](analisi.md))
 **`recurring_choices`:** (`member_id`, `counterparty_key`) PK, `recurring`, `updated_at`: che cosa ha detto una persona di un esercente, "Segna come ricorrente" (true) o "Non è ricorrente" (false). `counterparty_key` è la controparte in minuscolo e senza spazi doppi. RLS: **select** solo il proprietario; scrive solo `set_recurring`. Con il membro si cancella a cascata.
 
@@ -870,6 +886,12 @@ Utenti inventati: **Anna**, **Bruno**, **Carla**; "Casa di prova" con 1, 2 e 3 m
 - Date di un piano: giorno 31, ogni tre mesi, fine, posizione iniziale, data di inizio del membro.
 - Versamenti: collegato dal server una volta sola, scollegato e mai ricollegato; due movimenti possibili, un acquisto a mano in attesa: niente; scelto dalla proposta; acquisto a mano che vale come versamento; non trovato; conto non collegato; saltato e riaperto.
 - Piano cambiato (sostituito, stessa chiamata due volte), sospeso e ripreso, eliminato; forme sbagliate; niente per Bruno.
+
+**Grafici di andamento** (`history_test.sql`; Anna, Bruno e Carla in "Casa di prova")
+- Un saldo per giorno, l'ultimo; giorni prima stimati dai movimenti (esclusi quelli a mano su un conto della banca, in valuta, eliminati); storico della banca incompleto; tipo di saldo cambiato; contanti; movimento di domani; dispositivo ancora a ieri.
+- Investimento con acquisto, vendita, versamento senza quote, primo prezzo dopo la posizione iniziale, prezzo in attesa; archiviato.
+- Totali uguali a `my_accounts_total()` e `my_investments_total()` nell'ultimo giorno; conto escluso, archiviato, eliminato.
+- Niente di Anna per Bruno; il salvadanaio solo ai suoi membri.
 
 **Numeri dell'hub** (Anna e Bruno in "Casa di prova", Carla che entra dopo; Dario prima senza casa, poi da solo nella sua)
 - Permessi: `execute` ad `authenticated`, negato ad `anon`; `unclassified_count()`, `my_accounts()` e `my_accounts_total()` security invoker, `my_spending_by_month()` security definer.

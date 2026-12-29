@@ -9,7 +9,7 @@ Esempi inventati: Anna, Bruno, Carla; "Banca Alfa", "Banca Beta"; importi e date
 ## 0. Regole comuni
 
 - **Solo i propri conti** (`owner_member_id` = proprio membro), mai quelli degli altri membri; raggruppati per banca (`bank_connections`); consenso e sincronizzazione per banca.
-- **Saldo di un conto della banca, della carta o di PayPal:** letto da `account_balances`, **mai calcolato dai movimenti**. Saldo mostrato = tipo `preferred_balance_type`; se è null o manca in EUR, il primo presente tra `ITAV`, `CLAV`, `XPCD`, `ITBD`, `CLBD`, poi qualunque altro tipo in ordine alfabetico; senza un saldo in EUR la riga mostra "—" e nel totale conta 0. È la stessa regola di `my_accounts_total()`: riga e totale non divergono mai.
+- **Saldo di un conto della banca, della carta o di PayPal:** letto da `account_balances`, **mai calcolato dai movimenti** (unica eccezione: i giorni passati del grafico, [`grafici.md`](grafici.md), sezione 2). Saldo mostrato = tipo `preferred_balance_type`; se è null o manca in EUR, il primo presente tra `ITAV`, `CLAV`, `XPCD`, `ITBD`, `CLBD`, poi qualunque altro tipo in ordine alfabetico; senza un saldo in EUR la riga mostra "—" e nel totale conta 0. È la stessa regola di `my_accounts_total()`: riga e totale non divergono mai.
 - **Saldo di Contanti e dei conti manuali:** `opening_balance_cents` (null = 0) + importi delle transazioni del conto non eliminate e in EUR; i manuali uniti a un'importata (`merged_into_id`) non contano.
 - **Totale** = `my_accounts_total()`: conti non archiviati e non esclusi dal totale, solo EUR.
 - **Investimenti:** fuori da questo totale; dati, calcoli e schermate in [`investimenti.md`](investimenti.md).
