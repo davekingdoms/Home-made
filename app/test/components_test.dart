@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homemade/core/money/amount_input.dart';
 import 'package:homemade/design/amount_field.dart';
@@ -356,11 +357,11 @@ void main() {
     });
 
     testWidgets('the cookie is the largest square of the cell, with the text '
-        'from 80', (tester) async {
+        'from 96', (tester) async {
       for (final (width, height, text) in const [
         (111.0, 111.0, true),
-        (111.0, 80.0, true),
-        (111.0, 79.0, false),
+        (111.0, 96.0, true),
+        (111.0, 95.0, false),
         (60.0, 111.0, false),
       ]) {
         await pumpInTheme(
@@ -395,7 +396,7 @@ void main() {
 
     testWidgets('the cookie never breaks a word', (tester) async {
       for (final textScale in [1.0, 1.3, 2.0]) {
-        for (final size in [80.0, 101.0, 111.0]) {
+        for (final size in [96.0, 101.0, 111.0]) {
           await pumpInTheme(
             tester,
             _tealDark,
@@ -416,6 +417,12 @@ void main() {
           }
           for (final text in tester.widgetList<Text>(find.byType(Text))) {
             expect(text.maxLines, 1);
+          }
+          // Nor is a word cut with dots.
+          for (final line in tester.renderObjectList<RenderParagraph>(
+            find.byType(RichText),
+          )) {
+            expect(line.didExceedMaxLines, isFalse, reason: '$size $textScale');
           }
           expect(tester.takeException(), isNull);
         }
