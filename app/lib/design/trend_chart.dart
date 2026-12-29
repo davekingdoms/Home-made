@@ -428,17 +428,24 @@ class _TrendPainter extends CustomPainter {
     if (reading case final reading?) {
       final width = reading.width + AppSpacing.sm * 2;
       final height = reading.height + AppSpacing.xs;
-      final start = (marked.dx - width / 2)
-          .clamp(0, math.max(0, size.width - width))
+      // Two amounts and a day with its year can be wider than the chart.
+      final fit = math.min(1, size.width / width).toDouble();
+      final start = (marked.dx - width * fit / 2)
+          .clamp(0, size.width - width * fit)
           .toDouble();
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(start, 0, width, height),
-          Radius.circular(height / 2),
-        ),
-        Paint()..color = pill,
-      );
-      reading.paint(canvas, Offset(start + AppSpacing.sm, AppSpacing.xxs));
+      canvas
+        ..save()
+        ..translate(start, 0)
+        ..scale(fit)
+        ..drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(0, 0, width, height),
+            Radius.circular(height / 2),
+          ),
+          Paint()..color = pill,
+        );
+      reading.paint(canvas, const Offset(AppSpacing.sm, AppSpacing.xxs));
+      canvas.restore();
     }
   }
 

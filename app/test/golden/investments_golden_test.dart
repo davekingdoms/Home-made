@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homemade/design/swipe_pages.dart';
+import 'package:homemade/design/trend_chart.dart';
 import 'package:homemade/features/finance/accounts/accounts_screen.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/finance/finance_shell.dart';
@@ -110,6 +111,30 @@ void main() {
       find.byType(InvestmentDetailScreen),
       matchesGoldenFile('goldens/investment_trend_phone_dark.png'),
     );
+  });
+
+  testWidgets('H7, a finger on a day of last year, with a large text', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(
+      tester,
+      investmentPath('f1'),
+      history: FakeHistoryRepository(
+        lines: {'f1': investmentLine(_now, cents: 210000, costCents: 200000)},
+      ),
+    );
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(TrendChart)) - const Offset(60, 0),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    await expectLater(
+      find.byType(InvestmentDetailScreen),
+      matchesGoldenFile('goldens/investment_trend_reading.png'),
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('H7', (tester) async {
