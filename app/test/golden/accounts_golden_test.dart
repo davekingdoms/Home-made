@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:homemade/design/trend_chart.dart';
 import 'package:homemade/features/auth/unlock_shield.dart';
 import 'package:homemade/features/finance/accounts/account_detail_screen.dart';
 import 'package:homemade/features/finance/accounts/accounts_screen.dart';
@@ -11,11 +12,13 @@ import 'package:homemade/features/finance/accounts/bank_link_screen.dart';
 import 'package:homemade/features/finance/accounts/credentials_screen.dart';
 import 'package:homemade/features/finance/accounts/manual_account_screen.dart';
 import 'package:homemade/features/finance/finance_shell.dart';
+import 'package:homemade/features/finance/history/history_model.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/bank_fakes.dart';
 import '../helpers/design_harness.dart';
 import '../helpers/finance_fakes.dart';
+import '../helpers/history_fakes.dart';
 import '../helpers/pump_app.dart';
 
 /// Windows, in dp: a phone and an expanded window, where the column is
@@ -145,6 +148,39 @@ void main() {
       );
     });
 
+    for (final (name, brightness, scale) in const [
+      ('dark', Brightness.dark, 1.0),
+      ('light', Brightness.light, 1.0),
+      ('text_200', Brightness.dark, 2.0),
+    ]) {
+      testWidgets('with the trend chart, $name', (tester) async {
+        _window(tester, _phone);
+        tester.platformDispatcher
+          ..platformBrightnessTestValue = brightness
+          ..textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pumpApp(
+          tester,
+          location: accountsPath,
+          now: _now,
+          banks: _banks(),
+          history: FakeHistoryRepository(
+            totals: {
+              HistoryKind.accounts: accountLine(
+                _now,
+                cents: 86906,
+                estimatedDays: 60,
+              ),
+            },
+          ),
+        );
+        await expectLater(
+          find.byType(FinanceShell),
+          matchesGoldenFile('goldens/accounts_trend_$name.png'),
+        );
+      });
+    }
+
     testWidgets('before the start date, phone window', (tester) async {
       _window(tester, _phone);
       await pumpApp(
@@ -179,6 +215,31 @@ void main() {
         );
       });
     }
+
+    testWidgets('a bank account with the trend chart under the finger', (
+      tester,
+    ) async {
+      _window(tester, _phone);
+      await pumpApp(
+        tester,
+        location: accountPath('a1'),
+        now: _now,
+        banks: _banks(),
+        history: FakeHistoryRepository(
+          lines: {'a1': accountLine(_now, cents: 123456, estimatedDays: 60)},
+        ),
+      );
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(TrendChart)),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      await expectLater(
+        find.byType(AccountDetailScreen),
+        matchesGoldenFile('goldens/account_trend_phone_dark.png'),
+      );
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
 
     testWidgets('a manual account being deleted, phone window', (tester) async {
       _window(tester, _phone);

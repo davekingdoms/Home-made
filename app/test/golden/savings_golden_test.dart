@@ -20,6 +20,7 @@ import '../helpers/amount_input.dart';
 import '../helpers/analysis_fakes.dart';
 import '../helpers/design_harness.dart';
 import '../helpers/finance_fakes.dart';
+import '../helpers/history_fakes.dart';
 import '../helpers/pump_app.dart';
 import '../helpers/savings_fakes.dart';
 
@@ -41,6 +42,7 @@ void main() {
     double height = 844,
     double textScale = 1,
     double width = 390,
+    FakeHistoryRepository? history,
   }) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -54,6 +56,7 @@ void main() {
       location: location,
       now: now ?? DateTime(2031, 11, 21, 12),
       piggyBanks: piggyBanks ?? FakePiggyBanksRepository(boardBanks()),
+      history: history,
       finance: FakeFinanceRemote(members: members)
         ..addMovement(
           transactionOf(
@@ -100,6 +103,23 @@ void main() {
   testWidgets('C4.1', (tester) async {
     await open(tester, piggyBankPath('vacanze'));
     await matches(PiggyBankScreen, 'detail_phone_dark');
+  });
+
+  testWidgets('C4.1 with the trend chart', (tester) async {
+    await open(
+      tester,
+      piggyBankPath('vacanze'),
+      history: FakeHistoryRepository(
+        lines: {
+          'vacanze': piggyBankLine(DateTime(2031, 11, 21), const {
+            17: 50000,
+            11: 50000,
+            3: 20000,
+          }),
+        },
+      ),
+    );
+    await matches(PiggyBankScreen, 'trend_phone_dark');
   });
 
   testWidgets('C4.1 archived', (tester) async {

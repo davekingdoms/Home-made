@@ -8,7 +8,7 @@ Card **Investimenti** in H1, schermate **H7 Dettaglio investimento** e **H8 Nuov
 
 - **Si inseriscono a mano:** la PSD2 dà solo i conti di pagamento. Solo il prezzo può essere automatico (sezione 6).
 - **Visibili solo al proprietario**, come i saldi dei conti: nessun importo né aggregato per gli altri membri. Identico con 1, 2, 3 o più membri.
-- **"I tuoi conti" non cambia:** resta la liquidità di `my_accounts_total()`, usata anche da hub e Riepilogo. Il patrimonio con gli investimenti è una riga a parte, in H1.
+- **"I tuoi conti" non cambia:** resta la liquidità di `my_accounts_total()`, usata anche da hub e Riepilogo. Il patrimonio con gli investimenti è una riga o una pagina a parte, in H1.
 - **Solo EUR** e solo strumenti con quote e prezzo (fondi, ETF, azioni). Una polizza o una gestione si inserisce come "Altro", con 1 quota e il valore come prezzo. Fuori le obbligazioni con il prezzo in percentuale.
 - **Interi:** importi in centesimi, quote in milionesimi, prezzi in milionesimi di euro.
 - **Guadagni al lordo delle tasse** sulle quote possedute; di una vendita si scrive l'incassato netto. L'app non calcola imposte.
@@ -52,13 +52,13 @@ Percentuali in punti base (20,90% = 2090).
 
 ### H1 — card Investimenti
 - Dopo le banche e prima dei conti manuali. Testata: "Investimenti", valore totale, "+127,50 € (+20,90%) dall'acquisto". Una riga per investimento: nome, "18,00% · prezzo del 28 giu", valore e guadagno con la freccia. Tocco → H7.
-- "Aggiorna i prezzi" e "Aggiungi" → H8. Sotto il totale dei conti, "Con gli investimenti …" (il patrimonio).
+- "Aggiorna i prezzi" e "Aggiungi" → H8. Sotto il totale dei conti, "Con gli investimenti …" (il patrimonio); con i grafici sono le pagine "Investimenti" e "Patrimonio" della card in alto ([`grafici.md`](grafici.md)).
 - **Senza investimenti** la card non c'è: in fondo a H1 "Aggiungi un investimento".
 - **Archiviati:** riga "Investimenti archiviati · 1" sotto le altre; il tocco li mostra.
 - Prezzo più vecchio di **30 giorni**: la data in `avviso` con `schedule`. Nessun avviso nell'hub o nel Riepilogo.
 
 ### H7 — Dettaglio investimento (`/finance/accounts/investments/:id`)
-- Valore, peso, dall'acquisto, dall'inizio dell'anno, ultimo prezzo (data e origine), quote, prezzo medio, costo; "Acquisto" e "Vendita"; operazioni dalla più recente. Tocco su un'operazione: modifica, elimina.
+- Valore e peso; grafico del valore e, tratteggiato, del costo ([`grafici.md`](grafici.md)); dall'acquisto, dall'inizio dell'anno, ultimo prezzo (data e origine), quote, prezzo medio, costo; "Acquisto" e "Vendita"; operazioni dalla più recente. Tocco su un'operazione: modifica, elimina.
 - Menu ⋮: "Aggiungi una cedola", "Modifica" (nome, ISIN, tipo), "Storico dei prezzi", "Archivia" / "Ripristina". Con zero quote l'app propone di archiviare.
 
 ### H8 — Nuovo investimento (`/finance/accounts/investments/new`)

@@ -8,6 +8,9 @@ import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/finance_bar.dart';
+import 'package:homemade/features/finance/history/history_chart.dart';
+import 'package:homemade/features/finance/history/history_controller.dart';
+import 'package:homemade/features/finance/history/history_model.dart';
 import 'package:homemade/features/finance/investments/investment_form_screen.dart';
 import 'package:homemade/features/finance/investments/investment_model.dart';
 import 'package:homemade/features/finance/investments/investment_parts.dart';
@@ -131,6 +134,10 @@ class _InvestmentDetailScreenState
       );
     }
   }
+
+  Future<void> _readHistory() => ref
+      .read(historyControllerProvider.notifier)
+      .refresh(HistoryKind.investment, widget.investmentId);
 
   void _snack(String text, {VoidCallback? onUndo}) {
     if (!mounted) return;
@@ -316,6 +323,12 @@ class _InvestmentDetailScreenState
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(investmentsControllerProvider.select((state) => state.data), (
+      _,
+      data,
+    ) {
+      if (data != null) unawaited(_readHistory());
+    });
     final state = ref.watch(investmentsControllerProvider);
     final data = state.data;
     final investment = data?.investment(widget.investmentId);
@@ -443,6 +456,11 @@ class _InvestmentDetailScreenState
     final finance = ref.watch(
       financeControllerProvider.select((state) => state.snapshot),
     );
+    final history = ref.watch(
+      historyControllerProvider.select(
+        (state) => state.chart(HistoryKind.investment, investment.id),
+      ),
+    );
     void open(Widget sheet) => unawaited(_sheet(sheet));
 
     return [
@@ -471,6 +489,7 @@ class _InvestmentDetailScreenState
           ),
         ],
       ),
+      if (history != null) HistoryChart(history),
       EntryGroup(
         children: [
           _Row(

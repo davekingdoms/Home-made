@@ -7,6 +7,7 @@ import 'package:homemade/core/money/money.dart';
 import 'package:homemade/design/content_column.dart';
 import 'package:homemade/design/cookie.dart';
 import 'package:homemade/design/highlight_card.dart';
+import 'package:homemade/design/swipe_pages.dart';
 import 'package:homemade/features/finance/accounts/account_parts.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/finance/accounts/bank_link_return.dart';
@@ -19,6 +20,9 @@ import 'package:homemade/features/finance/accounts/sync_snack.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart'
     show showDetailSheet;
 import 'package:homemade/features/finance/finance_bar.dart';
+import 'package:homemade/features/finance/history/history_chart.dart';
+import 'package:homemade/features/finance/history/history_controller.dart';
+import 'package:homemade/features/finance/history/history_model.dart';
 import 'package:homemade/features/finance/investments/investment_detail_screen.dart'
     show readInvestmentsFailedText, retryInvestmentsLabel, savedInvestmentSnack;
 import 'package:homemade/features/finance/investments/investment_model.dart';
@@ -39,6 +43,7 @@ export 'package:homemade/features/finance/accounts/sync_snack.dart'
 
 /// Texts of H1 (`docs/spec/conti.md`).
 const accountsTitle = 'I tuoi conti';
+const wealthTitle = 'Patrimonio';
 const linkBankLabel = 'Collega banca';
 const manualAccountLabel = 'Conto manuale';
 const firstBankTitle = 'Collega la tua prima banca';
@@ -108,6 +113,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
   Future<void> _readInvestments() =>
       ref.read(investmentsControllerProvider.notifier).refresh();
 
+  Future<void> _readHistory() =>
+      ref.read(historyControllerProvider.notifier).refreshTotals();
+
   Future<void> _read() async {
     setState(() => _failed = false);
     try {
@@ -119,6 +127,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
         _overview = overview;
         _offline = false;
       });
+      unawaited(_readHistory());
       if (overview.connections.isNotEmpty) _logos.load();
     } on Object catch (error) {
       developer.log(
@@ -213,6 +222,13 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     // A sync that ends elsewhere (the hub, Movimenti) shows here too.
     ref.listen(manualSyncProvider.select((state) => state.finished), (_, _) {
       unawaited(_read());
+    });
+    ref.listen(investmentsControllerProvider.select((state) => state.data), (
+      _,
+      data,
+    ) {
+      // Without the accounts there is no chart: their read does this too.
+      if (data != null && _overview != null) unawaited(_readHistory());
     });
     final running = ref.watch(
       manualSyncProvider.select((state) => state.running),
@@ -345,6 +361,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     return [
       _Head(
         total: Money(overview.total).format(),
+        investments: data == null || active.isEmpty
+            ? null
+            : Money(data.total.valueCents).format(),
         withInvestments: data == null || active.isEmpty
             ? null
             : Money(overview.total + data.total.valueCents).format(),
@@ -497,10 +516,12 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
 
 /// The card at the top, as in the Summary: "I tuoi conti", the total, when
 /// the banks were last updated and, with other members, that they see their
-/// own accounts. A null [total] while loading.
-class _Head extends StatelessWidget {
+/// own accounts. With a trend chart (`docs/spec/grafici.md`) the investments
+/// and everything together have a page each. A null [total] while loading.
+class _Head extends ConsumerStatefulWidget {
   const new({
     this.total,
+    this.investments,
     this.withInvestments,
     this.updated,
     this.othersSeeTheirs = false,
@@ -508,12 +529,23 @@ class _Head extends StatelessWidget {
 
   final String? total;
 
-  /// The total with the investments; null without any.
+  /// The value of the investments, and the total with them; null without
+  /// any.
+  final String? investments;
   final String? withInvestments;
 
   /// "alle 13:10", "ieri alle 20:10"; null without an update.
   final String? updated;
   final bool othersSeeTheirs;
+
+  @override
+  ConsumerState<_Head> createState() => _HeadState();
+}
+
+class _HeadState extends ConsumerState<_Head> {
+  int _page = 0;
+
+  void _open(int page) => setState(() => _page = page);
 
   @override
   Widget build(BuildContext context) => HighlightCard(
@@ -526,35 +558,98 @@ class _Head extends StatelessWidget {
     final small = theme.textTheme.bodySmall?.amount.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
+    Widget number(String text) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Text(text, style: theme.textTheme.displaySmall?.amount),
+    );
+    final updated = widget.updated;
+    final lock = [
+      if (widget.othersSeeTheirs)
+        const Padding(
+          padding: EdgeInsets.only(top: AppSpacing.xs),
+          child: AccountLabel(
+            icon: Symbols.lock_rounded,
+            text: othersSeeTheirsText,
+          ),
+        ),
+    ];
+
+    final history = ref.watch(historyControllerProvider);
+    final pages = [
+      for (final (kind, title, total) in [
+        (HistoryKind.accounts, accountsTitle, widget.total),
+        (HistoryKind.investments, investmentsTitle, widget.investments),
+        (HistoryKind.netWorth, wealthTitle, widget.withInvestments),
+      ])
+        if (total != null) (kind, title, total, history.chart(kind)),
+    ];
+    final charts = widget.total != null && pages.any((page) => page.$4 != null);
+    if (!charts) {
+      return Column(
+        // As wide as the page while there is only the title.
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(accountsTitle, style: small),
+          if (widget.total case final total?) number(total),
+          if (widget.withInvestments case final all?)
+            Text(
+              'Con gli investimenti $all',
+              style: withWeight(
+                theme.textTheme.bodyMedium!.amount,
+                FontWeight.w500,
+              ),
+            ),
+          if (updated != null) Text('Aggiornato $updated', style: small),
+          ...lock,
+        ],
+      );
+    }
+
+    final page = _page.clamp(0, pages.length - 1);
     return Column(
-      // As wide as the page while there is only the title.
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(accountsTitle, style: small),
-        if (total case final total?)
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(total, style: theme.textTheme.displaySmall?.amount),
+        SwipePages(
+          page: page,
+          onPage: _open,
+          children: [
+            for (final (kind, title, total, line) in pages)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    kind == HistoryKind.accounts && updated != null
+                        ? '$title · aggiornato $updated'
+                        : title,
+                    style: small,
+                  ),
+                  number(total),
+                  if (line != null) ...[
+                    HistoryChange(
+                      line,
+                      withoutPayments: kind == HistoryKind.investments,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    HistoryLineChart(
+                      line,
+                      highlighted: true,
+                      dragReads: pages.length == 1,
+                    ),
+                  ],
+                ],
+              ),
+          ],
+        ),
+        const HistoryPeriods(highlighted: true),
+        if (pages.length > 1)
+          PageDots(
+            labels: [for (final (_, title, _, _) in pages) title],
+            page: page,
+            onPage: _open,
           ),
-        if (withInvestments case final all?)
-          Text(
-            'Con gli investimenti $all',
-            style: withWeight(
-              theme.textTheme.bodyMedium!.amount,
-              FontWeight.w500,
-            ),
-          ),
-        if (updated case final updated?)
-          Text('Aggiornato $updated', style: small),
-        if (othersSeeTheirs)
-          const Padding(
-            padding: EdgeInsets.only(top: AppSpacing.xs),
-            child: AccountLabel(
-              icon: Symbols.lock_rounded,
-              text: othersSeeTheirsText,
-            ),
-          ),
+        if (pages[page].$4 case final line?) HistoryNote(line),
+        ...lock,
       ],
     );
   }

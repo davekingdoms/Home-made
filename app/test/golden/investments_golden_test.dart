@@ -2,9 +2,12 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:homemade/design/swipe_pages.dart';
+import 'package:homemade/design/trend_chart.dart';
 import 'package:homemade/features/finance/accounts/accounts_screen.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
 import 'package:homemade/features/finance/finance_shell.dart';
+import 'package:homemade/features/finance/history/history_model.dart';
 import 'package:homemade/features/finance/investments/investment_detail_screen.dart';
 import 'package:homemade/features/finance/investments/investment_form_screen.dart';
 import 'package:homemade/features/finance/investments/investment_model.dart';
@@ -15,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import '../helpers/bank_fakes.dart';
 import '../helpers/design_harness.dart';
 import '../helpers/finance_fakes.dart';
+import '../helpers/history_fakes.dart';
 import '../helpers/investment_fakes.dart';
 import '../helpers/pump_app.dart';
 
@@ -47,7 +51,11 @@ FakeBankLinkRepository _banks() => FakeBankLinkRepository()
 void main() {
   setUpAll(loadAppFonts);
 
-  Future<void> open(WidgetTester tester, String location) async {
+  Future<void> open(
+    WidgetTester tester,
+    String location, {
+    FakeHistoryRepository? history,
+  }) async {
     _window(tester);
     await pumpApp(
       tester,
@@ -55,6 +63,7 @@ void main() {
       now: _now,
       banks: _banks(),
       investments: FakeInvestmentsRepository(twoFunds()),
+      history: history,
     );
   }
 
@@ -64,6 +73,68 @@ void main() {
       find.byType(FinanceShell),
       matchesGoldenFile('goldens/accounts_investments_phone_dark.png'),
     );
+  });
+
+  testWidgets('H1 on the page of the investments', (tester) async {
+    await open(
+      tester,
+      accountsPath,
+      history: FakeHistoryRepository(
+        totals: {
+          HistoryKind.accounts: accountLine(_now, cents: 640000),
+          HistoryKind.investments: investmentLine(
+            _now,
+            cents: 360000,
+            costCents: 353000,
+          ),
+          HistoryKind.netWorth: accountLine(_now, cents: 1000000),
+        },
+      ),
+    );
+    await tester.drag(find.byType(SwipePages), const Offset(-250, 0));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(FinanceShell),
+      matchesGoldenFile('goldens/accounts_trend_investments_phone_dark.png'),
+    );
+  });
+
+  testWidgets('H7 with the trend chart', (tester) async {
+    await open(
+      tester,
+      investmentPath('f1'),
+      history: FakeHistoryRepository(
+        lines: {'f1': investmentLine(_now, cents: 210000, costCents: 200000)},
+      ),
+    );
+    await expectLater(
+      find.byType(InvestmentDetailScreen),
+      matchesGoldenFile('goldens/investment_trend_phone_dark.png'),
+    );
+  });
+
+  testWidgets('H7, a finger on a day of last year, with a large text', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(
+      tester,
+      investmentPath('f1'),
+      history: FakeHistoryRepository(
+        lines: {'f1': investmentLine(_now, cents: 210000, costCents: 200000)},
+      ),
+    );
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(TrendChart)) - const Offset(60, 0),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    await expectLater(
+      find.byType(InvestmentDetailScreen),
+      matchesGoldenFile('goldens/investment_trend_reading.png'),
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('H7', (tester) async {
