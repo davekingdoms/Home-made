@@ -44,6 +44,11 @@ const newsEntries = <NewsEntry>[
     text:
         'Lo storico dei prezzi di un investimento mostra ogni variazione e '
         'tiene anche i prezzi corretti o eliminati.',
+    icon: Symbols.swap_vert_rounded,
+    title: 'Cambiare tipo a un movimento',
+    text:
+        'Se il nuovo tipo vuole una categoria, la scegli subito e il '
+        'movimento si salva al primo colpo.',
   ),
   NewsEntry(
     number: 34,
