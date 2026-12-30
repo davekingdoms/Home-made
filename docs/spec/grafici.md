@@ -30,7 +30,7 @@ Linea del saldo o del valore nel tempo in **Conti** (H1), **Analisi** (G1), dett
 
 **Totale dei conti:** la somma, dal primo giorno del conto più vecchio. Un conto che comincia dopo vale prima il suo primo saldo (tratto stimato), così il suo arrivo non sembra un'entrata. Un conto escluso dal totale non conta mai; uno archiviato conta fino al giorno prima.
 
-**Investimenti:** quote di quel giorno × ultimo prezzo confermato fino a quel giorno, più i versamenti senza quote. Prima del primo prezzo vale quel prezzo; senza nessun prezzo il costo. Con i prezzi scritti a mano di rado la linea è piatta e fa un salto a ogni prezzo.
+**Investimenti:** quote di quel giorno × ultimo prezzo confermato fino a quel giorno (i prezzi in uso dello "Storico dei prezzi", [`investimenti.md`](investimenti.md); correggendone o eliminandone uno la linea cambia), più i versamenti senza quote. Prima del primo prezzo vale quel prezzo; senza nessun prezzo il costo. Con i prezzi scritti a mano di rado la linea è piatta e fa un salto a ogni prezzo.
 
 **Patrimonio:** conti e investimenti, dal giorno in cui ci sono entrambi; con tutti i conti esclusi dal totale, i soli investimenti.
 
