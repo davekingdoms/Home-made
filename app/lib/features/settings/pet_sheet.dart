@@ -42,10 +42,11 @@ Future<String?> showPetSheet(
 );
 
 /// The sheet of an animal of I4.1 (`docs/spec/animali.md`, section 2): its
-/// name, species, breed (only a dog) and coat (only a drawn breed), "Salva"
-/// and, for a saved animal, "Elimina". It saves and deletes by itself and
-/// closes with the message for the snackbar of I4.1; a failure stays in the
-/// sheet. With [otherDog] another dog is in the household and "Cane" is off.
+/// name, species, breed (only a dog), coat and soft toy (only a drawn
+/// breed), "Salva" and, for a saved animal, "Elimina". It saves and deletes
+/// by itself and closes with the message for the snackbar of I4.1; a failure
+/// stays in the sheet. With [otherDog] another dog is in the household and
+/// "Cane" is off.
 class PetSheet extends ConsumerStatefulWidget {
   const new({required this.pet, required this.otherDog, super.key});
 
@@ -64,6 +65,7 @@ class _PetSheetState extends ConsumerState<PetSheet> {
       (widget.otherDog ? PetSpecies.cat : PetSpecies.dog);
   late PetBreed _breed = widget.pet?.breed ?? PetBreed.labrador;
   late PetCoat _coat = widget.pet?.coat ?? _breed.coats.firstOrNull ?? .yellow;
+  late bool _withToy = widget.pet?.draft.withToy ?? false;
   String? _nameError;
   String? _error;
   bool _busy = false;
@@ -81,6 +83,7 @@ class _PetSheetState extends ConsumerState<PetSheet> {
       species: _species,
       breed: dog ? _breed : null,
       coat: dog && _breed.drawn ? _coat : null,
+      withToy: dog && _breed.drawn && _withToy,
     );
   }
 
@@ -238,6 +241,20 @@ class _PetSheetState extends ConsumerState<PetSheet> {
                           : (_) => setState(() => _coat = coat),
                     ),
                 ],
+              ),
+              SwitchListTile(
+                key: const ValueKey('pet-toy'),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xs,
+                ),
+                title: const Text('Con il peluche'),
+                subtitle: const Text(
+                  "Nella casa dell'hub cammina con un peluche in bocca.",
+                ),
+                value: _withToy,
+                onChanged: _busy
+                    ? null
+                    : (value) => setState(() => _withToy = value),
               ),
             ] else
               Text(

@@ -323,14 +323,14 @@ class HubHouseScene {
     HubHouseModel.project(0, -HubHouseModel.foundation, HubHouseModel.dogDepth),
   ).dy;
 
-  /// How fast the dog walks, in dp a second.
-  double get dogSpeed =>
-      dogHeight * PetSprite.stride * PetSprite.framesPerSecond;
+  /// How fast [dog] walks, in dp a second.
+  double dogSpeed(PetSprite dog) =>
+      dogHeight * dog.stride * PetSprite.framesPerSecond;
 
-  /// How far the dog walks to cross the card and go out of it, in dp: from
-  /// just out of one side to just out of the other.
-  double dogWalk(ui.Image image) =>
-      size.width + dogHeight * PetSprite.aspectOf(image);
+  /// How far [dog] walks to cross the card and go out of it, in dp: from
+  /// just out of one side to just out of the other. [image] is its own.
+  double dogWalk(PetSprite dog, ui.Image image) =>
+      size.width + dogHeight * dog.aspectOf(image);
 
   /// At dawn and sunset the dog gets this much of the orange of the sky
   /// (section 9.1).
@@ -398,7 +398,7 @@ class HubHouseScene {
     final image = dog.sprite.image;
     if (image == null) return;
     final height = dogHeight;
-    final width = height * PetSprite.aspectOf(image);
+    final width = height * dog.sprite.aspectOf(image);
     final travelled = (size.width + width) * dog.position;
     final rect = Rect.fromLTWH(
       dog.leftToRight ? travelled - width : size.width - travelled,
@@ -417,11 +417,11 @@ class HubHouseScene {
     canvas
       ..drawImageRect(
         image,
-        PetSprite.frameRect(image, dog.frame),
+        dog.sprite.frameRect(image, dog.frame),
         rect,
         Paint()
           ..filterQuality = FilterQuality.medium
-          ..colorFilter = _dogFilter(colors, dog.sprite.nightBrightness),
+          ..colorFilter = _dogFilter(colors, dog.sprite),
       )
       ..restore();
   }
@@ -429,7 +429,7 @@ class HubHouseScene {
   /// The colours of the dog are its own: the same by day, a little warmer
   /// at dawn and sunset, dimmed by the night, a little greyer under the clouds
   /// and in the fog.
-  static ColorFilter? _dogFilter(CasaColors colors, double nightBrightness) {
+  static ColorFilter? _dogFilter(CasaColors colors, PetSprite sprite) {
     final night = colors.time == CasaTime.night;
     final cloudy = colors.weather != CasaWeather.clear;
     final (tint, amount) = switch (colors.time) {
@@ -443,7 +443,8 @@ class HubHouseScene {
         : cloudy
         ? dogCloudySaturation
         : 1.0;
-    final brightness = night ? nightBrightness : 1.0;
+    final brightness = night ? sprite.nightBrightness : 1.0;
+    final lift = night ? sprite.nightLift * 255 : 0.0;
     // Luminance of the sRGB channels.
     const luma = [0.2126, 0.7152, 0.0722];
     final channels = tint == null ? null : [tint.r, tint.g, tint.b];
@@ -458,7 +459,7 @@ class HubHouseScene {
               tinted(row) *
               brightness,
         0,
-        0,
+        lift * tinted(row),
       ],
       ...[0, 0, 0, 1, 0],
     ]);

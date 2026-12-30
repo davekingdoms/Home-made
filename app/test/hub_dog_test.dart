@@ -21,11 +21,22 @@ const _phone = Size(358, 406);
 
 const _dog = HubHouse(time: CasaTime.day, dog: PetSprite.labradorYellow);
 
-Pet _pet(String id, PetSpecies species, [PetBreed? breed, PetCoat? coat]) =>
-    Pet(
-      id: id,
-      draft: PetDraft(name: 'Fido', species: species, breed: breed, coat: coat),
-    );
+Pet _pet(
+  String id,
+  PetSpecies species, [
+  PetBreed? breed,
+  PetCoat? coat,
+  bool withToy = false,
+]) => Pet(
+  id: id,
+  draft: PetDraft(
+    name: 'Fido',
+    species: species,
+    breed: breed,
+    coat: coat,
+    withToy: withToy,
+  ),
+);
 
 Widget _app(HubHouse house, {bool ticking = true}) => MaterialApp(
   theme: buildAppTheme(AppPalette.teal, Brightness.dark),
@@ -66,6 +77,12 @@ HubHousePainter _painter(WidgetTester tester) =>
 
 HubDogStep? _step(WidgetTester tester) => _painter(tester).dog?.value;
 
+/// The part of its way that [dog] walks in a second.
+double _perSecond(PetSprite dog) {
+  final scene = HubHouseScene.of(_phone);
+  return scene.dogSpeed(dog) / scene.dogWalk(dog, dog.image!);
+}
+
 void main() {
   setUpAll(() async {
     await loadAppFonts();
@@ -88,16 +105,30 @@ void main() {
       ),
       PetSprite.labradorChocolate,
     );
+    for (final (coat, sprite) in const [
+      (PetCoat.yellow, PetSprite.labradorYellowToy),
+      (PetCoat.black, PetSprite.labradorBlackToy),
+      (PetCoat.chocolate, PetSprite.labradorChocolateToy),
+    ]) {
+      expect(
+        petSpriteOf(_pet('1', PetSpecies.dog, PetBreed.labrador, coat, true)),
+        sprite,
+      );
+    }
     expect(petSpriteOf(_pet('1', PetSpecies.dog, PetBreed.other)), isNull);
     expect(petSpriteOf(_pet('1', PetSpecies.cat)), isNull);
     expect(petSpriteOf(_pet('1', PetSpecies.other)), isNull);
   });
 
-  test('the walks of the coats have the same frames', () async {
+  test('each image has room for its frames, 120 px tall', () async {
     for (final sprite in PetSprite.values) {
       final image = await sprite.load();
-      final yellow = PetSprite.labradorYellow.image!;
-      expect((image.width, image.height), (yellow.width, yellow.height));
+      final first = sprite.frameRect(image, 0);
+      final last = sprite.frameRect(image, sprite.frameCount - 1);
+      expect(first.height, 120, reason: '$sprite');
+      expect(first.width, first.width.roundToDouble(), reason: '$sprite');
+      expect(last.bottom, image.height, reason: '$sprite');
+      expect(sprite.frameRect(image, sprite.frameCount), first);
     }
   });
 
@@ -156,9 +187,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, _dog);
-    final image = PetSprite.labradorYellow.image!;
-    final scene = HubHouseScene.of(_phone);
-    final perSecond = scene.dogSpeed / scene.dogWalk(image);
+    final perSecond = _perSecond(PetSprite.labradorYellow);
 
     await _walk(tester, const Duration(seconds: 1));
     final first = _step(tester)!;
@@ -185,9 +214,7 @@ void main() {
   testWidgets('covered by another screen it stops, and then goes on from '
       'where it was', (tester) async {
     await _pump(tester, _dog);
-    final image = PetSprite.labradorYellow.image!;
-    final scene = HubHouseScene.of(_phone);
-    final perSecond = scene.dogSpeed / scene.dogWalk(image);
+    final perSecond = _perSecond(PetSprite.labradorYellow);
     await _walk(tester, const Duration(seconds: 1));
 
     await tester.pumpWidget(_app(_dog, ticking: false));

@@ -2,15 +2,18 @@
 
 Usage, from the root of the repository:
 
-    python3 tools/animali/sprite.py VIDEO START COUNT OUT
+    python3 tools/animali/sprite.py VIDEO FRAMES OUT [--toy]
 
 VIDEO is a clip drawn by a video generator from the prompt of the project
 (docs/spec/animali.md, section 3): the animal walks in place, seen from its
-left side and facing right, on a flat green background. START is the first
-frame of a walk cycle, from 0, and COUNT how many frames it lasts: the frame
-after the last one must look like the first. OUT is the beginning of the
-names of the images, for example app/assets/pets/labrador: the script adds
-"_yellow_walk.webp" and the other coats.
+left side and facing right, on a flat green background. FRAMES
+are the frames of one walk cycle, from 0, in the order of the walk, for
+example 56-81: the frame after the last one must look like the first. A
+frame that the video skips or repeats is taken from another cycle, for
+example 133-147,84,148. OUT is the beginning of the names of the images, for
+example app/assets/pets/labrador: the script adds "_yellow_walk.webp" and
+the other coats. With --toy the animal has a white soft toy in its mouth,
+which keeps its own colours in every coat.
 
 It needs ffmpeg. The script cuts the animal out of the green (alpha from how
 green a pixel is, then the green taken out of the edges), crops every frame
@@ -25,7 +28,7 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 COLUMNS = 8
 
@@ -63,6 +66,13 @@ DARK_COATS = {
     ),
 }
 
+# The toy is whiter than any coat (red minus blue) and light; its pixels are
+# within TOY_RADIUS of its middle, its edges and feet within TOY_EDGE of them.
+TOY_WARMTH = 25
+TOY_LIGHT = 150
+TOY_RADIUS = 80
+TOY_EDGE = 13
+
 # Between these luminances a pixel goes from detail (nose, eye) to coat.
 COAT_START = 75
 COAT_RANGE = 35
@@ -72,21 +82,33 @@ def rgb_of(code):
     return np.array([int(code[i : i + 2], 16) for i in (0, 2, 4)], float)
 
 
-def read_frames(video, start, count):
+def frame_numbers(text):
+    numbers = []
+    for part in text.split(","):
+        first, _, last = part.partition("-")
+        numbers += range(int(first), int(last or first) + 1)
+    return numbers
+
+
+def read_frames(video, numbers):
     with tempfile.TemporaryDirectory() as folder:
-        last = start + count - 1
+        wanted = "+".join(f"eq(n\\,{n})" for n in sorted(set(numbers)))
         subprocess.run(
             [
                 *("ffmpeg", "-v", "error", "-i", str(video)),
-                *("-vf", f"select=between(n\\,{start}\\,{last})"),
-                *("-fps_mode", "passthrough", f"{folder}/%04d.png"),
+                *("-vf", f"select={wanted}", "-fps_mode", "passthrough"),
+                f"{folder}/%04d.png",
             ],
             check=True,
         )
         files = sorted(Path(folder).glob("*.png"))
-        if len(files) != count:
-            sys.exit(f"{len(files)} frames instead of {count}")
-        return [np.asarray(Image.open(f).convert("RGB"), float) for f in files]
+        if len(files) != len(set(numbers)):
+            sys.exit(f"{len(files)} frames instead of {len(set(numbers))}")
+        images = {
+            n: np.asarray(Image.open(f).convert("RGB"), float)
+            for n, f in zip(sorted(set(numbers)), files)
+        }
+        return [images[n] for n in numbers]
 
 
 def cut_out(rgb):
@@ -101,6 +123,42 @@ def cut_out(rgb):
     edge = alpha < 1
     out[..., 1] = np.where(edge, np.minimum(out[..., 1], limit), out[..., 1])
     return np.dstack([out.clip(0, 255), alpha * 255])
+
+
+def hull(points):
+    """The convex hull of the points, as a list of corners."""
+    points = sorted(set(map(tuple, points.tolist())))
+
+    def half(points):
+        side = []
+        for x, y in points:
+            while len(side) > 1:
+                (ax, ay), (bx, by) = side[-2:]
+                if (bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0:
+                    break
+                side.pop()
+            side.append((x, y))
+        return side[:-1]
+
+    return half(points) + half(points[::-1])
+
+
+def toy_mask(frame):
+    """Where the toy is, from 0 to 1: its white, what is inside it (eyes,
+    beak, spots) and the dark feet just under it."""
+    rgb, solid = frame[..., :3], frame[..., 3] > 250
+    warm = rgb[..., 0] - rgb[..., 2]
+    ys, xs = np.where(solid & (warm < TOY_WARMTH) & (rgb @ LUMA > TOY_LIGHT))
+    near = np.hypot(xs - np.median(xs), ys - np.median(ys)) < TOY_RADIUS
+    points = np.stack([xs[near], ys[near]], 1)
+    image = Image.new("L", rgb.shape[1::-1])
+    ImageDraw.Draw(image).polygon(hull(points), fill=255)
+    inside = np.asarray(image) > 0
+    grown = np.asarray(image.filter(ImageFilter.MaxFilter(2 * TOY_EDGE + 1))) > 0
+    middle = np.median(points[:, 1])
+    low = np.arange(rgb.shape[0])[:, None] > middle
+    around = grown & (warm < TOY_WARMTH * 2) & (low | (rgb @ LUMA > TOY_LIGHT))
+    return (inside | around).astype(float)[..., None]
 
 
 def yellow_coat(frames):
@@ -123,14 +181,15 @@ def dark_coat(tones, details):
     return recolour
 
 
-def write(frames, recolour, path):
+def write(frames, toys, recolour, path):
     height, width = frames[0].shape[:2]
     frame_w = round(width * FRAME_HEIGHT / height)
     rows = -(-len(frames) // COLUMNS)
     out = Image.new("RGBA", (frame_w * COLUMNS, FRAME_HEIGHT * rows))
-    for index, frame in enumerate(frames):
+    for index, (frame, toy) in enumerate(zip(frames, toys)):
         pixels = frame.copy()
-        pixels[..., :3] = recolour(pixels[..., :3]).clip(0, 255)
+        coat = recolour(pixels[..., :3]).clip(0, 255)
+        pixels[..., :3] = pixels[..., :3] * toy + coat * (1 - toy)
         image = Image.fromarray(pixels.round().astype(np.uint8), "RGBA")
         image = image.convert("RGBa").resize(
             (frame_w, FRAME_HEIGHT), Image.Resampling.LANCZOS
@@ -141,8 +200,8 @@ def write(frames, recolour, path):
     print(f"{path}: {len(frames)} frames of {frame_w} x {FRAME_HEIGHT} px")
 
 
-def main(video, start, count, out):
-    frames = [cut_out(rgb) for rgb in read_frames(video, start, count)]
+def main(video, numbers, out, toy):
+    frames = [cut_out(rgb) for rgb in read_frames(video, frame_numbers(numbers))]
     # One box for every frame, so that the animal does not jump between them.
     solid = np.any([frame[..., 3] > 128 for frame in frames], axis=0)
     ys, xs = np.where(solid.any(1))[0], np.where(solid.any(0))[0]
@@ -150,12 +209,14 @@ def main(video, start, count, out):
     top, bottom = max(0, ys[0] - MARGIN), ys[-1] + 1
     frames = [frame[top:bottom, left:right] for frame in frames]
     print(f"the animal in the video: {bottom - top} px tall")
-    write(frames, yellow_coat(frames), f"{out}_yellow_walk.webp")
+    toys = [toy_mask(frame) if toy else 0 for frame in frames]
+    write(frames, toys, yellow_coat(frames), f"{out}_yellow_walk.webp")
     for name, (tones, details) in DARK_COATS.items():
-        write(frames, dark_coat(tones, details), f"{out}_{name}_walk.webp")
+        write(frames, toys, dark_coat(tones, details), f"{out}_{name}_walk.webp")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 5:
+    arguments = [a for a in sys.argv[1:] if a != "--toy"]
+    if len(arguments) != 3:
         sys.exit(__doc__)
-    main(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4])
+    main(*arguments, toy="--toy" in sys.argv)

@@ -18,8 +18,8 @@ class SupabasePetsRepository implements PetsRepository {
     final rows = await _client
         .from('pets')
         .select(
-          'id, name, species, breed, coat, sex, neutered, birth_date, '
-          'microchip, vet_name, vet_phone',
+          'id, name, species, breed, coat, with_toy, sex, neutered, '
+          'birth_date, microchip, vet_name, vet_phone',
         )
         .isFilter('deleted_at', null)
         .order('created_at', ascending: true)
@@ -35,6 +35,7 @@ class SupabasePetsRepository implements PetsRepository {
               species: species,
               breed: PetBreed.fromCode(row['breed'] as String?),
               coat: PetCoat.fromCode(row['coat'] as String?),
+              withToy: row['with_toy'] as bool,
             ),
             details: PetDetails(
               sex: PetSex.fromCode(row['sex'] as String?),
@@ -100,6 +101,7 @@ class SupabasePetsRepository implements PetsRepository {
     'species': draft.species.code,
     'breed': draft.breed?.code,
     'coat': draft.coat?.code,
+    'with_toy': draft.withToy,
   };
 
   static Future<void> _write(
