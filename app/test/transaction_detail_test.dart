@@ -201,7 +201,8 @@ void main() {
       final finance = refund();
       final server = await open(tester, finance);
       await _tap(tester, 'Tipo');
-      await _tap(tester, 'Spesa (reso o storno)');
+      await _tap(tester, 'Rimborso');
+      await _tap(tester, 'Reso di un negozio');
       expect(server.calls, isEmpty);
 
       await _tap(tester, 'Cibo');
@@ -225,10 +226,67 @@ void main() {
       expect((op['kind'], op['category_id']), ('income', salaryId));
     });
 
+    testWidgets('"Mi hanno rimborsato": an income of Rimborsi, at once', (
+      tester,
+    ) async {
+      final finance = refund();
+      finance.categories = [
+        ...finance.categories,
+        categoryOf('refunds', 'Rimborsi', kind: 'income'),
+      ];
+      final server = await open(tester, finance);
+      await _tap(tester, 'Tipo');
+      await _tap(tester, 'Rimborso');
+      await _tap(tester, 'Mi hanno rimborsato');
+      final op = server.calls.single.single;
+      expect((op['kind'], op['category_id']), ('income', 'refunds'));
+      expect(op['excluded_from_budget'], isFalse);
+      expect(find.text('Entrata'), findsOneWidget);
+      expect(find.text('Rimborsi'), findsOneWidget);
+    });
+
+    testWidgets('"Reso di un negozio" puts back in the budget a return left '
+        'out by hand', (tester) async {
+      final finance = refund();
+      finance.lines['line-t4'] = finance.lines['line-t4']!.copyWith(
+        kind: const Value('expense'),
+        categoryId: const Value(groceryId),
+      );
+      final server = await open(tester, finance);
+      Future<void> choose() async {
+        await _tap(tester, 'Tipo');
+        await _tap(tester, 'Rimborso');
+        await _tap(tester, 'Reso di un negozio');
+      }
+
+      await choose();
+      final op = server.calls.single.single;
+      expect((op['kind'], op['category_id']), ('expense', groceryId));
+      expect(op['excluded_from_budget'], isFalse);
+
+      // Again: nothing to save.
+      await choose();
+      expect(server.calls, hasLength(1));
+    });
+
+    testWidgets('"Mi hanno rimborsato" without Rimborsi: E2 asks', (
+      tester,
+    ) async {
+      final server = await open(tester, refund());
+      await _tap(tester, 'Tipo');
+      await _tap(tester, 'Rimborso');
+      await _tap(tester, 'Mi hanno rimborsato');
+      expect(server.calls, isEmpty);
+      await _tap(tester, 'Stipendio');
+      final op = server.calls.single.single;
+      expect((op['kind'], op['category_id']), ('income', salaryId));
+    });
+
     testWidgets('E2 closed without a choice: nothing changes', (tester) async {
       final server = await open(tester, refund());
       await _tap(tester, 'Tipo');
-      await _tap(tester, 'Spesa (reso o storno)');
+      await _tap(tester, 'Rimborso');
+      await _tap(tester, 'Reso di un negozio');
       await systemBack(tester);
       expect(server.calls, isEmpty);
       expect(find.text('Rimborso'), findsOneWidget);

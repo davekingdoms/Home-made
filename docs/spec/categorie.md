@@ -77,9 +77,9 @@ Specifica tecnica delle categorie finanziarie e delle regole di gestione. Esempi
 
 Il rimborso del 730 arriva nello stipendio e non è un'entrata a sé.
 
-**Quale rimborso è un'entrata:**
+**Quale rimborso è un'entrata** (la voce Rimborso di E5 chiede il caso, [`dettaglio.md`](dettaglio.md), E5.3):
 - **senza un movimento a cui collegarlo, salvo i casi sotto:** Entrata, categoria Rimborsi; conta nel bilancio;
-- **di un anticipo per una persona esterna:** tipo Rimborso, collegato all'anticipo, fuori dal bilancio ([`dettaglio.md`](dettaglio.md), E5.3);
+- **di un anticipo per una persona esterna:** tipo Rimborso, collegato all'anticipo, fuori dal bilancio;
 - **di una spesa fatta prima della data di inizio:** tipo Rimborso senza anticipo, fuori dal bilancio;
 - **reso o storno di una propria spesa:** "Spesa (reso o storno)" nella categoria di quella spesa, che si abbassa.
 

@@ -376,6 +376,7 @@ void main() {
       await open(tester, finance, 'in', server: server);
       await _tap(tester, 'Tipo');
       await _tap(tester, 'Rimborso');
+      await _tap(tester, 'Per un anticipo');
       expect(button(tester, 'Abbina').onPressed, isNull);
       await _tap(tester, 'Marta · Pizzeria di prova');
       expect(find.text('Resta aperto per ${_euro(9500)}.'), findsOneWidget);
@@ -409,6 +410,7 @@ void main() {
       await open(tester, finance, 'in', server: server);
       await _tap(tester, 'Tipo');
       await _tap(tester, 'Rimborso');
+      await _tap(tester, 'Per un anticipo');
       await _tap(tester, 'Marta · Pizzeria di prova');
       expect(
         find.text(
@@ -436,7 +438,6 @@ void main() {
       await _tap(tester, 'Rimborso');
       expect(find.text('Nessun anticipo aperto'), findsOneWidget);
       await _tap(tester, "Spesa prima dell'inizio");
-      await _tap(tester, 'Conferma');
       expect(find.text('Categoria'), findsNothing);
       await _tap(tester, 'Classifica');
       await tester.pump(const Duration(seconds: 11));
@@ -457,12 +458,18 @@ void main() {
       server.error = const SocketException('offline');
       await _tap(tester, 'Tipo');
       await _tap(tester, 'Rimborso');
+      await _tap(tester, 'Per un anticipo');
       await _tap(tester, 'Marta · Pizzeria di prova');
       await _tap(tester, 'Abbina');
       expect(find.text('Serve la connessione'), findsWidgets);
       expect(button(tester, 'Abbina').onPressed, isNull);
+      await tester.tap(find.byTooltip('Indietro').last);
+      await tester.pumpAndSettle();
+      // "Per un anticipo" is off, the other cases go through the queue.
+      await _tap(tester, 'Per un anticipo');
+      expect(find.text('Che rimborso è?'), findsOneWidget);
       await _tap(tester, "Spesa prima dell'inizio");
-      expect(button(tester, 'Conferma').onPressed, isNotNull);
+      expect(button(tester, 'Classifica').onPressed, isNotNull);
     });
   });
 

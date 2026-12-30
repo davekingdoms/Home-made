@@ -447,6 +447,11 @@ void main() {
     await pump(tester, finance, '$transactionsPath/ti');
     await tapText(tester, 'Tipo');
     await tapText(tester, 'Rimborso');
+    await expectLater(
+      screen(),
+      matchesGoldenFile('goldens/refund_cases_phone_dark.png'),
+    );
+    await tapText(tester, 'Per un anticipo');
     await tapText(tester, 'Marta · Pizzeria di prova');
     await expectLater(
       screen(),

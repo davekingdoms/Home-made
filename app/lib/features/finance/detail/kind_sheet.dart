@@ -7,6 +7,7 @@ import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/cache/finance_remote.dart';
+import 'package:homemade/features/finance/classification/line_state.dart';
 import 'package:homemade/features/finance/classification/refusal_texts.dart';
 import 'package:homemade/features/finance/detail/detail_actions.dart'
     show capitalized;
@@ -22,11 +23,24 @@ sealed class KindChoice {
   const new();
 }
 
-/// A kind of `classify_lines`: `expense`, `income` or `saving`.
+/// A kind of `classify_lines`: `expense`, `income`, `saving`, or `refund`
+/// without an advance.
 class KindPicked extends KindChoice {
   const new(this.kind);
 
   final String kind;
+}
+
+/// A refund of "Rimborso" that counts in the budget: [kind] is `expense`
+/// ("Reso di un negozio") or `income` ("Mi hanno rimborsato").
+class BudgetRefundPicked extends KindChoice {
+  const new(this.kind, {this.categoryId});
+
+  final String kind;
+
+  /// Rimborsi, for an income; null when the household has no such category
+  /// any more: E2 asks for one.
+  final String? categoryId;
 }
 
 /// A transfer by hand was made: the line is a transfer now.
@@ -51,16 +65,16 @@ class RefundLinked extends KindChoice {
 
 /// Why a kind cannot be chosen.
 const _notYet = 'Non ancora disponibile';
-const _payerOnly = 'Solo chi ha pagato';
+const payerOnlyText = 'Solo chi ha pagato';
 const _needsNetwork = 'Serve la connessione';
-const _euroOnly = 'Solo in euro per ora';
+const euroOnlyText = 'Solo in euro per ora';
 const _wholeOnly = 'Solo per un movimento con una sola riga, non una rata';
 const _ownAccountOnly = 'Solo per un movimento di un tuo conto';
 
 /// The refusals of `set_manual_settlement` (E5.3).
 const Map<String, String> settlementRefusalTexts = {
   'settlement_side_not_valid': 'Il conguaglio scelto non è più collegabile',
-  'currency_not_supported': _euroOnly,
+  'currency_not_supported': euroOnlyText,
 };
 
 /// The kinds of E5 (`docs/spec/dettaglio.md`, E5.1).
@@ -71,8 +85,7 @@ enum _Kind {
   saving('Risparmio', Symbols.savings_rounded),
   transfer('Giroconto', Symbols.sync_alt_rounded),
   settlement('Conguaglio', Symbols.handshake_rounded),
-  advance('Anticipo', Symbols.person_add_rounded),
-  returned('Spesa (reso o storno)', Symbols.assignment_return_rounded);
+  advance('Anticipo', Symbols.person_add_rounded);
 
   new(this.label, this.icon);
 
@@ -81,8 +94,8 @@ enum _Kind {
 
   String description({required bool outgoing}) => switch (this) {
     expense => 'Conta nelle spese, con categoria e ripartizione',
-    income => 'Stipendio, vendite, regali, rimborsi',
-    refund => 'Da una persona esterna, per un anticipo',
+    income => 'Stipendio, vendite, regali ricevuti',
+    refund => 'Reso di un negozio, soldi restituiti, anticipi',
     saving =>
       outgoing
           ? 'Soldi messi da parte, sempre tuoi'
@@ -93,22 +106,21 @@ enum _Kind {
           ? 'Pagamento a un membro per pareggiare'
           : 'Da un membro per pareggiare',
     advance => 'Pagato per una persona esterna, che ti rimborserà',
-    returned => 'Abbassa una spesa: reso, storno, rimborso di un negozio',
   };
 }
 
-/// Opens E5 for [line] of [detail], whose kind is [kind] now; the choice,
-/// or null when the sheet closes without one.
+/// Opens E5 for [line] of [detail], whose choices are [state] now; the
+/// choice, or null when the sheet closes without one.
 Future<KindChoice?> showKindSheet(
   BuildContext context, {
   required FinanceSnapshot snapshot,
   required TransactionDetail detail,
   required DetailLine line,
-  required String kind,
+  required LineState state,
 }) => showDetailSheet<KindChoice>(
   context,
   (context) =>
-      _KindSheet(snapshot: snapshot, detail: detail, line: line, kind: kind),
+      _KindSheet(snapshot: snapshot, detail: detail, line: line, state: state),
 );
 
 class _KindSheet extends ConsumerStatefulWidget {
@@ -116,13 +128,13 @@ class _KindSheet extends ConsumerStatefulWidget {
     required this.snapshot,
     required this.detail,
     required this.line,
-    required this.kind,
+    required this.state,
   });
 
   final FinanceSnapshot snapshot;
   final TransactionDetail detail;
   final DetailLine line;
-  final String kind;
+  final LineState state;
 
   @override
   ConsumerState<_KindSheet> createState() => _KindSheetState();
@@ -155,6 +167,7 @@ class _KindSheetState extends ConsumerState<_KindSheet> {
         snapshot: widget.snapshot,
         detail: widget.detail,
         line: widget.line,
+        state: widget.state,
         onBack: () => setState(() => _refund = false),
       );
     }
@@ -181,20 +194,18 @@ class _KindSheetState extends ConsumerState<_KindSheet> {
             _Kind.transfer,
             _Kind.settlement,
             _Kind.saving,
-            _Kind.returned,
           ];
     String? reason(_Kind kind) => switch (kind) {
       _Kind.advance
           when (widget.detail.transaction?.currency ?? Money.euro) !=
               Money.euro =>
-        _euroOnly,
+        euroOnlyText,
       _Kind.advance when !reachable => _needsNetwork,
-      _Kind.refund when !owner => _payerOnly,
-      _Kind.settlement when !owner => _payerOnly,
+      _Kind.settlement when !owner => payerOnlyText,
       _Kind.settlement
           when (widget.detail.transaction?.currency ?? Money.euro) !=
               Money.euro =>
-        _euroOnly,
+        euroOnlyText,
       _Kind.settlement
           when widget.detail.lines.length > 1 ||
               line.installmentPlanId != null ||
@@ -202,7 +213,7 @@ class _KindSheetState extends ConsumerState<_KindSheet> {
         _wholeOnly,
       _Kind.settlement when account == null => _ownAccountOnly,
       _Kind.settlement when !reachable => _needsNetwork,
-      _Kind.saving || _Kind.transfer when !owner => _payerOnly,
+      _Kind.saving || _Kind.transfer when !owner => payerOnlyText,
       _Kind.transfer
           when account == null ||
               !const {'bank', 'card', 'paypal'}.contains(account.kind) =>
@@ -210,8 +221,9 @@ class _KindSheetState extends ConsumerState<_KindSheet> {
       _Kind.transfer when !reachable => _needsNetwork,
       _ => null,
     };
-    final selected = switch (widget.kind) {
-      'expense' when !outgoing => _Kind.returned,
+    final selected = switch (widget.state.kind) {
+      // "Reso di un negozio".
+      'expense' when !outgoing => _Kind.refund,
       'expense' => _Kind.expense,
       'income' => _Kind.income,
       'saving' => _Kind.saving,
@@ -260,7 +272,7 @@ class _KindSheetState extends ConsumerState<_KindSheet> {
     switch (kind) {
       case _Kind.transfer:
         setState(() => _transfer = true);
-      case _Kind.expense || _Kind.returned:
+      case _Kind.expense:
         Navigator.of(context).pop(const KindPicked('expense'));
       case _Kind.income:
         Navigator.of(context).pop(const KindPicked('income'));
