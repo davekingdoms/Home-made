@@ -1,13 +1,16 @@
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homemade/core/money/money.dart';
 import 'package:homemade/core/router/screen_catalog.dart';
 import 'package:homemade/design/danger_dialog.dart';
+import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/classification/classification_remote.dart';
+import 'package:homemade/features/finance/classification/line_state.dart';
 import 'package:homemade/features/finance/classification/refusal_texts.dart';
 import 'package:homemade/features/finance/detail/split_sheet.dart';
 import 'package:homemade/features/finance/detail/transaction_detail_screen.dart';
@@ -155,6 +158,126 @@ void main() {
     expect(server.calls, hasLength(1));
     expect(server.calls.single.single['deductible_730'], isTrue);
     expect(finance.lines['line-t3']!.deductible730, isTrue);
+  });
+
+  group('a classified movement whose new kind needs a category', () {
+    // A refund without an advance ("Spesa prima dell'inizio").
+    FakeFinanceRemote refund() {
+      final finance = _finances()
+        ..addMovement(
+          transactionOf(
+            't4',
+            cents: 1500,
+            date: '2031-12-02',
+            counterparty: 'Negozio di prova',
+          ),
+          kind: 'refund',
+        );
+      finance.lines['line-t4'] = finance.lines['line-t4']!.copyWith(
+        excludedFromBudget: true,
+      );
+      return finance;
+    }
+
+    Future<FakeClassificationRemote> open(
+      WidgetTester tester,
+      FakeFinanceRemote finance, {
+      String id = 't4',
+    }) async {
+      final server = FakeClassificationRemote(finance);
+      await pumpApp(
+        tester,
+        location: '$transactionsPath/$id',
+        now: _now,
+        finance: finance,
+        classification: server,
+      );
+      return server;
+    }
+
+    testWidgets('E2 opens after E5 and the two are saved together', (
+      tester,
+    ) async {
+      final finance = refund();
+      final server = await open(tester, finance);
+      await _tap(tester, 'Tipo');
+      await _tap(tester, 'Spesa (reso o storno)');
+      expect(server.calls, isEmpty);
+
+      await _tap(tester, 'Cibo');
+      await _tap(tester, 'Alimentari');
+      final op = server.calls.single.single;
+      expect(op['kind'], 'expense');
+      expect(op['category_id'], groceryId);
+      expect(op['excluded_from_budget'], isFalse);
+      expect(find.textContaining('Non salvato'), findsNothing);
+      expect(find.text('Spesa (reso o storno)'), findsOneWidget);
+      expect(find.text('Cibo › Alimentari'), findsOneWidget);
+    });
+
+    testWidgets('an income takes a category of the incomes', (tester) async {
+      final server = await open(tester, refund());
+      await _tap(tester, 'Tipo');
+      await _tap(tester, 'Entrata');
+      expect(find.text('Cibo'), findsNothing);
+      await _tap(tester, 'Stipendio');
+      final op = server.calls.single.single;
+      expect((op['kind'], op['category_id']), ('income', salaryId));
+    });
+
+    testWidgets('E2 closed without a choice: nothing changes', (tester) async {
+      final server = await open(tester, refund());
+      await _tap(tester, 'Tipo');
+      await _tap(tester, 'Spesa (reso o storno)');
+      await systemBack(tester);
+      expect(server.calls, isEmpty);
+      expect(find.text('Rimborso'), findsOneWidget);
+      expect(find.text('Categoria'), findsNothing);
+      expect(find.textContaining('Non salvato'), findsNothing);
+    });
+
+    testWidgets('a kind without a category is saved at once', (tester) async {
+      final server = await open(tester, refund());
+      await _tap(tester, 'Tipo');
+      await _tap(tester, 'Risparmio');
+      expect(server.calls.single.single['kind'], 'saving');
+    });
+
+    testWidgets('"Correggi" of one refused without a category: the category '
+        'shows, and choosing it saves', (tester) async {
+      final finance = refund();
+      final server = await open(tester, finance);
+      // As a version of the app before this one left it.
+      server.scripted.add([
+        const OpResult(status: 'error', error: 'category_required', version: 1),
+      ]);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TransactionDetailScreen)),
+      );
+      await container
+          .read(financeControllerProvider.notifier)
+          .classify(
+            'line-t4',
+            LineState(kind: 'expense', shares: const PayerOnlyShares()),
+          );
+      await tester.pumpAndSettle();
+      expect(find.text('Non salvato: «manca la categoria»'), findsOneWidget);
+      expect(find.text('Categoria'), findsNothing);
+
+      await _tap(tester, 'Correggi');
+      expect(find.text('Da scegliere'), findsOneWidget);
+      // Another choice waits for the category.
+      await tester.tap(find.byType(Switch).first);
+      await tester.pumpAndSettle();
+      expect(server.calls, hasLength(1));
+
+      await _chooseGrocery(tester);
+      expect(server.calls, hasLength(2));
+      final op = server.calls.last.single;
+      expect((op['kind'], op['category_id']), ('expense', groceryId));
+      expect(op['deductible_730'], isNull);
+      expect(find.textContaining('Non salvato'), findsNothing);
+    });
   });
 
   testWidgets('who is only involved sees the own line, paid by Bruno, and '
