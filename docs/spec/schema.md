@@ -578,7 +578,7 @@ Nessuna tabella espone il totale di una transazione a chi non ne è il proprieta
 | comuni | | |
 
 Vincoli: una macro è sempre condivisa; una personale è sempre una sottocategoria (anche sotto una macro condivisa); nome unico tra le condivise non archiviate con lo stesso padre e lo stesso tipo (senza maiuscole e minuscole: spese ed entrate hanno entrambe una Varie); le categorie di sistema non si archiviano, non si uniscono e non diventano personali. Mai cancellate.
-Seed: alla creazione della casa un trigger copia l'elenco iniziale di [`categorie.md`](categorie.md) (spese ed entrate, con il flag 730 e le due Differenza di cassa).
+Seed: alla creazione della casa un trigger copia l'elenco iniziale di [`categorie.md`](categorie.md) (spese ed entrate, con il flag 730 e le due Differenza di cassa). Una categoria aggiunta dopo all'elenco arriva anche nelle case esistenti con la sua migrazione (Rimborsi, `20270101190000`), salvo in quelle che ne hanno già una condivisa con lo stesso nome, anche archiviata.
 **Differenza di cassa:** due categorie di sistema condivise (spesa ed entrata, sotto Varie). Il contante è personale: una riga che le usa ha solo la quota di chi ha pagato (`shared_line_cash_difference`).
 RLS: condivise → **select**, insert e update i membri attivi; personali → solo il proprietario. **Promozione** a condivisa: update di `scope` dal proprietario (con il controllo del nome); una condivisa non torna personale.
 Una categoria di sistema tiene nome e macro; una categoria non va sotto una macro archiviata. `archived_at` lo cambia solo `archive_category`.

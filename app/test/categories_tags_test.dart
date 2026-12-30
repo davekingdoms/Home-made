@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/settings/categories_screen.dart';
 import 'package:homemade/features/settings/manage_parts.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers/finance_fakes.dart';
@@ -30,6 +31,7 @@ FakeFinanceRemote _finances() => FakeFinanceRemote()
     ),
     categoryOf(salaryId, 'Stipendio', kind: 'income', position: 1),
     categoryOf('gifts', 'Regali ricevuti', kind: 'income', position: 2),
+    categoryOf('refunds', 'Rimborsi', kind: 'income', position: 3),
   ]
   ..tags = [
     tagOf('sea', 'Vacanza al mare'),
@@ -228,6 +230,8 @@ void main() {
       await _tap(tester, 'Entrate');
       expect(find.text('Stipendio'), findsOneWidget);
       expect(find.text('Regali ricevuti'), findsOneWidget);
+      expect(find.text('Rimborsi'), findsOneWidget);
+      expect(find.byIcon(Symbols.currency_exchange_rounded), findsOneWidget);
       await _tap(tester, 'Stipendio');
       expect(find.text('Sposta'), findsNothing);
       expect(find.byType(Switch), findsNothing);

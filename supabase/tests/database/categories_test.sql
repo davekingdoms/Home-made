@@ -70,8 +70,8 @@ select results_eq(
   $$select kind, count(*)::int from public.categories
     where household_id = '00000000-0000-4000-8000-0000000000f1' and parent_id is null
     group by kind order by kind$$,
-  $$values ('expense'::text, 12), ('income'::text, 5)$$,
-  'twelve expense macros and five income ones'
+  $$values ('expense'::text, 12), ('income'::text, 6)$$,
+  'twelve expense macros and six income ones'
 );
 select results_eq(
   $$select c.name from public.categories c
@@ -110,7 +110,8 @@ select results_eq(
   $$select name from public.categories
     where household_id = '00000000-0000-4000-8000-0000000000f1' and kind = 'income' and parent_id is null
     order by position$$,
-  $$values ('Stipendio'::text), ('Rendimenti'), ('Vendite usato'), ('Regali ricevuti'), ('Varie')$$,
+  $$values ('Stipendio'::text), ('Rendimenti'), ('Vendite usato'), ('Regali ricevuti'),
+           ('Rimborsi'), ('Varie')$$,
   'the income categories, in order'
 );
 
@@ -253,7 +254,7 @@ select is_empty(
 );
 select is(
   (select count(*)::int from public.categories),
-  72,
+  73,
   'Dario sees the initial list of his own household'
 );
 

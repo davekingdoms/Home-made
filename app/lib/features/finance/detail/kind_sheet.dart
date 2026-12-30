@@ -81,7 +81,7 @@ enum _Kind {
 
   String description({required bool outgoing}) => switch (this) {
     expense => 'Conta nelle spese, con categoria e ripartizione',
-    income => 'Stipendio, vendite, regali ricevuti',
+    income => 'Stipendio, vendite, regali, rimborsi',
     refund => 'Da una persona esterna, per un anticipo',
     saving =>
       outgoing

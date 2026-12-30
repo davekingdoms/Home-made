@@ -410,6 +410,7 @@ final Map<String, IconData> macroIcons = {
   'rendimenti': Symbols.trending_up_rounded,
   'vendite usato': Symbols.sell_rounded,
   'regali ricevuti': Symbols.card_giftcard_rounded,
+  'rimborsi': Symbols.currency_exchange_rounded,
 };
 
 const IconData defaultCategoryIcon = Symbols.category_rounded;
