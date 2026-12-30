@@ -156,6 +156,12 @@ const componentCatalog = <CatalogEntry>[
     hasText: false,
   ),
   CatalogEntry(
+    'hub_house_dog_coats',
+    "Casa dell'hub con il cane nero e marrone",
+    _hubHouseDogCoats,
+    hasText: false,
+  ),
+  CatalogEntry(
     'location_scene',
     'Scena della posizione',
     _locationScene,
@@ -1578,23 +1584,18 @@ Widget _hubHouseWeather(BuildContext context) => TickerMode(
   ]),
 );
 
-/// The Labrador on the lawn (section 9.1), still: on the hub it walks. The
-/// yellow one by day, at sunset, a little warmer, under the clouds, a little
-/// greyer, behind the kennel, and at night, darker, also in the fog; then the
-/// black and the chocolate one by day and at night, when they are lighter.
+/// The yellow Labrador on the lawn (section 9.1), still: on the hub it
+/// walks. By day, at sunset, a little warmer, under the clouds, a little
+/// greyer, behind the kennel, and at night, darker, also in the fog.
 Widget _hubHouseDog(BuildContext context) => TickerMode(
   enabled: false,
   child: _Variants([
-    for (final (dog, time, weather, at) in const [
-      (PetSprite.labradorYellow, CasaTime.day, CasaWeather.clear, 0.35),
-      (PetSprite.labradorYellow, CasaTime.sunset, CasaWeather.clear, 0.55),
-      (PetSprite.labradorYellow, CasaTime.day, CasaWeather.cloudy, 0.72),
-      (PetSprite.labradorYellow, CasaTime.night, CasaWeather.clear, 0.35),
-      (PetSprite.labradorYellow, CasaTime.night, CasaWeather.fog, 0.5),
-      (PetSprite.labradorBlack, CasaTime.day, CasaWeather.clear, 0.35),
-      (PetSprite.labradorBlack, CasaTime.night, CasaWeather.clear, 0.35),
-      (PetSprite.labradorChocolate, CasaTime.day, CasaWeather.clear, 0.35),
-      (PetSprite.labradorChocolate, CasaTime.night, CasaWeather.clear, 0.35),
+    for (final (time, weather, at) in const [
+      (CasaTime.day, CasaWeather.clear, 0.35),
+      (CasaTime.sunset, CasaWeather.clear, 0.55),
+      (CasaTime.day, CasaWeather.cloudy, 0.72),
+      (CasaTime.night, CasaWeather.clear, 0.35),
+      (CasaTime.night, CasaWeather.fog, 0.5),
     ])
       SizedBox(
         width: 358,
@@ -1604,10 +1605,34 @@ Widget _hubHouseDog(BuildContext context) => TickerMode(
           onOpenFinance: _noop,
           time: time,
           weather: weather,
-          dog: dog,
+          dog: PetSprite.labradorYellow,
           stillDog: at,
         ),
       ),
+  ]),
+);
+
+/// The black and the chocolate Labrador, by day and at night, when they are
+/// lighter.
+Widget _hubHouseDogCoats(BuildContext context) => TickerMode(
+  enabled: false,
+  child: _Variants([
+    for (final dog in const [
+      PetSprite.labradorBlack,
+      PetSprite.labradorChocolate,
+    ])
+      for (final time in const [CasaTime.day, CasaTime.night])
+        SizedBox(
+          width: 358,
+          height: 406,
+          child: HubHouse(
+            unclassified: _toClassify,
+            onOpenFinance: _noop,
+            time: time,
+            dog: dog,
+            stillDog: 0.35,
+          ),
+        ),
   ]),
 );
 
