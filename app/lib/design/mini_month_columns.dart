@@ -9,12 +9,20 @@ import 'package:material_ui/material_ui.dart';
 /// (`docs/spec/stile.md`, section 8), the last one on `primary`: how it
 /// grows, without the amounts, that only the screen reader says.
 class MiniMonthColumns extends StatelessWidget {
-  const new(this.columns, {required this.semanticLabel, super.key});
+  const new(
+    this.columns, {
+    required this.semanticLabel,
+    this.selected,
+    super.key,
+  });
 
   final List<MonthColumn> columns;
 
   /// What the amounts are: "Accantonato a fine mese".
   final String semanticLabel;
+
+  /// Which one stands out; null: the last.
+  final int? selected;
 
   static const width = 24.0;
   static const maxHeight = 32.0;
@@ -47,7 +55,7 @@ class MiniMonthColumns extends StatelessWidget {
                       : math.max(2, maxHeight * column.value / top),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: index == columns.length - 1
+                      color: index == (selected ?? columns.length - 1)
                           ? scheme.primary
                           : scheme.outline,
                       borderRadius: const BorderRadius.all(Radius.circular(4)),

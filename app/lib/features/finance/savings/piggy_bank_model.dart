@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:homemade/features/finance/analytics/analysis_period.dart';
 import 'package:homemade/features/household/household_dates.dart';
 
 /// Money put in a piggy bank, or taken out when [cents] is negative.
@@ -115,13 +116,18 @@ class PiggyBank {
   int centsOf(String memberId) =>
       byMember.where((one) => one.memberId == memberId).firstOrNull?.cents ?? 0;
 
-  /// The last three of [months] up to the one of [end], for G1.
-  List<({DateTime month, int cents})> monthsUpTo(DateTime end) {
-    final until = [
+  /// The [months] so far of the quarter of [end], for G1.
+  List<({DateTime month, int cents})> quarterOf(DateTime end) {
+    // Before its first entry there is nothing to show; a year still going on
+    // ends after the last month.
+    final last = months.where((one) => !one.month.isAfter(end)).lastOrNull;
+    if (last == null) return const [];
+    final quarter = AnalysisPeriod.quarter(last.month);
+    return [
       for (final one in months)
-        if (!one.month.isAfter(end)) one,
+        if (!one.month.isBefore(quarter.from) && !one.month.isAfter(quarter.to))
+          one,
     ];
-    return until.length > 3 ? until.sublist(until.length - 3) : until;
   }
 }
 

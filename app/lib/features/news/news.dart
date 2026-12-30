@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 31,
+    version: '0.8.0',
+    icon: Symbols.monitoring_rounded,
+    title: 'Patrimonio in Analisi',
+    text:
+        'In Personale conti e investimenti nel periodo che scegli. I '
+        'trimestri sono sempre Q1, Q2, Q3 e Q4.',
+  ),
+  NewsEntry(
     number: 30,
     version: '0.8.0',
     icon: Symbols.show_chart_rounded,

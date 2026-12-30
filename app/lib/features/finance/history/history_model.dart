@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:homemade/features/household/household_dates.dart';
 
@@ -21,24 +23,6 @@ enum HistoryKind {
 
 /// A line: its kind and, for the ones of one thing, its id.
 typedef HistoryKey = ({HistoryKind kind, String? id});
-
-/// How much of the lines the charts show, the same for all of them.
-enum HistoryPeriod {
-  month('1 mese', 'in 1 mese', 1),
-  quarter('3 mesi', 'in 3 mesi', 3),
-  year('1 anno', 'in 1 anno', 12),
-  all('Tutto', null, null);
-
-  new(this.label, this.changeText, this.months);
-
-  /// On its button.
-  final String label;
-
-  /// After the change: "+120,00 € in 3 mesi"; null for the whole line,
-  /// which says from which day.
-  final String? changeText;
-  final int? months;
-}
 
 /// A line of `docs/spec/schema.md` ("Grafici di andamento"): one value for
 /// each day from [firstDay], the last one is the number on the screen.
@@ -79,7 +63,7 @@ class HistoryLine {
   /// The second line of the investments.
   final List<int>? costCents;
 
-  /// What the change of a period comes from; null: [cents].
+  /// What the change comes from; null: [cents].
   final List<int>? changeCents;
 
   /// Last day with a part computed from the movements.
@@ -87,26 +71,31 @@ class HistoryLine {
 
   bool get enough => cents.length >= minDays;
 
-  /// The part of the line of [period], which ends on the last day.
-  HistorySlice slice(HistoryPeriod period) {
+  /// The whole line: the accounts, the investments and the piggy banks.
+  HistorySlice get all => _cut(0, cents.length - 1, whole: true);
+
+  /// The days from [from] to [to], as far as the line goes: the period of
+  /// the Analysis, which may end after today. Null when it has none of them.
+  HistorySlice? within(DateTime from, DateTime to) {
     final last = cents.length - 1;
-    var start = 0;
-    var whole = true;
-    if (period.months case final months?) {
-      final wanted = _index(_monthsBefore(_day(last), months));
-      whole = wanted < 0;
-      start = wanted.clamp(0, last);
-    }
+    final start = _index(from);
+    final end = _index(to);
+    if (end < 0 || start > last || start > end) return null;
+    return _cut(math.max(start, 0), math.min(end, last), whole: start <= 0);
+  }
+
+  HistorySlice _cut(int start, int end, {required bool whole}) {
     final change = changeCents ?? cents;
     final estimated = estimatedUntil;
     return HistorySlice(
       firstDay: _day(start),
-      cents: cents.sublist(start),
-      costCents: costCents?.sublist(start),
-      changeCents: change[last] - change[start],
+      cents: cents.sublist(start, end + 1),
+      costCents: costCents?.sublist(start, end + 1),
+      // What moved on the first day counts: from the day before.
+      changeCents: change[end] - change[math.max(start - 1, 0)],
       estimated: estimated == null
           ? 0
-          : (_index(estimated) - start + 1).clamp(0, last - start + 1),
+          : (_index(estimated) - start + 1).clamp(0, end - start + 1),
       whole: whole,
     );
   }
@@ -118,14 +107,6 @@ class HistoryLine {
   int _index(DateTime day) => DateTime.utc(day.year, day.month, day.day)
       .difference(DateTime.utc(firstDay.year, firstDay.month, firstDay.day))
       .inDays;
-
-  /// The same day [months] before, or the last one of a shorter month.
-  static DateTime _monthsBefore(DateTime day, int months) {
-    final lastDay = DateTime(day.year, day.month - months + 1, 0);
-    return day.day > lastDay.day
-        ? lastDay
-        : DateTime(lastDay.year, lastDay.month, day.day);
-  }
 }
 
 /// The part of a [HistoryLine] on the screen.
@@ -144,14 +125,16 @@ class HistorySlice {
   final List<int> cents;
   final List<int>? costCents;
 
-  /// The change in the period.
+  /// The change in these days.
   final int changeCents;
 
   /// How many days at the start are computed from the movements.
   final int estimated;
 
-  /// The line is shorter than the period: everything there is.
+  /// It starts with the line: nothing is known before [firstDay].
   final bool whole;
+
+  DateTime get lastDay => dayAt(cents.length - 1);
 
   DateTime dayAt(int index) =>
       DateTime(firstDay.year, firstDay.month, firstDay.day + index);

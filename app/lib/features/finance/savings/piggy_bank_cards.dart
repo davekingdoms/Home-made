@@ -193,7 +193,8 @@ class PiggyBanksHistoryCard extends StatelessWidget {
 
   Widget _row(BuildContext context, PiggyBank bank, {required bool large}) {
     final text = Theme.of(context).textTheme;
-    final months = bank.monthsUpTo(end);
+    final months = bank.quarterOf(end);
+    final last = months.lastIndexWhere((one) => !one.month.isAfter(end));
     final what = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -206,19 +207,23 @@ class PiggyBanksHistoryCard extends StatelessWidget {
           style: text.bodyLarge,
         ),
         Text(
-          Money(months.last.cents).format(),
+          Money(months[last].cents).format(),
           style: text.titleMedium?.listAmount,
         ),
       ],
     );
-    final columns = MiniMonthColumns([
-      for (final (:month, :cents) in months)
-        MonthColumn(
-          value: cents,
-          amount: Money(cents).format(),
-          label: shortMonth(month),
-        ),
-    ], semanticLabel: monthEndLabel);
+    final columns = MiniMonthColumns(
+      [
+        for (final (:month, :cents) in months)
+          MonthColumn(
+            value: cents,
+            amount: Money(cents).format(),
+            label: shortMonth(month),
+          ),
+      ],
+      semanticLabel: monthEndLabel,
+      selected: last,
+    );
     return large
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.start,

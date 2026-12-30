@@ -5,12 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:homemade/features/finance/analytics/analysis_repository.dart';
 import 'package:homemade/features/finance/analytics/analysis_screen.dart';
 import 'package:homemade/features/finance/finance_shell.dart';
+import 'package:homemade/features/finance/history/history_model.dart';
 import 'package:homemade/features/settings/preferences.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/analysis_fakes.dart';
 import '../helpers/design_harness.dart';
 import '../helpers/fakes.dart';
+import '../helpers/history_fakes.dart';
 import '../helpers/pump_app.dart';
 
 /// Analisi (G1) against its board: Comune, Personale, the donut with the
@@ -31,6 +33,7 @@ void main() {
     double textScale = 1,
     Size? window,
     Brightness brightness = Brightness.dark,
+    FakeHistoryRepository? history,
   }) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -44,6 +47,7 @@ void main() {
       location: analysisPath,
       now: analysisNow,
       analysis: analysis,
+      history: history,
       preferences: FakePreferencesRepository(
         account: {PreferenceKeys.categoryChart: chart.name},
       ),
@@ -70,6 +74,31 @@ void main() {
     await tester.tap(find.text('Personale'));
     await tester.pumpAndSettle();
     await matches(tester, 'personal_phone_dark');
+  });
+
+  testWidgets('G1, Personale with the totals over time', (tester) async {
+    await open(
+      tester,
+      height: 2300,
+      history: FakeHistoryRepository(
+        totals: {
+          HistoryKind.accounts: accountLine(
+            analysisNow,
+            cents: 640000,
+            estimatedDays: 60,
+          ),
+          HistoryKind.investments: investmentLine(
+            analysisNow,
+            cents: 360000,
+            costCents: 353000,
+          ),
+          HistoryKind.netWorth: accountLine(analysisNow, cents: 1000000),
+        },
+      ),
+    );
+    await tester.tap(find.text('Personale'));
+    await tester.pumpAndSettle();
+    await matches(tester, 'personal_totals_phone_dark');
   });
 
   testWidgets('G1, the own part, donut with the amounts', (tester) async {

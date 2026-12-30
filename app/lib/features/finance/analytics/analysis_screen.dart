@@ -15,6 +15,8 @@ import 'package:homemade/features/finance/analytics/income_sheet.dart';
 import 'package:homemade/features/finance/analytics/period_sheet.dart';
 import 'package:homemade/features/finance/analytics/recurring_sheet.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
+import 'package:homemade/features/finance/history/history_controller.dart';
+import 'package:homemade/features/finance/history/history_pages.dart';
 import 'package:homemade/features/finance/savings/piggy_bank_cards.dart';
 import 'package:homemade/features/finance/savings/piggy_bank_model.dart';
 import 'package:homemade/features/finance/savings/piggy_bank_parts.dart';
@@ -64,6 +66,7 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
       if (!mounted) return;
       if (!_openLink()) unawaited(_controller.open());
       unawaited(_readPiggyBanks());
+      unawaited(_readHistory());
     });
   }
 
@@ -91,6 +94,9 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
   Future<void> _readPiggyBanks() =>
       ref.read(piggyBanksControllerProvider.notifier).refresh();
 
+  Future<void> _readHistory() =>
+      ref.read(historyControllerProvider.notifier).refreshTotals();
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -113,6 +119,7 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
     if (onTop && !_onTop && mounted) {
       unawaited(_controller.refresh());
       unawaited(_readPiggyBanks());
+      unawaited(_readHistory());
     }
     _onTop = onTop;
   }
@@ -123,6 +130,7 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
     final router = GoRouter.of(context);
     final outcome = await ref.read(manualSyncProvider.notifier).syncAll();
     unawaited(_readPiggyBanks());
+    unawaited(_readHistory());
     await _controller.refresh();
     if (outcome != null && mounted) {
       showSyncOutcome(messenger, outcome, router: router, ref: ref);
@@ -217,6 +225,7 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
     // A sync that ends elsewhere (the hub, Conti) shows here too.
     ref.listen(manualSyncProvider.select((state) => state.finished), (_, _) {
       unawaited(_controller.refresh());
+      unawaited(_readHistory());
     });
     final state = ref.watch(analysisControllerProvider);
     final preferences = ref.watch(preferencesStoreProvider);
@@ -331,8 +340,10 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
             icon: Symbols.error_rounded,
             title: analysisErrorText,
             action: FilledButton(
-              onPressed: () =>
-                  unawaited(_controller.choosePeriod(state.period)),
+              onPressed: () {
+                unawaited(_controller.choosePeriod(state.period));
+                unawaited(_readHistory());
+              },
               child: const Text('Riprova'),
             ),
           ),
@@ -359,7 +370,7 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
               const <PiggyBank>[])
         // Before its first entry there is nothing to compare.
         if (ofView(shared: bank.shared) &&
-            bank.monthsUpTo(state.period.to).isNotEmpty)
+            bank.quarterOf(state.period.to).isNotEmpty)
           bank,
     ];
     final empty = spending.categories.isEmpty;
@@ -384,7 +395,11 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
       // One month alone would say the number at the top again.
       if (spending.months.length > 1 &&
           spending.months.any((month) => month.cents != 0))
-        MonthsCard(months: spending.months, today: numbers.today),
+        MonthsCard(
+          months: spending.months,
+          end: state.period.to,
+          today: numbers.today,
+        ),
       if (shared && (!empty || numbers.income.cents != 0))
         IncomeCard(
           income: numbers.income,
@@ -409,6 +424,18 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
           end: state.period.to,
           onOpen: (id) => context.go(piggyBankPath(id)),
         ),
+      // The accounts are of their owner: never in Comune.
+      if (!shared &&
+          ref.watch(
+            historyControllerProvider.select(
+              (history) => HistoryTotalsCard.has(
+                history,
+                state.period.from,
+                state.period.to,
+              ),
+            ),
+          ))
+        HistoryTotalsCard(from: state.period.from, to: state.period.to),
     ];
     return [
       // Without spending what is left still says something.

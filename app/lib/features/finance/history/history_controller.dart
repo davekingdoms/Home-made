@@ -3,7 +3,6 @@ import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
 import 'package:homemade/core/remote/remote_failure.dart';
-import 'package:homemade/core/storage/local_store.dart';
 import 'package:homemade/features/auth/auth_repository.dart';
 import 'package:homemade/features/finance/history/history_model.dart';
 import 'package:homemade/features/finance/history/history_repository.dart';
@@ -13,13 +12,12 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'history_controller.g.dart';
 
-/// The lines read in this session and the period the charts show.
+/// The lines read in this session.
 @immutable
 class HistoryState {
-  const new({this.lines = const {}, this.period = HistoryPeriod.quarter});
+  const new({this.lines = const {}});
 
   final Map<HistoryKey, HistoryLine> lines;
-  final HistoryPeriod period;
 
   /// The line of [kind], and of [id], when it is long enough for a chart.
   HistoryLine? chart(HistoryKind kind, [String? id]) =>
@@ -37,14 +35,10 @@ class HistoryController extends _$HistoryController {
   /// Longest wait, as for the hub.
   static const Duration readTimeout = HubController.readTimeout;
 
-  /// Key of the period chosen, on the device: the name of a [HistoryPeriod].
-  static const periodKey = 'history.period';
-
   /// Grows at each read of a line, or of the totals (null): an older answer
   /// never replaces a newer one.
   final _reads = <HistoryKey?, int>{};
   int _session = 0;
-  bool _chosen = false;
 
   @override
   HistoryState build() {
@@ -52,7 +46,7 @@ class HistoryController extends _$HistoryController {
     void onSession() {
       if (auth.hasSession.value) return;
       _session++;
-      state = HistoryState(period: state.period);
+      state = const HistoryState();
     }
 
     auth.hasSession.addListener(onSession);
@@ -60,31 +54,7 @@ class HistoryController extends _$HistoryController {
       auth.hasSession.removeListener(onSession);
       _session++;
     });
-    unawaited(_readPeriod());
     return const HistoryState();
-  }
-
-  Future<void> _readPeriod() async {
-    final session = _session;
-    try {
-      final name = await ref.read(localStoreProvider).read(periodKey);
-      final period = HistoryPeriod.values.asNameMap()[name];
-      if (period == null || _chosen || session != _session) return;
-      state = HistoryState(lines: state.lines, period: period);
-    } on Object catch (error) {
-      developer.log('period: ${error.runtimeType}', name: 'history');
-    }
-  }
-
-  /// Chooses the period of every chart, and keeps it on the device.
-  Future<void> choosePeriod(HistoryPeriod period) async {
-    _chosen = true;
-    state = HistoryState(lines: state.lines, period: period);
-    try {
-      await ref.read(localStoreProvider).write(periodKey, period.name);
-    } on Object catch (error) {
-      developer.log('period: ${error.runtimeType}', name: 'history');
-    }
   }
 
   /// Reads the three totals of H1.
@@ -125,7 +95,6 @@ class HistoryController extends _$HistoryController {
       ).timeout(readTimeout);
       if (session != _session || _reads[key] != number) return;
       state = HistoryState(
-        period: state.period,
         lines: {
           for (final MapEntry(:key, :value) in state.lines.entries)
             if (!found.containsKey(key)) key: value,

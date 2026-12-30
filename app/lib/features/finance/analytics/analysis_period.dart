@@ -81,6 +81,9 @@ class AnalysisPeriod {
   /// Whether the period is still going on at [today].
   bool ongoing(DateTime today) => to.isAfter(today) && !from.isAfter(today);
 
+  /// "Q3", of the first day.
+  String get _quarterName => 'Q${(from.month - 1) ~/ _quarter + 1}';
+
   /// Days of the period, both ends included; not a difference of times,
   /// which the change of the hour would cut.
   int get _days =>
@@ -140,7 +143,7 @@ class AnalysisPeriod {
     return DateTime(day.year - 1, day.month, day.day > last ? last : day.day);
   }
 
-  /// "Settembre 2027", "Luglio – settembre 2027", "2027", "5 ago – 18 set
+  /// "Settembre 2027", "Q3 2027", "2027", "5 ago – 18 set
   /// 2027".
   String get label {
     final text = _text;
@@ -152,18 +155,16 @@ class AnalysisPeriod {
 
   String get _text => switch (kind) {
     AnalysisPeriodKind.month => '${italianMonth(from)} ${from.year}',
-    AnalysisPeriodKind.quarter =>
-      '${italianMonth(from)} – ${italianMonth(to)} ${from.year}',
+    AnalysisPeriodKind.quarter => '$_quarterName ${from.year}',
     AnalysisPeriodKind.year => '${from.year}',
     AnalysisPeriodKind.range => daysLabel(from, to),
   };
 
-  /// What the period is of: "di settembre", "di luglio – settembre", "del
-  /// 2027", "dal 5 ago al 18 set".
+  /// What the period is of: "di settembre", "del Q3", "del 2027", "dal
+  /// 5 ago al 18 set".
   String get ofText => switch (kind) {
     AnalysisPeriodKind.month => 'di ${italianMonth(from)}',
-    AnalysisPeriodKind.quarter =>
-      'di ${italianMonth(from)} – ${italianMonth(to)}',
+    AnalysisPeriodKind.quarter => 'del $_quarterName',
     AnalysisPeriodKind.year => 'del ${from.year}',
     AnalysisPeriodKind.range =>
       '${fromDay(from.day)} ${shortMonth(from)} '

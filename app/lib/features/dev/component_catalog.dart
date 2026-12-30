@@ -32,7 +32,6 @@ import 'package:homemade/design/share_list.dart';
 import 'package:homemade/design/swipe_pages.dart';
 import 'package:homemade/design/transaction_row.dart';
 import 'package:homemade/design/trend_chart.dart';
-import 'package:homemade/design/trend_periods.dart';
 import 'package:homemade/features/hub/bank_problems.dart';
 import 'package:homemade/features/hub/finance_section.dart';
 import 'package:homemade/features/hub/hub_notices.dart';
@@ -1191,15 +1190,8 @@ Widget _trendChart(BuildContext context) {
     semanticLabel: 'Andamento',
     highlighted: highlighted,
   );
-  Widget periods({bool highlighted = false}) => TrendPeriods(
-    values: const ['1 mese', '3 mesi', '1 anno', 'Tutto'],
-    labelOf: (label) => label,
-    selected: '3 mesi',
-    onSelected: (_) {},
-    highlighted: highlighted,
-  );
   return _Variants([
-    Column(children: [chart(balance, estimated: 20), periods()]),
+    chart(balance, estimated: 20),
     chart(value, second: cost),
     chart(steps),
     HighlightCard(
@@ -1215,7 +1207,6 @@ Widget _trendChart(BuildContext context) {
                 chart(value, second: cost, highlighted: true),
               ],
             ),
-            periods(highlighted: true),
             PageDots(
               labels: const ['I tuoi conti', 'Investimenti'],
               page: 0,

@@ -31,7 +31,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(57);
+select plan(60);
 
 create function pg_temp.login(user_id uuid)
 returns void
@@ -263,7 +263,25 @@ select is((select a #>> '{personal,difference_cents}' from june), '9400',
 select is(
   (select a #> '{whole,months}' from june),
   '[{"month": "2031-04-01", "cents": 0}, {"month": "2031-05-01", "cents": 8901}, {"month": "2031-06-01", "cents": 23700}]'::jsonb,
-  'the last three months'
+  'the months of the quarter'
+);
+select is(
+  (select jsonb_agg(m ->> 'month') from public.my_analysis('2031-04-01', '2031-04-30', '2031-06-10') a,
+    jsonb_array_elements(a #> '{whole,months}') m),
+  '["2031-04-01", "2031-05-01", "2031-06-01"]'::jsonb,
+  'the whole quarter also from its first month'
+);
+select is(
+  (select jsonb_agg(m ->> 'month') from public.my_analysis('2031-04-01', '2031-04-30', '2031-05-10') a,
+    jsonb_array_elements(a #> '{whole,months}') m),
+  '["2031-04-01", "2031-05-01"]'::jsonb,
+  'not the months to come'
+);
+select is(
+  (select jsonb_agg(m ->> 'month') from public.my_analysis('2031-01-01', '2031-12-31', '2031-07-01') a,
+    jsonb_array_elements(a #> '{whole,months}') m),
+  '["2031-07-01"]'::jsonb,
+  'a year going on has the quarter of today, a new one starts alone'
 );
 select is(
   (select jsonb_agg(c - 'id'::text) from june, jsonb_array_elements(a #> '{whole,categories}') c),
@@ -352,7 +370,8 @@ select pg_temp.login('00000000-0000-4000-8000-00000000000c');
 select is(
   (select (a -> 'whole') - 'categories' from public.my_analysis('2031-05-01', '2031-05-31', '2031-06-10') a),
   '{"cents": 900, "difference_cents": null, "year_ago_cents": null, "year_difference_cents": null,
-    "months": [{"month": "2031-04-01", "cents": 0}, {"month": "2031-05-01", "cents": 900}]}'::jsonb,
+    "months": [{"month": "2031-04-01", "cents": 0}, {"month": "2031-05-01", "cents": 900},
+               {"month": "2031-06-01", "cents": 0}]}'::jsonb,
   'Carla counts only her lines; the half month she joined in is not an average, March is not there'
 );
 select is(

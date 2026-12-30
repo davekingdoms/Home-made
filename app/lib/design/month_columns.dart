@@ -20,12 +20,15 @@ class MonthColumn {
   final String label;
 }
 
-/// The last months as columns (`docs/spec/stile.md`, section 8), the last
+/// Some months as columns (`docs/spec/stile.md`, section 8), the [selected]
 /// one on `primary`; the tallest is [maxHeight] high.
 class MonthColumns extends StatelessWidget {
-  const new(this.columns, {super.key});
+  const new(this.columns, {this.selected, super.key});
 
   final List<MonthColumn> columns;
+
+  /// Which one stands out; null: the last.
+  final int? selected;
 
   static const maxHeight = 100.0;
   static const _width = 48.0;
@@ -76,7 +79,7 @@ class MonthColumns extends StatelessWidget {
                         : math.max(2, maxHeight * value / top),
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: index == columns.length - 1
+                        color: index == (selected ?? columns.length - 1)
                             ? scheme.primary
                             : scheme.outline,
                         borderRadius: const BorderRadius.vertical(

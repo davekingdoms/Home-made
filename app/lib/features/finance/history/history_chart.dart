@@ -1,21 +1,19 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:homemade/core/money/money.dart';
 import 'package:homemade/design/trend_chart.dart';
-import 'package:homemade/design/trend_periods.dart';
 import 'package:homemade/features/finance/accounts/account_parts.dart'
     show dayMonth, dayMonthYear;
-import 'package:homemade/features/finance/history/history_controller.dart';
 import 'package:homemade/features/finance/history/history_model.dart';
 import 'package:homemade/features/household/household_dates.dart';
 import 'package:homemade/theme/app_text_theme.dart';
+import 'package:homemade/theme/dimens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Texts of `docs/spec/grafici.md`.
 const todayLabel = 'oggi';
 const costLabel = 'Costo';
 const valueLabel = 'Valore';
+const inPeriodText = 'nel periodo';
 const withoutPaymentsText = 'senza i versamenti';
 
 /// "5 feb", with the year when it is not the one of [today].
@@ -33,22 +31,13 @@ String _onDay(String word, DateTime day, DateTime today) {
 String estimatedText(DateTime day, DateTime today) =>
     'Punteggiato: fino ${_onDay('al', day, today)} è calcolato dai movimenti.';
 
-/// "in 3 mesi", or "dal 2 gen" when there is less than the period.
-String changePeriodText(
-  HistorySlice slice,
-  HistoryPeriod period,
-  DateTime today,
-) => slice.whole || period.changeText == null
-    ? _onDay('dal', slice.firstDay, today)
-    : period.changeText!;
+/// "nel periodo", or "dal 2 gen" when nothing is known before.
+String changeText(HistorySlice slice, DateTime today) =>
+    slice.whole ? _onDay('dal', slice.firstDay, today) : inPeriodText;
 
-/// What the screen reader says of a chart: period, first and last value,
+/// What the screen reader says of a chart: since when, first and last value,
 /// lowest and highest with their day.
-String historySemantics(
-  HistorySlice slice,
-  HistoryPeriod period,
-  DateTime today,
-) {
+String historySemantics(HistorySlice slice, DateTime today) {
   final cents = slice.cents;
   var low = 0;
   var high = 0;
@@ -59,24 +48,27 @@ String historySemantics(
   String at(int index) =>
       '${Money(cents[index]).format()} '
       '${_onDay('il', slice.dayAt(index), today)}';
+  final end = isSameDay(slice.lastDay, today)
+      ? '${Money(cents.last).format()} $todayLabel'
+      : at(cents.length - 1);
   return [
-    'Andamento, ${changePeriodText(slice, period, today)}',
-    'da ${at(0)} a ${Money(cents.last).format()} oggi',
+    'Andamento, ${changeText(slice, today)}',
+    'da ${at(0)} a $end',
     'minimo ${at(low)}',
     'massimo ${at(high)}',
   ].join('; ');
 }
 
-/// The chart of a line, without the periods: the pages of H1 share them.
+/// The chart of a part of a line.
 class HistoryLineChart extends ConsumerWidget {
   const new(
-    this.line, {
+    this.slice, {
     this.highlighted = false,
     this.dragReads = true,
     super.key,
   });
 
-  final HistoryLine line;
+  final HistorySlice slice;
 
   /// On the card at the top of H1.
   final bool highlighted;
@@ -86,11 +78,9 @@ class HistoryLineChart extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final period = ref.watch(
-      historyControllerProvider.select((state) => state.period),
-    );
     final today = dateOnly(ref.read(wallClockProvider)());
-    final slice = line.slice(period);
+    String dayLabel(DateTime day) =>
+        isSameDay(day, today) ? todayLabel : historyDay(day, today);
     return TrendChart(
       values: slice.cents,
       secondValues: slice.costCents,
@@ -98,11 +88,9 @@ class HistoryLineChart extends ConsumerWidget {
       secondName: costLabel,
       estimated: slice.estimated,
       startLabel: historyDay(slice.firstDay, today),
-      endLabel: todayLabel,
-      dayLabelOf: (index) => index == slice.cents.length - 1
-          ? todayLabel
-          : historyDay(slice.dayAt(index), today),
-      semanticLabel: historySemantics(slice, period, today),
+      endLabel: dayLabel(slice.lastDay),
+      dayLabelOf: (index) => dayLabel(slice.dayAt(index)),
+      semanticLabel: historySemantics(slice, today),
       highlighted: highlighted,
       dragReads: dragReads,
     );
@@ -112,88 +100,61 @@ class HistoryLineChart extends ConsumerWidget {
 /// Up to which day a line is computed from the movements; nothing when the
 /// part on the screen is all kept.
 class HistoryNote extends ConsumerWidget {
-  const new(this.line, {super.key});
+  const new(this.slice, {super.key});
 
-  final HistoryLine line;
+  final HistorySlice slice;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final period = ref.watch(
-      historyControllerProvider.select((state) => state.period),
-    );
-    final slice = line.slice(period);
     if (slice.estimated == 0) return const SizedBox.shrink();
     final theme = Theme.of(context);
-    return Text(
-      estimatedText(
-        slice.dayAt(slice.estimated - 1),
-        dateOnly(ref.read(wallClockProvider)()),
-      ),
-      style: theme.textTheme.bodySmall?.copyWith(
-        color: theme.colorScheme.onSurfaceVariant,
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      child: Text(
+        estimatedText(
+          slice.dayAt(slice.estimated - 1),
+          dateOnly(ref.read(wallClockProvider)()),
+        ),
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }
 }
 
-/// The periods of the charts, one choice for all of them.
-class HistoryPeriods extends ConsumerWidget {
-  const new({this.highlighted = false, super.key});
-
-  final bool highlighted;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => TrendPeriods(
-    values: HistoryPeriod.values,
-    labelOf: (period) => period.label,
-    selected: ref.watch(
-      historyControllerProvider.select((state) => state.period),
-    ),
-    onSelected: (period) => unawaited(
-      ref.read(historyControllerProvider.notifier).choosePeriod(period),
-    ),
-    highlighted: highlighted,
-  );
-}
-
-/// The chart of a line with its periods, for H2, H7 and C4.1.
+/// The whole line with its note, for H2, H7 and C4.1.
 class HistoryChart extends StatelessWidget {
   const new(this.line, {super.key});
 
   final HistoryLine line;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      HistoryLineChart(line),
-      const HistoryPeriods(),
-      HistoryNote(line),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final slice = line.all;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [HistoryLineChart(slice), HistoryNote(slice)],
+    );
+  }
 }
 
-/// "+120,00 € in 3 mesi", under a total of H1.
+/// "+120,00 € dal 2 gen", under a total.
 class HistoryChange extends ConsumerWidget {
-  const new(this.line, {this.withoutPayments = false, super.key});
+  const new(this.slice, {this.withoutPayments = false, super.key});
 
-  final HistoryLine line;
+  final HistorySlice slice;
 
   /// Of the investments: the purchases are not a gain.
   final bool withoutPayments;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final period = ref.watch(
-      historyControllerProvider.select((state) => state.period),
-    );
-    final today = dateOnly(ref.read(wallClockProvider)());
-    final slice = line.slice(period);
     final theme = Theme.of(context);
     final style = theme.textTheme.bodyMedium!.amount.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    final text = changePeriodText(slice, period, today);
+    final text = changeText(slice, dateOnly(ref.read(wallClockProvider)()));
     return Text.rich(
       TextSpan(
         text: Money(slice.changeCents).format(sign: MoneySign.always),

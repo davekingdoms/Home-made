@@ -4,9 +4,10 @@ import 'package:homemade/design/trend_chart.dart';
 import 'package:homemade/features/finance/accounts/account_detail_screen.dart';
 import 'package:homemade/features/finance/accounts/accounts_screen.dart';
 import 'package:homemade/features/finance/accounts/bank_link_repository.dart';
+import 'package:homemade/features/finance/analytics/analysis_screen.dart';
 import 'package:homemade/features/finance/history/history_chart.dart';
-import 'package:homemade/features/finance/history/history_controller.dart';
 import 'package:homemade/features/finance/history/history_model.dart';
+import 'package:homemade/features/finance/history/history_pages.dart';
 import 'package:homemade/features/finance/history/supabase_history_repository.dart';
 import 'package:homemade/features/finance/investments/investment_detail_screen.dart';
 import 'package:homemade/features/finance/investments/investment_parts.dart';
@@ -16,8 +17,8 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
+import 'helpers/analysis_fakes.dart';
 import 'helpers/bank_fakes.dart';
-import 'helpers/fakes.dart';
 import 'helpers/history_fakes.dart';
 import 'helpers/investment_fakes.dart';
 import 'helpers/pump_app.dart';
@@ -49,15 +50,15 @@ FakeBankLinkRepository _banks() => FakeBankLinkRepository()
     ),
   ];
 
-FakeHistoryRepository _totals() => FakeHistoryRepository(
+FakeHistoryRepository _totals([DateTime? today]) => FakeHistoryRepository(
   totals: {
-    HistoryKind.accounts: accountLine(_today, cents: 640000),
+    HistoryKind.accounts: accountLine(today ?? _today, cents: 640000),
     HistoryKind.investments: investmentLine(
-      _today,
+      today ?? _today,
       cents: 360000,
       costCents: 353000,
     ),
-    HistoryKind.netWorth: accountLine(_today, cents: 1000000),
+    HistoryKind.netWorth: accountLine(today ?? _today, cents: 1000000),
   },
 );
 
@@ -94,44 +95,38 @@ void main() {
       expect(line.enough, isFalse);
     });
 
-    test('is cut to the same day of the months before', () {
-      // 400 days up to 12 Feb 2031.
+    test('is cut to a period, up to its end or to today', () {
+      // 400 days up to 12 Feb 2031; the value is the number of the day.
       final line = _line([for (var day = 0; day < 400; day++) day]);
-      DateTime first(HistoryPeriod period) => line.slice(period).firstDay;
-      expect(first(HistoryPeriod.month), DateTime(2031, 1, 12));
-      expect(first(HistoryPeriod.quarter), DateTime(2030, 11, 12));
-      expect(first(HistoryPeriod.year), DateTime(2030, 2, 12));
-      expect(first(HistoryPeriod.all), line.firstDay);
+      final january = line.within(DateTime(2031), DateTime(2031, 1, 31))!;
+      expect(january.firstDay, DateTime(2031));
+      expect(january.lastDay, DateTime(2031, 1, 31));
+      expect(january.cents, hasLength(31));
+      // From the value of 31 December.
+      expect(january.changeCents, 31);
+      expect(changeText(january, _today), 'nel periodo');
 
-      final month = line.slice(HistoryPeriod.month);
-      expect(month.cents, hasLength(32));
-      expect(month.changeCents, 31);
-      expect(month.dayAt(31), _today);
-      expect(month.whole, isFalse);
+      final quarter = line.within(DateTime(2031), DateTime(2031, 3, 31))!;
+      expect(quarter.lastDay, _today);
+      expect(quarter.cents.last, 399);
+
+      expect(line.within(DateTime(2031, 2, 13), DateTime(2031, 3)), isNull);
+      expect(line.within(DateTime(2029), DateTime(2029, 12, 31)), isNull);
     });
 
-    test('ends on the last day of a shorter month', () {
-      final line = HistoryLine(
-        firstDay: DateTime(2031),
-        cents: List.filled(90, 0),
-      );
-      // The last day is 31 Mar.
-      expect(line.slice(HistoryPeriod.month).firstDay, DateTime(2031, 2, 28));
-    });
-
-    test('shorter than the period is all there', () {
-      final slice = _line([
-        100,
-        300,
-        250,
-      ], estimatedUntil: DateTime(2031, 2, 10)).slice(HistoryPeriod.month);
+    test('that starts inside the period says from when', () {
+      final slice = _line(
+        [100, 300, 250],
+        estimatedUntil: DateTime(2031, 2, 10),
+      ).within(DateTime(2031, 2), DateTime(2031, 2, 28))!;
       expect(slice.cents, [100, 300, 250]);
-      expect(slice.whole, isTrue);
+      expect(slice.changeCents, 150);
       expect(slice.estimated, 1);
-      expect(
-        changePeriodText(slice, HistoryPeriod.month, _today),
-        'dal 10 feb',
-      );
+      expect(changeText(slice, _today), 'dal 10 feb');
+      // Also when it starts with the period: nothing is known before.
+      final same = _line([100, 300, 250])
+          .within(DateTime(2031, 2, 10), DateTime(2031, 2, 28))!;
+      expect(changeText(same, _today), 'dal 10 feb');
     });
 
     test('the estimated days before the period do not count', () {
@@ -139,8 +134,13 @@ void main() {
         List.filled(100, 5),
         estimatedUntil: DateTime(2030, 11, 20),
       );
-      expect(line.slice(HistoryPeriod.month).estimated, 0);
-      expect(line.slice(HistoryPeriod.quarter).estimated, 9);
+      int estimated(int month) => line
+          .within(DateTime(2030, month), DateTime(2030, month + 1, 0))!
+          .estimated;
+      expect(estimated(12), 0);
+      // The line starts on the 5th.
+      expect(estimated(11), 16);
+      expect(line.all.estimated, 16);
     });
 
     test('the change can come from other values', () {
@@ -149,19 +149,25 @@ void main() {
         cents: const [100, 700],
         changeCents: const [0, 20],
       );
-      expect(line.slice(HistoryPeriod.all).changeCents, 20);
+      expect(line.all.changeCents, 20);
     });
 
     test('is read by the screen reader', () {
       expect(
-        historySemantics(
-          _line([10000, 8000, 15000, 12000]).slice(HistoryPeriod.all),
-          HistoryPeriod.all,
-          _today,
-        ),
+        historySemantics(_line([10000, 8000, 15000, 12000]).all, _today),
         'Andamento, dal 9 feb; da 100,00\u00a0€ il 9 feb a 120,00\u00a0€ '
         'oggi; minimo 80,00\u00a0€ il 10 feb; massimo 150,00\u00a0€ '
         "l'11 feb",
+      );
+      expect(
+        historySemantics(
+          _line([for (var day = 0; day < 43; day++) 10000 + day])
+              .within(DateTime(2031), DateTime(2031, 1, 31))!,
+          _today,
+        ),
+        'Andamento, dal 1° gen; da 100,00\u00a0€ il 1° gen a 100,30\u00a0€ '
+        'il 31 gen; minimo 100,00\u00a0€ il 1° gen; '
+        'massimo 100,30\u00a0€ il 31 gen',
       );
     });
   });
@@ -256,7 +262,8 @@ void main() {
       expect(find.byType(PageDots), findsOneWidget);
       Finder change(String text) => find.textContaining(text).hitTestable();
       expect(find.text(accountsTitle).hitTestable(), findsOneWidget);
-      expect(change('in 3 mesi'), findsOneWidget);
+      // 120 days: everything there is.
+      expect(change('dal 16 ott 2030'), findsOneWidget);
       expect(change(withoutPaymentsText), findsNothing);
 
       await tester.drag(find.byType(SwipePages), const Offset(-250, 0));
@@ -328,14 +335,124 @@ void main() {
     });
   });
 
-  group('H2', () {
-    Future<(FakeHistoryRepository, MemoryLocalStore)> open(
+  group('G1', () {
+    Future<void> open(
       WidgetTester tester,
+      Map<HistoryKind, HistoryLine> totals,
+    ) => pumpApp(
+      tester,
+      location: analysisPath,
+      now: analysisNow,
+      window: const Size(400, 2600),
+      history: FakeHistoryRepository(totals: totals),
+    );
+
+    testWidgets('has the totals in Personale, never in Comune', (tester) async {
+      await open(tester, _totals(analysisNow).totals);
+      expect(find.byType(HistoryTotalsCard), findsNothing);
+      await tester.tap(find.text('Personale'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HistoryTotalsCard), findsOneWidget);
+      expect(find.text('6.400,00\u00a0€').hitTestable(), findsOneWidget);
+      expect(find.byType(PageDots), findsOneWidget);
+      await tester.drag(find.byType(SwipePages), const Offset(-250, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('3.600,00\u00a0€').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('follows the period chosen at the top', (tester) async {
+      // analysisNow is 18 Sep 2027: ten values a month, from 1 June.
+      final first = DateTime(2027, 6);
+      final line = HistoryLine(
+        firstDay: first,
+        cents: [for (var day = 0; day < 110; day++) 100000 + day * 100],
+      );
+      await open(tester, {
+        for (final kind in [
+          HistoryKind.accounts,
+          HistoryKind.investments,
+          HistoryKind.netWorth,
+        ])
+          kind: line,
+      });
+      await tester.tap(find.text('Personale'));
+      await tester.pumpAndSettle();
+      Finder shown(String text) => find.textContaining(text).hitTestable();
+      // September, up to today: the last value and 18 days of change.
+      expect(shown('1.109,00\u00a0€'), findsOneWidget);
+      expect(shown('+18,00\u00a0€ nel periodo'), findsOneWidget);
+      expect(shown('1° set'), findsOneWidget);
+
+      await tester.drag(find.byType(SwipePages), const Offset(-250, 0));
+      await tester.pumpAndSettle();
+      expect(find.text(investmentsTotalTitle).hitTestable(), findsOneWidget);
+
+      // August is another read; the page is still the one of before.
+      await tester.tap(find.byTooltip('Periodo precedente'));
+      await tester.pumpAndSettle();
+      expect(find.text(investmentsTotalTitle).hitTestable(), findsOneWidget);
+      expect(shown('1.091,00\u00a0€'), findsOneWidget);
+      expect(shown('+31,00\u00a0€ nel periodo'), findsOneWidget);
+      expect(shown('31 ago'), findsOneWidget);
+
+      // Before the first day there is nothing.
+      for (var month = 0; month < 3; month++) {
+        await tester.tap(find.byTooltip('Periodo precedente'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Maggio 2027'), findsOneWidget);
+      expect(find.byType(HistoryTotalsCard), findsNothing);
+    });
+
+    testWidgets('on the first day has the amount and no line', (tester) async {
+      await pumpApp(
+        tester,
+        location: analysisPath,
+        now: DateTime(2027, 9, 1, 12),
+        window: const Size(400, 2600),
+        history: FakeHistoryRepository(
+          totals: {
+            HistoryKind.accounts: accountLine(DateTime(2027, 9), cents: 640000),
+          },
+        ),
+      );
+      await tester.tap(find.text('Personale'));
+      await tester.pumpAndSettle();
+      expect(find.text('6.400,00\u00a0€').hitTestable(), findsOneWidget);
+      expect(find.byType(TrendChart), findsNothing);
+    });
+
+    testWidgets('without investments in the period has only the accounts', (
+      tester,
     ) async {
+      await open(tester, {
+        HistoryKind.accounts: accountLine(analysisNow, cents: 640000),
+        HistoryKind.netWorth: accountLine(analysisNow, cents: 640000),
+        HistoryKind.investments: HistoryLine(
+          firstDay: DateTime(2027, 8, 20),
+          // All sold on 30 August.
+          cents: [...List.filled(10, 5000), ...List.filled(20, 0)],
+        ),
+      });
+      await tester.tap(find.text('Personale'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TrendChart), findsOneWidget);
+      expect(find.byType(PageDots), findsNothing);
+    });
+
+    testWidgets('with less than a week of data has no card', (tester) async {
+      await open(tester, {HistoryKind.accounts: _line(List.filled(6, 1000))});
+      await tester.tap(find.text('Personale'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HistoryTotalsCard), findsNothing);
+    });
+  });
+
+  group('H2', () {
+    Future<FakeHistoryRepository> open(WidgetTester tester) async {
       final history = FakeHistoryRepository(
         lines: {'cash': accountLine(_today, cents: 640000, estimatedDays: 60)},
       );
-      final store = MemoryLocalStore();
       await pumpApp(
         tester,
         location: accountPath('cash'),
@@ -343,31 +460,22 @@ void main() {
         window: _tall,
         banks: _banks(),
         history: history,
-        store: store,
       );
-      return (history, store);
+      return history;
     }
 
-    testWidgets('has the chart, the note, and keeps the period', (
-      tester,
-    ) async {
-      final (history, store) = await open(tester);
+    testWidgets('has the whole line and the note', (tester) async {
+      final history = await open(tester);
       expect(find.byType(AccountDetailScreen), findsOneWidget);
       // H1 is under it, with its totals.
       expect(history.reads.where((read) => read != 'totals'), ['account cash']);
-      expect(find.text('12 nov 2030'), findsOneWidget);
+      expect(find.text('16 ott 2030'), findsOneWidget);
       expect(
         find.text(
           'Punteggiato: fino al 14 dic 2030 è calcolato dai movimenti.',
         ),
         findsOneWidget,
       );
-
-      await tester.tap(find.text('1 mese'));
-      await tester.pumpAndSettle();
-      expect(find.text('12 gen'), findsOneWidget);
-      expect(find.textContaining('Punteggiato'), findsNothing);
-      expect(store.values[HistoryController.periodKey], 'month');
     });
 
     testWidgets('a finger reads a day, and lets it go', (tester) async {
@@ -382,8 +490,7 @@ void main() {
       expect(read, isNotNull);
       await gesture.moveBy(const Offset(600, 0));
       await tester.pump();
-      // 12 Nov – 12 Feb: 93 days.
-      expect(_touched(tester), 92);
+      expect(_touched(tester), 119);
       await gesture.up();
       await tester.pumpAndSettle();
       expect(_touched(tester), isNull);
