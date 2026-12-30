@@ -62,6 +62,7 @@ Schermata **F2 Nuovo movimento** (con la scelta del tipo in alto, che fa da **F1
 - **Scelto un altro membro:** il campo Conto diventa **"Nessun conto"** e sotto i campi la nota **"La vedrà anche Bruno, che può correggerla. Se arriva dalla sua banca, la uniamo da sola."** La categoria deve essere condivisa se la spesa ha quote di altri membri (le personali di chi inserisce non valgono per chi paga).
 - **Dati:** `account_id` null, `paid_by_member_id` = chi ha pagato, `entered_by_member_id` = chi inserisce. La vedono loro due più i membri coinvolti nelle righe (solo le righe). Entrambi hanno i diritti del proprietario (data, importo, righe, eliminazione).
 - **"Sposta sui miei Contanti"** (E1, solo per chi ha pagato, finché non è unita): `move_manual_to_cash`, il conto diventa il suo Contanti; snackbar "Spostata sui tuoi Contanti · Annulla". "Annulla" riporta il movimento senza conto (update di `transactions.account_id` a null con il filtro sulla `version`, permesso dalle regole di accesso a chi ha pagato). Spostata sul Contanti di chi ha pagato, chi l'ha inserita non la vede più (solo le righe in cui ha una quota).
+- **Pagata da una persona esterna alla casa:** [`debiti.md`](debiti.md).
 - In Movimenti la riga mostra "Categoria · Pagata da Bruno"; in E1 sotto la data "Pagata da Bruno" (per chi l'ha inserita) e, per chi ha pagato, "Inserita da Anna".
 
 ## Giroconto e prelievo
