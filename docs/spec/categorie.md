@@ -72,9 +72,16 @@ Specifica tecnica delle categorie finanziarie e delle regole di gestione. Esempi
 | Rendimenti | Interessi, cedole |
 | Vendite usato | |
 | Regali ricevuti | |
-| Varie | Cashback, rimborsi assicurativi e simili; comprende Differenza di cassa (di sistema) |
+| Rimborsi | Rimborsi non collegati a un movimento dell'app: assicurazioni, datore di lavoro, enti e simili |
+| Varie | Cashback e simili; comprende Differenza di cassa (di sistema) |
 
-Il rimborso del 730 arriva nello stipendio e non è un'entrata a sé. Il rimborso da terzi è un tipo di movimento (Rimborso), non un'entrata.
+Il rimborso del 730 arriva nello stipendio e non è un'entrata a sé.
+
+**Quale rimborso è un'entrata:**
+- **senza un movimento a cui collegarlo, salvo i casi sotto:** Entrata, categoria Rimborsi; conta nel bilancio;
+- **di un anticipo per una persona esterna:** tipo Rimborso, collegato all'anticipo, fuori dal bilancio ([`dettaglio.md`](dettaglio.md), E5.3);
+- **di una spesa fatta prima della data di inizio:** tipo Rimborso senza anticipo, fuori dal bilancio;
+- **reso o storno di una propria spesa:** "Spesa (reso o storno)" nella categoria di quella spesa, che si abbassa.
 
 ## 9. Differenza di cassa (categoria di sistema)
 

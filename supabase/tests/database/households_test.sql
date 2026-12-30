@@ -103,7 +103,7 @@ select results_eq(
 );
 select is(
   (select count(*)::int from public.categories),
-  72,
+  73,
   'the household gets the initial categories'
 );
 select is(
