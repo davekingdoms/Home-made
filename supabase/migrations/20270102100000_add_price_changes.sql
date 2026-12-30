@@ -59,6 +59,12 @@ declare
   v_old public.investment_prices;
   v_new public.investment_prices;
 begin
+  -- The price of another day is another price: delete it and write it there.
+  if tg_op = 'UPDATE'
+    and (old.investment_id, old.price_date) is distinct from (new.investment_id, new.price_date)
+  then
+    raise exception 'price_day_fixed';
+  end if;
   if tg_op <> 'INSERT' and old.confirmed_at is not null then
     v_old := old;
   end if;

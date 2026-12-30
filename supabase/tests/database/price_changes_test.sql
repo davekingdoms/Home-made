@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(20);
+select plan(21);
 
 create function pg_temp.login(user_id uuid)
 returns void
@@ -171,9 +171,15 @@ select is(
   'Bruno sees nothing of Anna'
 );
 
--- The investment deleted from the server
+-- From the server
 
 reset role;
+select throws_ok(
+  format('update public.investment_prices set price_date = %L where investment_id = %L and price_date = %L',
+         pg_temp.day(2), pg_temp.id('f', 1), pg_temp.day(3)),
+  'price_day_fixed',
+  'a price never moves to another day without a trace'
+);
 delete from public.investments where id = pg_temp.id('f', 1);
 select is(
   (select count(*)::int from public.investment_price_changes where investment_id = pg_temp.id('f', 1)),
