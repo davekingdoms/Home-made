@@ -535,6 +535,8 @@ as $$
     where investment_id in (select id from pg_temp.demo_ids where kind = 'investment')
   union all select 'investment_prices', count(*) from public.investment_prices
     where investment_id in (select id from pg_temp.demo_ids where kind = 'investment')
+  union all select 'investment_price_changes', count(*) from public.investment_price_changes
+    where investment_id in (select id from pg_temp.demo_ids where kind = 'investment')
   union all select 'investment_auto_prices', count(*) from public.investment_auto_prices
     where investment_id in (select id from pg_temp.demo_ids where kind = 'investment')
   union all select 'investment_plans', count(*) from public.investment_plans
@@ -586,7 +588,7 @@ select set_eq(
     'pet_doses',
     'notification_changes',
     'investments', 'investment_operations', 'investment_prices',
-    'investment_auto_prices', 'investment_plans',
+    'investment_price_changes', 'investment_auto_prices', 'investment_plans',
     'investment_plan_skips', 'recurring_choices', 'development_features'
   ],
   'the tables that point to a household, directly or not, are the ones delete_my_demo_account empties'
