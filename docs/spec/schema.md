@@ -97,6 +97,7 @@ RLS: **select** i membri attivi della stessa casa (compresi i membri usciti, per
 | `species` | text | `dog`, `cat`, `other` |
 | `breed` | text null | solo per `dog`: `labrador` (disegnata) o `other`; null per le altre specie |
 | `coat` | text null | solo con una razza disegnata, tra i suoi colori: per `labrador` `yellow` (Miele), `black` (Nero), `chocolate` (Marrone); altrimenti null |
+| `with_toy` | boolean | il cane della casa dell'hub ha un peluche in bocca; predefinito false, conta solo con una razza disegnata |
 | `sex` | text null | `female`, `male` |
 | `neutered` | boolean null | sterilizzata o castrato; null = non si sa |
 | `birth_date` | date null | dal 1950 a domani |
@@ -107,7 +108,7 @@ RLS: **select** i membri attivi della stessa casa (compresi i membri usciti, per
 | comuni | | |
 
 Vincoli: indice unico su `household_id` dove `species = 'dog'` e `deleted_at is null` (**un cane per casa**). Ogni razza nuova arriva con una migrazione che aggiunge i suoi colori.
-RLS: **select**, **insert** (`name`, `species`, `breed`, `coat`, `sex`, `neutered`, `birth_date`, `microchip`, `vet_name`, `vet_phone`) e **update** (le stesse colonne e `deleted_at`) i membri attivi della casa; nessun delete.
+RLS: **select**, **insert** (`name`, `species`, `breed`, `coat`, `with_toy`, `sex`, `neutered`, `birth_date`, `microchip`, `vet_name`, `vet_phone`) e **update** (le stesse colonne e `deleted_at`) i membri attivi della casa; nessun delete.
 
 ### `pet_reminders` — cose da fare per un animale ([`animali.md`](animali.md), sezione 4)
 | Colonna | Tipo | Note |

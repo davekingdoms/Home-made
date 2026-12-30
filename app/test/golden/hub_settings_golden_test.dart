@@ -272,6 +272,7 @@ FakePetsRepository _examplePets() => FakePetsRepository(
         species: PetSpecies.dog,
         breed: PetBreed.labrador,
         coat: PetCoat.chocolate,
+        withToy: true,
       ),
     ),
     Pet(

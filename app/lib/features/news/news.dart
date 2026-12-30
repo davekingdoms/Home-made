@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 34,
+    version: '0.8.0',
+    icon: Symbols.toys_rounded,
+    title: 'Il cane con il peluche',
+    text:
+        'In "Animali di casa" puoi scegliere se il Labrador cammina nella '
+        "casa dell'hub con un peluche in bocca.",
+  ),
+  NewsEntry(
     number: 33,
     version: '0.8.0',
     icon: Symbols.pets_rounded,

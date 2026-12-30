@@ -343,7 +343,10 @@ class _HouseCanvasState extends State<_HouseCanvas>
     // The dog moves at the steps of the weather, as its frames.
     final steps = now.inMicroseconds * fps ~/ Duration.microsecondsPerSecond;
     final position =
-        steps / fps * widget.scene.dogSpeed / widget.scene.dogWalk(image);
+        steps /
+        fps *
+        widget.scene.dogSpeed(dog) /
+        widget.scene.dogWalk(dog, image);
     if (position >= 1) {
       _endWalk();
       return;

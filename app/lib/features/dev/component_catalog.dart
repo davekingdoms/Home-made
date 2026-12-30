@@ -162,6 +162,12 @@ const componentCatalog = <CatalogEntry>[
     hasText: false,
   ),
   CatalogEntry(
+    'hub_house_dog_toy',
+    "Casa dell'hub con il cane e il peluche",
+    _hubHouseDogToy,
+    hasText: false,
+  ),
+  CatalogEntry(
     'location_scene',
     'Scena della posizione',
     _locationScene,
@@ -1620,6 +1626,31 @@ Widget _hubHouseDogCoats(BuildContext context) => TickerMode(
     for (final dog in const [
       PetSprite.labradorBlack,
       PetSprite.labradorChocolate,
+    ])
+      for (final time in const [CasaTime.day, CasaTime.night])
+        SizedBox(
+          width: 358,
+          height: 406,
+          child: HubHouse(
+            unclassified: _toClassify,
+            onOpenFinance: _noop,
+            time: time,
+            dog: dog,
+            stillDog: 0.35,
+          ),
+        ),
+  ]),
+);
+
+/// The Labrador with its soft toy (`docs/spec/animali.md`, section 3), in
+/// each coat, by day and at night: the toy is the same.
+Widget _hubHouseDogToy(BuildContext context) => TickerMode(
+  enabled: false,
+  child: _Variants([
+    for (final dog in const [
+      PetSprite.labradorYellowToy,
+      PetSprite.labradorBlackToy,
+      PetSprite.labradorChocolateToy,
     ])
       for (final time in const [CasaTime.day, CasaTime.night])
         SizedBox(

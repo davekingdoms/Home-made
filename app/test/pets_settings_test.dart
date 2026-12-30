@@ -146,6 +146,32 @@ void main() {
       expect(find.text('Cane · Labrador · Nero'), findsOneWidget);
     });
 
+    testWidgets('gives the Labrador its soft toy, another breed none', (
+      tester,
+    ) async {
+      final pets = FakePetsRepository(pets: [_fido]);
+      await pumpApp(tester, location: settingsPetsPath, pets: pets);
+
+      Future<void> tapAndSave(Finder choice) async {
+        await tester.tap(find.text('Fido'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(choice);
+        await tester.tap(choice);
+        await tester.pumpAndSettle();
+        final save = find.byKey(const ValueKey('pet-save'));
+        await tester.ensureVisible(save);
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+      }
+
+      await tapAndSave(find.byKey(const ValueKey('pet-toy')));
+      expect(pets.pets.single.draft.withToy, isTrue);
+
+      await tapAndSave(find.text('Altra razza'));
+      expect(pets.pets.single.draft.withToy, isFalse);
+      expect(pets.pets.single.coat, isNull);
+    });
+
     testWidgets('a dog of another breed has no coat, a cat no breed', (
       tester,
     ) async {

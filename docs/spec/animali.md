@@ -8,6 +8,7 @@ Il modulo degli animali della casa, nella sua parte di base (dalla PR 12.4a): l'
 - **Specie:** Cane, Gatto, Altro.
 - **Razza, solo per i cani:** ogni razza ha **un disegno suo e solo i suoi colori**, fedeli alla razza; mai un cane generico ricolorato. Per ora c'è solo il **Labrador**; un cane di un'altra razza è "Altra razza". Gatti e "Altro" non hanno razza per ora.
 - **Mantello:** solo con una razza disegnata, tra i colori di quella razza. Labrador: **Miele**, **Nero**, **Marrone** (giallo, nero e fegato dello standard FCI n. 122).
+- **Peluche:** solo con una razza disegnata, il cane della casa dell'hub può avere un peluche bianco in bocca (`with_toy`). Come il mantello vale per tutta la casa; all'inizio non c'è.
 - **Un solo cane per casa**, tra quelli non eliminati. Gatti e "Altro" senza limite.
 - **Nella casa dell'hub** si disegna il cane con una razza disegnata, nel suo mantello, quando c'è la sua immagine (sezione 3): oggi il Labrador, nei suoi tre mantelli. "Altra razza", gatti e "Altro" restano nell'elenco e non si disegnano.
 - **Eliminazione logica:** l'animale eliminato sparisce dall'elenco e dalla casa ma resta nel database (`deleted_at`); con il cane eliminato se ne può aggiungere un altro.
@@ -31,15 +32,16 @@ Foglio dal basso, titolo "Nuovo animale" o il nome dell'animale.
 - **Specie:** pulsanti segmentati Cane · Gatto · Altro, predefinito Cane. Con un altro cane già in casa "Cane" è disattivato, il predefinito è Gatto e sotto c'è "C'è già un cane in casa.".
 - **Razza** (solo con Cane): Labrador · Altra razza. Predefinita Labrador. Con "Altra razza" sotto: "Per ora si disegna solo il Labrador: questo cane resta nell'elenco.".
 - **Mantello** (solo con Labrador): chip Miele · Nero · Marrone, uno sempre scelto; predefinito Miele.
+- **"Con il peluche"** (solo con Labrador, sotto il mantello): interruttore, all'inizio spento, con sotto "Nella casa dell'hub cammina con un peluche in bocca.". Con "Altra razza", Gatto e Altro si salva spento.
 - **"Salva"** (tasto pieno): il foglio si chiude, I4.1 si rilegge e dice "Animale salvato". Se non riesce il foglio resta aperto, con il messaggio in rosso sopra "Salva": senza rete "Serve la connessione"; un secondo cane rifiutato dal database "C'è già un cane in casa."; altro errore "Animale non salvato. Riprova.".
 - **"Elimina"** (solo per un animale già salvato, tasto di testo nel colore d'errore): conferma con il tasto rosso, "Eliminare Fido?", testo "Sparisce dall'elenco e dalla casa dell'hub.", "Annulla" ed "Elimina". Poi il foglio si chiude e I4.1 dice "Animale eliminato"; se non riesce resta aperto con "Serve la connessione" o "Animale non eliminato. Riprova.".
 
 ## 3. Il cane nella casa dell'hub
 
-- **Quale:** il cane della casa con una camminata, dall'ultima lettura degli animali; si rileggono quando l'hub torna in vista. Oggi la camminata c'è per il **Labrador**, Miele, Nero e Marrone.
+- **Quale:** il cane della casa con una camminata, dall'ultima lettura degli animali; si rileggono quando l'hub torna in vista. Oggi la camminata c'è per il **Labrador**, Miele, Nero e Marrone, da solo o con il peluche.
 - **Quando:** a ogni ora, con il sereno, il nuvoloso o la nebbia (che sta dietro la casa); anche di notte, e quindi anche con "Cielo e meteo" spento, finché non c'è la posa che dorme. Con pioggia o neve non c'è.
 - **Cosa fa:** c'è sempre, se impostato. Attraversa il prato davanti alla casa da sinistra a destra, passando davanti alla casa e dietro la cuccia con il nastro, ed esce; dopo una pausa da 20 a 40 secondi fuori scena torna da destra a sinistra, e così via. Misure, passo e colori in `stile.md`, sezione 9.1.
-- **Immagini:** da un generatore di video, in stile piatto vettoriale, partendo dall'immagine di riferimento della razza: un video in cui l'animale cammina sul posto, di profilo verso destra, su fondo verde uniforme. `tools/animali/sprite.py` prende i fotogrammi di un ciclo del passo, toglie il fondo e scrive un WebP per ogni mantello: il Miele riportato al suo colore, Nero e Marrone ricolorati tono per tono dagli stessi fotogrammi, quindi con lo stesso passo. Le immagini sono inventate: nessuna foto di un animale vero.
+- **Immagini:** da un generatore di video, in stile piatto vettoriale, partendo dall'immagine di riferimento della razza: un video in cui l'animale cammina sul posto, di profilo verso destra, su fondo verde uniforme. `tools/animali/sprite.py` prende i fotogrammi di un ciclo del passo, toglie il fondo e scrive un WebP per ogni mantello: il Miele riportato al suo colore, Nero e Marrone ricolorati tono per tono dagli stessi fotogrammi, quindi con lo stesso passo. Il cane con il peluche viene da un video suo, con un altro passo (`--toy`): il peluche resta dei suoi colori in ogni mantello. Le immagini sono inventate: nessuna foto di un animale vero.
 
 ## 4. Promemoria e storico (in sviluppo)
 

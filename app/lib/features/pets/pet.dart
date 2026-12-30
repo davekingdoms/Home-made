@@ -60,15 +60,24 @@ enum PetCoat {
 }
 
 /// What an animal is, as the sheet of I4.1 edits it: [breed] only for a
-/// dog, [coat] only for a drawn breed.
+/// dog, [coat] and [withToy] only for a drawn breed.
 @immutable
 class PetDraft {
-  const new({required this.name, required this.species, this.breed, this.coat});
+  const new({
+    required this.name,
+    required this.species,
+    this.breed,
+    this.coat,
+    this.withToy = false,
+  });
 
   final String name;
   final PetSpecies species;
   final PetBreed? breed;
   final PetCoat? coat;
+
+  /// Whether the dog of the hub house has a soft toy in its mouth.
+  final bool withToy;
 
   @override
   bool operator ==(Object other) =>
@@ -76,10 +85,11 @@ class PetDraft {
       other.name == name &&
       other.species == species &&
       other.breed == breed &&
-      other.coat == coat;
+      other.coat == coat &&
+      other.withToy == withToy;
 
   @override
-  int get hashCode => Object.hash(name, species, breed, coat);
+  int get hashCode => Object.hash(name, species, breed, coat, withToy);
 }
 
 /// The sex of an animal, with what neutering is called.
