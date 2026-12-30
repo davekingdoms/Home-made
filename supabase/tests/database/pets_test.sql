@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(23);
+select plan(26);
 
 create function pg_temp.login(user_id uuid)
 returns void
@@ -64,6 +64,15 @@ select results_eq(
             '00000000-0000-4000-8000-00000000000a'::uuid)$$,
   'the household and the author come from the session'
 );
+select results_eq(
+  $$select with_toy from public.pets where name = 'Fido'$$,
+  $$values (false)$$,
+  'without a choice there is no soft toy'
+);
+select throws_ok(
+  $$update public.pets set with_toy = null where name = 'Fido'$$,
+  '23502', null, 'the soft toy is there or not'
+);
 select lives_ok(
   $$insert into public.pets (name, species) values ('Micia', 'cat')$$,
   'a member adds a cat, with no breed'
@@ -120,6 +129,12 @@ select lives_ok(
   $$update public.pets set coat = 'chocolate'
     where name = 'Fido'$$,
   'another member changes the coat'
+);
+select results_eq(
+  $$update public.pets set with_toy = true
+    where name = 'Fido' returning with_toy$$,
+  $$values (true)$$,
+  'another member gives it the soft toy'
 );
 select lives_ok(
   $$update public.pets set deleted_at = now()
