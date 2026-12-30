@@ -42,8 +42,8 @@ const newsEntries = <NewsEntry>[
     icon: Symbols.history_rounded,
     title: 'Tutte le modifiche ai prezzi',
     text:
-        'Nel dettaglio di un investimento, lo storico mostra di quanto cambia '
-        'ogni prezzo e tiene anche quelli corretti o eliminati.',
+        'Lo storico dei prezzi di un investimento mostra ogni variazione e '
+        'tiene anche i prezzi corretti o eliminati.',
   ),
   NewsEntry(
     number: 34,
