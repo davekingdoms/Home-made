@@ -388,7 +388,8 @@ class _TransactionDetailScreenState
       _drafts[line.id] ?? line.state(snapshot) ?? initialState(line.line);
 
   /// [next] for [line]: kept until "Classifica" for a line to classify,
-  /// saved at once for a line classified.
+  /// saved at once for a line classified, unless its category is still
+  /// missing ("Correggi" of a change refused without it).
   Future<void> _apply(
     DetailLine line,
     LineState next, {
@@ -398,7 +399,7 @@ class _TransactionDetailScreenState
       await _saveAdvance(line, advance, next);
       return;
     }
-    if (line.toClassify) {
+    if (line.toClassify || !complete(next)) {
       setState(() => _drafts[line.id] = next);
       return;
     }
@@ -565,10 +566,13 @@ class _TransactionDetailScreenState
     }
   }
 
+  /// "Tipo" (E5). A line already classified is saved at once: when its new
+  /// kind needs a category E2 opens too, and closing it changes nothing.
   Future<void> _chooseKind(
     TransactionDetail detail,
     DetailLine line,
     FinanceSnapshot snapshot,
+    String title,
   ) async {
     final state = _stateFor(line, snapshot);
     final choice = await showKindSheet(
@@ -592,7 +596,7 @@ class _TransactionDetailScreenState
     final kind = choice.kind;
     if (kind == state.kind) return;
     final category = snapshot.categories[state.categoryId];
-    final next = kind == 'saving'
+    var next = kind == 'saving'
         ? state.copyWith(
             kind: kind,
             categoryId: () => null,
@@ -619,6 +623,21 @@ class _TransactionDetailScreenState
                 ? line.line.kind == null && line.line.excludedFromBudget
                 : state.excludedFromBudget,
           );
+    if (!line.toClassify && !complete(next)) {
+      final id = await showCategorySheet(
+        context,
+        snapshot: snapshot,
+        kind: kind,
+        shared: _shared(next, line, snapshot),
+        subtitle: _lineSubtitle(
+          title,
+          kindLabel(kind, line.line.amountCents),
+          line,
+        ),
+      );
+      if (id == null || !mounted) return;
+      next = next.copyWith(categoryId: () => id);
+    }
     await _apply(line, next);
   }
 
@@ -642,6 +661,11 @@ class _TransactionDetailScreenState
       state.copyWith(categoryId: () => id, deductible730: () => null),
     );
   }
+
+  /// The subtitle of a sheet about [line]: "[title] · riga [what]", with its
+  /// amount.
+  static String _lineSubtitle(String title, String what, DetailLine line) =>
+      '$title · riga $what · ${Money(line.line.amountCents).abs().format()}';
 
   /// The categories a line of [kind] takes: an advance the ones of the
   /// expenses.
@@ -1316,14 +1340,14 @@ class _TransactionDetailScreenState
         : refundsOf(snapshot, advance.id);
     final editableAdvance = advance != null && !offline;
     final details = editable || editableAdvance;
-    final kind = line.line.kind ?? state.kind;
-    final amount = Money(line.line.amountCents).abs().format();
+    // The choices of "Correggi" show with the entries of their kind.
+    final kind = editable ? state.kind : line.line.kind ?? state.kind;
     final categoryText = categoryLabel(snapshot, state.categoryId);
     final kindText = kindLabel(state.kind, line.line.amountCents);
     final many = manyMembers(snapshot);
     final category = categoryText ?? kindText;
-    final e3Subtitle = '$title · riga $category · $amount';
-    final e2Subtitle = '$title · riga $kindText · $amount';
+    final e3Subtitle = _lineSubtitle(title, category, line);
+    final e2Subtitle = _lineSubtitle(title, kindText, line);
     final withCategory =
         kind == 'expense' || kind == 'income' || kind == 'advance';
     final reimbursable =
@@ -1369,7 +1393,7 @@ class _TransactionDetailScreenState
             : kindText,
         strongValue: pending,
         onTap: editable
-            ? () => unawaited(_chooseKind(detail, line, snapshot))
+            ? () => unawaited(_chooseKind(detail, line, snapshot, title))
             : null,
       ),
       if (withCategory)

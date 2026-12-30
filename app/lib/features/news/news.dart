@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 35,
+    version: '0.8.0',
+    icon: Symbols.swap_vert_rounded,
+    title: 'Cambiare tipo a un movimento',
+    text:
+        'Se il nuovo tipo vuole una categoria, la scegli subito e il '
+        'movimento si salva al primo colpo.',
+  ),
+  NewsEntry(
     number: 34,
     version: '0.8.0',
     icon: Symbols.toys_rounded,
