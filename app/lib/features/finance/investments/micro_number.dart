@@ -82,6 +82,9 @@ class MicroNumber implements Comparable<MicroNumber> {
   /// "8,4000 €".
   String get asPrice => '${format(priceDecimals)}${Money.symbolSeparator}€';
 
+  /// "+0,2000 €": the difference between two prices.
+  String get asPriceChange => '${micros > 0 ? '+' : ''}$asPrice';
+
   /// "8,0255 €": an average, that has no exact value, to four decimals.
   String get asAveragePrice => MicroNumber((micros + 50) ~/ 100 * 100).asPrice;
 

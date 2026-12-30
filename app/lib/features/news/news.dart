@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 35,
+    version: '0.8.0',
+    icon: Symbols.history_rounded,
+    title: 'Tutte le modifiche ai prezzi',
+    text:
+        'Nel dettaglio di un investimento, lo storico mostra di quanto cambia '
+        'ogni prezzo e tiene anche quelli corretti o eliminati.',
+  ),
+  NewsEntry(
     number: 34,
     version: '0.8.0',
     icon: Symbols.toys_rounded,

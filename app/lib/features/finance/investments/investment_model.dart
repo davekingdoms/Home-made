@@ -465,6 +465,80 @@ class InvestmentPrice {
   final bool byHand;
 }
 
+/// A change of the price of a day, as it was kept: [before] is null when
+/// that day had no price, [after] when the price was deleted.
+@immutable
+class PriceChange {
+  const new({
+    required this.at,
+    this.before,
+    this.beforeByHand = true,
+    this.after,
+    this.afterByHand = true,
+  });
+
+  factory fromJson(Map<String, Object?> json) => PriceChange(
+    at: DateTime.parse(json['changed_at']! as String).toLocal(),
+    before: _micros(json['old_price']),
+    beforeByHand: json['old_source'] != 'auto',
+    after: _micros(json['new_price']),
+    afterByHand: json['new_source'] != 'auto',
+  );
+
+  final DateTime at;
+  final MicroNumber? before;
+  final bool beforeByHand;
+  final MicroNumber? after;
+  final bool afterByHand;
+}
+
+/// A day of the history of the prices (`investment_price_history`).
+@immutable
+class PriceDay {
+  const new({
+    required this.date,
+    this.price,
+    this.byHand = true,
+    this.change,
+    this.changeBp,
+    this.changes = const [],
+  });
+
+  /// A price without its history: what the device has without network.
+  new of(InvestmentPrice price)
+    : this(date: price.date, price: price.price, byHand: price.byHand);
+
+  factory fromJson(Map<String, Object?> json) => PriceDay(
+    date: DateTime.parse(json['price_date']! as String),
+    price: _micros(json['price']),
+    byHand: json['source'] != 'auto',
+    change: _micros(json['change']),
+    changeBp: json['change_bp'] as int?,
+    changes: [
+      for (final row in json['changes']! as List<Object?>)
+        PriceChange.fromJson(row! as Map<String, Object?>),
+    ],
+  );
+
+  /// A local date at midnight.
+  final DateTime date;
+
+  /// Null when it was deleted.
+  final MicroNumber? price;
+  final bool byHand;
+
+  /// The difference from the price in use before this one, and its basis
+  /// points; null for the first price.
+  final MicroNumber? change;
+  final int? changeBp;
+
+  /// The changes of this day, the oldest first.
+  final List<PriceChange> changes;
+}
+
+MicroNumber? _micros(Object? value) =>
+    value == null ? null : MicroNumber(value as int);
+
 /// The investments not archived, together (`my_investments_total`).
 typedef InvestmentsTotal = ({int valueCents, int gainCents, int? gainBp});
 

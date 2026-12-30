@@ -377,12 +377,6 @@ class _InvestmentDetailScreenState
                   child: const Text(editInvestmentLabel),
                 ),
                 PopupMenuItem(
-                  value: () => unawaited(
-                    _sheet(PriceHistorySheet(investmentId: investment.id)),
-                  ),
-                  child: const Text(priceHistoryTitle),
-                ),
-                PopupMenuItem(
                   enabled: enabled,
                   value: () => unawaited(
                     _archive(investment, archived: !investment.archived),
@@ -557,6 +551,12 @@ class _InvestmentDetailScreenState
                 : null,
           ),
           ..._autoPriceRows(investment, enabled: enabled),
+          _Row(
+            title: priceHistoryTitle,
+            actionLabel: openPriceHistoryLabel,
+            onAction: () =>
+                open(PriceHistorySheet(investmentId: investment.id)),
+          ),
           _Row(
             title: sharesLabel,
             value: MicroNumber(investment.shares).asShares,
