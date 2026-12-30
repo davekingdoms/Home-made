@@ -13,6 +13,7 @@ import 'package:homemade/features/finance/investments/investment_form_screen.dar
 import 'package:homemade/features/finance/investments/investment_model.dart';
 import 'package:homemade/features/finance/investments/investment_parts.dart';
 import 'package:homemade/features/finance/investments/operation_sheet.dart';
+import 'package:homemade/features/finance/investments/price_history_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/bank_fakes.dart';
@@ -142,6 +143,24 @@ void main() {
     await expectLater(
       find.byType(InvestmentDetailScreen),
       matchesGoldenFile('goldens/investment_detail_phone_dark.png'),
+    );
+  });
+
+  testWidgets('the history of the prices', (tester) async {
+    _window(tester);
+    await pumpApp(
+      tester,
+      location: investmentPath('f1'),
+      now: _now,
+      banks: _banks(),
+      investments: FakeInvestmentsRepository(twoFunds())..history = priceDays(),
+    );
+    await tester.ensureVisible(find.text(openPriceHistoryLabel));
+    await tester.tap(find.text(openPriceHistoryLabel));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/investment_price_history_phone_dark.png'),
     );
   });
 

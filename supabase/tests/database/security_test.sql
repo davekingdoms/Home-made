@@ -64,6 +64,7 @@ select set_eq(
     'investment_line_candidates', 'link_investment_operation', 'unlink_investment_operation',
     'save_investment_plan', 'delete_investment_plan', 'skip_plan_payment',
     'my_auto_prices', 'auto_price_request', 'resolve_auto_price', 'stop_auto_price',
+    'investment_price_history',
     'my_analysis', 'my_open_installments', 'my_recurring', 'set_recurring',
     'my_tag_spending', 'my_deductions',
     'my_account_history', 'my_investment_history', 'my_wealth_history', 'my_piggy_bank_history',

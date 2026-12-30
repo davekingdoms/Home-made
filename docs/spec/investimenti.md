@@ -59,7 +59,7 @@ Percentuali in punti base (20,90% = 2090).
 
 ### H7 — Dettaglio investimento (`/finance/accounts/investments/:id`)
 - Valore e peso; grafico del valore e, tratteggiato, del costo ([`grafici.md`](grafici.md)); dall'acquisto, dall'inizio dell'anno, ultimo prezzo (data e origine), quote, prezzo medio, costo; "Acquisto" e "Vendita"; operazioni dalla più recente. Tocco su un'operazione: modifica, elimina.
-- Menu ⋮: "Aggiungi una cedola", "Modifica" (nome, ISIN, tipo), "Storico dei prezzi", "Archivia" / "Ripristina". Con zero quote l'app propone di archiviare.
+- Menu ⋮: "Aggiungi una cedola", "Modifica" (nome, ISIN, tipo), "Archivia" / "Ripristina". Con zero quote l'app propone di archiviare.
 
 ### H8 — Nuovo investimento (`/finance/accounts/investments/new`)
 - I dati della sezione 1, con "Vale oggi" calcolato. La posizione iniziale ha la data di oggi, che si cambia poi da H7. Senza quote si salva solo l'investimento. ISIN già presente, anche in un investimento archiviato: "Hai già questo investimento" con il link.
@@ -67,7 +67,11 @@ Percentuali in punti base (20,90% = 2090).
 ### Fogli
 - **Aggiorna i prezzi:** una data e un campo per investimento, precompilato in grigio; si salvano solo quelli toccati.
 - **Acquisto, Vendita, Cedola, Posizione iniziale:** i campi della sezione 1. In "Vendita" il tasto "Tutte" scrive le quote possedute. In modifica anche "Elimina l'operazione", con conferma.
-- **Storico dei prezzi:** dal più recente, con data e origine; un prezzo si elimina con "Annulla" nello snackbar.
+- **Storico dei prezzi** (da "Vedi" in H7, sotto l'ultimo prezzo): un giorno per riga, dal più recente, 50 alla volta, con data, origine ("a mano" o "automatico") e differenza dal prezzo in uso precedente, in euro e in percentuale. Sono gli stessi prezzi del grafico di andamento.
+  - **Ogni modifica resta:** sotto un prezzo corretto "Corretto il 12 lug 2031: era 8,3000 €, automatico"; un prezzo eliminato resta barrato, "Eliminato il …", e non conta più in nessun calcolo. Un automatico che aspetta conferma non è in uso: entra nello storico quando si conferma.
+  - Toccando un prezzo in uso si corregge; il cestino lo elimina, con "Annulla".
+  - Le modifiche si registrano da quando c'è questa funzione: di quelle precedenti resta solo l'ultimo valore.
+  - Senza connessione: solo i prezzi in uso, e l'avviso che variazioni e correzioni non si leggono.
 - Il prezzo medio si mostra con 4 decimali. Un salvataggio ripetuto dopo un errore di rete non crea due operazioni.
 
 ### Stati

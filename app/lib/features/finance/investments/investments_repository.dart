@@ -15,6 +15,10 @@ abstract interface class InvestmentsRepository {
   /// Everything, with the numbers of the year of [today].
   Future<InvestmentsData> read(DateTime today);
 
+  /// Every day with a price, or whose price was deleted, of the investment
+  /// [id], the most recent first.
+  Future<List<PriceDay>> readPriceHistory(String id);
+
   /// A new investment with the [id] made on the device, so that one more
   /// try does not make a second one. [opening] is what is held today.
   Future<OpResult> createInvestment({
