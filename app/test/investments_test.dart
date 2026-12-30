@@ -13,6 +13,7 @@ import 'package:homemade/features/finance/investments/micro_number.dart';
 import 'package:homemade/features/finance/investments/operation_sheet.dart';
 import 'package:homemade/features/finance/investments/price_history_sheet.dart';
 import 'package:homemade/features/finance/investments/prices_sheet.dart';
+import 'package:homemade/features/household/household_dates.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -474,9 +475,7 @@ void main() {
       tester,
     ) async {
       final investments = await open(tester);
-      await tester.tap(find.byType(PopupMenuButton<VoidCallback>));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(priceHistoryTitle));
+      await tester.tap(find.text(openPriceHistoryLabel));
       await tester.pumpAndSettle();
       expect(find.text('31 dic 2030 · a mano'), findsOneWidget);
       await tester.tap(find.byTooltip(deletePriceTooltip).last);
@@ -536,12 +535,64 @@ void main() {
         find.widgetWithText(PopupMenuItem<VoidCallback>, editInvestmentLabel),
       );
       expect(edit.enabled, isFalse);
-      await tester.tap(find.text(priceHistoryTitle));
+      await tester.tapAt(Offset.zero);
       await tester.pumpAndSettle();
+      await tester.tap(find.text(openPriceHistoryLabel));
+      await tester.pumpAndSettle();
+      expect(find.text(noPriceChangesText), findsOneWidget);
+      expect(find.text('31 dic 2030 · a mano'), findsOneWidget);
       final bin = tester.widget<IconButton>(
         find.widgetWithIcon(IconButton, Symbols.delete_rounded).first,
       );
       expect(bin.onPressed, isNull);
+    });
+
+    testWidgets('the history shows the differences and every correction', (
+      tester,
+    ) async {
+      final investments = await open(tester);
+      investments.history = priceDays();
+      await tester.tap(find.text(openPriceHistoryLabel));
+      await tester.pumpAndSettle();
+      for (final text in [
+        '11 feb 2031 · automatico',
+        '\u22120,1000\u00a0€ (\u22121,18%)',
+        '10 feb 2031 · a mano',
+        '+0,3000\u00a0€ (+3,66%)',
+        "Corretto l'11 feb 2031: era 8,0500\u00a0€, automatico",
+        '15 gen 2031 · eliminato',
+        'Eliminato il 16 gen 2031: era 82,0000\u00a0€, a mano',
+        '31 dic 2030 · a mano',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      // The deleted one cannot be deleted again.
+      expect(find.byTooltip(deletePriceTooltip), findsNWidgets(3));
+      expect(find.text(noPriceChangesText), findsNothing);
+      expect(find.text(morePricesLabel), findsNothing);
+    });
+
+    testWidgets('a long history shows its days a page at a time', (
+      tester,
+    ) async {
+      final investments = await open(tester);
+      investments.history = [
+        for (var back = 0; back < 60; back++)
+          priceDayRow(
+            isoDate(DateTime(2031, 2, 11 - back)),
+            price: 8400000,
+            change: 0,
+            changeBp: 0,
+          ),
+      ];
+      await tester.tap(find.text(openPriceHistoryLabel));
+      await tester.pumpAndSettle();
+      expect(find.text(samePriceText), findsNWidgets(50));
+      await tester.ensureVisible(find.text(morePricesLabel));
+      await tester.tap(find.text(morePricesLabel));
+      await tester.pumpAndSettle();
+      expect(find.text(samePriceText), findsNWidgets(60));
+      expect(find.text(morePricesLabel), findsNothing);
     });
 
     testWidgets('a price of the history opens with its own value', (
@@ -550,9 +601,9 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await open(tester);
-      await tester.tap(find.byType(PopupMenuButton<VoidCallback>));
+      await tester.ensureVisible(find.text(openPriceHistoryLabel));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(priceHistoryTitle));
+      await tester.tap(find.text(openPriceHistoryLabel));
       await tester.pumpAndSettle();
       await tester.tap(find.text('31 dic 2030 · a mano'));
       await tester.pumpAndSettle();

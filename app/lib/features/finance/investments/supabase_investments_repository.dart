@@ -110,6 +110,17 @@ class SupabaseInvestmentsRepository implements InvestmentsRepository {
   }
 
   @override
+  Future<List<PriceDay>> readPriceHistory(String id) async {
+    final days = await _client
+        .rpc<Object?>('investment_price_history', params: {'investment_id': id})
+        .retry(enabled: false);
+    return [
+      for (final day in days! as List<Object?>)
+        PriceDay.fromJson(day! as Map<String, Object?>),
+    ];
+  }
+
+  @override
   Future<OpResult> createInvestment({
     required String id,
     required String name,

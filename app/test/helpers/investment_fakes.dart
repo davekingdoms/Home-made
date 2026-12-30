@@ -242,6 +242,99 @@ InvestmentsData twoFunds({
   ],
 );
 
+/// A change of a price, as `investment_price_history` answers it.
+Map<String, Object?> priceChangeRow(
+  String at, {
+  int? before,
+  int? after,
+  bool automaticBefore = false,
+  bool automaticAfter = false,
+}) => {
+  'old_price': before,
+  'old_source': before == null
+      ? null
+      : automaticBefore
+      ? 'auto'
+      : 'manual',
+  'new_price': after,
+  'new_source': after == null
+      ? null
+      : automaticAfter
+      ? 'auto'
+      : 'manual',
+  'changed_at': at,
+};
+
+/// A day of the history of the prices.
+Map<String, Object?> priceDayRow(
+  String date, {
+  int? price,
+  bool automatic = false,
+  int? change,
+  int? changeBp,
+  List<Map<String, Object?>> changes = const [],
+}) => {
+  'price_date': date,
+  'price': price,
+  'source': price == null
+      ? null
+      : automatic
+      ? 'auto'
+      : 'manual',
+  'change': change,
+  'change_bp': changeBp,
+  'changes': changes,
+};
+
+/// Invented days: an automatic price, one corrected, one deleted, the first.
+List<Map<String, Object?>> priceDays() => [
+  priceDayRow(
+    '2031-02-11',
+    price: 8400000,
+    automatic: true,
+    change: -100000,
+    changeBp: -118,
+    changes: [
+      priceChangeRow(
+        '2031-02-12T12:00:00Z',
+        after: 8400000,
+        automaticAfter: true,
+      ),
+    ],
+  ),
+  priceDayRow(
+    '2031-02-10',
+    price: 8500000,
+    change: 300000,
+    changeBp: 366,
+    changes: [
+      priceChangeRow(
+        '2031-02-10T12:00:00Z',
+        after: 8050000,
+        automaticAfter: true,
+      ),
+      priceChangeRow(
+        '2031-02-11T12:00:00Z',
+        before: 8050000,
+        automaticBefore: true,
+        after: 8500000,
+      ),
+    ],
+  ),
+  priceDayRow(
+    '2031-01-15',
+    changes: [
+      priceChangeRow('2031-01-15T12:00:00Z', after: 82000000),
+      priceChangeRow('2031-01-16T12:00:00Z', before: 82000000),
+    ],
+  ),
+  priceDayRow(
+    '2030-12-31',
+    price: 8200000,
+    changes: [priceChangeRow('2031-01-02T12:00:00Z', after: 8200000)],
+  ),
+];
+
 /// The investments in memory: it answers [data] and keeps the calls of the
 /// writes, in order, as maps.
 class FakeInvestmentsRepository implements InvestmentsRepository {
@@ -264,6 +357,10 @@ class FakeInvestmentsRepository implements InvestmentsRepository {
   /// The calls of [lineCandidates]: "buy 10000 2031-02-12".
   final searches = <String>[];
 
+  /// The days [readPriceHistory] answers, as the server does; null answers
+  /// the prices of [data], each written once.
+  List<Map<String, Object?>>? history;
+
   final reads = <DateTime>[];
   final writes = <Map<String, Object?>>[];
 
@@ -278,6 +375,13 @@ class FakeInvestmentsRepository implements InvestmentsRepository {
     reads.add(today);
     if (error case final error?) throw error;
     return data;
+  }
+
+  @override
+  Future<List<PriceDay>> readPriceHistory(String id) async {
+    if (error case final error?) throw error;
+    return history?.map(PriceDay.fromJson).toList() ??
+        data.pricesOf(id).map(PriceDay.of).toList();
   }
 
   @override

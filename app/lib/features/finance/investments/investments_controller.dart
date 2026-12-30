@@ -251,3 +251,16 @@ class InvestmentsController extends _$InvestmentsController {
     }
   }
 }
+
+Duration? _noRetry(int count, Object error) => null;
+
+/// The history of the prices of the investment [id], while its sheet is
+/// open; it is read again with the investments, so after every change.
+@Riverpod(retry: _noRetry)
+Future<List<PriceDay>> priceHistory(Ref ref, String id) {
+  ref.watch(investmentsControllerProvider);
+  return ref
+      .watch(investmentsRepositoryProvider)
+      .readPriceHistory(id)
+      .timeout(InvestmentsController.readTimeout);
+}
