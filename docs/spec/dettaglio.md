@@ -173,7 +173,7 @@ Solo con la rete, solo un'uscita in euro (altrimenti "Solo in euro per ora"). Sa
 - **Uscita:** Spesa, Risparmio, Giroconto, Conguaglio, Anticipo.
 - **Entrata:** Entrata, Rimborso, Giroconto, Conguaglio, Risparmio, "Spesa (reso o storno)".
 
-Spiegazioni: Spesa "Conta nelle spese, con categoria e ripartizione"; Risparmio "Soldi messi da parte, sempre tuoi" (in entrata "Prelievo da soldi messi da parte"); Giroconto "Verso un altro tuo conto" / "Da un altro tuo conto"; Conguaglio "Pagamento a un membro per pareggiare" / "Da un membro per pareggiare"; Anticipo "Pagato per una persona esterna, che ti rimborserà"; Entrata "Stipendio, vendite, regali ricevuti"; Rimborso "Da una persona esterna, per un anticipo"; "Spesa (reso o storno)" "Abbassa una spesa: reso, storno, rimborso di un negozio".
+Spiegazioni: Spesa "Conta nelle spese, con categoria e ripartizione"; Risparmio "Soldi messi da parte, sempre tuoi" (in entrata "Prelievo da soldi messi da parte"); Giroconto "Verso un altro tuo conto" / "Da un altro tuo conto"; Conguaglio "Pagamento a un membro per pareggiare" / "Da un membro per pareggiare"; Anticipo "Pagato per una persona esterna, che ti rimborserà"; Entrata "Stipendio, vendite, regali, rimborsi"; Rimborso "Da una persona esterna, per un anticipo"; "Spesa (reso o storno)" "Abbassa una spesa: reso, storno, rimborso di un negozio".
 
 ### E5.2 Disponibilità
 - Chi è solo coinvolto: Spesa, Entrata, Anticipo; le altre disattivate con "Solo chi ha pagato".

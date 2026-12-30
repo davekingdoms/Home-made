@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 32,
+    version: '0.8.0',
+    icon: Symbols.currency_exchange_rounded,
+    title: 'Categoria Rimborsi',
+    text:
+        'Una nuova categoria tra le entrate, per i rimborsi non collegati '
+        'a un movimento.',
+  ),
+  NewsEntry(
     number: 31,
     version: '0.8.0',
     icon: Symbols.monitoring_rounded,
