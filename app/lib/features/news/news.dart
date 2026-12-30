@@ -37,13 +37,22 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
-    number: 32,
+    number: 33,
     version: '0.8.0',
     icon: Symbols.pets_rounded,
     title: 'Il Labrador cammina meglio',
     text:
         "Nella casa dell'hub il passo è più naturale. Ora ci sono anche il "
         'Labrador nero e quello marrone.',
+  ),
+  NewsEntry(
+    number: 32,
+    version: '0.8.0',
+    icon: Symbols.currency_exchange_rounded,
+    title: 'Categoria Rimborsi',
+    text:
+        'Una nuova categoria tra le entrate, per i rimborsi non collegati '
+        'a un movimento.',
   ),
   NewsEntry(
     number: 31,
