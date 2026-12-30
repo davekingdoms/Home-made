@@ -563,16 +563,16 @@ class _Head extends ConsumerWidget {
         ),
     ];
 
-    final pages = <HistoryPage>[
+    final pages = <TotalPage>[
       for (final (kind, total) in [
         (HistoryKind.accounts, total),
         (HistoryKind.investments, investments),
         (HistoryKind.netWorth, withInvestments),
       ])
         if (total != null)
-          (kind: kind, total: total, line: history.chart(kind)),
+          (kind: kind, total: total, slice: history.chart(kind)?.all),
     ];
-    final charts = total != null && pages.any((page) => page.line != null);
+    final charts = total != null && pages.any((page) => page.slice != null);
     if (!charts) {
       return Column(
         // As wide as the page while there is only the title.

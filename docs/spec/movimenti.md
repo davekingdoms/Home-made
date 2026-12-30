@@ -44,7 +44,7 @@ Dall'alto:
 - Per **data della spesa**, dalla più recente; nello stesso giorno per **ora**, dalla più recente, poi i movimenti senza ora, dal più recente arrivato.
 - **Intestazioni dei giorni** (titleSmall in `onSurfaceVariant`): "Oggi", "Ieri", poi "lun 4 novembre"; quando l'elenco copre più mesi, prima del primo giorno di ogni mese l'intestazione del mese ("Ottobre 2026").
 - **Niente totale del giorno** (mescolerebbe importi pieni e quote).
-- **Periodo predefinito:** Da classificare = **tutto il periodo** (dalla data di inizio); Tutti = **mese corrente**. Da una categoria di Analisi ([`analisi.md`](analisi.md), G1.3) arriva il suo periodo, anche di più mesi: il chip dice "Luglio – settembre 2027"; dal chip si torna a un mese o a tutto il periodo.
+- **Periodo predefinito:** Da classificare = **tutto il periodo** (dalla data di inizio); Tutti = **mese corrente**. Da una categoria di Analisi ([`analisi.md`](analisi.md), G1.3) arriva il suo periodo, anche di più mesi: il chip dice "Q3 2027"; dal chip si torna a un mese o a tutto il periodo.
 
 ### D1.5 Riga movimento
 Componente "Riga movimento" (`ListTile` personalizzato), altezza minima 64, margini 16.

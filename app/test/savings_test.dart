@@ -140,7 +140,7 @@ void main() {
       expect(data.archived.single.name, 'Bicicletta');
     });
 
-    test('of the last three months up to a period', () {
+    test('of the quarter a period ends in', () {
       final bank = PiggyBanksData([
         bankRow(
           'b',
@@ -150,10 +150,14 @@ void main() {
         ),
       ]).banks.single;
       List<int> until(DateTime end) => [
-        for (final one in bank.monthsUpTo(end)) one.cents,
+        for (final one in bank.quarterOf(end)) one.cents,
       ];
       expect(until(DateTime(2027, 9, 18)), [200, 300, 400]);
-      expect(until(DateTime(2027, 7, 31)), [100, 200]);
+      // The whole quarter, also from its first month.
+      expect(until(DateTime(2027, 7, 31)), [200, 300, 400]);
+      expect(until(DateTime(2027, 6, 30)), [100]);
+      // The year still going on ends in the quarter of today.
+      expect(until(DateTime(2027, 12, 31)), [200, 300, 400]);
       expect(until(DateTime(2027, 5, 31)), isEmpty);
     });
   });

@@ -19,7 +19,7 @@ Nel codice con l'iterazione 10, per parti: server (10.1), G1 (10.2), G2 (10.3), 
 **Comune:** numero in alto, categorie, andamento, entrate, rate, ricorrenti, salvadanai condivisi. **Personale:** numero in alto, categorie, andamento, rate, ricorrenti, salvadanai propri, conti e investimenti nel tempo. In alto a destra "Report" → G2.
 
 ### G1.1 Periodo
-Si apre sul **mese in corso**; dalla notifica del mese chiuso su quel mese ([`notifiche.md`](notifiche.md)). Foglio "Periodo": mese, trimestre, anno, intervallo libero; frecce per il periodo prima e dopo, mai nel futuro né prima della data di inizio.
+Si apre sul **mese in corso**; dalla notifica del mese chiuso su quel mese ([`notifiche.md`](notifiche.md)). Foglio "Periodo": mese, trimestre, anno, intervallo libero. **Trimestre = sempre quello del calendario:** Q1 (gennaio – marzo), Q2, Q3, Q4, mai gli ultimi tre mesi; "Q3 2027", nel foglio "Q3 · lug – set". Frecce per il periodo prima e dopo, mai nel futuro né prima della data di inizio.
 
 ### G1.2 Numero in alto e confronti
 - In grande **quanto è stato speso**. Sotto, il confronto con la **media dei mesi prima**: fino a 6 mesi interi, dalla data di inizio (un mese iniziato a metà non conta). "82 € in più della media al 18 del mese", "In linea con la media" sotto i 10 €.
@@ -38,7 +38,7 @@ Si apre sul **mese in corso**; dalla notifica del mese chiuso su quel mese ([`no
 - Sotto il nome, quando la categoria supera la sua media di almeno 10 €: "60 € più della media".
 
 ### G1.5 Andamento
-"Ultimi 3 mesi": una colonna per mese, l'ultima in evidenza, con il totale dei tre mesi in alto a destra. L'ultimo mese è quello in cui finisce il periodo. Un mese prima della data di inizio non compare; con un mese solo la card non c'è, perché ripeterebbe il numero in alto.
+"Q3 2027", il trimestre in cui finisce il periodo (con un periodo in corso, quello di oggi): una colonna per mese, quello del periodo in evidenza, con il totale in alto a destra. I mesi che devono ancora venire e quelli prima della data di inizio non compaiono; con un mese solo, come nel primo mese di un trimestre in corso, la card non c'è, perché ripeterebbe il numero in alto.
 
 ### G1.6 Entrate (solo Comune)
 - In evidenza **le proprie**, sotto il **totale della casa**: per leggibilità, non per riservatezza.
@@ -56,10 +56,10 @@ Si apre sul **mese in corso**; dalla notifica del mese chiuso su quel mese ([`no
 - **Correzione a mano:** tocco sulla riga → foglio con gli ultimi addebiti, "Non è ricorrente" e "Vedi i movimenti"; "Segna come ricorrente" nel menu ⋮ di E1 (di chi ha il movimento, per una spesa in euro e nel bilancio, con una propria quota, che non è un reso né una rata; se l'esercente è già ricorrente la voce è "Non è ricorrente"). Dopo, uno snackbar con "Annulla", che torna alla scelta di prima. Vale solo per la persona, si disfa allo stesso modo e non cambia nessun totale.
 
 ### G1.9 Storico dei salvadanai
-Card in fondo, **"Salvadanai condivisi"** in Comune (quelli con altri membri) e **"I tuoi salvadanai"** in Personale (quelli di un membro solo); da soli in casa tutti, in "I tuoi salvadanai". Per ogni salvadanaio attivo, ai suoi soli membri: nome, totale accantonato alla fine dell'ultimo mese del periodo e le colonne degli ultimi tre mesi ("lug", "ago", "set"), senza importi (li legge TalkBack). Prima della prima voce il salvadanaio non c'è. Tocco → C4.1.
+Card in fondo, **"Salvadanai condivisi"** in Comune (quelli con altri membri) e **"I tuoi salvadanai"** in Personale (quelli di un membro solo); da soli in casa tutti, in "I tuoi salvadanai". Per ogni salvadanaio attivo, ai suoi soli membri: nome, totale accantonato alla fine dell'ultimo mese del periodo e le colonne dei mesi dello stesso trimestre di G1.5 ("lug", "ago", "set"), senza importi (li legge TalkBack). Prima della prima voce il salvadanaio non c'è. Tocco → C4.1.
 
 ### G1.10 Conti e investimenti nel tempo (solo Personale)
-Ultima card: le tre pagine di Conti ("I tuoi conti", "Investimenti", "Patrimonio") con il grafico di andamento ([`grafici.md`](grafici.md)). Mai in Comune: i saldi li vede solo chi ha i conti. Ha i periodi suoi e non segue G1.1.
+Ultima card: le tre pagine di Conti ("I tuoi conti", "Investimenti", "Patrimonio") con il grafico di andamento ([`grafici.md`](grafici.md)). Mai in Comune: i saldi li vede solo chi ha i conti. Segue il periodo di G1.1.
 
 ## G2 — Report
 

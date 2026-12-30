@@ -546,11 +546,20 @@ class CategoriesCard extends StatelessWidget {
   }
 }
 
-/// "Ultimi 3 mesi" (G1.5) with their total; two at the start of a member.
+/// The quarter the period ends in (G1.5), a column for each month so far, and
+/// their total.
 class MonthsCard extends StatelessWidget {
-  const new({required this.months, required this.today, super.key});
+  const new({
+    required this.months,
+    required this.end,
+    required this.today,
+    super.key,
+  });
 
   final List<({DateTime month, int cents})> months;
+
+  /// The last day of the period: its month stands out.
+  final DateTime end;
   final DateTime today;
 
   @override
@@ -566,7 +575,9 @@ class MonthsCard extends StatelessWidget {
             alignment: WrapAlignment.spaceBetween,
             spacing: AppSpacing.sm,
             children: [
-              AnalysisCardTitle('Ultimi ${months.length} mesi'),
+              AnalysisCardTitle(
+                AnalysisPeriod.quarter(months.last.month).label,
+              ),
               Text(
                 total,
                 semanticsLabel: 'Totale: $total',
@@ -583,7 +594,7 @@ class MonthsCard extends StatelessWidget {
               amount: Money(cents).formatRounded(),
               label: monthColumnLabel(month, today),
             ),
-        ]),
+        ], selected: months.lastIndexWhere((one) => !one.month.isAfter(end))),
       ],
     );
   }

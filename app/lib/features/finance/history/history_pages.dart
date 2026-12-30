@@ -20,11 +20,12 @@ String historyTotalTitle(HistoryKind kind) => switch (kind) {
   _ => wealthTitle,
 };
 
-/// One of the totals: its amount as written, and its line when there is.
-typedef HistoryPage = ({HistoryKind kind, String total, HistoryLine? line});
+/// One of the totals: its amount as written, and the part of its line to
+/// draw when there is.
+typedef TotalPage = ({HistoryKind kind, String total, HistorySlice? slice});
 
-/// The totals over time, a page each to swipe, with the periods and the
-/// dots: in the card of H1 and in the one of G1.
+/// The totals over time, a page each to swipe, with the dots: in the card of
+/// H1 and in the one of G1.
 class HistoryPages extends StatefulWidget {
   const new({
     required this.pages,
@@ -35,7 +36,7 @@ class HistoryPages extends StatefulWidget {
     super.key,
   });
 
-  final List<HistoryPage> pages;
+  final List<TotalPage> pages;
   final TextStyle? titleStyle;
   final TextStyle? totalStyle;
 
@@ -50,9 +51,20 @@ class HistoryPages extends StatefulWidget {
 }
 
 class _HistoryPagesState extends State<HistoryPages> {
-  int _page = 0;
+  /// Kept by the screen: in G1 the card goes and comes back when another
+  /// period is read.
+  static const _storageKey = 'history.page';
 
-  void _open(int page) => setState(() => _page = page);
+  late int _page =
+      PageStorage.maybeOf(context)?.readState(context, identifier: _storageKey)
+          as int? ??
+      0;
+
+  void _open(int page) {
+    setState(() => _page = page);
+    PageStorage.maybeOf(context)
+        ?.writeState(context, page, identifier: _storageKey);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +77,7 @@ class _HistoryPagesState extends State<HistoryPages> {
           page: page,
           onPage: _open,
           children: [
-            for (final (:kind, :total, :line) in pages)
+            for (final (:kind, :total, :slice) in pages)
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -81,67 +93,80 @@ class _HistoryPagesState extends State<HistoryPages> {
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(total, style: widget.totalStyle?.amount),
                   ),
-                  if (line != null) ...[
+                  if (slice != null) ...[
                     HistoryChange(
-                      line,
+                      slice,
                       withoutPayments: kind == HistoryKind.investments,
                     ),
-                    const SizedBox(height: AppSpacing.xs),
-                    HistoryLineChart(
-                      line,
-                      highlighted: widget.highlighted,
-                      dragReads: pages.length == 1,
-                    ),
+                    // On the first day of a period there is no line yet.
+                    if (slice.cents.length > 1) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      HistoryLineChart(
+                        slice,
+                        highlighted: widget.highlighted,
+                        dragReads: pages.length == 1,
+                      ),
+                    ],
                   ],
                 ],
               ),
           ],
         ),
-        HistoryPeriods(highlighted: widget.highlighted),
         if (pages.length > 1)
           PageDots(
             labels: [for (final page in pages) historyTotalTitle(page.kind)],
             page: page,
             onPage: _open,
           ),
-        if (pages[page].line case final line?) HistoryNote(line),
+        if (pages[page].slice case final slice? when slice.cents.length > 1)
+          HistoryNote(slice),
       ],
     );
   }
 }
 
-/// The card of the totals in Personale of G1, or nothing without a line
-/// long enough. The amounts are the last ones of the lines, the same of H1.
+/// The card of the totals in Personale of G1, in the period from [from] to
+/// [to]: the amounts are the ones of its last day, or of today.
 class HistoryTotalsCard extends ConsumerWidget {
-  const new({super.key});
+  const new({required this.from, required this.to, super.key});
 
-  /// Whether [state] has something for the card.
-  static bool has(HistoryState state) => _pagesOf(state).isNotEmpty;
+  final DateTime from;
+  final DateTime to;
 
-  static List<HistoryPage> _pagesOf(HistoryState state) {
-    HistoryLine? lineOf(HistoryKind kind) =>
-        state.lines[(kind: kind, id: null)];
-    // Without investments left, everything is the accounts again.
-    final invested = (lineOf(HistoryKind.investments)?.cents.last ?? 0) != 0;
-    final kinds = [
-      HistoryKind.accounts,
-      if (invested) ...[HistoryKind.investments, HistoryKind.netWorth],
-    ];
-    if (!kinds.any((kind) => state.chart(kind) != null)) return const [];
-    return [
-      for (final kind in kinds)
-        if (lineOf(kind) case final line?)
+  /// Whether [state] has something for the card: a line long enough, with
+  /// some days of the period.
+  static bool has(HistoryState state, DateTime from, DateTime to) =>
+      _pagesOf(state, from, to).isNotEmpty;
+
+  static List<TotalPage> _pagesOf(
+    HistoryState state,
+    DateTime from,
+    DateTime to,
+  ) {
+    HistorySlice? sliceOf(HistoryKind kind) =>
+        state.lines[(kind: kind, id: null)]?.within(from, to);
+    // Without investments in the period, everything is the accounts again.
+    final invested =
+        sliceOf(HistoryKind.investments)?.cents.any((cents) => cents != 0) ??
+        false;
+    final pages = <TotalPage>[
+      for (final kind in [
+        HistoryKind.accounts,
+        if (invested) ...[HistoryKind.investments, HistoryKind.netWorth],
+      ])
+        if (sliceOf(kind) case final slice?)
           (
             kind: kind,
-            total: Money(line.cents.last).format(),
-            line: state.chart(kind),
+            total: Money(slice.cents.last).format(),
+            slice: state.chart(kind) == null ? null : slice,
           ),
     ];
+    return pages.any((page) => page.slice != null) ? pages : const [];
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pages = _pagesOf(ref.watch(historyControllerProvider));
+    final pages = _pagesOf(ref.watch(historyControllerProvider), from, to);
     if (pages.isEmpty) return const SizedBox.shrink();
     final text = Theme.of(context).textTheme;
     return Card(

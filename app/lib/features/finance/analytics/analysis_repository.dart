@@ -79,7 +79,7 @@ class AnalysisSpending {
   final int? yearAgoCents;
   final int? yearDifferenceCents;
 
-  /// The last months of "Ultimi 3 mesi", from the first.
+  /// The months so far of the quarter the period ends in, from the first.
   final List<({DateTime month, int cents})> months;
 
   /// By amount, the largest first.

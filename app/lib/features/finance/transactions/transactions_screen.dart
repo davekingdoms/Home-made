@@ -893,8 +893,7 @@ class _TransactionsListState extends ConsumerState<TransactionsList> {
 }
 
 /// Text of the period chip: "Tutto il periodo", "Novembre", "Novembre 2025",
-/// or the one of a period that comes from the Analysis: "Luglio – settembre
-/// 2025".
+/// or the one of a period that comes from the Analysis: "Q3 2025".
 String periodLabel(TransactionPeriod period, DateTime today) {
   final (from, to) = (period.from, period.to);
   if (from == null || to == null) return 'Tutto il periodo';

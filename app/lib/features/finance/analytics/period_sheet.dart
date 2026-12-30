@@ -180,11 +180,14 @@ class _AnalysisPeriodSheetState extends State<AnalysisPeriodSheet> {
   Widget _quarters() => _Grid(
     columns: 2,
     children: [
-      for (var month = 1; month <= 12; month += 3)
+      for (final (index, month) in const [1, 4, 7, 10].indexed)
         _pill(
           AnalysisPeriod.quarter(DateTime(_year, month)),
-          '${shortMonth(DateTime(_year, month))} – '
+          'Q${index + 1} · ${shortMonth(DateTime(_year, month))} – '
           '${shortMonth(DateTime(_year, month + 2))}',
+          spoken:
+              'Q${index + 1}, ${italianMonth(DateTime(_year, month))} – '
+              '${italianMonth(DateTime(_year, month + 2))}',
         ),
     ],
   );

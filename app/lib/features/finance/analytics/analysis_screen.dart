@@ -370,7 +370,7 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
               const <PiggyBank>[])
         // Before its first entry there is nothing to compare.
         if (ofView(shared: bank.shared) &&
-            bank.monthsUpTo(state.period.to).isNotEmpty)
+            bank.quarterOf(state.period.to).isNotEmpty)
           bank,
     ];
     final empty = spending.categories.isEmpty;
@@ -395,7 +395,11 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
       // One month alone would say the number at the top again.
       if (spending.months.length > 1 &&
           spending.months.any((month) => month.cents != 0))
-        MonthsCard(months: spending.months, today: numbers.today),
+        MonthsCard(
+          months: spending.months,
+          end: state.period.to,
+          today: numbers.today,
+        ),
       if (shared && (!empty || numbers.income.cents != 0))
         IncomeCard(
           income: numbers.income,
@@ -422,8 +426,16 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
         ),
       // The accounts are of their owner: never in Comune.
       if (!shared &&
-          ref.watch(historyControllerProvider.select(HistoryTotalsCard.has)))
-        const HistoryTotalsCard(),
+          ref.watch(
+            historyControllerProvider.select(
+              (history) => HistoryTotalsCard.has(
+                history,
+                state.period.from,
+                state.period.to,
+              ),
+            ),
+          ))
+        HistoryTotalsCard(from: state.period.from, to: state.period.to),
     ];
     return [
       // Without spending what is left still says something.

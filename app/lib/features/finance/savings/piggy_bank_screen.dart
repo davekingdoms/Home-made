@@ -399,7 +399,10 @@ class _Hero extends StatelessWidget {
             if (target != null)
               SavingsBar(part: bank.totalCents, whole: target),
             const SizedBox.shrink(),
-            if (history case final history?) HistoryChart(history),
+            if (history case final history?) ...[
+              HistoryChart(history),
+              const SizedBox.shrink(),
+            ],
             if (bank.archived) ...[
               Text(
                 archivedPiggyBankText,

@@ -42,8 +42,8 @@ const newsEntries = <NewsEntry>[
     icon: Symbols.monitoring_rounded,
     title: 'Patrimonio in Analisi',
     text:
-        'In Analisi, sotto Personale, trovi anche conti, investimenti e '
-        'patrimonio nel tempo.',
+        'In Personale conti e investimenti nel periodo che scegli. I '
+        'trimestri sono sempre Q1, Q2, Q3 e Q4.',
   ),
   NewsEntry(
     number: 30,

@@ -52,7 +52,7 @@ void main() {
     test('says its name', () {
       expect(AnalysisPeriod.month(today).label, 'Settembre 2027');
       expect(AnalysisPeriod.month(today).inText, 'settembre 2027');
-      expect(AnalysisPeriod.quarter(today).label, 'Luglio – settembre 2027');
+      expect(AnalysisPeriod.quarter(today).label, 'Q3 2027');
       expect(AnalysisPeriod.year(today).label, '2027');
       AnalysisPeriod range(DateTime from, DateTime to) =>
           AnalysisPeriod.range(from, to);
@@ -67,6 +67,7 @@ void main() {
 
     test('says what it is of, with the elided articles', () {
       expect(AnalysisPeriod.month(today).ofText, 'di settembre');
+      expect(AnalysisPeriod.quarter(today).ofText, 'del Q3');
       expect(AnalysisPeriod.year(today).ofText, 'del 2027');
       expect(
         AnalysisPeriod.range(
@@ -230,7 +231,7 @@ void main() {
     expect(range.contains(DateTime(2027, 9, 30, 23, 59)), isTrue);
     expect(range.contains(DateTime(2027, 10)), isFalse);
     expect(range.month, isNull);
-    expect(periodLabel(range, analysisNow), 'Luglio – settembre 2027');
+    expect(periodLabel(range, analysisNow), 'Q3 2027');
     // A whole month is the month the sheet of Movimenti knows.
     final month = TransactionPeriod.range(
       DateTime(2027, 9),
@@ -369,11 +370,11 @@ void main() {
       await open(tester);
       await _tap(tester, find.text('Settembre 2027'));
       await _tap(tester, find.text('Trimestre'));
-      await _tap(tester, find.text('ott – dic'));
-      expect(find.text('Mostra luglio – settembre 2027'), findsOneWidget);
-      await _tap(tester, find.text('apr – giu'));
-      await _tap(tester, find.text('Mostra aprile – giugno 2027'));
-      expect(find.text('Aprile – giugno 2027'), findsOneWidget);
+      await _tap(tester, find.text('Q4 · ott – dic'));
+      expect(find.text('Mostra Q3 2027'), findsOneWidget);
+      await _tap(tester, find.text('Q2 · apr – giu'));
+      await _tap(tester, find.text('Mostra Q2 2027'));
+      expect(find.text('Q2 2027'), findsOneWidget);
       expect(analysis.reads.last, '2027-04-01_2027-06-30');
     });
 
