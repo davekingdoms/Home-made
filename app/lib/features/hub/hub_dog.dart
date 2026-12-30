@@ -5,10 +5,12 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'hub_dog.g.dart';
 
-/// The walk of [pet] in the hub house, if it has one: today only the yellow
-/// Labrador (`docs/spec/animali.md`, section 1).
+/// The walk of [pet] in the hub house, if it has one: today only the
+/// Labrador, in its three coats (`docs/spec/animali.md`, section 1).
 PetSprite? petSpriteOf(Pet pet) => switch ((pet.breed, pet.coat)) {
   (PetBreed.labrador, PetCoat.yellow) => PetSprite.labradorYellow,
+  (PetBreed.labrador, PetCoat.black) => PetSprite.labradorBlack,
+  (PetBreed.labrador, PetCoat.chocolate) => PetSprite.labradorChocolate,
   _ => null,
 };
 

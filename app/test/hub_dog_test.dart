@@ -73,20 +73,32 @@ void main() {
     await PetSprite.labradorYellow.load();
   });
 
-  test('only the yellow Labrador has a walk, for now', () {
+  test('each coat of the Labrador has its walk, the others none', () {
     expect(
       petSpriteOf(_pet('1', PetSpecies.dog, PetBreed.labrador, PetCoat.yellow)),
       PetSprite.labradorYellow,
     );
-    for (final coat in [PetCoat.black, PetCoat.chocolate]) {
-      expect(
-        petSpriteOf(_pet('1', PetSpecies.dog, PetBreed.labrador, coat)),
-        isNull,
-      );
-    }
+    expect(
+      petSpriteOf(_pet('1', PetSpecies.dog, PetBreed.labrador, PetCoat.black)),
+      PetSprite.labradorBlack,
+    );
+    expect(
+      petSpriteOf(
+        _pet('1', PetSpecies.dog, PetBreed.labrador, PetCoat.chocolate),
+      ),
+      PetSprite.labradorChocolate,
+    );
     expect(petSpriteOf(_pet('1', PetSpecies.dog, PetBreed.other)), isNull);
     expect(petSpriteOf(_pet('1', PetSpecies.cat)), isNull);
     expect(petSpriteOf(_pet('1', PetSpecies.other)), isNull);
+  });
+
+  test('the walks of the coats have the same frames', () async {
+    for (final sprite in PetSprite.values) {
+      final image = await sprite.load();
+      final yellow = PetSprite.labradorYellow.image!;
+      expect((image.width, image.height), (yellow.width, yellow.height));
+    }
   });
 
   test('the dog of the hub is the one of the household with a walk', () async {
@@ -116,8 +128,9 @@ void main() {
       await dogOf([
         _pet('1', PetSpecies.dog, PetBreed.labrador, PetCoat.black),
       ]),
-      isNull,
+      PetSprite.labradorBlack,
     );
+    expect(await dogOf([_pet('1', PetSpecies.dog, PetBreed.other)]), isNull);
     expect(await dogOf([]), isNull);
   });
 
@@ -151,7 +164,6 @@ void main() {
     final first = _step(tester)!;
     expect(first.leftToRight, isTrue);
     expect(first.position, closeTo(perSecond, 1e-9));
-    // One walk cycle a second.
     expect(first.frame, PetSprite.framesPerSecond);
 
     // Out of the card on the right: no ticker during the pause.

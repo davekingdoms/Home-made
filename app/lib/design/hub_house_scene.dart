@@ -18,14 +18,14 @@ typedef HubFarTree = ({double x, double radius});
 @immutable
 class HubDogStep {
   const new({
-    required this.image,
+    required this.sprite,
     required this.frame,
     required this.position,
     required this.leftToRight,
   });
 
-  /// The frames of the walk ([PetSprite]).
-  final ui.Image image;
+  /// The walk, with its image already read.
+  final PetSprite sprite;
 
   /// The frame shown, from 0.
   final int frame;
@@ -39,13 +39,13 @@ class HubDogStep {
   @override
   bool operator ==(Object other) =>
       other is HubDogStep &&
-      other.image == image &&
+      other.sprite == sprite &&
       other.frame == frame &&
       other.position == position &&
       other.leftToRight == leftToRight;
 
   @override
-  int get hashCode => Object.hash(image, frame, position, leftToRight);
+  int get hashCode => Object.hash(sprite, frame, position, leftToRight);
 }
 
 /// Where everything of the hub house goes on a card, in dp
@@ -339,9 +339,9 @@ class HubHouseScene {
   /// Saturation of the dog under a cloudy sky or in the fog.
   static const double dogCloudySaturation = 0.75;
 
-  /// At night the dog is darker, greyer and gets this much of the low night
+  /// At night the dog changes brightness ([PetSprite.nightBrightness]), is
+  /// greyer and gets this much of the low night
   /// sky of the palette.
-  static const double dogNightBrightness = 0.55;
   static const double dogNightSaturation = 0.6;
   static const double dogNightTint = 0.25;
 
@@ -395,8 +395,10 @@ class HubHouseScene {
   }
 
   void _paintDog(Canvas canvas, CasaColors colors, HubDogStep dog) {
+    final image = dog.sprite.image;
+    if (image == null) return;
     final height = dogHeight;
-    final width = height * PetSprite.aspectOf(dog.image);
+    final width = height * PetSprite.aspectOf(image);
     final travelled = (size.width + width) * dog.position;
     final rect = Rect.fromLTWH(
       dog.leftToRight ? travelled - width : size.width - travelled,
@@ -414,20 +416,20 @@ class HubHouseScene {
     }
     canvas
       ..drawImageRect(
-        dog.image,
-        PetSprite.frameRect(dog.image, dog.frame),
+        image,
+        PetSprite.frameRect(image, dog.frame),
         rect,
         Paint()
           ..filterQuality = FilterQuality.medium
-          ..colorFilter = _dogFilter(colors),
+          ..colorFilter = _dogFilter(colors, dog.sprite.nightBrightness),
       )
       ..restore();
   }
 
   /// The colours of the dog are its own: the same by day, a little warmer
-  /// at dawn and sunset, darker at night, a little greyer under the clouds
+  /// at dawn and sunset, dimmed by the night, a little greyer under the clouds
   /// and in the fog.
-  static ColorFilter? _dogFilter(CasaColors colors) {
+  static ColorFilter? _dogFilter(CasaColors colors, double nightBrightness) {
     final night = colors.time == CasaTime.night;
     final cloudy = colors.weather != CasaWeather.clear;
     final (tint, amount) = switch (colors.time) {
@@ -441,7 +443,7 @@ class HubHouseScene {
         : cloudy
         ? dogCloudySaturation
         : 1.0;
-    final brightness = night ? dogNightBrightness : 1.0;
+    final brightness = night ? nightBrightness : 1.0;
     // Luminance of the sRGB channels.
     const luma = [0.2126, 0.7152, 0.0722];
     final channels = tint == null ? null : [tint.r, tint.g, tint.b];

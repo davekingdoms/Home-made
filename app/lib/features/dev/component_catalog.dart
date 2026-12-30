@@ -156,6 +156,12 @@ const componentCatalog = <CatalogEntry>[
     hasText: false,
   ),
   CatalogEntry(
+    'hub_house_dog_coats',
+    "Casa dell'hub con il cane nero e marrone",
+    _hubHouseDogCoats,
+    hasText: false,
+  ),
+  CatalogEntry(
     'location_scene',
     'Scena della posizione',
     _locationScene,
@@ -1603,6 +1609,30 @@ Widget _hubHouseDog(BuildContext context) => TickerMode(
           stillDog: at,
         ),
       ),
+  ]),
+);
+
+/// The black and the chocolate Labrador, by day and at night, when they are
+/// lighter.
+Widget _hubHouseDogCoats(BuildContext context) => TickerMode(
+  enabled: false,
+  child: _Variants([
+    for (final dog in const [
+      PetSprite.labradorBlack,
+      PetSprite.labradorChocolate,
+    ])
+      for (final time in const [CasaTime.day, CasaTime.night])
+        SizedBox(
+          width: 358,
+          height: 406,
+          child: HubHouse(
+            unclassified: _toClassify,
+            onOpenFinance: _noop,
+            time: time,
+            dog: dog,
+            stillDog: 0.35,
+          ),
+        ),
   ]),
 );
 

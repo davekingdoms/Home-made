@@ -4,28 +4,45 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 
 /// The walk of an animal in the hub house (`docs/spec/animali.md`, section
-/// 3): one image with 12 frames of a walk cycle, in 4 columns and 3 rows,
+/// 3): one image with the [frameCount] frames of a walk cycle, in [columns],
 /// the animal facing right with its feet on the bottom edge of the frame.
 /// The images are written by `tools/animali/sprite.py`.
 enum PetSprite {
   /// The yellow Labrador ("Miele").
-  labradorYellow('assets/pets/labrador_yellow_walk.webp');
+  labradorYellow(
+    'assets/pets/labrador_yellow_walk.webp',
+    nightBrightness: 0.55,
+  ),
 
-  new(this.asset);
+  /// The black Labrador ("Nero").
+  labradorBlack('assets/pets/labrador_black_walk.webp', nightBrightness: 1.45),
+
+  /// The chocolate Labrador ("Marrone").
+  labradorChocolate(
+    'assets/pets/labrador_chocolate_walk.webp',
+    nightBrightness: 1.05,
+  );
+
+  new(this.asset, {required this.nightBrightness});
 
   /// The image in the assets of the app.
   final String asset;
 
-  static const int columns = 4;
-  static const int rows = 3;
-  static const int frameCount = columns * rows;
+  /// Brightness of the animal at night: a light coat gets darker, a dark one
+  /// lighter, or it would be lost against the dark rooms.
+  final double nightBrightness;
 
-  /// The frames change 12 times a second: one walk cycle a second.
-  static const int framesPerSecond = 12;
+  static const int columns = 8;
+  static const int frameCount = 26;
+  static const int rows = (frameCount + columns - 1) ~/ columns;
 
-  /// How far the animal goes at each frame, in heights of the frame: its
-  /// feet slip a little on the ground, as little as the frames allow.
-  static const double stride = 0.04;
+  /// The frames change 24 times a second, as the weather: one walk cycle
+  /// lasts a little more than a second.
+  static const int framesPerSecond = 24;
+
+  /// How far the animal goes at each frame, in heights of the frame: as much
+  /// as the feet on the ground go back in the frames, so they do not slip.
+  static const double stride = 0.0327;
 
   static final Map<PetSprite, ui.Image> _images = {};
   static final Map<PetSprite, Future<ui.Image>> _loading = {};

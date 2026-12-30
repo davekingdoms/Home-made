@@ -34,7 +34,7 @@ Bank movements come in by themselves, you give them a category and split them am
 - **Analysis and reports.** Shared and personal spending by category against the average, instalments and recurring expenses to come, trips and tags, deductible expenses for the Italian tax return, export to CSV and PDF.
 - **Savings and investments.** Piggy banks, personal or shared, with a target; investment funds with gains and savings plans.
 - **Private where it matters.** Members see the expenses that involve them, not each other's personal ones, and never each other's accounts. Income is visible to the household. The database enforces it, not the app.
-- **A home screen with a house.** Its sky follows the time and the weather of the chosen place, and a household that adds a yellow Labrador sees it walk by.
+- **A home screen with a house.** Its sky follows the time and the weather of the chosen place, and a household that adds a Labrador sees it walk by.
 
 Phones and tablets have their own layouts, with three palettes in light and dark:
 

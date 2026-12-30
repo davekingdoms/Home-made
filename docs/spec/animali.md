@@ -9,7 +9,7 @@ Il modulo degli animali della casa, nella sua parte di base (dalla PR 12.4a): l'
 - **Razza, solo per i cani:** ogni razza ha **un disegno suo e solo i suoi colori**, fedeli alla razza; mai un cane generico ricolorato. Per ora c'è solo il **Labrador**; un cane di un'altra razza è "Altra razza". Gatti e "Altro" non hanno razza per ora.
 - **Mantello:** solo con una razza disegnata, tra i colori di quella razza. Labrador: **Miele**, **Nero**, **Marrone** (giallo, nero e fegato dello standard FCI n. 122).
 - **Un solo cane per casa**, tra quelli non eliminati. Gatti e "Altro" senza limite.
-- **Nella casa dell'hub** si disegna il cane con una razza disegnata, nel suo mantello, quando c'è la sua immagine (sezione 3): oggi solo il Labrador Miele. "Altra razza", gatti e "Altro" restano nell'elenco e non si disegnano.
+- **Nella casa dell'hub** si disegna il cane con una razza disegnata, nel suo mantello, quando c'è la sua immagine (sezione 3): oggi il Labrador, nei suoi tre mantelli. "Altra razza", gatti e "Altro" restano nell'elenco e non si disegnano.
 - **Eliminazione logica:** l'animale eliminato sparisce dall'elenco e dalla casa ma resta nel database (`deleted_at`); con il cane eliminato se ne può aggiungere un altro.
 - Le regole stanno nel database (vincoli e RLS di `pets`, `schema.md`, sezione 3): l'app le mostra, non le decide.
 
@@ -21,7 +21,7 @@ Riga **"Animali di casa"** nella card della casa di I4 (icona `pets`), sotto "Da
 - **Elenco:** una riga per animale, in ordine di inserimento: il nome e, sotto, "Cane · Labrador · Miele", "Cane · Altra razza", "Gatto" o "Altro"; icona `pets`. Il tocco apre il foglio dell'animale.
 - Senza animali: "Nessun animale in casa.".
 - Ultima riga **"Aggiungi un animale"** (icona `add`, colore primario): apre il foglio vuoto.
-- Nota: "Gli animali li vedono e li modificano tutti i membri della casa. Per ora nella casa dell'hub cammina solo il Labrador miele."
+- Nota: "Gli animali li vedono e li modificano tutti i membri della casa. Per ora nella casa dell'hub cammina solo il Labrador."
 
 ### Foglio dell'animale
 
@@ -36,10 +36,10 @@ Foglio dal basso, titolo "Nuovo animale" o il nome dell'animale.
 
 ## 3. Il cane nella casa dell'hub
 
-- **Quale:** il cane della casa con una camminata, dall'ultima lettura degli animali; si rileggono quando l'hub torna in vista. Oggi la camminata c'è solo per il **Labrador Miele**; Nero e Marrone arrivano con le loro immagini, nella stessa forma.
+- **Quale:** il cane della casa con una camminata, dall'ultima lettura degli animali; si rileggono quando l'hub torna in vista. Oggi la camminata c'è per il **Labrador**, Miele, Nero e Marrone.
 - **Quando:** a ogni ora, con il sereno, il nuvoloso o la nebbia (che sta dietro la casa); anche di notte, e quindi anche con "Cielo e meteo" spento, finché non c'è la posa che dorme. Con pioggia o neve non c'è.
 - **Cosa fa:** c'è sempre, se impostato. Attraversa il prato davanti alla casa da sinistra a destra, passando davanti alla casa e dietro la cuccia con il nastro, ed esce; dopo una pausa da 20 a 40 secondi fuori scena torna da destra a sinistra, e così via. Misure, passo e colori in `stile.md`, sezione 9.1.
-- **Immagini:** disegnate con un generatore di immagini, in stile piatto vettoriale, partendo dall'immagine di riferimento della razza nel suo mantello; per la camminata un foglio di 12 fotogrammi in 4 colonne e 3 righe, di profilo verso destra, su fondo blu pieno (#0000FF), con l'animale sempre nello stesso posto. `tools/animali/sprite.py` toglie il fondo, allinea i fotogrammi e scrive il WebP dell'app. Le immagini sono inventate: nessuna foto di un animale vero.
+- **Immagini:** da un generatore di video, in stile piatto vettoriale, partendo dall'immagine di riferimento della razza: un video in cui l'animale cammina sul posto, di profilo verso destra, su fondo verde uniforme. `tools/animali/sprite.py` prende i fotogrammi di un ciclo del passo, toglie il fondo e scrive un WebP per ogni mantello: il Miele riportato al suo colore, Nero e Marrone ricolorati tono per tono dagli stessi fotogrammi, quindi con lo stesso passo. Le immagini sono inventate: nessuna foto di un animale vero.
 
 ## 4. Promemoria e storico (in sviluppo)
 
@@ -113,6 +113,6 @@ Tavole "Animali (M1–M2)" e "Animali: salute (M1–M3)". Leggono dal server a o
 
 ## 5. In arrivo
 
-- Il Labrador Nero e Marrone; altre pose del cane (fermo, seduto, sdraiato) e il cambio di posizione ogni 2 ore, con le scene della tavola "Animali della casa · Labrador".
+- Altre pose del cane (fermo, seduto, sdraiato) e il cambio di posizione ogni 2 ore, con le scene della tavola "Animali della casa · Labrador".
 - Altre razze di cani e i gatti, ciascuno con il suo disegno e i suoi colori.
 - Della sezione Animali, prima che esca dalla build `dev`: dati degli animali e del veterinario nell'informativa; la condizione su `development_features` tolta da `notify_pet_reminders()` e `notify_pet_doses()`.
