@@ -1578,18 +1578,23 @@ Widget _hubHouseWeather(BuildContext context) => TickerMode(
   ]),
 );
 
-/// The yellow Labrador on the lawn (section 9.1), still: on the hub it
-/// walks. By day, at sunset, a little warmer, under the clouds, a little
-/// greyer, behind the kennel, and at night, darker, also in the fog.
+/// The Labrador on the lawn (section 9.1), still: on the hub it walks. The
+/// yellow one by day, at sunset, a little warmer, under the clouds, a little
+/// greyer, behind the kennel, and at night, darker, also in the fog; then the
+/// black and the chocolate one by day and at night, when they are lighter.
 Widget _hubHouseDog(BuildContext context) => TickerMode(
   enabled: false,
   child: _Variants([
-    for (final (time, weather, at) in const [
-      (CasaTime.day, CasaWeather.clear, 0.35),
-      (CasaTime.sunset, CasaWeather.clear, 0.55),
-      (CasaTime.day, CasaWeather.cloudy, 0.72),
-      (CasaTime.night, CasaWeather.clear, 0.35),
-      (CasaTime.night, CasaWeather.fog, 0.5),
+    for (final (dog, time, weather, at) in const [
+      (PetSprite.labradorYellow, CasaTime.day, CasaWeather.clear, 0.35),
+      (PetSprite.labradorYellow, CasaTime.sunset, CasaWeather.clear, 0.55),
+      (PetSprite.labradorYellow, CasaTime.day, CasaWeather.cloudy, 0.72),
+      (PetSprite.labradorYellow, CasaTime.night, CasaWeather.clear, 0.35),
+      (PetSprite.labradorYellow, CasaTime.night, CasaWeather.fog, 0.5),
+      (PetSprite.labradorBlack, CasaTime.day, CasaWeather.clear, 0.35),
+      (PetSprite.labradorBlack, CasaTime.night, CasaWeather.clear, 0.35),
+      (PetSprite.labradorChocolate, CasaTime.day, CasaWeather.clear, 0.35),
+      (PetSprite.labradorChocolate, CasaTime.night, CasaWeather.clear, 0.35),
     ])
       SizedBox(
         width: 358,
@@ -1599,7 +1604,7 @@ Widget _hubHouseDog(BuildContext context) => TickerMode(
           onOpenFinance: _noop,
           time: time,
           weather: weather,
-          dog: PetSprite.labradorYellow,
+          dog: dog,
           stillDog: at,
         ),
       ),

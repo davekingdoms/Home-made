@@ -300,12 +300,12 @@ class _HouseCanvasState extends State<_HouseCanvas>
         }, onError: (Object _) => _loading = false),
       );
     }
-    if (image == null) {
+    if (dog == null || image == null) {
       _stopDog();
     } else if (still != null) {
       _stopDog();
       _dog.value = HubDogStep(
-        image: image,
+        sprite: dog,
         frame: 0,
         position: still,
         leftToRight: true,
@@ -335,11 +335,12 @@ class _HouseCanvasState extends State<_HouseCanvas>
           elapsed.inMicroseconds * fps ~/ Duration.microsecondsPerSecond;
     }
     final walked = _walked;
-    final image = widget.dog?.image;
-    if (walked == null || image == null) return;
+    final dog = widget.dog;
+    final image = dog?.image;
+    if (walked == null || dog == null || image == null) return;
     final now = walked + (step > _maxStep ? Duration.zero : step);
     _walked = now;
-    // The dog moves at the steps of the weather, its frames at half of them.
+    // The dog moves at the steps of the weather, as its frames.
     final steps = now.inMicroseconds * fps ~/ Duration.microsecondsPerSecond;
     final position =
         steps / fps * widget.scene.dogSpeed / widget.scene.dogWalk(image);
@@ -348,7 +349,7 @@ class _HouseCanvasState extends State<_HouseCanvas>
       return;
     }
     _dog.value = HubDogStep(
-      image: image,
+      sprite: dog,
       frame: steps * PetSprite.framesPerSecond ~/ fps,
       position: position,
       leftToRight: _leftToRight,
