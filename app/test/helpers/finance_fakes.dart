@@ -549,7 +549,9 @@ class FakeFinanceRemote implements FinanceRemote {
     _check();
     return [
       for (final row in lines.values)
-        if (row.deletedAt == null && row.movementDate.compareTo(from) >= 0)
+        if (row.deletedAt == null &&
+            transactions[row.transactionId]?.deletedAt == null &&
+            row.movementDate.compareTo(from) >= 0)
           row.id,
     ];
   }
@@ -1237,14 +1239,7 @@ class FakeClassificationRemote implements ClassificationRemote {
       version: transaction.version + 1,
       updatedAt: _later(),
     );
-    for (final line in [...finance.lines.values]) {
-      if (line.transactionId != transactionId) continue;
-      finance.lines[line.id] = line.copyWith(
-        deletedAt: Value(_later()),
-        version: line.version + 1,
-        updatedAt: _later(),
-      );
-    }
+    // As on the server, the lines stay as they were.
     finance.debts.removeWhere((debt) => debt.transactionId == transactionId);
     finance.debtRepayments.removeWhere(
       (one) => finance.lines[one.lineId]?.transactionId == transactionId,
@@ -1810,13 +1805,6 @@ class FakeClassificationRemote implements ClassificationRemote {
     finance.transactions[debt.transactionId] = finance
         .transactions[debt.transactionId]!
         .copyWith(deletedAt: Value(_later()), updatedAt: _later());
-    for (final line in [...finance.lines.values]) {
-      if (line.transactionId != debt.transactionId) continue;
-      finance.lines[line.id] = line.copyWith(
-        deletedAt: Value(_later()),
-        updatedAt: _later(),
-      );
-    }
     return OpResult(status: 'ok', version: version + 1);
   }
 

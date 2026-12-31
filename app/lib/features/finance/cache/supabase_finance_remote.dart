@@ -372,10 +372,15 @@ class SupabaseFinanceRemote implements FinanceRemote {
 
   @override
   Future<List<String>> readVisibleLineIds({required String from}) async => [
-    for (final row in await _pages(
-      'transaction_lines',
-      'id',
-      (query) => query.gte('movement_date', from).isFilter('deleted_at', null),
+    // A function: a movement deleted leaves its lines as they were, and who
+    // is only involved in them never reads it.
+    for (final row in await _allPages(
+      () => _client
+          .rpc<List<Map<String, dynamic>>>(
+            'visible_line_ids',
+            params: {'from_date': from},
+          )
+          .order('id', ascending: true),
     ))
       row['id']! as String,
   ];
@@ -562,15 +567,22 @@ class SupabaseFinanceRemote implements FinanceRemote {
     )
     filter, {
     String orderBy = 'id',
-  }) async {
+  }) => _allPages(() {
+    var query = filter(_client.from(table).select(columns))
+        .order(orderBy.split(',').first, ascending: true);
+    for (final column in orderBy.split(',').skip(1)) {
+      query = query.order(column, ascending: true);
+    }
+    return query;
+  });
+
+  /// Every row of [query], which has an order, page by page.
+  static Future<List<Map<String, dynamic>>> _allPages(
+    PostgrestTransformBuilder<List<Map<String, dynamic>>> Function() query,
+  ) async {
     final rows = <Map<String, dynamic>>[];
     while (true) {
-      var query = filter(_client.from(table).select(columns))
-          .order(orderBy.split(',').first, ascending: true);
-      for (final column in orderBy.split(',').skip(1)) {
-        query = query.order(column, ascending: true);
-      }
-      final page = await query
+      final page = await query()
           .range(rows.length, rows.length + pageSize - 1)
           .retry(enabled: false);
       rows.addAll(page);

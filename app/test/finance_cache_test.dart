@@ -117,6 +117,23 @@ void main() {
     },
   );
 
+  test('a movement deleted leaves with its lines', () async {
+    remote
+      ..addMovement(transactionOf('t1', cents: -1000, date: '2031-12-01'))
+      ..addMovement(transactionOf('t2', cents: -2000, date: '2031-12-02'));
+    final before = (await update()).lines;
+    final gone = before.first;
+    final transaction = remote.transactions[gone.transactionId]!;
+    remote.transactions[transaction.id] = transaction.copyWith(
+      deletedAt: Value(serverTime(90)),
+      updatedAt: serverTime(90),
+    );
+    final after = await update();
+    expect(after.transactions.containsKey(transaction.id), isFalse);
+    expect([for (final line in after.lines) line.id], isNot(contains(gone.id)));
+    expect(after.lines, hasLength(before.length - 1));
+  });
+
   test('keeps the debts to the people, what was given back and the '
       'settlements, read whole', () async {
     remote

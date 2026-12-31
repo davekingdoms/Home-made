@@ -58,7 +58,7 @@ select set_eq(
     'convert_paypal_charges', 'advance_residual',
     'save_advance', 'clear_advance', 'link_refund', 'cancel_refund', 'save_cash_refund',
     'write_off_advance', 'expense_category_error',
-    'debt_residual', 'add_debt_movement', 'move_debts', 'set_debt_contact', 'waive_debt', 'link_repayment', 'cancel_repayment',
+    'debt_residual', 'add_debt_movement', 'move_debts', 'visible_line_ids', 'set_debt_contact', 'waive_debt', 'link_repayment', 'cancel_repayment',
     'save_cash_repayment', 'offset_items', 'settle_person', 'cancel_person_settlement',
     'is_investment_owner', 'scaled_ratio', 'investment_position', 'my_investments', 'my_investments_total',
     'save_investment', 'save_investment_operation', 'delete_investment_operation',

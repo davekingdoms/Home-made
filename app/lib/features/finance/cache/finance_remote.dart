@@ -109,7 +109,8 @@ abstract interface class FinanceRemote {
   /// The lines with these [ids], if still visible.
   Future<List<CachedLine>> readLinesById(List<String> ids);
 
-  /// The ids of the visible lines from [from], not deleted.
+  /// The ids of the visible lines from [from], not deleted, alone or with
+  /// their movement.
   Future<List<String>> readVisibleLineIds({required String from});
 
   /// Every visible share.
