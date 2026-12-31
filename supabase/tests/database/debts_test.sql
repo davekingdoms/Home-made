@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(129);
+select plan(135);
 
 create function pg_temp.login(user_id uuid)
 returns void
@@ -223,7 +223,7 @@ set constraints all deferred;
 -- Permissions
 select is_empty(
   $$select f from unnest(array[
-      'set_debt_contact(uuid, int, uuid)', 'waive_debt(uuid, int)', 'debt_residual(uuid)',
+      'set_debt_contact(uuid, int, uuid)', 'move_debts(uuid, uuid)', 'waive_debt(uuid, int)', 'debt_residual(uuid)',
       'link_repayment(uuid, int, uuid, bigint, uuid, jsonb)', 'cancel_repayment(uuid, int)',
       'save_cash_repayment(uuid, uuid, bigint, date)', 'settle_person(jsonb)',
       'cancel_person_settlement(uuid)', 'offset_items(uuid, uuid, uuid, bigint, date)'
@@ -627,6 +627,31 @@ select is(
   'ok', 'the account is deleted'
 );
 select is(pg_temp.left_of(array['122']), '1000', 'and the debt is open again');
+
+-- "Unisci doppioni": Marta is also Luca
+select is(pg_temp.owe('128', 3000, '604'), 'ok', 'one more debt to Luca');
+create temporary table before_merge as
+  select count(*) filter (where d.contact_id = pg_temp.id('601')) as marta,
+         count(*) filter (where d.contact_id = pg_temp.id('604')) as luca,
+         (select count(*) from public.person_settlements) as settlements
+  from public.debts d;
+select throws_ok(
+  $$select public.move_debts(pg_temp.id('601'), pg_temp.id('602'))$$, 'P0001', 'contact_not_valid',
+  'not to a person of somebody else'
+);
+select lives_ok(
+  $$select public.move_debts(pg_temp.id('601'), pg_temp.id('604'))$$, 'the debts to Marta go to Luca'
+);
+select is(
+  (select array[count(*) filter (where d.contact_id = pg_temp.id('601')),
+                count(*) filter (where d.contact_id = pg_temp.id('604'))] from public.debts d),
+  (select array[0, b.marta + b.luca] from before_merge b), 'all of them, given back or not'
+);
+select is(
+  (select count(*) from public.person_settlements p where p.contact_id = pg_temp.id('604')),
+  (select b.settlements from before_merge b), 'and the settlements'
+);
+select is(pg_temp.left_of(array['122']), '1000', 'what is owed is the same');
 
 -- Outside the household
 select pg_temp.login(pg_temp.id('d'));
