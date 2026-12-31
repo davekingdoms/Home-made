@@ -580,7 +580,7 @@ class _TransactionDetailScreenState
       snapshot: snapshot,
       detail: detail,
       line: line,
-      kind: state.kind,
+      state: state,
     );
     if (!mounted) return;
     if (choice is AdvanceAsked) {
@@ -592,9 +592,24 @@ class _TransactionDetailScreenState
       _snack('Rimborso abbinato');
       return;
     }
-    if (choice is! KindPicked) return;
-    final kind = choice.kind;
-    if (kind == state.kind) return;
+    final String kind;
+    String? refunds;
+    // "Mi hanno rimborsato" in a household without Rimborsi: E2 asks.
+    var ask = false;
+    // The two refunds that count in the budget, also when the line was out.
+    var inBudget = false;
+    switch (choice) {
+      case KindPicked():
+        kind = choice.kind;
+        if (kind == state.kind) return;
+      case BudgetRefundPicked():
+        kind = choice.kind;
+        inBudget = true;
+        refunds = choice.categoryId;
+        ask = kind == 'income' && refunds == null;
+      case _:
+        return;
+    }
     final category = snapshot.categories[state.categoryId];
     var next = kind == 'saving'
         ? state.copyWith(
@@ -616,14 +631,18 @@ class _TransactionDetailScreenState
           )
         : state.copyWith(
             kind: kind,
-            categoryId: () => category?.kind == kind ? category!.id : null,
-            deductible730: () => null,
+            categoryId: () =>
+                refunds ?? (category?.kind == kind ? category!.id : null),
+            deductible730: () =>
+                kind == state.kind ? state.deductible730 : null,
             // From a kind that sets it by itself, back to the initial value.
-            excludedFromBudget: state.kind == 'saving' || state.kind == 'refund'
-                ? line.line.kind == null && line.line.excludedFromBudget
-                : state.excludedFromBudget,
+            excludedFromBudget:
+                !inBudget &&
+                (state.kind == 'saving' || state.kind == 'refund'
+                    ? line.line.kind == null && line.line.excludedFromBudget
+                    : state.excludedFromBudget),
           );
-    if (!line.toClassify && !complete(next)) {
+    if (ask || !line.toClassify && !complete(next)) {
       final id = await showCategorySheet(
         context,
         snapshot: snapshot,
@@ -638,6 +657,7 @@ class _TransactionDetailScreenState
       if (id == null || !mounted) return;
       next = next.copyWith(categoryId: () => id);
     }
+    if (next == state) return;
     await _apply(line, next);
   }
 

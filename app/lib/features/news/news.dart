@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 37,
+    version: '0.8.0',
+    icon: Symbols.undo_rounded,
+    title: 'Rimborsi più chiari',
+    text:
+        'Scegli Rimborso e l’app chiede quale: reso di un negozio e soldi '
+        'restituiti contano nel bilancio, gli anticipi no.',
+  ),
+  NewsEntry(
     number: 36,
     version: '0.8.0',
     icon: Symbols.history_rounded,
