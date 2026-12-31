@@ -27,10 +27,10 @@ enum HubHouseLabels {
 /// for Finance and the other rooms dark and empty. The house is still; the
 /// weather moves, at 24 frames a second, and never stops while it shows.
 ///
-/// The [dog] of the household walks on the lawn at every hour, under a
-/// clear or cloudy sky or in the fog ([showsDog]): across the card from
-/// left to right, then off the card for 20 to 40 seconds, then back from
-/// right to left, and so on.
+/// The [dog] of the household sleeps in the studio at night. In the other
+/// hours it walks on the lawn, under a clear or cloudy sky or in the fog
+/// ([poseOf]): across the card from left to right, then off the card for 20
+/// to 40 seconds, then back from right to left, and so on.
 ///
 /// The sky follows the real hour, not the theme of the app
 /// (`docs/spec/stile.md`, section 9.4).
@@ -67,15 +67,18 @@ class HubHouse extends StatelessWidget {
   final PetSprite? dog;
 
   /// For the catalog of the components: the [dog] stands still at this
-  /// point of its walk, from 0 to 1, in its first frame.
+  /// point of its walk, from 0 to 1, in its first frame; asleep, it does not
+  /// breathe.
   final double? stillDog;
 
-  /// Whether the dog walks in the house at [time] under [weather]: at every
-  /// hour, with a clear or cloudy sky or in the fog, which stays behind the
-  /// house; not in the rain or the snow. At night too, until it has a pose
-  /// that sleeps.
-  static bool showsDog(CasaTime time, CasaWeather weather) =>
-      weather.showsSky || weather == CasaWeather.fog;
+  /// The pose of [dog] in the house at [time] under [weather]. At night it
+  /// sleeps in the studio, whatever the weather. In the other hours it walks
+  /// with a clear or cloudy sky or in the fog, which stays behind the house;
+  /// in the rain or the snow it is not there.
+  static PetSprite? poseOf(PetSprite? dog, CasaTime time, CasaWeather weather) {
+    if (time == CasaTime.night) return dog?.asleep;
+    return weather.showsSky || weather == CasaWeather.fog ? dog : null;
+  }
 
   /// The time of the day of the sky.
   final CasaTime time;
@@ -144,7 +147,7 @@ class HubHouse extends StatelessWidget {
               child: _HouseCanvas(
                 scene: scene,
                 colors: context.casaColors.at(time, weather),
-                dog: showsDog(time, weather) ? dog : null,
+                dog: poseOf(dog, time, weather),
                 stillDog: stillDog,
                 tape: !kennelOpen,
               ),
@@ -247,7 +250,7 @@ class _HouseCanvasState extends State<_HouseCanvas>
   /// The frame of the motion of the weather.
   final ValueNotifier<int> _frames = ValueNotifier(0);
 
-  /// The dog, while it is on the lawn.
+  /// The dog, while it is on the lawn or asleep in the studio.
   final ValueNotifier<HubDogStep?> _dog = ValueNotifier(null);
 
   late final Ticker _ticker = createTicker(_tick);
@@ -256,8 +259,8 @@ class _HouseCanvasState extends State<_HouseCanvas>
   /// The time of the last tick.
   Duration _elapsed = Duration.zero;
 
-  /// How long the dog has walked in this crossing; null while it is off the
-  /// card.
+  /// How long the dog has walked in this crossing, or slept; null while it
+  /// is off the card.
   Duration? _walked;
   bool _leftToRight = true;
 
@@ -342,6 +345,14 @@ class _HouseCanvasState extends State<_HouseCanvas>
     _walked = now;
     // The dog moves at the steps of the weather, as its frames.
     final steps = now.inMicroseconds * fps ~/ Duration.microsecondsPerSecond;
+    final frame = steps * PetSprite.framesPerSecond ~/ fps;
+    if (dog.sleeps) {
+      _dog.value = HubDogStep.asleep(
+        sprite: dog,
+        frame: frame % dog.frameCount,
+      );
+      return;
+    }
     final position =
         steps /
         fps *
@@ -353,7 +364,7 @@ class _HouseCanvasState extends State<_HouseCanvas>
     }
     _dog.value = HubDogStep(
       sprite: dog,
-      frame: steps * PetSprite.framesPerSecond ~/ fps,
+      frame: frame,
       position: position,
       leftToRight: _leftToRight,
     );

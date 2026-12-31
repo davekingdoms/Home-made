@@ -167,6 +167,14 @@ abstract final class HubHouseModel {
   /// and behind the kennel, its tape and the tree in front (section 9.1).
   static final int dogLayer = _house.dogLayer;
 
+  /// How many of [shapes] are behind the dog that sleeps: it is in the
+  /// studio, in front of the desk and behind the cut walls.
+  static final int asleepDogLayer = _house.asleepDogLayer;
+
+  /// Where the dog sleeps: the left end of its frame on the carpet, beside
+  /// the chair.
+  static final Offset asleepDogPlace = project(51, floor2, depth - 5);
+
   /// The dog walks with its feet on the ground at this depth: a little in
   /// front of the house, behind the front of the kennel.
   static const double dogDepth = depth + 4;
@@ -276,6 +284,9 @@ class _HouseBuilder {
 
   /// How many shapes come before the kennel.
   int dogLayer = 0;
+
+  /// How many shapes come before the end of the studio.
+  int asleepDogLayer = 0;
 
   /// Where the tape in front of the kennel starts and ends.
   int tapeStart = 0;
@@ -498,6 +509,7 @@ class _HouseBuilder {
     _groundShadow();
     _groundFloor();
     _studio();
+    asleepDogLayer = _shapes.length;
     _upperRight();
     _front();
     _rightWall();

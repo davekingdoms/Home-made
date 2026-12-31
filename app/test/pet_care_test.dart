@@ -65,6 +65,8 @@ void main() {
           FakeDevelopmentFeaturesRepository({DevelopmentFeature.pets}),
       pets: pets ?? FakePetsRepository(pets: [fido, micia]),
       petCare: repository,
+      // By day: the dog that sleeps at night never stops breathing.
+      store: MemoryLocalStore(location: testCityChoice),
       now: petToday,
       openedLinks: openedLinks,
     );

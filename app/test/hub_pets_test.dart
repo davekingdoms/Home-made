@@ -136,6 +136,8 @@ void main() {
         }),
         pets: FakePetsRepository(pets: [fido, micia]),
         petCare: care,
+        // By day: the dog that sleeps at night never stops breathing.
+        store: MemoryLocalStore(location: testCityChoice),
         now: petToday,
       );
       return care;

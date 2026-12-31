@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 39,
+    version: '0.8.0',
+    icon: Symbols.bedtime_rounded,
+    title: 'Di notte il cane dorme',
+    text:
+        "Nella casa dell'hub, quando fa buio, il Labrador si addormenta "
+        'nello studio accanto alla scrivania.',
+  ),
+  NewsEntry(
     number: 38,
     version: '0.8.0',
     icon: Symbols.redo_rounded,

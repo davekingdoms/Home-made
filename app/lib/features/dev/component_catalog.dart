@@ -1592,7 +1592,8 @@ Widget _hubHouseWeather(BuildContext context) => TickerMode(
 
 /// The yellow Labrador on the lawn (section 9.1), still: on the hub it
 /// walks. By day, at sunset, a little warmer, under the clouds, a little
-/// greyer, behind the kennel, and at night, darker, also in the fog.
+/// greyer, behind the kennel; at night, also in the snow, it sleeps in the
+/// studio.
 Widget _hubHouseDog(BuildContext context) => TickerMode(
   enabled: false,
   child: _Variants([
@@ -1601,7 +1602,7 @@ Widget _hubHouseDog(BuildContext context) => TickerMode(
       (CasaTime.sunset, CasaWeather.clear, 0.55),
       (CasaTime.day, CasaWeather.cloudy, 0.72),
       (CasaTime.night, CasaWeather.clear, 0.35),
-      (CasaTime.night, CasaWeather.fog, 0.5),
+      (CasaTime.night, CasaWeather.snow, 0.5),
     ])
       SizedBox(
         width: 358,
@@ -1618,8 +1619,7 @@ Widget _hubHouseDog(BuildContext context) => TickerMode(
   ]),
 );
 
-/// The black and the chocolate Labrador, by day and at night, when they are
-/// lighter.
+/// The black and the chocolate Labrador, by day and asleep at night.
 Widget _hubHouseDogCoats(BuildContext context) => TickerMode(
   enabled: false,
   child: _Variants([
@@ -1643,7 +1643,8 @@ Widget _hubHouseDogCoats(BuildContext context) => TickerMode(
 );
 
 /// The Labrador with its soft toy (`docs/spec/animali.md`, section 3), in
-/// each coat, by day and at night: the toy is the same.
+/// each coat, by day and at sunset: the toy is the same. At night the dog
+/// sleeps without it.
 Widget _hubHouseDogToy(BuildContext context) => TickerMode(
   enabled: false,
   child: _Variants([
@@ -1652,7 +1653,7 @@ Widget _hubHouseDogToy(BuildContext context) => TickerMode(
       PetSprite.labradorBlackToy,
       PetSprite.labradorChocolateToy,
     ])
-      for (final time in const [CasaTime.day, CasaTime.night])
+      for (final time in const [CasaTime.day, CasaTime.sunset])
         SizedBox(
           width: 358,
           height: 406,

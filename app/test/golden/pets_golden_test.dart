@@ -55,6 +55,8 @@ void main() {
       flavor: 'dev',
       development: FakeDevelopmentFeaturesRepository({DevelopmentFeature.pets}),
       now: petToday,
+      // By day: the dog that sleeps at night never stops breathing.
+      store: MemoryLocalStore(location: testCityChoice),
       pets: FakePetsRepository(pets: pets ?? [fido, micia]),
       petCare: FakePetCareRepository(
         reminders:

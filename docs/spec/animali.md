@@ -39,9 +39,9 @@ Foglio dal basso, titolo "Nuovo animale" o il nome dell'animale.
 ## 3. Il cane nella casa dell'hub
 
 - **Quale:** il cane della casa con una camminata, dall'ultima lettura degli animali; si rileggono quando l'hub torna in vista. Oggi la camminata c'è per il **Labrador**, Miele, Nero e Marrone, da solo o con il peluche.
-- **Quando:** a ogni ora, con il sereno, il nuvoloso o la nebbia (che sta dietro la casa); anche di notte, e quindi anche con "Cielo e meteo" spento, finché non c'è la posa che dorme. Con pioggia o neve non c'è.
-- **Cosa fa:** c'è sempre, se impostato. Attraversa il prato davanti alla casa da sinistra a destra, passando davanti alla casa e dietro la cuccia con il nastro, ed esce; dopo una pausa da 20 a 40 secondi fuori scena torna da destra a sinistra, e così via. Misure, passo e colori in `stile.md`, sezione 9.1.
-- **Immagini:** da un generatore di video, in stile piatto vettoriale, partendo dall'immagine di riferimento della razza: un video in cui l'animale cammina sul posto, di profilo verso destra, su fondo verde uniforme. `tools/animali/sprite.py` prende i fotogrammi di un ciclo del passo, toglie il fondo e scrive un WebP per ogni mantello: il Miele riportato al suo colore, Nero e Marrone ricolorati tono per tono dagli stessi fotogrammi, quindi con lo stesso passo. Il cane con il peluche viene da un video suo, con un altro passo (`--toy`): il peluche resta dei suoi colori in ogni mantello. Le immagini sono inventate: nessuna foto di un animale vero.
+- **Quando:** di notte dorme nello studio, con qualsiasi meteo e sempre senza peluche; con "Cielo e meteo" spento la casa è sempre di notte, quindi dorme sempre. All'alba, di giorno e al tramonto cammina con il sereno, il nuvoloso o la nebbia (che sta dietro la casa); con pioggia o neve non c'è.
+- **Cosa fa:** c'è sempre, se impostato. Quando dorme respira, sempre nello stesso posto. Quando cammina attraversa il prato davanti alla casa da sinistra a destra, passando davanti alla casa e dietro la cuccia con il nastro, ed esce; dopo una pausa da 20 a 40 secondi fuori scena torna da destra a sinistra, e così via. Misure, passo e colori in `stile.md`, sezione 9.1.
+- **Immagini:** da un generatore di video, in stile piatto vettoriale, partendo dall'immagine di riferimento della razza: un video per posa in cui l'animale cammina sul posto, o dorme, di profilo verso destra, su fondo verde uniforme. `tools/animali/sprite.py` prende i fotogrammi di un ciclo (del passo o del respiro), toglie il fondo e scrive un WebP per ogni mantello: il Miele riportato al suo colore, Nero e Marrone ricolorati tono per tono dagli stessi fotogrammi, quindi con lo stesso passo. Il cane con il peluche viene da un video suo, con un altro passo (`--toy`): il peluche resta dei suoi colori in ogni mantello. Le immagini sono inventate: nessuna foto di un animale vero.
 
 ## 4. Promemoria e storico (in sviluppo)
 
@@ -115,6 +115,6 @@ Tavole "Animali (M1–M2)" e "Animali: salute (M1–M3)". Leggono dal server a o
 
 ## 5. In arrivo
 
-- Altre pose del cane (fermo, seduto, sdraiato) e il cambio di posizione ogni 2 ore, con le scene della tavola "Animali della casa · Labrador".
+- Altre pose del cane (seduto, sdraiato) e il cambio di posizione ogni 2 ore, con le scene della tavola "Animali della casa · Labrador".
 - Altre razze di cani e i gatti, ciascuno con il suo disegno e i suoi colori.
 - Della sezione Animali, prima che esca dalla build `dev`: dati degli animali e del veterinario nell'informativa; la condizione su `development_features` tolta da `notify_pet_reminders()` e `notify_pet_doses()`.
