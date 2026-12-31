@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
+import 'package:homemade/design/hub_house_model.dart';
 
-/// The walk of an animal in the hub house (`docs/spec/animali.md`, section
-/// 3): one image with the [frameCount] frames of a walk cycle, in [columns],
-/// the animal facing right with its feet on the bottom edge of the frame.
+/// A pose of an animal in the hub house, its walk or its sleep
+/// (`docs/spec/animali.md`, section 3): one image with the [frameCount]
+/// frames of a cycle, in [columns], the animal facing right with its feet on
+/// the bottom edge of the frame.
 /// The images are written by `tools/animali/sprite.py`.
 enum PetSprite {
   /// The yellow Labrador ("Miele").
@@ -13,7 +15,6 @@ enum PetSprite {
     'assets/pets/labrador_yellow_walk.webp',
     frameCount: 26,
     stride: 0.0327,
-    nightBrightness: 0.55,
   ),
 
   /// The black Labrador ("Nero").
@@ -21,7 +22,6 @@ enum PetSprite {
     'assets/pets/labrador_black_walk.webp',
     frameCount: 26,
     stride: 0.0327,
-    nightBrightness: 1.45,
   ),
 
   /// The chocolate Labrador ("Marrone").
@@ -29,7 +29,6 @@ enum PetSprite {
     'assets/pets/labrador_chocolate_walk.webp',
     frameCount: 26,
     stride: 0.0327,
-    nightBrightness: 1.05,
   ),
 
   /// The yellow Labrador with its soft toy.
@@ -37,7 +36,6 @@ enum PetSprite {
     'assets/pets/labrador_toy_yellow_walk.webp',
     frameCount: 33,
     stride: 0.02,
-    nightBrightness: 0.55,
   ),
 
   /// The black Labrador with its soft toy.
@@ -45,8 +43,6 @@ enum PetSprite {
     'assets/pets/labrador_toy_black_walk.webp',
     frameCount: 33,
     stride: 0.02,
-    nightBrightness: 0.6,
-    nightLift: 0.14,
   ),
 
   /// The chocolate Labrador with its soft toy.
@@ -54,16 +50,37 @@ enum PetSprite {
     'assets/pets/labrador_toy_chocolate_walk.webp',
     frameCount: 33,
     stride: 0.02,
-    nightBrightness: 0.6,
-    nightLift: 0.1,
+  ),
+
+  /// The yellow Labrador asleep: one breath, 60 frames.
+  labradorYellowAsleep(
+    'assets/pets/labrador_yellow_sleep.webp',
+    frameCount: 60,
+    stride: 0,
+    height: 14.6,
+  ),
+
+  /// The black Labrador asleep: one breath, 60 frames.
+  labradorBlackAsleep(
+    'assets/pets/labrador_black_sleep.webp',
+    frameCount: 60,
+    stride: 0,
+    height: 14.6,
+  ),
+
+  /// The chocolate Labrador asleep: one breath, 60 frames.
+  labradorChocolateAsleep(
+    'assets/pets/labrador_chocolate_sleep.webp',
+    frameCount: 60,
+    stride: 0,
+    height: 14.6,
   );
 
   new(
     this.asset, {
     required this.frameCount,
     required this.stride,
-    required this.nightBrightness,
-    this.nightLift = 0,
+    this.height = HubHouseModel.dogHeight,
   });
 
   /// The image in the assets of the app.
@@ -76,13 +93,24 @@ enum PetSprite {
   /// as the feet on the ground go back in the frames, so they do not slip.
   final double stride;
 
-  /// Brightness of the animal at night: a light coat gets darker, a dark one
-  /// lighter, or it would be lost against the dark rooms.
-  final double nightBrightness;
+  /// Height of a frame in the hub house, in units of its model.
+  final double height;
 
-  /// Added to every channel at night, from 0 to 1: it lifts a dark coat
-  /// while [nightBrightness] dims the white toy, which would glow otherwise.
-  final double nightLift;
+  /// Whether the animal sleeps: it stays in one place.
+  bool get sleeps => stride == 0;
+
+  /// The same animal asleep, always without its toy.
+  PetSprite get asleep => switch (this) {
+    labradorYellow ||
+    labradorYellowToy ||
+    labradorYellowAsleep => labradorYellowAsleep,
+    labradorBlack ||
+    labradorBlackToy ||
+    labradorBlackAsleep => labradorBlackAsleep,
+    labradorChocolate ||
+    labradorChocolateToy ||
+    labradorChocolateAsleep => labradorChocolateAsleep,
+  };
 
   static const int columns = 8;
 

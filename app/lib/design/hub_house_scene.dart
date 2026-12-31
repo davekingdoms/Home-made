@@ -14,7 +14,8 @@ typedef HubStar = ({Offset center, double radius});
 /// A tree on the hill: where it is on the width and the radius of its crown.
 typedef HubFarTree = ({double x, double radius});
 
-/// The dog of the house at a moment of its walk (section 9.1).
+/// The dog of the house at a moment of its walk or of its sleep (section
+/// 9.1).
 @immutable
 class HubDogStep {
   const new({
@@ -24,7 +25,12 @@ class HubDogStep {
     required this.leftToRight,
   });
 
-  /// The walk, with its image already read.
+  /// The dog asleep, always in the same place.
+  const new asleep({required this.sprite, required this.frame})
+    : position = 0,
+      leftToRight = true;
+
+  /// The pose, with its image already read.
   final PetSprite sprite;
 
   /// The frame shown, from 0.
@@ -339,12 +345,6 @@ class HubHouseScene {
   /// Saturation of the dog under a cloudy sky or in the fog.
   static const double dogCloudySaturation = 0.75;
 
-  /// At night the dog changes brightness ([PetSprite.nightBrightness]), is
-  /// greyer and gets this much of the low night
-  /// sky of the palette.
-  static const double dogNightSaturation = 0.6;
-  static const double dogNightTint = 0.25;
-
   /// Paints the scene [seconds] into the motion of the weather, with [dog]
   /// on the lawn and the [tape] in front of the kennel.
   void paint(
@@ -371,7 +371,11 @@ class HubHouseScene {
     final shapes = tape
         ? HubHouseModel.shapes
         : HubHouseModel.shapesWithoutTape;
-    final behind = dog == null ? shapes.length : HubHouseModel.dogLayer;
+    final behind = switch (dog?.sprite.sleeps) {
+      null => shapes.length,
+      true => HubHouseModel.asleepDogLayer,
+      false => HubHouseModel.dogLayer,
+    };
     _paintShapes(canvas, colors, shapes.take(behind));
     if (dog != null) {
       _paintDog(canvas, colors, dog);
@@ -395,17 +399,24 @@ class HubHouseScene {
   }
 
   void _paintDog(Canvas canvas, CasaColors colors, HubDogStep dog) {
-    final image = dog.sprite.image;
+    final sprite = dog.sprite;
+    final image = sprite.image;
     if (image == null) return;
-    final height = dogHeight;
-    final width = height * dog.sprite.aspectOf(image);
-    final travelled = (size.width + width) * dog.position;
-    final rect = Rect.fromLTWH(
-      dog.leftToRight ? travelled - width : size.width - travelled,
-      dogFeet - height,
-      width,
-      height,
-    );
+    final height = sprite.height * scale;
+    final width = height * sprite.aspectOf(image);
+    final Rect rect;
+    if (sprite.sleeps) {
+      final place = this.place(HubHouseModel.asleepDogPlace);
+      rect = Rect.fromLTWH(place.dx, place.dy - height, width, height);
+    } else {
+      final travelled = (size.width + width) * dog.position;
+      rect = Rect.fromLTWH(
+        dog.leftToRight ? travelled - width : size.width - travelled,
+        dogFeet - height,
+        width,
+        height,
+      );
+    }
     canvas.save();
     // The frames face right: going left, the dog is mirrored.
     if (!dog.leftToRight) {
@@ -417,49 +428,37 @@ class HubHouseScene {
     canvas
       ..drawImageRect(
         image,
-        dog.sprite.frameRect(image, dog.frame),
+        sprite.frameRect(image, dog.frame),
         rect,
         Paint()
           ..filterQuality = FilterQuality.medium
-          ..colorFilter = _dogFilter(colors, dog.sprite),
+          // The one that sleeps is in the light of the studio.
+          ..colorFilter = sprite.sleeps ? null : _dogFilter(colors),
       )
       ..restore();
   }
 
-  /// The colours of the dog are its own: the same by day, a little warmer
-  /// at dawn and sunset, dimmed by the night, a little greyer under the clouds
-  /// and in the fog.
-  static ColorFilter? _dogFilter(CasaColors colors, PetSprite sprite) {
-    final night = colors.time == CasaTime.night;
+  /// The colours of the dog that walks are its own: the same by day, a
+  /// little warmer at dawn and sunset, a little greyer under the clouds and
+  /// in the fog. At night it sleeps.
+  static ColorFilter? _dogFilter(CasaColors colors) {
     final cloudy = colors.weather != CasaWeather.clear;
-    final (tint, amount) = switch (colors.time) {
-      CasaTime.night => (colors.nightSkyLow, dogNightTint),
-      CasaTime.dawn || CasaTime.sunset => (casaSunsetSky, dogWarmth),
-      CasaTime.day => (null, 0.0),
-    };
+    final tint = colors.time.isTwilight ? casaSunsetSky : null;
     if (tint == null && !cloudy) return null;
-    final s = night
-        ? dogNightSaturation
-        : cloudy
-        ? dogCloudySaturation
-        : 1.0;
-    final brightness = night ? sprite.nightBrightness : 1.0;
-    final lift = night ? sprite.nightLift * 255 : 0.0;
+    final s = cloudy ? dogCloudySaturation : 1.0;
     // Luminance of the sRGB channels.
     const luma = [0.2126, 0.7152, 0.0722];
     final channels = tint == null ? null : [tint.r, tint.g, tint.b];
     final brightest = channels?.reduce(math.max) ?? 1;
     double tinted(int row) => channels == null || brightest == 0
         ? 1
-        : 1 - amount * (1 - channels[row] / brightest);
+        : 1 - dogWarmth * (1 - channels[row] / brightest);
     return ColorFilter.matrix([
       for (var row = 0; row < 3; row++) ...[
         for (var column = 0; column < 3; column++)
-          ((row == column ? s : 0) + (1 - s) * luma[column]) *
-              tinted(row) *
-              brightness,
+          ((row == column ? s : 0) + (1 - s) * luma[column]) * tinted(row),
         0,
-        lift * tinted(row),
+        0,
       ],
       ...[0, 0, 0, 1, 0],
     ]);

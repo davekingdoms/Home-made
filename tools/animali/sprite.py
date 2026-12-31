@@ -1,27 +1,30 @@
-"""Writes the walk of a pet for the house of the hub, one WebP for each coat.
+"""Writes a pose of a pet for the house of the hub, one WebP for each coat.
 
 Usage, from the root of the repository:
 
-    python3 tools/animali/sprite.py VIDEO FRAMES OUT [--toy]
+    python3 tools/animali/sprite.py VIDEO FRAMES OUT
+        [--pose NAME] [--height PIXELS] [--toy]
 
 VIDEO is a clip drawn by a video generator from the prompt of the project
-(docs/spec/animali.md, section 3): the animal walks in place, seen from its
-left side and facing right, on a flat green background. FRAMES
-are the frames of one walk cycle, from 0, in the order of the walk, for
+(docs/spec/animali.md, section 3): the animal walks in place, or sleeps, seen
+from its left side and facing right, on a flat green background. FRAMES are
+the frames of one cycle, from 0, in the order of the motion, for
 example 56-81: the frame after the last one must look like the first. A
 frame that the video skips or repeats is taken from another cycle, for
 example 133-147,84,148. OUT is the beginning of the names of the images, for
 example app/assets/pets/labrador: the script adds "_yellow_walk.webp" and
-the other coats. With --toy the animal has a white soft toy in its mouth,
-which keeps its own colours in every coat.
+the other coats, with the name of --pose in place of "walk". With --toy the
+animal has a white soft toy in its mouth, which keeps its own colours in
+every coat.
 
 It needs ffmpeg. The script cuts the animal out of the green (alpha from how
 green a pixel is, then the green taken out of the edges), crops every frame
 to the same box, with the feet on its bottom edge, gives each coat its
-colours and scales the frames down to FRAME_HEIGHT pixels. The frames are in
-COLUMNS columns, in the order of the walk: the app reads them with the
+colours and scales the frames down to --height pixels. The frames are in
+COLUMNS columns, in the order of the motion: the app reads them with the
 geometry of `PetSprite` (app/lib/design/pet_sprite.dart).
 """
+import argparse
 import subprocess
 import sys
 import tempfile
@@ -32,7 +35,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 COLUMNS = 8
 
-# Height of a frame in the app image: the dog of the hub is up to about 40 dp
+# Height of a frame in the app image, without --height: the walking dog of the hub is up to about 40 dp
 # tall on a tablet, so 120 px are enough at 3x.
 FRAME_HEIGHT = 120
 
@@ -181,27 +184,28 @@ def dark_coat(tones, details):
     return recolour
 
 
-def write(frames, toys, recolour, path):
+def write(frames, toys, recolour, frame_h, path):
     height, width = frames[0].shape[:2]
-    frame_w = round(width * FRAME_HEIGHT / height)
+    frame_w = round(width * frame_h / height)
     rows = -(-len(frames) // COLUMNS)
-    out = Image.new("RGBA", (frame_w * COLUMNS, FRAME_HEIGHT * rows))
+    out = Image.new("RGBA", (frame_w * COLUMNS, frame_h * rows))
     for index, (frame, toy) in enumerate(zip(frames, toys)):
         pixels = frame.copy()
         coat = recolour(pixels[..., :3]).clip(0, 255)
         pixels[..., :3] = pixels[..., :3] * toy + coat * (1 - toy)
         image = Image.fromarray(pixels.round().astype(np.uint8), "RGBA")
         image = image.convert("RGBa").resize(
-            (frame_w, FRAME_HEIGHT), Image.Resampling.LANCZOS
+            (frame_w, frame_h), Image.Resampling.LANCZOS
         )
         row, col = divmod(index, COLUMNS)
-        out.paste(image.convert("RGBA"), (col * frame_w, row * FRAME_HEIGHT))
+        out.paste(image.convert("RGBA"), (col * frame_w, row * frame_h))
     out.save(path, "WEBP", quality=80, alpha_quality=90, method=6)
-    print(f"{path}: {len(frames)} frames of {frame_w} x {FRAME_HEIGHT} px")
+    print(f"{path}: {len(frames)} frames of {frame_w} x {frame_h} px")
 
 
-def main(video, numbers, out, toy):
-    frames = [cut_out(rgb) for rgb in read_frames(video, frame_numbers(numbers))]
+def main(options):
+    numbers = frame_numbers(options.frames)
+    frames = [cut_out(rgb) for rgb in read_frames(options.video, numbers)]
     # One box for every frame, so that the animal does not jump between them.
     solid = np.any([frame[..., 3] > 128 for frame in frames], axis=0)
     ys, xs = np.where(solid.any(1))[0], np.where(solid.any(0))[0]
@@ -209,14 +213,22 @@ def main(video, numbers, out, toy):
     top, bottom = max(0, ys[0] - MARGIN), ys[-1] + 1
     frames = [frame[top:bottom, left:right] for frame in frames]
     print(f"the animal in the video: {bottom - top} px tall")
-    toys = [toy_mask(frame) if toy else 0 for frame in frames]
-    write(frames, toys, yellow_coat(frames), f"{out}_yellow_walk.webp")
+    toys = [toy_mask(frame) if options.toy else 0 for frame in frames]
+    coats = {"yellow": yellow_coat(frames)}
     for name, (tones, details) in DARK_COATS.items():
-        write(frames, toys, dark_coat(tones, details), f"{out}_{name}_walk.webp")
+        coats[name] = dark_coat(tones, details)
+    for name, recolour in coats.items():
+        path = f"{options.out}_{name}_{options.pose}.webp"
+        write(frames, toys, recolour, options.height, path)
 
 
 if __name__ == "__main__":
-    arguments = [a for a in sys.argv[1:] if a != "--toy"]
-    if len(arguments) != 3:
-        sys.exit(__doc__)
-    main(*arguments, toy="--toy" in sys.argv)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    for name in ("video", "frames", "out"):
+        parser.add_argument(name)
+    parser.add_argument("--pose", default="walk")
+    parser.add_argument("--height", type=int, default=FRAME_HEIGHT)
+    parser.add_argument("--toy", action="store_true")
+    main(parser.parse_args())

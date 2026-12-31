@@ -88,6 +88,7 @@ void main() {
     await loadAppFonts();
     // The image is decoded outside the fake time of the tests.
     await PetSprite.labradorYellow.load();
+    await PetSprite.labradorYellowAsleep.load();
   });
 
   test('each coat of the Labrador has its walk, the others none', () {
@@ -120,12 +121,12 @@ void main() {
     expect(petSpriteOf(_pet('1', PetSpecies.other)), isNull);
   });
 
-  test('each image has room for its frames, 120 px tall', () async {
+  test('each image has room for its frames', () async {
     for (final sprite in PetSprite.values) {
       final image = await sprite.load();
       final first = sprite.frameRect(image, 0);
       final last = sprite.frameRect(image, sprite.frameCount - 1);
-      expect(first.height, 120, reason: '$sprite');
+      expect(first.height, sprite.sleeps ? 60 : 120, reason: '$sprite');
       expect(first.width, first.width.roundToDouble(), reason: '$sprite');
       expect(last.bottom, image.height, reason: '$sprite');
       expect(sprite.frameRect(image, sprite.frameCount), first);
@@ -165,16 +166,48 @@ void main() {
     expect(await dogOf([]), isNull);
   });
 
-  test('it walks at every hour, with a clear or cloudy sky or in the fog', () {
+  test('at night it sleeps under any weather, in the other hours it walks '
+      'with a clear or cloudy sky or in the fog', () {
+    const dog = PetSprite.labradorBlackToy;
     for (final time in CasaTime.values) {
       for (final weather in CasaWeather.values) {
+        final wet = weather == CasaWeather.rain || weather == CasaWeather.snow;
         expect(
-          HubHouse.showsDog(time, weather),
-          weather != CasaWeather.rain && weather != CasaWeather.snow,
+          HubHouse.poseOf(dog, time, weather),
+          time == CasaTime.night
+              ? PetSprite.labradorBlackAsleep
+              : wet
+              ? isNull
+              : dog,
           reason: '$time $weather',
         );
+        expect(HubHouse.poseOf(null, time, weather), isNull);
       }
     }
+  });
+
+  test('asleep it keeps its coat', () {
+    for (final sprite in PetSprite.values) {
+      expect(sprite.asleep.sleeps, isTrue, reason: '$sprite');
+      expect(sprite.asleep.asleep, sprite.asleep);
+    }
+    expect(PetSprite.labradorYellow.asleep, PetSprite.labradorYellowAsleep);
+    expect(PetSprite.labradorYellowToy.asleep, PetSprite.labradorYellowAsleep);
+    expect(
+      PetSprite.labradorChocolateToy.asleep,
+      PetSprite.labradorChocolateAsleep,
+    );
+  });
+
+  test('it sleeps on the floor of the studio, inside the room', () {
+    final room = HubRoom.studio.bounds;
+    const sprite = PetSprite.labradorYellowAsleep;
+    final width = sprite.height * sprite.aspectOf(sprite.image!);
+    final place = HubHouseModel.asleepDogPlace;
+    expect(place.dx, greaterThan(room.left));
+    expect(place.dx + width, lessThan(room.right));
+    expect(place.dy, lessThanOrEqualTo(room.bottom));
+    expect(HubHouseModel.asleepDogLayer, lessThan(HubHouseModel.dogLayer));
   });
 
   test('it walks in front of the house and behind the kennel', () {
@@ -242,15 +275,43 @@ void main() {
     }
   });
 
-  testWidgets('at night it walks too, also in the fog', (tester) async {
-    for (final weather in const [CasaWeather.clear, CasaWeather.fog]) {
+  testWidgets('at night it sleeps and breathes, also in the rain', (
+    tester,
+  ) async {
+    const asleep = PetSprite.labradorYellowAsleep;
+    for (final weather in const [CasaWeather.clear, CasaWeather.rain]) {
       await _pump(
         tester,
         HubHouse(weather: weather, dog: PetSprite.labradorYellow),
       );
       await _walk(tester, const Duration(seconds: 1));
-      expect(_step(tester), isNotNull, reason: '$weather');
+      expect(
+        _step(tester),
+        const HubDogStep.asleep(sprite: asleep, frame: 24),
+        reason: '$weather',
+      );
+      // After a breath it starts again, and never leaves.
+      await _walk(tester, const Duration(minutes: 1));
+      final later = _step(tester)!;
+      expect(later.sprite, asleep);
+      expect(later.frame, lessThan(asleep.frameCount));
+      await tester.pumpWidget(const SizedBox());
     }
+  });
+
+  testWidgets('at dawn it gets up and walks', (tester) async {
+    await _pump(tester, const HubHouse(dog: PetSprite.labradorYellow));
+    await _walk(tester, const Duration(seconds: 1));
+    expect(_step(tester)!.sprite.sleeps, isTrue);
+
+    await _pump(
+      tester,
+      const HubHouse(time: CasaTime.dawn, dog: PetSprite.labradorYellow),
+    );
+    await _walk(tester, const Duration(seconds: 1));
+    final step = _step(tester)!;
+    expect(step.sprite, PetSprite.labradorYellow);
+    expect(step.position, greaterThan(0));
   });
 
   testWidgets('it goes away with the dog of the household', (tester) async {
