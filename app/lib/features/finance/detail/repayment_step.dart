@@ -151,7 +151,8 @@ class _RepaymentStepState extends ConsumerState<RepaymentStep> {
                   ),
               ],
             ),
-          if (chosen != null)
+          if (chosen != null &&
+              SettleOffer.fits(snapshot, chosen.debt.contactId))
             SettleOffer(
               snapshot: snapshot,
               contactId: chosen.debt.contactId,

@@ -73,15 +73,18 @@ class SettleOffer extends StatelessWidget {
   final CachedLine line;
   final bool enabled;
 
+  /// Whether there is more than one item to settle with [contactId]. An
+  /// advance that another member marked is with a person of theirs.
+  static bool fits(FinanceSnapshot snapshot, String contactId) =>
+      snapshot.contacts.containsKey(contactId) &&
+      advancesOf(snapshot, contactId).length +
+              debtsOf(snapshot, contactId).length >
+          1;
+
   @override
   Widget build(BuildContext context) {
     final advances = advancesOf(snapshot, contactId);
     final debts = debtsOf(snapshot, contactId);
-    // An advance that another member marked is with a person of theirs.
-    if (!snapshot.contacts.containsKey(contactId) ||
-        advances.length + debts.length < 2) {
-      return const SizedBox.shrink();
-    }
     final name = contactName(snapshot, contactId);
     final gets = advances.fold(0, (sum, one) => sum + one.residual);
     final gives = debts.fold(0, (sum, one) => sum + one.residual);

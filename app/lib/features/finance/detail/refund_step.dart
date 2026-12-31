@@ -379,7 +379,8 @@ class _AdvanceStepState extends ConsumerState<_AdvanceStep> {
                   ),
               ],
             ),
-          if (chosen != null)
+          if (chosen != null &&
+              SettleOffer.fits(snapshot, chosen.advance.contactId))
             SettleOffer(
               snapshot: snapshot,
               contactId: chosen.advance.contactId,
