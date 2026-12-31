@@ -29,7 +29,7 @@ Le migrazioni stanno in `supabase/migrations/`, i test pgTAP in `supabase/tests/
 | `is_account_owner(account_id)` | Vero se il conto appartiene al membro attivo dell'utente. **Unico punto** in cui si decide la proprietà di un conto: un futuro conto cointestato cambierà solo questa funzione. |
 | `can_see_transaction(transaction_id)` | Vero se l'utente è il proprietario del conto o, per un movimento manuale senza conto, chi l'ha inserito o chi l'ha pagato. |
 | `can_see_line(line_id)` | Vero se: vede la transazione; oppure è chi ha pagato la riga o ha una quota; oppure la riga è un'entrata di un membro che mostra le proprie entrate, con data dalla data di inizio di chi guarda (sezione 7). |
-| `is_line_linked(line_id)` | Vero se la riga, che chi chiama può modificare, ha un giroconto, un conguaglio, un anticipo aperto, è in un rimborso (`advance_repayments`) o è collegata a un'operazione di un investimento (sezione 11); un anticipo trasformato in spesa (`written_off_at`) non conta; falso per una riga che non può modificare. Security definer: i rimborsi di un anticipo si vedono solo con la riga dell'anticipo. |
+| `is_line_linked(line_id)` | Vero se la riga, che chi chiama può modificare, ha un giroconto, un conguaglio, un anticipo aperto, è in un rimborso (`advance_repayments`) o in una restituzione (`debt_repayments`) o è collegata a un'operazione di un investimento (sezione 11); un anticipo trasformato in spesa (`written_off_at`) non conta; falso per una riga che non può modificare. Security definer: i rimborsi di un anticipo si vedono solo con la riga dell'anticipo. |
 | `max_household_members()` | `8`. Contano i membri attivi e gli inviti aperti. Per cambiarlo basta una migrazione di una riga. |
 | `split_cents(amount, weights, payer)` | La ripartizione in centesimi (sezione 6). |
 
@@ -370,8 +370,8 @@ PK (`account_id`, `currency`, `balance_type`): si tiene l'ultimo valore. Il sald
 |---|---|---|
 | `id` | uuid PK | |
 | `household_id` | uuid | |
-| `account_id` | uuid null | null solo per un movimento manuale inserito per un altro membro senza conto (uso deciso con l'inserimento manuale) |
-| `source` | text | `bank` o `manual` |
+| `account_id` | uuid null | null solo per un movimento manuale senza conto (pagato da un altro membro, o da una persona esterna: `debts`, sezione 11) e per un pareggio (`source = 'offset'`) |
+| `source` | text | `bank`, `manual` o `offset` (un lato di un pareggio con una persona esterna, sezione 11: solo EUR, senza conto, scritto solo dal server; dall'app non cambia, `offset_linked`) |
 | `raw_id` | uuid null unique | → `bank_raw_transactions` |
 | `paid_by_member_id` | uuid | chi ha pagato (o ricevuto, per un'entrata); **uno solo** |
 | `entered_by_member_id` | uuid null | chi l'ha inserita (null per le importate) |
@@ -402,7 +402,7 @@ Vincoli e trigger:
 - se cambiano `movement_date`, `movement_time`, `counterparty`, `custom_name` o `paid_by_member_id`, il trigger aggiorna le copie sulle righe;
 - se cambia l'importo di una transazione con **una sola riga** non eliminata, la riga lo segue e le quote si ricalcolano con gli stessi pesi; con più righe la modifica è rifiutata (`lines_sum_mismatch`) finché arriva la funzione con l'inserimento manuale.
 
-RLS: tutto con `can_see_transaction`. Chi è solo coinvolto in una riga **non legge mai la transazione**, quindi non vede mai il totale né l'email della controparte. Insert dall'app solo con `source = 'manual'`, senza `merged_into_id` e non eliminato, e solo in due forme: su un proprio conto Contanti o manuale pagato da chi inserisce, oppure **senza conto** come spesa (importo negativo) pagata da un altro membro; `merged_into_id` non cambia dall'app e un manuale unito non torna visibile togliendo `deleted_at` (trigger `restrict_transaction_merge`): si separa solo con `separate_manual_movement`.
+RLS: tutto con `can_see_transaction`. Chi è solo coinvolto in una riga **non legge mai la transazione**, quindi non vede mai il totale né l'email della controparte. Insert dall'app solo con `source = 'manual'`, senza `merged_into_id` e non eliminato, e solo in due forme: su un proprio conto Contanti o manuale pagato da chi inserisce, oppure **senza conto** come spesa (importo negativo) pagata da un altro membro (quella pagata da una persona esterna la scrive `add_debt_movement`, sezione 11); `merged_into_id` non cambia dall'app e un manuale unito non torna visibile togliendo `deleted_at` (trigger `restrict_transaction_merge`): si separa solo con `separate_manual_movement`.
 
 **Da classificare:** non c'è una colonna di stato. La definizione unica (transazioni con una riga senza `kind`, piani a rate senza categoria) è `unclassified_count()`, sezione 10.
 
@@ -414,7 +414,7 @@ RLS: tutto con `can_see_transaction`. Chi è solo coinvolto in una riga **non le
 | `household_id` | uuid | |
 | `position` | smallint | |
 | `amount_cents` | bigint | stesso segno della transazione |
-| `kind` | text null | tipo di movimento: `expense` Spesa, `income` Entrata, `saving` Risparmio, `transfer` Giroconto, `settlement` Conguaglio, `advance` Anticipo, `refund` Rimborso; null = da classificare |
+| `kind` | text null | tipo di movimento: `expense` Spesa, `income` Entrata, `saving` Risparmio, `transfer` Giroconto, `settlement` Conguaglio, `advance` Anticipo, `refund` Rimborso, `repayment` Restituzione; null = da classificare |
 | `category_id` | uuid null | |
 | `excluded_from_budget` | bool | |
 | `deductible_730` | bool | predefinito dalla categoria, modificabile |
@@ -739,6 +739,26 @@ RLS: tutto solo il proprietario; il riconoscimento dei conguagli la legge solo l
 - **Centesimi dei rimborsi:** i rimborsi di un anticipo hanno insieme, per ogni membro, i centesimi che avrebbe la riga dell'anticipo per quel totale (`split_cents`, a parità prima chi l'ha pagata); ogni rimborso prende la differenza dagli altri e, se uno si annulla, la prende il più grande tra i rimasti. A rimborsi completi non resta nessun centesimo nei saldi: il centesimo che non si divide lo paga in più una o più persone, come in ogni riga.
 - Il rimborso eredita le quote della riga originale quando si collega all'anticipo; ogni membro di quelle quote è un membro attivo della casa (`member_not_eligible`). Aperto, parziale o chiuso si ricava dai rimborsi. RLS: come la riga dell'anticipo; collega anticipi e rimborsi chi può modificare le righe coinvolte, con un contatto della propria rubrica.
 
+**Debiti con persone esterne** ([`debiti.md`](debiti.md)): il verso opposto degli anticipi.
+- **`debts`:** `id`, `transaction_id` (unico: la spesa pagata dalla persona, dovuta per intero), `contact_id`, comuni. Il movimento è manuale, in EUR, senza conto, pagato e inserito da chi deve i soldi, verso una persona della sua rubrica (`invalid_debt`); non si sposta sui Contanti e non si unisce mai a un movimento della banca. Le righe si classificano e si condividono come le altre.
+- **`debt_repayments`:** `debt_id`, `line_id` (riga della restituzione, **unica**), `amount_cents`. Aperto, parziale o chiuso si ricava da qui.
+- **`person_settlements`:** `id` (generato sul dispositivo), `member_id`, `contact_id`, `created_at`: un pareggio con una persona. **`person_settlement_lines`:** `line_id` (PK), `settlement_id`: le righe del movimento che ha pagato la differenza; una riga scollegata da sola non è più del pareggio (trigger).
+- **`debt_offsets`:** `id`, `settlement_id`, `refund_transaction_id` e `repayment_transaction_id` (i due movimenti `offset`: rimborso di un anticipo e restituzione di un debito, stesso importo).
+- **Vincoli, controllati a fine transazione:** una riga ha `kind = 'repayment'` se e solo se è in una restituzione, per tutta la riga, in EUR, con la sola quota di chi deve (`line_linked`); le restituzioni non superano il debito (`repayment_exceeds_residual`) e un debito con restituzioni non si elimina (`debt_has_repayments`); la riga di un movimento `offset` è sempre in un rimborso o in una restituzione (`offset_linked`). Ogni restituzione blocca il debito mentre si salva e ne fa salire la `version`. Eliminando un movimento, anche con il suo conto, le sue restituzioni si tolgono e i debiti si riaprono.
+- RLS: legge solo chi deve i soldi; gli altri membri coinvolti vedono la riga della spesa, pagata da lui, e la riga del rimborso di un anticipo condiviso. L'app scrive solo con le funzioni.
+
+| Funzione | Cosa fa | Errori |
+|---|---|---|
+| `save_manual_movement` con `creditor_contact_id` | F2, "Pagato da" una persona della rubrica: solo `expense`, senza conto. Il movimento lo scrive `add_debt_movement` (security definer). | `contact_not_valid`, `payer_not_allowed` |
+| `debt_residual(debt_id)` | Quanto resta da restituire; 0 se chiuso. Security invoker. | — |
+| `set_debt_contact(debt_id, version, contact_id)` | Cambia la persona, senza restituzioni. Security definer. | `not_found`, `contact_not_valid`, `debt_has_repayments` |
+| `waive_debt(debt_id, version)` | "Non devo più restituirli": senza restituzioni elimina la spesa, altrimenti il suo importo diventa quello restituito, tolto dalle righe in proporzione. Chiuso: `unchanged`. Security definer. | `not_found`, `line_linked`, `invalid_advance`, `invalid_amount` |
+| `link_repayment(line_id, version, debt_id, amount_cents, repayment_line_id, rest)` | Una riga di un'uscita su un proprio conto, o una sua parte (riga nuova `repayment_line_id`), restituisce i soldi; il resto resta com'era o, con `rest` = `{category_id, shares, tag_ids}`, diventa una Spesa. Come `link_refund`. Security invoker. | `not_found`, `line_linked`, `kind_not_allowed` (un'entrata, una rata, un altro debito), `currency_not_supported`, `invalid_amount`, `debt_not_found`, `debt_not_open`, `repayment_exceeds_residual` |
+| `cancel_repayment(line_id, version)` | La riga torna come appena arrivata e il debito si riapre; un pagamento di prima della data di inizio (`early_payment_on`) resta fuori dal bilancio. Security invoker. | `not_found`, `offset_linked` |
+| `save_cash_repayment(id, debt_id, amount_cents, movement_date)` | "Pagato in contanti": un movimento sui propri Contanti, idempotente per `id`. Security invoker. | quelli di `save_cash_refund` e `link_repayment` |
+| `settle_person(settlement)` | Pareggia anticipi e debiti con una persona, tutto o niente: `{id, contact_id, movement_date, advances: [{id, amount_cents}], debts: [{id, amount_cents}], line_id, version, rest}`. I due lati si compensano nell'ordine dato (`offset_items`, security definer); quello che resta da un lato lo paga la riga `line_id`, divisa in una riga per voce; `rest` classifica l'eccedenza (Entrata o Spesa). Senza differenza `line_id` è null. Lo stesso `id` con un pareggio salvato: `unchanged`. Security invoker. | sollevato: `invalid_settlement`; nell'esito: `not_balanced`, `contact_mismatch`, `movement_in_future` e quelli di `link_refund` e `link_repayment` |
+| `cancel_person_settlement(settlement_id)` | Annulla il pareggio: movimenti `offset` eliminati, voci riaperte, le sue righe del movimento che ha pagato la differenza come appena arrivate; il resto del movimento non cambia. Già annullato: `unchanged`. Security definer. | `line_linked` |
+
 **Investimenti** ([`investimenti.md`](investimenti.md)): inseriti a mano, solo EUR; quote in **milionesimi** e prezzi in **milionesimi di euro**, interi (i prodotti si calcolano in `numeric`).
 - **`investments`:** `id`, `household_id`, `owner_member_id`, `name`, `isin` null (cifra di controllo verificata, unico per proprietario anche se archiviato), `asset_class` (`equity`, `bond`, `balanced`, `money_market`, `other`), `archived_at`, comuni.
 - **`investment_operations`:** `id`, `investment_id`, `kind` (`opening`, `buy`, `sell`, `income`), `operation_date`, `quantity` (null per una cedola, e per un acquisto con le quote da inserire), `amount_cents` (costo totale, pagato con le commissioni, incassato netto), `fees_cents` (solo `buy`), `line_id` null e unico, `plan_id` e `plan_due_date` null (il versamento del PAC che l'acquisto è: uno per data), `link_origin` (`manual`, `auto`), `link_dismissed_at` null (movimento scollegato o rifiutato: non se ne propongono altri), `refused_line_id` null (su un acquisto automatico scollegato: il movimento da non riabbinare), `deleted_at`, comuni. Una sola `opening` non eliminata. Dopo ogni modifica un trigger ricontrolla tutta la storia: `not_enough_quantity`, `operation_before_opening`.
@@ -835,6 +855,13 @@ Utenti inventati: **Anna**, **Bruno**, **Carla**; "Casa di prova" con 1, 2 e 3 m
 - `delete_manual_movement` (conflitto, `unchanged`, un lato di un giroconto elimina anche l'altro), `move_manual_to_cash` (solo chi ha pagato), `separate_manual_movement` (solo il proprietario del movimento della banca; l'unione non si rifà).
 - `apply_manual_matches`: prelievo collegato, unione con categoria e quote, prelievo dal codice e un altro codice; candidati alla pari e fuori finestra: niente; rilanciato: niente; annullato: non ricreato.
 - `set_manual_transfer` verso Contanti: con il prelievo in attesa e senza (lato creato), di nuovo `unchanged`, annullato con il lato eliminato. Dario di un'altra casa: `not_found`.
+
+**Debiti con persone esterne** (`debts_test.sql`)
+- Spesa pagata da Marta, personale e condivisa con Bruno: conta una volta nel bilancio, Bruno deve la sua quota ad Anna e non vede il debito; persona di Bruno o archiviata, altro pagatore: rifiutati.
+- Restituzioni dalla banca, da PayPal (in parte, il resto Spesa) e in contanti; oltre il residuo, in un'altra valuta, un'entrata: rifiutate; annullate, il debito si riapre.
+- `waive_debt`: tutto, in parte, con più righe al centesimo.
+- `settle_person`: la differenza in entrata e in uscita, più voci, eccedenza Entrata, senza movimento, anticipo condiviso con Bruno (saldi pari), due volte, annullato; un'altra persona e importi oltre il residuo non scrivono niente.
+- `apply_manual_matches` non unisce mai un debito; eliminando un conto manuale il debito si riapre.
 
 **Righe e quote**
 - Bruno coinvolto in una riga di Anna la vede, con data, controparte, importo della riga e quote, ma **non vede la transazione** né le altre righe; Carla, non coinvolta, non vede niente.

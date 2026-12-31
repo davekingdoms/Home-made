@@ -404,6 +404,20 @@ insert into public.advances (id, line_id, contact_id, expected_cents) values
    '00000000-0000-4000-8000-000000000601', 2000);
 insert into public.advance_repayments (advance_id, line_id, amount_cents) values
   ('00000000-0000-4000-8000-000000000602', pg_temp.line('00000000-0000-4000-8000-000000000107'), 1000);
+-- What the same friend paid for Bruno, set against the rest of the advance.
+select public.save_manual_movement(jsonb_build_object(
+  'id', '00000000-0000-4000-8000-000000000109', 'kind', 'expense', 'amount_cents', 1000,
+  'movement_date', to_char(current_date, 'YYYY-MM-DD'), 'account_id', null,
+  'category_id', pg_temp.category(), 'shares', '{"mode": "payer_only"}'::jsonb,
+  'tag_ids', '[]'::jsonb, 'creditor_contact_id', '00000000-0000-4000-8000-000000000601'));
+select public.settle_person(jsonb_build_object(
+  'id', '00000000-0000-4000-8000-000000000603',
+  'contact_id', '00000000-0000-4000-8000-000000000601', 'movement_date', to_char(current_date, 'YYYY-MM-DD'),
+  'advances', jsonb_build_array(jsonb_build_object(
+    'id', '00000000-0000-4000-8000-000000000602', 'amount_cents', 1000)),
+  'debts', (select jsonb_agg(jsonb_build_object('id', d.id, 'amount_cents', 1000)) from public.debts d)));
+insert into public.person_settlement_lines (line_id, settlement_id) values
+  (pg_temp.line('00000000-0000-4000-8000-000000000107'), '00000000-0000-4000-8000-000000000603');
 -- An animal of Casa demo: the household comes from the session.
 insert into public.pets (name, species) values ('Micia', 'cat');
 -- Its reminders and its history go with it (on delete cascade).
@@ -530,6 +544,16 @@ as $$
     where contact_id in (select id from pg_temp.demo_ids where kind = 'contact')
   union all select 'advance_repayments', count(*) from public.advance_repayments
     where line_id in (select id from pg_temp.demo_ids where kind = 'line')
+  union all select 'debts', count(*) from public.debts
+    where contact_id in (select id from pg_temp.demo_ids where kind = 'contact')
+  union all select 'debt_repayments', count(*) from public.debt_repayments
+    where line_id in (select id from pg_temp.demo_ids where kind = 'line')
+  union all select 'person_settlements', count(*) from public.person_settlements
+    where contact_id in (select id from pg_temp.demo_ids where kind = 'contact')
+  union all select 'person_settlement_lines', count(*) from public.person_settlement_lines
+    where line_id in (select id from pg_temp.demo_ids where kind = 'line')
+  union all select 'debt_offsets', count(*) from public.debt_offsets
+    where settlement_id = '00000000-0000-4000-8000-000000000603'
   union all select 'investments', count(*) from public.investments where household_id = (select id from h)
   union all select 'investment_operations', count(*) from public.investment_operations
     where investment_id in (select id from pg_temp.demo_ids where kind = 'investment')
@@ -583,7 +607,9 @@ select set_eq(
     'installment_plans', 'installment_plan_shares', 'transactions', 'transaction_lines',
     'line_shares', 'line_tags', 'line_notes', 'transfers', 'default_share_sets', 'default_share_weights',
     'settlements', 'initial_balances', 'piggy_banks', 'piggy_bank_members',
-    'piggy_bank_entries', 'contacts', 'advances', 'advance_repayments', 'pets',
+    'piggy_bank_entries', 'contacts', 'advances', 'advance_repayments',
+    'debts', 'debt_repayments', 'debt_offsets', 'person_settlements',
+    'person_settlement_lines', 'pets',
     'pet_reminders', 'pet_conditions', 'pet_events', 'pet_medicines',
     'pet_doses',
     'notification_changes',
