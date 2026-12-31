@@ -14,7 +14,11 @@ import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/classification/line_state.dart';
 import 'package:homemade/features/finance/classification/refusal_texts.dart';
+import 'package:homemade/features/finance/detail/advance_sheet.dart'
+    show NewPersonDialog, PersonChoice;
 import 'package:homemade/features/finance/detail/category_sheet.dart';
+import 'package:homemade/features/finance/detail/debt_model.dart'
+    show contactName;
 import 'package:homemade/features/finance/detail/detail_actions.dart'
     show MovementDateDialog, dayOf;
 import 'package:homemade/features/finance/detail/detail_model.dart';
@@ -78,6 +82,10 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
 
   /// Who paid, when another member did.
   String? _payer;
+
+  /// The person outside the household who paid for the own member
+  /// (`docs/spec/debiti.md`).
+  String? _creditor;
   String? _accountId;
   String? _toAccountId;
   late DateTime _date = dateOnly(ref.read(wallClockProvider)());
@@ -114,6 +122,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
     _description = movement.counterparty;
     _shares = movement.shares ?? const PayerOnlyShares();
     _payer = movement.paidBy;
+    _creditor = movement.creditorId;
     _accountId = movement.accountId;
     _toAccountId = movement.toAccountId;
     _pairId = movement.pairId ?? _pairId;
@@ -176,6 +185,11 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
       _payer != null &&
       _payer != snapshot.memberId;
 
+  /// Whether the expense goes on no own account: another member, or a person
+  /// outside the household, paid it.
+  bool _withoutAccount(FinanceSnapshot snapshot) =>
+      _creditor != null || _otherPayer(snapshot);
+
   /// The start date of who pays: the days before it are off.
   DateTime _firstDay(FinanceSnapshot snapshot) => DateTime.parse(
     snapshot.members[_payerOf(snapshot)]?.startDate ?? snapshot.memberStartDate,
@@ -187,7 +201,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
       ?.id;
 
   String? _account(FinanceSnapshot snapshot) =>
-      _otherPayer(snapshot) ? null : _accountId ?? _cashId(snapshot);
+      _withoutAccount(snapshot) ? null : _accountId ?? _cashId(snapshot);
 
   /// The members with a share: who pays alone for "Mia".
   Set<String> _holders(FinanceSnapshot snapshot) => targetWeights(
@@ -247,7 +261,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
           (isManualAccount(from) || isManualAccount(to));
     }
     return _categoryId != null &&
-        (_otherPayer(snapshot) || _account(snapshot) != null);
+        (_withoutAccount(snapshot) || _account(snapshot) != null);
   }
 
   ManualMovement _movement(FinanceSnapshot snapshot) {
@@ -262,6 +276,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
       toAccountId: transfer ? _toAccountId : null,
       pairId: transfer ? _pairId : null,
       paidBy: _otherPayer(snapshot) ? _payer : null,
+      creditorId: _kind == MovementKind.expense ? _creditor : null,
       categoryId: transfer ? null : _categoryId,
       shares: transfer ? null : _shares,
       tagIds: transfer ? const [] : _tags,
@@ -298,11 +313,15 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
       _description = null;
       _shares = const PayerOnlyShares();
       _payer = null;
+      _creditor = null;
       _tags = const [];
       _accountId = null;
       _toAccountId = null;
     } else {
-      if (kind == MovementKind.income) _payer = null;
+      if (kind == MovementKind.income) {
+        _payer = null;
+        _creditor = null;
+      }
       if (wasTransfer) {
         _accountId = null;
         _toAccountId = null;
@@ -342,6 +361,10 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
         total: _cents,
         payer: _payerOf(snapshot),
         dates: [_day],
+        payerNote: switch (_creditor) {
+          final id? => paidByNote(contactName(snapshot, id)),
+          null => paidNote,
+        },
       ),
       current: _shares,
       subtitle: _subtitle(),
@@ -351,23 +374,42 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
 
   Future<void> _choosePayer(FinanceSnapshot snapshot) async {
     _amountFocus.unfocus();
-    final chosen = await showPayerSheet(
+    var chosen = await showPayerSheet(
       context,
       snapshot: snapshot,
-      selected: _payerOf(snapshot),
+      selected: _creditor ?? _payerOf(snapshot),
       date: _day,
       subtitle: _subtitle(),
+      online: ref.read(financeControllerProvider).reachable,
     );
+    if (chosen == newPersonId && mounted) {
+      final person = await showDialog<PersonChoice>(
+        context: context,
+        builder: (context) => const NewPersonDialog(),
+      );
+      chosen = person?.id;
+    }
     if (chosen == null || !mounted) return;
+    if (!snapshot.members.containsKey(chosen)) {
+      // Who owes the money is the own member: their dates.
+      setState(() {
+        _creditor = chosen;
+        _payer = null;
+        _dateNote = null;
+      });
+      return;
+    }
+    final member = chosen;
     setState(() {
-      _payer = chosen == snapshot.memberId ? null : chosen;
+      _creditor = null;
+      _payer = member == snapshot.memberId ? null : chosen;
       _dateNote = null;
       // The limits of the date are now those of who pays.
       final first = _firstDay(snapshot);
       if (_date.isBefore(first)) {
         _date = _today;
         _dateNote =
-            'La data torna a oggi: ${memberName(snapshot, chosen)} è nella '
+            'La data torna a oggi: ${memberName(snapshot, member)} è nella '
             'casa dal ${dayMonth(first)}.';
       }
     });
@@ -657,6 +699,9 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
   /// The notes under the fields: who else sees an expense paid by another
   /// member, the bank side of a transfer.
   List<String> _notes(FinanceSnapshot snapshot) {
+    if (_creditor case final id?) {
+      return [creditorNote(contactName(snapshot, id), Money(_cents).format())];
+    }
     if (_otherPayer(snapshot)) {
       return [otherPayerNote(memberName(snapshot, _payer!))];
     }
@@ -716,7 +761,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
       ];
     }
     final category = categoryLabel(snapshot, _categoryId);
-    final other = _otherPayer(snapshot);
+    final other = _withoutAccount(snapshot);
     return [
       DetailEntry(
         icon: Symbols.category_rounded,
@@ -732,7 +777,7 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
         strongValue: _description != null,
         onTap: () => unawaited(_chooseDescription()),
       ),
-      if (many) ...[
+      if (many)
         DetailEntry(
           icon: Symbols.group_rounded,
           title: 'Ripartizione',
@@ -740,15 +785,17 @@ class _NewMovementScreenState extends ConsumerState<NewMovementScreen> {
           strongValue: true,
           onTap: () => unawaited(_chooseShares(snapshot)),
         ),
-        if (_kind == MovementKind.expense)
-          DetailEntry(
-            icon: Symbols.person_rounded,
-            title: payerTitle,
-            value: memberName(snapshot, _payerOf(snapshot)),
-            strongValue: true,
-            onTap: () => unawaited(_choosePayer(snapshot)),
-          ),
-      ],
+      if (_kind == MovementKind.expense)
+        DetailEntry(
+          icon: Symbols.person_rounded,
+          title: payerTitle,
+          value: switch (_creditor) {
+            final id? => contactName(snapshot, id),
+            null => memberName(snapshot, _payerOf(snapshot)),
+          },
+          strongValue: true,
+          onTap: () => unawaited(_choosePayer(snapshot)),
+        ),
       DetailEntry(
         icon: Symbols.account_balance_wallet_rounded,
         title: 'Conto',

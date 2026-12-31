@@ -320,6 +320,55 @@ abstract interface class ClassificationRemote {
     required String expenseLineId,
   });
 
+  /// `set_debt_contact` (E1): another person paid the expense; [version] is
+  /// the one of the debt.
+  Future<OpResult> setDebtContact({
+    required String debtId,
+    required int version,
+    required String contactId,
+  });
+
+  /// `waive_debt` ("Non devo più restituirli", C3): [version] is the one of
+  /// the debt.
+  Future<OpResult> waiveDebt({required String debtId, required int version});
+
+  /// `link_repayment` (E5.3): [amountCents] of the outflow [lineId] give
+  /// money back for [debtId]. Less than the line, the repayment is the new
+  /// line [repaymentLineId], and [rest] makes what is left an expense, as in
+  /// [linkRefund].
+  Future<OpResult> linkRepayment({
+    required String lineId,
+    required int version,
+    required String debtId,
+    required int amountCents,
+    String? repaymentLineId,
+    Map<String, Object?>? rest,
+  });
+
+  /// `cancel_repayment` ("Annulla la restituzione", E1.11).
+  Future<OpResult> cancelRepayment({
+    required String lineId,
+    required int version,
+  });
+
+  /// `save_cash_repayment` ("Pagato in contanti", C3): the movement [id],
+  /// made on the device, on the own cash. The same id twice is one.
+  Future<OpResult> saveCashRepayment({
+    required String id,
+    required String debtId,
+    required int amountCents,
+    required String date,
+  });
+
+  /// `settle_person` ("Pareggia"): [settlement] as the function reads it.
+  Future<OpResult> settlePerson(Map<String, Object?> settlement);
+
+  /// `cancel_person_settlement` ("Annulla il pareggio").
+  Future<OpResult> cancelPersonSettlement(String settlementId);
+
+  /// `move_debts` (I8): the debts to the person [from] go to [to].
+  Future<void> moveDebts({required String from, required String to});
+
   /// Changes a person of the own address book (I8).
   Future<void> updateContact(String id, {String? name, bool? archived});
 

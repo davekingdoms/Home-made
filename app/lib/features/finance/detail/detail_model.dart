@@ -4,6 +4,7 @@ import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/classification/classification_queue.dart';
 import 'package:homemade/features/finance/classification/line_state.dart';
 import 'package:homemade/features/finance/detail/advance_model.dart';
+import 'package:homemade/features/finance/detail/debt_model.dart';
 import 'package:homemade/features/finance/investments/investment_model.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:homemade/features/household/household_dates.dart';
@@ -21,6 +22,8 @@ class DetailLine {
     this.op,
     this.advance,
     this.refund,
+    this.repayment,
+    this.personSettlement,
     this.investment,
   });
 
@@ -40,6 +43,13 @@ class DetailLine {
   /// The refund of an advance the line is.
   final CachedRepayment? refund;
 
+  /// The repayment of a debt the line is (`docs/spec/debiti.md`).
+  final CachedDebtRepayment? repayment;
+
+  /// The settlement with a person that linked the line ("Pareggia"): only
+  /// undone whole.
+  final CachedPersonSettlement? personSettlement;
+
   /// The operation of an own investment the line is linked to.
   final InvestmentOperation? investment;
 
@@ -55,6 +65,7 @@ class DetailLine {
       line.settlementId != null ||
       advance != null ||
       refund != null ||
+      repayment != null ||
       investment != null;
 
   /// The state shown, as the next operation starts from it.
@@ -147,6 +158,8 @@ TransactionDetail? detailOf(
           op: opOf(line.id),
           advance: advanceOf(snapshot, line.id),
           refund: refundOf(snapshot, line.id),
+          repayment: debtRepaymentOf(snapshot, line.id),
+          personSettlement: personSettlementOf(snapshot, line),
           investment: investments?.operationOfLine(line.id),
         ),
     ],
@@ -322,6 +335,8 @@ IconData detailIcon(FinanceSnapshot snapshot, TransactionDetail detail) {
       return Symbols.savings_rounded;
     case 'refund':
       return Symbols.undo_rounded;
+    case 'repayment':
+      return Symbols.redo_rounded;
     case 'advance' when first.categoryId == null:
       return Symbols.person_add_rounded;
   }

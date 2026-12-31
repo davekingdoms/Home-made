@@ -52,7 +52,10 @@ void main() {
       expect(find.text('Casa Esempio · 2 membri'), findsOneWidget);
       expect(find.text('Banca Alfa, Banca Beta'), findsOneWidget);
       expect(find.text('paypal.me/AnnaEsempio'), findsOneWidget);
-      expect(find.text('Persone esterne per gli anticipi'), findsOneWidget);
+      expect(
+        find.text('Persone esterne per anticipi e debiti'),
+        findsOneWidget,
+      );
       expect(find.text('Condivise e personali'), findsOneWidget);
       expect(find.text('Condivisi e personali'), findsOneWidget);
       expect(find.text('Notifiche'), findsOneWidget);

@@ -382,6 +382,81 @@ class SupabaseClassificationRemote implements ClassificationRemote {
   );
 
   @override
+  Future<OpResult> setDebtContact({
+    required String debtId,
+    required int version,
+    required String contactId,
+  }) => _keyed(
+    () => _result('set_debt_contact', {
+      'debt_id': debtId,
+      'version': version,
+      'contact_id': contactId,
+    }),
+  );
+
+  @override
+  Future<OpResult> waiveDebt({required String debtId, required int version}) =>
+      _keyed(
+        () => _result('waive_debt', {'debt_id': debtId, 'version': version}),
+      );
+
+  @override
+  Future<OpResult> linkRepayment({
+    required String lineId,
+    required int version,
+    required String debtId,
+    required int amountCents,
+    String? repaymentLineId,
+    Map<String, Object?>? rest,
+  }) => _keyed(
+    () => _result('link_repayment', {
+      'line_id': lineId,
+      'version': version,
+      'debt_id': debtId,
+      'amount_cents': amountCents,
+      'repayment_line_id': repaymentLineId,
+      'rest': rest,
+    }),
+  );
+
+  @override
+  Future<OpResult> cancelRepayment({
+    required String lineId,
+    required int version,
+  }) => _keyed(
+    () => _result('cancel_repayment', {'line_id': lineId, 'version': version}),
+  );
+
+  @override
+  Future<OpResult> saveCashRepayment({
+    required String id,
+    required String debtId,
+    required int amountCents,
+    required String date,
+  }) => _keyed(
+    () => _result('save_cash_repayment', {
+      'id': id,
+      'debt_id': debtId,
+      'amount_cents': amountCents,
+      'movement_date': date,
+    }),
+  );
+
+  @override
+  Future<OpResult> settlePerson(Map<String, Object?> settlement) =>
+      _keyed(() => _result('settle_person', {'settlement': settlement}));
+
+  @override
+  Future<OpResult> cancelPersonSettlement(String settlementId) => _keyed(
+    () => _result('cancel_person_settlement', {'settlement_id': settlementId}),
+  );
+
+  @override
+  Future<void> moveDebts({required String from, required String to}) => _client
+      .rpc<void>('move_debts', params: {'from_id': from, 'to_id': to})
+      .retry(enabled: false);
+
+  @override
   Future<void> updateContact(String id, {String? name, bool? archived}) =>
       _client
           .from('contacts')

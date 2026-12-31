@@ -62,6 +62,9 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
             (snapshot.contacts.containsKey(widget.personId) ||
                 snapshot.advances.values.any(
                   (advance) => advance.contactId == widget.personId,
+                ) ||
+                snapshot.debts.values.any(
+                  (debt) => debt.contactId == widget.personId,
                 ));
       }),
     );

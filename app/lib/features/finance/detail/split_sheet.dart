@@ -9,6 +9,7 @@ import 'package:homemade/design/share_list.dart';
 import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/classification/line_state.dart';
+import 'package:homemade/features/finance/detail/debt_model.dart';
 import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
@@ -259,14 +260,29 @@ String percentOf(int cents, int total) {
 /// The shortcuts of E3.
 enum _Shortcut { mine, all }
 
+/// Under the name of who paid, in the shares.
+const paidNote = 'ha pagato';
+
+/// The same when [name], outside the household, paid for the member.
+String paidByNote(String name) => 'ha pagato $name';
+
+/// The note for the movement of [debt], or of no debt.
+String debtPayerNote(OwedDebt? debt) =>
+    debt == null ? paidNote : paidByNote(debt.name);
+
 /// What E3 splits: one line, or the total of the lines chosen in
 /// "Classifica N movimenti" (`docs/spec/movimenti.md`, D1.8).
 @immutable
 class SplitTarget {
-  const new({required this.total, required this.payer, required this.dates});
+  const new({
+    required this.total,
+    required this.payer,
+    required this.dates,
+    this.payerNote = paidNote,
+  });
 
   /// One line.
-  new line(CachedLine line)
+  new line(CachedLine line, {this.payerNote = paidNote})
     : total = line.amountCents.abs(),
       payer = line.paidByMemberId,
       dates = [line.movementDate];
@@ -274,6 +290,9 @@ class SplitTarget {
   /// The amount, without the sign.
   final int total;
   final String payer;
+
+  /// Under the name of [payer].
+  final String payerNote;
 
   /// The dates of the expense, `YYYY-MM-DD`: a member can be ticked only
   /// if every one is from their start date; "Con tutti" shows the default
@@ -309,7 +328,10 @@ Future<ShareChoice?> showSplitSheet(
   context,
   (context) => SplitSheet(
     snapshot: snapshot,
-    target: SplitTarget.line(line),
+    target: SplitTarget.line(
+      line,
+      payerNote: debtPayerNote(debtOf(snapshot, line.transactionId)),
+    ),
     current: current,
     involvedOnly: involvedOnly,
     subtitle: subtitle,
@@ -663,7 +685,7 @@ class _SplitSheetState extends State<SplitSheet> {
     } else if (!member.active) {
       note = formerMember;
     } else if (id == _payer) {
-      note = 'ha pagato';
+      note = _target.payerNote;
     } else if (!dentro) {
       note = 'fuori da questa riga';
     } else {

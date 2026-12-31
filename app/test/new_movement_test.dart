@@ -229,7 +229,7 @@ void main() {
       await typeAmount(tester, '24');
       await _chooseGrocery(tester);
       await _tap(tester, payerTitle);
-      expect(find.text(payerNote), findsOneWidget);
+      expect(find.textContaining(payerNote), findsOneWidget);
       await _tap(tester, 'Bruno');
 
       expect(find.text(noAccountValue), findsOneWidget);

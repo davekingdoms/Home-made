@@ -9,6 +9,7 @@ import 'package:homemade/features/finance/accounts/accounts_screen.dart'
     show offlineText;
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/detail/advance_model.dart';
+import 'package:homemade/features/finance/detail/debt_model.dart';
 import 'package:homemade/features/finance/finance_bar.dart';
 import 'package:homemade/features/finance/summary/external_person.dart';
 import 'package:homemade/features/finance/summary/settlement_expense.dart';
@@ -103,6 +104,7 @@ class _BalancesScreenState extends ConsumerState<BalancesScreen> {
       for (final owed in owedAdvances(snapshot))
         if (owed.open) owed,
     ];
+    final debts = openDebts(snapshot);
     return [
       if (!data.alone) ...[
         SettlementCard(data: data, online: online, open: _open),
@@ -198,11 +200,12 @@ class _BalancesScreenState extends ConsumerState<BalancesScreen> {
             onTap: () => _open(initialBalancePath),
           ),
         ),
-      if (snapshot != null && external.isNotEmpty) ...[
+      if (snapshot != null && (external.isNotEmpty || debts.isNotEmpty)) ...[
         const SectionTitle(externalPeopleTitle),
         ExternalPeopleCard(
           snapshot: snapshot,
           advances: external,
+          debts: debts,
           today: data.today,
           open: _open,
         ),

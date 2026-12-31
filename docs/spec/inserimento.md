@@ -35,7 +35,7 @@ Schermata **F2 Nuovo movimento** (con la scelta del tipo in alto, che fa da **F1
 | **Categoria** | obbligatoria, foglio E2 (categorie di spesa); "Scegli" finché manca | obbligatoria, E2 (categorie di entrata) | — |
 | **Descrizione** | facoltativa ("Facoltativa"); senza, le righe mostrano il nome della categoria | facoltativa | — |
 | **Ripartizione** | foglio E3, predefinita Mia; nascosta con un membro | come Spesa | — |
-| **Pagato da** | con due o più membri, predefinito "Tu" | — | — |
+| **Pagato da** | solo Spesa, predefinito "Tu" | — | — |
 | **Conto** | Contanti predefinito; foglio con Contanti e i conti manuali | come Spesa | **Da** e **A** |
 | **Data** | oggi; calendario con i limiti di 0 | come Spesa | come Spesa |
 | **Ora** | facoltativa ("Facoltativa"); dialogo con la tastiera numerica, come in E1.7; vuota si toglie | come Spesa | come Spesa, sui due lati |
@@ -51,7 +51,7 @@ Schermata **F2 Nuovo movimento** (con la scelta del tipo in alto, che fa da **F1
 
 **Stati:** offline F2 funziona uguale (sezione "Movimenti non inviati"). Casa non ancora iniziata: il "+" non apre F2, snackbar "La casa parte il 1° gen: da quel giorno potrai inserire movimenti". Errore del server online: snackbar con il motivo (es. "La data è prima del tuo inizio") e F2 resta aperto con i dati.
 
-**Membri:** con uno niente Ripartizione né "Pagato da"; con due o più E3 con tutti i membri e "Pagato da" con i membri attivi, interfaccia identica con 2 o N.
+**Membri:** con uno niente Ripartizione, e "Pagato da" solo con "Tu" e le persone della rubrica; con due o più E3 con tutti i membri e "Pagato da" con i membri attivi, interfaccia identica con 2 o N.
 
 **Tablet e schermi piccoli:** layout del telefono centrato, larghezza massima 640 dp, fogli al centro; tipo, importo e campi scorrono, i bottoni restano fissi in fondo, sopra la tastiera.
 
@@ -59,6 +59,7 @@ Schermata **F2 Nuovo movimento** (con la scelta del tipo in alto, che fa da **F1
 
 - Titolo **"Pagato da"**, sotto "Spesa · 24,00 € · 6 dic"; una riga per membro attivo (avatar, nome; "Tu" per primo), spunta su quello scelto. Un membro con la data di inizio successiva alla spesa: riga disattivata con "Nella casa dal 3 gen".
 - In fondo: **"Se ha pagato un altro membro, la spesa non va su un tuo conto: la vedrete tu e chi ha pagato."**
+- **Persone esterne:** sotto i membri, le persone della rubrica (cerchio con l'iniziale) e "Nuova persona", con la nota "Se ha pagato una persona esterna, la spesa conta nel tuo bilancio e in Saldi vedi quanto devi restituire.": regole in [`debiti.md`](debiti.md).
 - **Scelto un altro membro:** il campo Conto diventa **"Nessun conto"** e sotto i campi la nota **"La vedrà anche Bruno, che può correggerla. Se arriva dalla sua banca, la uniamo da sola."** La categoria deve essere condivisa se la spesa ha quote di altri membri (le personali di chi inserisce non valgono per chi paga).
 - **Dati:** `account_id` null, `paid_by_member_id` = chi ha pagato, `entered_by_member_id` = chi inserisce. La vedono loro due più i membri coinvolti nelle righe (solo le righe). Entrambi hanno i diritti del proprietario (data, importo, righe, eliminazione).
 - **"Sposta sui miei Contanti"** (E1, solo per chi ha pagato, finché non è unita): `move_manual_to_cash`, il conto diventa il suo Contanti; snackbar "Spostata sui tuoi Contanti · Annulla". "Annulla" riporta il movimento senza conto (update di `transactions.account_id` a null con il filtro sulla `version`, permesso dalle regole di accesso a chi ha pagato). Spostata sul Contanti di chi ha pagato, chi l'ha inserita non la vede più (solo le righe in cui ha una quota).

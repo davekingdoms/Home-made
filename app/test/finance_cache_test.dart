@@ -117,6 +117,59 @@ void main() {
     },
   );
 
+  test('keeps the debts to the people, what was given back and the '
+      'settlements, read whole', () async {
+    remote
+      ..debts.add(
+        const CachedDebt(
+          id: 'd1',
+          transactionId: 't1',
+          contactId: 'marta',
+          version: 2,
+        ),
+      )
+      ..debtRepayments.add(
+        const CachedDebtRepayment(debtId: 'd1', lineId: 'l2', amountCents: 500),
+      )
+      ..personSettlements.add(
+        CachedPersonSettlement(
+          id: 's1',
+          contactId: 'marta',
+          createdAt: serverTime(0),
+        ),
+      )
+      ..personSettlementLines.add(
+        const CachedPersonSettlementLine(lineId: 'l3', settlementId: 's1'),
+      )
+      ..offsets.add(
+        const CachedOffset(
+          refundTransactionId: 't3',
+          repaymentTransactionId: 't4',
+          settlementId: 's1',
+        ),
+      );
+    final first = await update();
+    expect(first.debts['t1']!.contactId, 'marta');
+    expect(first.debtRepayments.single.amountCents, 500);
+    expect(first.personSettlements['s1']!.contactId, 'marta');
+    expect(first.settlementOfLine, {'l3': 's1'});
+    expect(first.offsets.single.settlementId, 's1');
+
+    // Undone, they leave at the next update.
+    remote
+      ..debts.clear()
+      ..debtRepayments.clear()
+      ..personSettlements.clear()
+      ..personSettlementLines.clear()
+      ..offsets.clear();
+    final next = await update();
+    expect(next.debts, isEmpty);
+    expect(next.debtRepayments, isEmpty);
+    expect(next.personSettlements, isEmpty);
+    expect(next.settlementOfLine, isEmpty);
+    expect(next.offsets, isEmpty);
+  });
+
   test('keeps the versions, the weights of the plans, the funding account '
       'and the email of the PayPal accounts', () async {
     remote

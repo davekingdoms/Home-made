@@ -9,6 +9,7 @@ import 'package:homemade/features/finance/cache/finance_cache.dart';
 import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/classification/classification_queue.dart';
+import 'package:homemade/features/finance/detail/debt_model.dart';
 import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/detail/detail_text_dialog.dart'
@@ -189,13 +190,17 @@ class QueuedMovementView extends ConsumerWidget {
             for (final share in shares) share.memberId,
           }),
         ),
-        if (movement.kind == MovementKind.expense)
-          DetailEntry(
-            icon: Symbols.person_rounded,
-            title: payerTitle,
-            value: memberName(snapshot, payer),
-          ),
       ],
+      if (movement.kind == MovementKind.expense &&
+          (manyMembers(snapshot) || movement.creditorId != null))
+        DetailEntry(
+          icon: Symbols.person_rounded,
+          title: payerTitle,
+          value: switch (movement.creditorId) {
+            final id? => contactName(snapshot, id),
+            null => memberName(snapshot, payer),
+          },
+        ),
       DetailEntry(
         icon: Symbols.account_balance_wallet_rounded,
         title: 'Conto',

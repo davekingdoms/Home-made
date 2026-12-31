@@ -13,9 +13,13 @@ import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/detail/advance_model.dart';
 import 'package:homemade/features/finance/detail/category_sheet.dart';
+import 'package:homemade/features/finance/detail/debt_model.dart';
 import 'package:homemade/features/finance/detail/detail_actions.dart';
 import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
+import 'package:homemade/features/finance/detail/repayment_step.dart'
+    show debtRefusal;
+import 'package:homemade/features/finance/detail/settle_sheet.dart';
 import 'package:homemade/features/finance/finance_bar.dart';
 import 'package:homemade/features/finance/summary/balances_screen.dart'
     show SectionTitle;
@@ -34,6 +38,9 @@ import 'package:uuid/uuid.dart';
 /// Texts of the external people (`docs/spec/riepilogo-saldi.md`, C2 and C3).
 const externalPeopleTitle = 'Persone esterne';
 const openAdvancesTitle = 'Aperti';
+
+/// In place of [openAdvancesTitle], next to [openDebtsTitle].
+const toReceiveTitle = 'Da ricevere';
 const closedAdvancesTitle = 'Chiusi';
 const noOpenAdvancesText = 'Nessun anticipo aperto.';
 const repaidLabel = 'Segna come rimborsato';
@@ -43,6 +50,15 @@ const writeOffTitle = 'Trasformare in spesa?';
 const writeOffAction = 'Trasforma';
 const writtenOffSnack = 'Trasformato in spesa';
 
+/// Texts of the debts (`docs/spec/debiti.md`).
+const openDebtsTitle = 'Da restituire';
+const settledTitle = 'Pareggi';
+const givenBackLabel = 'Segna come restituito';
+const waiveLabel = 'Non devo più restituirli';
+const waiveTitle = 'Non devi più restituirli?';
+const waiveAction = 'Conferma';
+const waivedSnack = 'Debito chiuso';
+
 /// Days after the expense when C1 says that an advance still waits
 /// (it8-2).
 const oldAdvanceDays = 30;
@@ -51,6 +67,11 @@ const oldAdvanceDays = 30;
 String oldAdvancesTitle(int count) => count == 1
     ? '1 anticipo in sospeso da più di $oldAdvanceDays giorni'
     : '$count anticipi in sospeso da più di $oldAdvanceDays giorni';
+
+/// "1 spesa da restituire da più di 30 giorni".
+String oldDebtsTitle(int count) => count == 1
+    ? '1 spesa da restituire da più di $oldAdvanceDays giorni'
+    : '$count spese da restituire da più di $oldAdvanceDays giorni';
 
 /// The reminder (C-14): "Ciao Marta, ti ricordo i 20,00 € per Pizzeria di
 /// prova del 12 nov. Grazie!".
@@ -111,11 +132,13 @@ class PersonInitial extends StatelessWidget {
   }
 }
 
-/// "Persone esterne" of C2: a row for each open advance, to C3.
+/// "Persone esterne" of C2: a row for each open advance and for each open
+/// debt, to C3.
 class ExternalPeopleCard extends StatelessWidget {
   const new({
     required this.snapshot,
     required this.advances,
+    required this.debts,
     required this.today,
     required this.open,
     super.key,
@@ -123,6 +146,7 @@ class ExternalPeopleCard extends StatelessWidget {
 
   final FinanceSnapshot snapshot;
   final List<OwedAdvance> advances;
+  final List<OwedDebt> debts;
   final DateTime today;
   final void Function(String path) open;
 
@@ -154,13 +178,37 @@ class ExternalPeopleCard extends StatelessWidget {
             trailing: const Icon(Symbols.chevron_right_rounded),
             onTap: () => open(personPath(owed.advance.contactId)),
           ),
+        for (final owed in debts)
+          ListTile(
+            key: ValueKey('debt-${owed.debt.id}'),
+            leading: PersonInitial(name: owed.name),
+            title: Text(owed.name),
+            subtitle: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: oweText(owed),
+                    style: TextStyle(color: context.appColors.debito),
+                  ),
+                  TextSpan(
+                    text:
+                        '\n${debtTitle(snapshot, owed)} · '
+                        '${sinceText(owed.daysOn(today))}',
+                  ),
+                ],
+              ),
+            ),
+            trailing: const Icon(Symbols.chevron_right_rounded),
+            onTap: () => open(personPath(owed.debt.contactId)),
+          ),
       ],
     ),
   );
 }
 
-/// C3 of an external person: their advances, open with the actions and
-/// closed. It reads the cache of the finances, also offline.
+/// C3 of an external person: their advances and the debts to them, open with
+/// the actions and closed, and the settlements. It reads the cache of the
+/// finances, also offline.
 class ExternalPersonScreen extends ConsumerStatefulWidget {
   const new({required this.contactId, super.key});
 
@@ -172,7 +220,7 @@ class ExternalPersonScreen extends ConsumerStatefulWidget {
 }
 
 class _ExternalPersonScreenState extends ConsumerState<ExternalPersonScreen> {
-  /// The advance being made an expense.
+  /// The advance being made an expense, or the debt being closed.
   String? _busy;
 
   Future<void> _refresh() =>
@@ -184,12 +232,49 @@ class _ExternalPersonScreenState extends ConsumerState<ExternalPersonScreen> {
       SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
     );
 
-  Future<void> _repaid(FinanceSnapshot snapshot, OwedAdvance owed) async {
+  Future<void> _repaid(FinanceSnapshot snapshot, RepaidItem item) async {
     final done = await showDetailSheet<String>(
       context,
-      (context) => RepaidSheet(snapshot: snapshot, owed: owed),
+      (context) => RepaidSheet(snapshot: snapshot, item: item),
     );
     if (done != null && mounted) _snack(done);
+  }
+
+  Future<void> _settle(FinanceSnapshot snapshot) async {
+    final done = await showSettleSheet(
+      context,
+      snapshot: snapshot,
+      contactId: widget.contactId,
+    );
+    if (done && mounted) _snack(settledSnack);
+  }
+
+  /// "Non devo più restituirli" (`waive_debt`).
+  Future<void> _waive(OwedDebt owed) async {
+    final left = Money(owed.residual).format();
+    final confirmed = await confirmDanger(
+      context,
+      title: waiveTitle,
+      text: owed.repaidCents == 0
+          ? '$left non li hai spesi: la spesa si elimina, dal bilancio e dalle '
+                'quote.'
+          : '$left non li hai spesi: escono dal bilancio e dalle quote. La '
+                'spesa diventa di ${Money(owed.repaidCents).format()}, quello '
+                'che hai restituito.',
+      action: waiveAction,
+    );
+    if (!confirmed || !mounted) return;
+    setState(() => _busy = owed.debt.id);
+    final outcome = await ref
+        .read(financeControllerProvider.notifier)
+        .debtAction(
+          owed.debt,
+          (remote, version) =>
+              remote.waiveDebt(debtId: owed.debt.id, version: version),
+        );
+    if (!mounted) return;
+    setState(() => _busy = null);
+    _snack(directMessage(outcome, done: waivedSnack, refusal: debtRefusal));
   }
 
   Future<void> _writeOff(FinanceSnapshot snapshot, OwedAdvance owed) async {
@@ -267,6 +352,20 @@ class _ExternalPersonScreenState extends ConsumerState<ExternalPersonScreen> {
             .firstOrNull
             ?.contactName ??
         '';
+    final debts = [
+      for (final owed in owedDebts(snapshot))
+        if (owed.debt.contactId == widget.contactId) owed,
+    ];
+    final openOnes = [
+      for (final owed in debts)
+        if (owed.open) owed,
+    ];
+    final closedOnes = [
+      for (final owed in debts)
+        if (!owed.open) owed,
+    ];
+    final settled = settledWith(snapshot, widget.contactId);
+    final owe = openOnes.fold(0, (sum, owed) => sum + owed.residual);
     final total = open.fold(0, (sum, owed) => sum + owed.owedCents);
     final note = theme.textTheme.bodyMedium?.copyWith(color: variant);
     return Scaffold(
@@ -303,12 +402,43 @@ class _ExternalPersonScreenState extends ConsumerState<ExternalPersonScreen> {
                             color: context.appColors.credito,
                           ),
                         ),
+                      if (owe > 0)
+                        Text(
+                          'Devi ${Money(owe).format()}',
+                          style: theme.textTheme.titleSmall?.amount.copyWith(
+                            color: context.appColors.debito,
+                          ),
+                        ),
                     ],
                   ),
-                  if (all.isEmpty)
+                  if (open.isNotEmpty && openOnes.isNotEmpty)
+                    FilledButton.tonalIcon(
+                      style: context.buttonStyles.tonal,
+                      onPressed: finance.reachable && _busy == null
+                          ? () => unawaited(_settle(snapshot))
+                          : null,
+                      icon: const Icon(Symbols.balance_rounded),
+                      label: const Text(settleLabel),
+                    ),
+                  if (openOnes.isNotEmpty) ...[
+                    const SectionTitle(openDebtsTitle),
+                    for (final owed in openOnes)
+                      _OpenDebtCard(
+                        snapshot: snapshot,
+                        owed: owed,
+                        online: finance.reachable,
+                        busy: _busy != null,
+                        onGivenBack: () =>
+                            unawaited(_repaid(snapshot, RepaidDebt(owed))),
+                        onWaive: () => unawaited(_waive(owed)),
+                      ),
+                  ],
+                  if (all.isEmpty && debts.isEmpty)
                     Text('Nessun anticipo con $name.', style: note)
-                  else ...[
-                    const SectionTitle(openAdvancesTitle),
+                  else if (all.isNotEmpty) ...[
+                    SectionTitle(
+                      debts.isEmpty ? openAdvancesTitle : toReceiveTitle,
+                    ),
                     if (open.isEmpty) Text(noOpenAdvancesText, style: note),
                     for (final owed in open)
                       _OpenAdvanceCard(
@@ -316,7 +446,8 @@ class _ExternalPersonScreenState extends ConsumerState<ExternalPersonScreen> {
                         owed: owed,
                         online: finance.reachable,
                         busy: _busy != null,
-                        onRepaid: () => unawaited(_repaid(snapshot, owed)),
+                        onRepaid: () =>
+                            unawaited(_repaid(snapshot, RepaidAdvance(owed))),
                         onReminder: () => unawaited(
                           ref.read(textSharerProvider)(
                             reminderText(snapshot, owed),
@@ -324,18 +455,47 @@ class _ExternalPersonScreenState extends ConsumerState<ExternalPersonScreen> {
                         ),
                         onWriteOff: () => unawaited(_writeOff(snapshot, owed)),
                       ),
-                    if (closed.isNotEmpty) ...[
-                      const SectionTitle(closedAdvancesTitle),
-                      Card(
-                        clipBehavior: Clip.antiAlias,
-                        child: Column(
-                          children: [
-                            for (final owed in closed)
-                              _ClosedAdvanceRow(snapshot: snapshot, owed: owed),
-                          ],
-                        ),
+                  ],
+                  if (closed.isNotEmpty || closedOnes.isNotEmpty) ...[
+                    const SectionTitle(closedAdvancesTitle),
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          for (final owed in closed)
+                            _ClosedAdvanceRow(snapshot: snapshot, owed: owed),
+                          for (final owed in closedOnes)
+                            _ClosedDebtRow(snapshot: snapshot, owed: owed),
+                        ],
                       ),
-                    ],
+                    ),
+                  ],
+                  if (settled.isNotEmpty) ...[
+                    const SectionTitle(settledTitle),
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          for (final one in settled)
+                            _SettledRow(
+                              settled: one,
+                              name: name,
+                              onUndo: finance.reachable && _busy == null
+                                  ? () => unawaited(
+                                      cancelPersonSettlement(
+                                        context,
+                                        ref,
+                                        one.id,
+                                        (text) {
+                                          if (mounted) _snack(text);
+                                        },
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                        ],
+                      ),
+                    ),
                   ],
                 ],
               ),
@@ -508,6 +668,189 @@ class _ClosedAdvanceRow extends StatelessWidget {
         style: theme.textTheme.bodyLarge?.listAmount.copyWith(color: variant),
       ),
       onTap: () => context.go(detailPath(owed.line.transactionId)),
+    );
+  }
+}
+
+/// An open debt: what it was for and what was given back, with "Segna come
+/// restituito" and "Non devo più restituirli". A tap on the text opens the
+/// movement.
+class _OpenDebtCard extends StatelessWidget {
+  const new({
+    required this.snapshot,
+    required this.owed,
+    required this.online,
+    required this.busy,
+    required this.onGivenBack,
+    required this.onWaive,
+  });
+
+  final FinanceSnapshot snapshot;
+  final OwedDebt owed;
+  final bool online;
+  final bool busy;
+  final VoidCallback onGivenBack;
+  final VoidCallback onWaive;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final small = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final off = !online || busy;
+    final compact = context.buttonStyles.compact;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: () => context.go(detailPath(owed.debt.transactionId)),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.xs,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    spacing: AppSpacing.xs,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          debtTitle(snapshot, owed),
+                          style: theme.textTheme.bodyLarge,
+                        ),
+                      ),
+                      Text(
+                        Money(owed.residual).format(),
+                        style: theme.textTheme.bodyLarge?.listAmount.copyWith(
+                          color: context.appColors.debito,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    [
+                      shortDayText(owed.date),
+                      'spesa di ${Money(owed.totalCents).format()}',
+                      if (owed.repaidCents > 0)
+                        'restituiti ${Money(owed.repaidCents).format()}',
+                    ].join(' · '),
+                    style: small,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              0,
+              AppSpacing.md,
+              AppSpacing.md,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpacing.xs,
+              children: [
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    FilledButton(
+                      style: compact,
+                      onPressed: off ? null : onGivenBack,
+                      child: const Text(givenBackLabel),
+                    ),
+                    OutlinedButton(
+                      style: compact,
+                      onPressed: off ? null : onWaive,
+                      child: const Text(waiveLabel),
+                    ),
+                  ],
+                ),
+                if (!online) Text(needsConnection, style: small),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A debt given back; a tap opens the movement.
+class _ClosedDebtRow extends StatelessWidget {
+  const new({required this.snapshot, required this.owed});
+
+  final FinanceSnapshot snapshot;
+  final OwedDebt owed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final repaidOn = owed.repaidOn;
+    return ListTile(
+      title: Text(debtTitle(snapshot, owed)),
+      subtitle: Text(
+        [
+          shortDayText(owed.date),
+          if (repaidOn != null) 'restituito il ${shortDayText(repaidOn)}',
+        ].join(' · '),
+      ),
+      trailing: Text(
+        Money(owed.totalCents).format(),
+        style: theme.textTheme.bodyLarge?.listAmount.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+      onTap: () => context.go(detailPath(owed.debt.transactionId)),
+    );
+  }
+}
+
+/// A settlement: the day, what was set against each other and who paid the
+/// difference, with "Annulla il pareggio". A tap opens the movement that
+/// paid it.
+class _SettledRow extends StatelessWidget {
+  const new({required this.settled, required this.name, required this.onUndo});
+
+  final SettledWithPerson settled;
+  final String name;
+
+  /// Null offline.
+  final VoidCallback? onUndo;
+
+  @override
+  Widget build(BuildContext context) {
+    final paid = Money(settled.paidCents).abs().format();
+    final transactionId = settled.transactionId;
+    return ListTile(
+      key: ValueKey('settled-${settled.id}'),
+      title: Text('Pareggio del ${shortDayText(settled.date)}'),
+      subtitle: Text(
+        [
+          if (settled.offsetCents > 0)
+            '${Money(settled.offsetCents).format()} compensati',
+          if (settled.paidCents > 0) '$paid pagati da $name',
+          if (settled.paidCents < 0) '$paid pagati da te',
+        ].join(' · '),
+      ),
+      trailing: IconButton(
+        tooltip: settleUndoLabel,
+        icon: const Icon(Symbols.undo_rounded),
+        onPressed: onUndo,
+      ),
+      onTap: transactionId == null
+          ? null
+          : () => context.go(detailPath(transactionId)),
     );
   }
 }

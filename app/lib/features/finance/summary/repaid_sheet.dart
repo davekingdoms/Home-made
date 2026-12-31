@@ -9,10 +9,13 @@ import 'package:homemade/features/finance/cache/finance_controller.dart';
 import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/detail/advance_model.dart';
 import 'package:homemade/features/finance/detail/advance_sheet.dart';
+import 'package:homemade/features/finance/detail/debt_model.dart';
 import 'package:homemade/features/finance/detail/detail_actions.dart';
 import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/detail/kind_sheet.dart' show RadioRow;
+import 'package:homemade/features/finance/detail/repayment_step.dart'
+    show debtRefusal;
 import 'package:homemade/features/finance/detail/split_sheet.dart'
     show AmountDialog;
 import 'package:homemade/features/household/household_dates.dart';
@@ -29,14 +32,43 @@ const cashReceivedText = 'Crea un rimborso sul conto Contanti, con la data';
 const noArrivedText = 'Nessuna entrata da abbinare dalla data della spesa.';
 const repaidSnack = 'Rimborso segnato';
 
+/// Texts of "Segna come restituito" (`docs/spec/debiti.md`, section 3).
+const givenBackTitle = 'Segna come restituito';
+const linkOutflowTitle = 'Abbina un’uscita';
+const cashPaidTitle = 'Pagato in contanti';
+const cashPaidText = 'Crea una restituzione dal conto Contanti, con la data';
+const noOutflowText = 'Nessuna uscita da abbinare dalla data della spesa.';
+const givenBackSnack = 'Restituzione segnata';
+
+/// What the sheet closes: an advance that a person gives back, or a debt
+/// that the own member gives back to them.
+@immutable
+sealed class RepaidItem {
+  const new();
+}
+
+class RepaidAdvance extends RepaidItem {
+  const new(this.owed);
+
+  final OwedAdvance owed;
+}
+
+class RepaidDebt extends RepaidItem {
+  const new(this.owed);
+
+  final OwedDebt owed;
+}
+
 /// "Segna come rimborsato" (C3): how much came back, all that is left by
 /// default, and where from: an own inflow (`link_refund`) or cash
-/// (`save_cash_refund`). It pops the text of the snackbar.
+/// (`save_cash_refund`). For a debt "Segna come restituito": an own outflow
+/// (`link_repayment`) or cash (`save_cash_repayment`). It pops the text of
+/// the snackbar.
 class RepaidSheet extends ConsumerStatefulWidget {
-  const new({required this.snapshot, required this.owed, super.key});
+  const new({required this.snapshot, required this.item, super.key});
 
   final FinanceSnapshot snapshot;
-  final OwedAdvance owed;
+  final RepaidItem item;
 
   @override
   ConsumerState<RepaidSheet> createState() => _RepaidSheetState();
@@ -46,7 +78,7 @@ class _RepaidSheetState extends ConsumerState<RepaidSheet> {
   /// Inflows listed at first; "Mostra altri" adds as many.
   static const _page = 5;
 
-  late int _cents = widget.owed.residual;
+  late int _cents = _residual(widget.item);
   String? _lineId;
   bool _cash = false;
   late DateTime _date = _today;
@@ -57,6 +89,27 @@ class _RepaidSheetState extends ConsumerState<RepaidSheet> {
   String _newId = const Uuid().v4();
   bool _saving = false;
   String? _error;
+
+  bool get _debt => widget.item is RepaidDebt;
+
+  static int _residual(RepaidItem item) => switch (item) {
+    RepaidAdvance(:final owed) => owed.residual,
+    RepaidDebt(:final owed) => owed.residual,
+  };
+
+  /// The item as [snapshot] has it now.
+  RepaidItem _current(FinanceSnapshot snapshot) => switch (widget.item) {
+    RepaidAdvance(:final owed) => RepaidAdvance(
+      owedAdvances(snapshot).firstWhere(
+        (one) => one.advance.id == owed.advance.id,
+        orElse: () => owed,
+      ),
+    ),
+    RepaidDebt(:final owed) => RepaidDebt(
+      owedDebts(snapshot)
+          .firstWhere((one) => one.debt.id == owed.debt.id, orElse: () => owed),
+    ),
+  };
 
   DateTime get _today => dateOnly(ref.read(wallClockProvider)());
 
@@ -89,7 +142,7 @@ class _RepaidSheetState extends ConsumerState<RepaidSheet> {
     if (picked != null && mounted) _change(() => _date = dateOnly(picked));
   }
 
-  Future<void> _confirm(OwedAdvance owed, CachedLine? line) async {
+  Future<void> _confirm(CachedLine? line) async {
     setState(() {
       _saving = true;
       _error = null;
@@ -97,37 +150,56 @@ class _RepaidSheetState extends ConsumerState<RepaidSheet> {
     final controller = ref.read(financeControllerProvider.notifier);
     final id = _newId;
     final cents = _cents;
-    final Direct<Object> outcome;
-    if (line == null) {
-      outcome = await controller.advanceAction(
+    final date = isoDate(_date);
+    final newLine = line != null && cents < line.amountCents.abs() ? id : null;
+    final outcome = await switch ((widget.item, line)) {
+      (RepaidAdvance(:final owed), null) => controller.advanceAction(
         owed.advance,
         (remote, _) => remote.saveCashRefund(
           id: id,
           advanceId: owed.advance.id,
           amountCents: cents,
-          date: isoDate(_date),
+          date: date,
         ),
-      );
-    } else {
-      outcome = await controller.lineAction(
+      ),
+      (RepaidAdvance(:final owed), final line?) => controller.lineAction(
         line.id,
         (remote, version) => remote.linkRefund(
           lineId: line.id,
           version: version,
           advanceId: owed.advance.id,
           amountCents: cents,
-          refundLineId: cents < line.amountCents ? id : null,
+          refundLineId: newLine,
         ),
-      );
-    }
+      ),
+      (RepaidDebt(:final owed), null) => controller.debtAction(
+        owed.debt,
+        (remote, _) => remote.saveCashRepayment(
+          id: id,
+          debtId: owed.debt.id,
+          amountCents: cents,
+          date: date,
+        ),
+      ),
+      (RepaidDebt(:final owed), final line?) => controller.lineAction(
+        line.id,
+        (remote, version) => remote.linkRepayment(
+          lineId: line.id,
+          version: version,
+          debtId: owed.debt.id,
+          amountCents: cents,
+          repaymentLineId: newLine,
+        ),
+      ),
+    };
     if (!mounted) return;
     if (outcome.status == DirectStatus.done) {
-      Navigator.of(context).pop(repaidSnack);
+      Navigator.of(context).pop(_debt ? givenBackSnack : repaidSnack);
       return;
     }
     setState(() {
       _saving = false;
-      _error = directMessage(outcome, done: '', refusal: advanceRefusal);
+      _error = directMessage(outcome, done: '', refusal: debtRefusal);
     });
   }
 
@@ -146,20 +218,30 @@ class _RepaidSheetState extends ConsumerState<RepaidSheet> {
     final reachable = ref.watch(
       financeControllerProvider.select((state) => state.reachable),
     );
-    final owed = owedAdvances(snapshot).firstWhere(
-      (one) => one.advance.id == widget.owed.advance.id,
-      orElse: () => widget.owed,
-    );
-    final candidates = refundCandidates(snapshot, owed);
+    final item = _current(snapshot);
+    final residual = _residual(item);
+    final (:person, :title, :others, :candidates) = switch (item) {
+      RepaidAdvance(:final owed) => (
+        person: personName(snapshot, owed.advance),
+        title: lineTitle(snapshot, owed.line),
+        others: owed.others,
+        candidates: refundCandidates(snapshot, owed),
+      ),
+      RepaidDebt(:final owed) => (
+        person: owed.name,
+        title: debtTitle(snapshot, owed),
+        others: const <String>[],
+        candidates: repaymentCandidates(snapshot, owed),
+      ),
+    };
     final line = candidates.where((one) => one.id == _lineId).firstOrNull;
     final max = line == null
-        ? owed.residual
-        : math.min(owed.residual, line.amountCents);
-    final left = owed.residual - _cents;
-    final over = line == null ? 0 : line.amountCents - _cents;
+        ? residual
+        : math.min(residual, line.amountCents.abs());
+    final left = residual - _cents;
+    final over = line == null ? 0 : line.amountCents.abs() - _cents;
     final ready =
         reachable && !_saving && _cents <= max && (_cash || line != null);
-    final title = lineTitle(snapshot, owed.line);
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
@@ -173,10 +255,9 @@ class _RepaidSheetState extends ConsumerState<RepaidSheet> {
           spacing: AppSpacing.md,
           children: [
             SheetTitle(
-              repaidTitle,
+              _debt ? givenBackTitle : repaidTitle,
               subtitle:
-                  '${personName(snapshot, owed.advance)} · $title · residuo '
-                  '${Money(owed.residual).format()}',
+                  '$person · $title · residuo ${Money(residual).format()}',
             ),
             SheetField(
               icon: Symbols.payments_rounded,
@@ -187,20 +268,20 @@ class _RepaidSheetState extends ConsumerState<RepaidSheet> {
                   : null,
               onTap: _saving ? null : () => unawaited(_writeAmount(max)),
             ),
-            if (owed.others.isNotEmpty)
+            if (others.isNotEmpty)
               Text(
                 'Tutto il residuo, non solo la tua parte: il rimborso si '
-                'divide con ${joinNames(owed.others)} come la spesa.',
+                'divide con ${joinNames(others)} come la spesa.',
                 style: variant,
               ),
             Text(
-              linkArrivedTitle,
+              _debt ? linkOutflowTitle : linkArrivedTitle,
               style: theme.textTheme.titleSmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             if (candidates.isEmpty)
-              Text(noArrivedText, style: variant)
+              Text(_debt ? noOutflowText : noArrivedText, style: variant)
             else
               EntryGroup(
                 children: [
@@ -209,7 +290,7 @@ class _RepaidSheetState extends ConsumerState<RepaidSheet> {
                       key: ValueKey('arrived-${one.id}'),
                       title:
                           '${lineTitle(snapshot, one)} · '
-                          '${Money(one.amountCents).format()}',
+                          '${Money(one.amountCents).abs().format()}',
                       subtitle: [
                         shortDayText(one.movementDate),
                         ?_account(snapshot, one),
@@ -220,7 +301,7 @@ class _RepaidSheetState extends ConsumerState<RepaidSheet> {
                       onTap: () => _change(() {
                         _lineId = one.id;
                         _cash = false;
-                        _cents = math.min(owed.residual, one.amountCents);
+                        _cents = math.min(residual, one.amountCents.abs());
                       }),
                     ),
                 ],
@@ -235,16 +316,17 @@ class _RepaidSheetState extends ConsumerState<RepaidSheet> {
               ),
             if (line != null && over > 0)
               Text(
-                'La riga si divide: ${Money(_cents).format()} sono il '
-                'rimborso, ${Money(over).format()} '
+                'La riga si divide: ${Money(_cents).format()} sono '
+                '${_debt ? 'la restituzione' : 'il rimborso'}, '
+                '${Money(over).format()} '
                 'restano ${_kind(line)}.',
                 style: variant,
               ),
             EntryGroup(
               children: [
                 RadioRow(
-                  title: cashReceivedTitle,
-                  subtitle: cashReceivedText,
+                  title: _debt ? cashPaidTitle : cashReceivedTitle,
+                  subtitle: _debt ? cashPaidText : cashReceivedText,
                   selected: _cash,
                   enabled: reachable && !_saving,
                   onTap: () => _change(() {
@@ -267,7 +349,7 @@ class _RepaidSheetState extends ConsumerState<RepaidSheet> {
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(AppSizes.fab),
               ),
-              onPressed: ready ? () => unawaited(_confirm(owed, line)) : null,
+              onPressed: ready ? () => unawaited(_confirm(line)) : null,
               child: const Text('Conferma'),
             ),
           ],

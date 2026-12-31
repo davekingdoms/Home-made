@@ -12,6 +12,7 @@ import 'package:homemade/features/finance/detail/detail_actions.dart';
 import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/detail/kind_sheet.dart';
+import 'package:homemade/features/finance/detail/settle_sheet.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -105,12 +106,12 @@ class _RefundStepState extends ConsumerState<RefundStep> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpacing.md,
         children: [
-          _StepTitle(
+          StepTitle(
             'Che rimborso è?',
             subtitle: 'Rimborso · ${amount.format()}',
             onBack: widget.onBack,
           ),
-          const _GroupLabel('Conta nel bilancio'),
+          const GroupLabel('Conta nel bilancio'),
           EntryGroup(
             children: [
               ChoiceRow(
@@ -139,7 +140,7 @@ class _RefundStepState extends ConsumerState<RefundStep> {
               ),
             ],
           ),
-          const _GroupLabel('Fuori dal bilancio'),
+          const GroupLabel('Fuori dal bilancio'),
           EntryGroup(
             children: [
               ChoiceRow(
@@ -172,8 +173,13 @@ class _RefundStepState extends ConsumerState<RefundStep> {
 }
 
 /// The title of a step of the sheet, with the arrow to the one before.
-class _StepTitle extends StatelessWidget {
-  const new(this.title, {required this.subtitle, required this.onBack});
+class StepTitle extends StatelessWidget {
+  const new(
+    this.title, {
+    required this.subtitle,
+    required this.onBack,
+    super.key,
+  });
 
   final String title;
   final String subtitle;
@@ -194,8 +200,9 @@ class _StepTitle extends StatelessWidget {
   );
 }
 
-class _GroupLabel extends StatelessWidget {
-  const new(this.text);
+/// The name of a group of choices of a step.
+class GroupLabel extends StatelessWidget {
+  const new(this.text, {super.key});
 
   final String text;
 
@@ -336,14 +343,14 @@ class _AdvanceStepState extends ConsumerState<_AdvanceStep> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpacing.md,
         children: [
-          _StepTitle(
+          StepTitle(
             'Per un anticipo',
             subtitle:
                 'Da una persona esterna · '
                 '${Money(_line.amountCents).format()}',
             onBack: _saving ? null : widget.onBack,
           ),
-          const _GroupLabel('Abbina a un anticipo'),
+          const GroupLabel('Abbina a un anticipo'),
           if (!euro)
             Text('Solo in euro per ora', style: variant)
           else if (!reachable)
@@ -371,6 +378,13 @@ class _AdvanceStepState extends ConsumerState<_AdvanceStep> {
                     }),
                   ),
               ],
+            ),
+          if (chosen != null)
+            SettleOffer(
+              snapshot: snapshot,
+              contactId: chosen.advance.contactId,
+              line: _line,
+              enabled: canLink,
             ),
           if (chosen != null && rest < 0)
             Text('Resta aperto per ${Money(-rest).format()}.', style: variant),

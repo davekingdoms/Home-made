@@ -105,6 +105,34 @@ class SupabaseFinanceRemote implements FinanceRemote {
         (query) => query,
         orderBy: 'advance_id,line_id',
       ),
+      // The policies show the own debts only.
+      _pages(
+        'debts',
+        'id, transaction_id, contact_id, version',
+        (query) => query,
+      ),
+      _pages(
+        'debt_repayments',
+        'debt_id, line_id, amount_cents',
+        (query) => query,
+        orderBy: 'debt_id,line_id',
+      ),
+      _pages(
+        'person_settlements',
+        'id, contact_id, created_at',
+        (query) => query,
+      ),
+      _pages(
+        'person_settlement_lines',
+        'line_id, settlement_id',
+        (query) => query,
+        orderBy: 'line_id',
+      ),
+      _pages(
+        'debt_offsets',
+        'id, settlement_id, refund_transaction_id, repayment_transaction_id',
+        (query) => query,
+      ),
     ]);
     final [
       memberId,
@@ -123,6 +151,11 @@ class SupabaseFinanceRemote implements FinanceRemote {
       contacts,
       advances,
       repayments,
+      debts,
+      debtRepayments,
+      personSettlements,
+      personSettlementLines,
+      offsets,
     ] = results;
     final (householdId, startDate) = switch (household) {
       {'id': final String id, 'start_date': final String date} => (id, date),
@@ -215,6 +248,46 @@ class SupabaseFinanceRemote implements FinanceRemote {
             advanceId: row['advance_id']! as String,
             lineId: row['line_id']! as String,
             amountCents: row['amount_cents']! as int,
+          ),
+      ],
+      debts: [
+        for (final row in _rows(debts))
+          CachedDebt(
+            id: row['id']! as String,
+            transactionId: row['transaction_id']! as String,
+            contactId: row['contact_id']! as String,
+            version: row['version']! as int,
+          ),
+      ],
+      debtRepayments: [
+        for (final row in _rows(debtRepayments))
+          CachedDebtRepayment(
+            debtId: row['debt_id']! as String,
+            lineId: row['line_id']! as String,
+            amountCents: row['amount_cents']! as int,
+          ),
+      ],
+      personSettlements: [
+        for (final row in _rows(personSettlements))
+          CachedPersonSettlement(
+            id: row['id']! as String,
+            contactId: row['contact_id']! as String,
+            createdAt: row['created_at']! as String,
+          ),
+      ],
+      personSettlementLines: [
+        for (final row in _rows(personSettlementLines))
+          CachedPersonSettlementLine(
+            lineId: row['line_id']! as String,
+            settlementId: row['settlement_id']! as String,
+          ),
+      ],
+      offsets: [
+        for (final row in _rows(offsets))
+          CachedOffset(
+            settlementId: row['settlement_id']! as String,
+            refundTransactionId: row['refund_transaction_id']! as String,
+            repaymentTransactionId: row['repayment_transaction_id']! as String,
           ),
       ],
     );

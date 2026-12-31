@@ -15,16 +15,21 @@ import 'package:homemade/features/finance/classification/classification_remote.d
 import 'package:homemade/features/finance/classification/line_state.dart';
 import 'package:homemade/features/finance/classification/refusal_texts.dart';
 import 'package:homemade/features/finance/detail/advance_model.dart';
+import 'package:homemade/features/finance/detail/debt_model.dart';
 import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/detail/detail_text_dialog.dart';
 import 'package:homemade/features/finance/detail/refused_notices.dart'
     show appMessengerProvider;
+import 'package:homemade/features/finance/detail/settle_sheet.dart'
+    show settleUndoLabel;
 import 'package:homemade/features/finance/detail/split_sheet.dart';
 import 'package:homemade/features/finance/manual_entry/movement_texts.dart'
     show
+        deleteDebtText,
         deleteLabel,
         deleteRefundText,
+        deleteRepaymentText,
         deleteText,
         deleteTitle,
         deleteTransferText,
@@ -78,6 +83,12 @@ enum DetailAction {
 
   /// "Annulla il rimborso" (E1.11).
   cancelRefund,
+
+  /// "Annulla la restituzione" (`docs/spec/debiti.md`, section 3).
+  cancelRepayment,
+
+  /// "Annulla il pareggio" with a person (`docs/spec/debiti.md`, section 4).
+  cancelPersonSettlement,
 
   /// "Scollega dall'investimento" (E1.11).
   unlinkInvestment,
@@ -156,6 +167,13 @@ const refundCancelText =
 const refundCancelAction = 'Annulla rimborso';
 const refundCancelledSnack = 'Rimborso annullato';
 
+/// Texts of "Annulla la restituzione".
+const repaymentCancelLabel = 'Annulla la restituzione';
+const repaymentCancelText =
+    'Il movimento torna da classificare e devi di nuovo questi soldi.';
+const repaymentCancelAction = 'Annulla restituzione';
+const repaymentCancelledSnack = 'Restituzione annullata';
+
 /// The item that undoes the link with an investment (E1.11).
 const unlinkInvestmentLabel = "Scollega dall'investimento";
 
@@ -227,7 +245,19 @@ List<DetailMenuItem> detailMenuItems(
         settlementCancelLabel,
         note: online,
       ),
-    if (detail.lines.any((line) => line.refund != null))
+    if (detail.lines.any((line) => line.personSettlement != null))
+      DetailMenuItem(
+        DetailAction.cancelPersonSettlement,
+        settleUndoLabel,
+        note: online,
+      ),
+    if (detail.lines.any(_freeRepayment))
+      DetailMenuItem(
+        DetailAction.cancelRepayment,
+        repaymentCancelLabel,
+        note: online,
+      ),
+    if (detail.lines.any(_freeRefund))
       DetailMenuItem(
         DetailAction.cancelRefund,
         refundCancelLabel,
@@ -244,7 +274,8 @@ List<DetailMenuItem> detailMenuItems(
       DetailMenuItem(DetailAction.separate, separateLabel, note: online),
     if (manual &&
         transaction.accountId == null &&
-        transaction.paidByMemberId == snapshot.memberId)
+        transaction.paidByMemberId == snapshot.memberId &&
+        !snapshot.debts.containsKey(transaction.id))
       DetailMenuItem(DetailAction.moveToCash, moveToCashLabel, note: online),
     if (recurring != null &&
         recurringCounterparty(detail, snapshot.memberId) != null)
@@ -261,10 +292,19 @@ List<DetailMenuItem> detailMenuItems(
         deleteLabel,
         note: detail.lines.any((line) => line.advance != null)
             ? "Togli prima l'anticipo"
+            : (debtOf(snapshot, transaction.id)?.repaidCents ?? 0) > 0
+            ? 'Annulla prima le restituzioni'
             : online,
       ),
   ];
 }
+
+/// Whether [line] is a refund, or a repayment, linked by itself: the ones of
+/// a settlement with a person are undone with it.
+bool _freeRefund(DetailLine line) =>
+    line.refund != null && line.personSettlement == null;
+bool _freeRepayment(DetailLine line) =>
+    line.repayment != null && line.personSettlement == null;
 
 /// "Non è un giroconto" for a transfer found by the server, "Annulla il
 /// giroconto" for one made by hand.
@@ -1196,6 +1236,13 @@ Future<bool> deleteManualMovement(
   void Function(String text) snack,
 ) async {
   final transfer = detail.lines.any((line) => line.line.transferId != null);
+  final isDebt =
+      ref
+          .read(financeControllerProvider)
+          .snapshot
+          ?.debts
+          .containsKey(detail.transactionId) ??
+      false;
   final confirmed = await confirmDanger(
     context,
     title: deleteTitle,
@@ -1203,6 +1250,10 @@ Future<bool> deleteManualMovement(
         ? deleteTransferText
         : detail.lines.any((line) => line.refund != null)
         ? deleteRefundText
+        : detail.lines.any((line) => line.repayment != null)
+        ? deleteRepaymentText
+        : isDebt
+        ? deleteDebtText
         : deleteText,
     action: deleteLabel,
   );
@@ -1256,27 +1307,77 @@ Future<void> cancelSettlement(
 }
 
 /// "Annulla il rimborso" (E1.11): `cancel_refund` of the line of [detail]
-/// that is a refund, after the confirmation with the red button; with more
-/// than one, the person chooses which.
+/// that is a refund.
 Future<void> cancelRefund(
   BuildContext context,
   WidgetRef ref,
   TransactionDetail detail,
   void Function(String text) snack,
-) async {
-  final refunds = [
-    for (final line in detail.lines)
-      if (line.refund != null) line,
-  ];
-  final line = refunds.length == 1
-      ? refunds.single
+) => _cancelLink(
+  context,
+  ref,
+  detail,
+  snack,
+  linked: _freeRefund,
+  label: refundCancelLabel,
+  text: refundCancelText,
+  action: refundCancelAction,
+  done: refundCancelledSnack,
+  cancel: (remote, lineId, version) =>
+      remote.cancelRefund(lineId: lineId, version: version),
+);
+
+/// "Annulla la restituzione": `cancel_repayment` of the line of [detail]
+/// that is a repayment.
+Future<void> cancelRepayment(
+  BuildContext context,
+  WidgetRef ref,
+  TransactionDetail detail,
+  void Function(String text) snack,
+) => _cancelLink(
+  context,
+  ref,
+  detail,
+  snack,
+  linked: _freeRepayment,
+  label: repaymentCancelLabel,
+  text: repaymentCancelText,
+  action: repaymentCancelAction,
+  done: repaymentCancelledSnack,
+  cancel: (remote, lineId, version) =>
+      remote.cancelRepayment(lineId: lineId, version: version),
+);
+
+/// Undoes the link of the line of [detail] that is [linked], after the
+/// confirmation with the red button; with more than one, the person chooses
+/// which.
+Future<void> _cancelLink(
+  BuildContext context,
+  WidgetRef ref,
+  TransactionDetail detail,
+  void Function(String text) snack, {
+  required bool Function(DetailLine line) linked,
+  required String label,
+  required String text,
+  required String action,
+  required String done,
+  required Future<OpResult> Function(
+    ClassificationRemote remote,
+    String lineId,
+    int version,
+  )
+  cancel,
+}) async {
+  final lines = detail.lines.where(linked).toList();
+  final line = lines.length == 1
+      ? lines.single
       : await showDialog<DetailLine>(
           context: context,
           builder: (context) => SimpleDialog(
-            title: const Text(refundCancelLabel),
+            title: Text(label),
             children: [
               for (final (index, line) in detail.lines.indexed)
-                if (line.refund != null)
+                if (linked(line))
                   SimpleDialogOption(
                     onPressed: () => Navigator.of(context).pop(line),
                     child: Text(
@@ -1290,21 +1391,18 @@ Future<void> cancelRefund(
   if (line == null || !context.mounted) return;
   final confirmed = await confirmDanger(
     context,
-    title: refundCancelLabel,
-    text: refundCancelText,
-    action: refundCancelAction,
+    title: label,
+    text: text,
+    action: action,
   );
   if (!confirmed || !context.mounted) return;
   final outcome = await ref
       .read(financeControllerProvider.notifier)
       .lineAction(
         line.id,
-        (remote, version) =>
-            remote.cancelRefund(lineId: line.id, version: version),
+        (remote, version) => cancel(remote, line.id, version),
       );
-  snack(
-    directMessage(outcome, done: refundCancelledSnack, refusal: advanceRefusal),
-  );
+  snack(directMessage(outcome, done: done, refusal: advanceRefusal));
 }
 
 Future<void> cancelTransfer(

@@ -126,7 +126,7 @@ Foglio di livello 3, maniglia, titolo **"Filtri"**, scorrimento interno. Si apre
 1. **Ripartizione:** **Personali** (righe Mia) · **Condivise** (righe con una tua quota e almeno un altro membro coinvolto, comprese quelle pagate da altri per te) · **Per altri membri** (pagate da te senza tua quota). Personali + Condivise = tutte le righe con una tua quota, senza sovrapposizioni, come nel Riepilogo.
 2. **Pagato da:** chip dei membri (tu compreso, ex membri come "Ex membro" solo se hanno righe).
 3. **Condivisa con:** chip degli altri membri: righe in cui quel membro ha una quota.
-4. **Tipo:** Spesa, Entrata, Risparmio, Giroconto, Conguaglio (solo con due o più membri), Anticipo, Rimborso.
+4. **Tipo:** Spesa, Entrata, Risparmio, Giroconto, Conguaglio (solo con due o più membri), Anticipo, Rimborso, Restituzione.
 5. **Categoria:** riga "Tutte le categorie ›" → foglio E2 **a scelta multipla** (caselle, macro che seleziona le sue sottocategorie, categorie di spesa e di entrata con le intestazioni, sezione "Archiviate", "Azzera" e "Applica (N)": [`dettaglio.md`](dettaglio.md), E2); scelte mostrate come chip con la "✕".
 6. **Tag:** come Categoria.
 7. **Altro:** interruttori **"Solo detraibili 730"**, **"Solo rimborsabili"** (righe Anticipo), **"Mostra anche fuori dal bilancio"** (predefinito acceso).
