@@ -35,6 +35,16 @@ const refusalTexts = {
   'advance_not_open': "l'anticipo è già chiuso",
   'refund_exceeds_residual':
       "il rimborso supera quello che resta dell'anticipo",
+  // Debts, repayments and settlements with a person (docs/spec/debiti.md).
+  'debt_not_found': "il debito non c'è più",
+  'debt_not_open': 'il debito è già chiuso',
+  'debt_has_repayments': 'il debito ha già delle restituzioni',
+  'repayment_exceeds_residual':
+      'la restituzione supera quello che resta da restituire',
+  'invalid_debt': 'questo movimento non può essere un debito',
+  'offset_linked': 'fa parte di un pareggio: annulla quello',
+  'contact_mismatch': 'le voci non sono tutte della stessa persona',
+  'not_balanced': 'gli importi sono cambiati: ricontrolla le voci',
   'movement_in_future': 'la data è nel futuro',
   'account_not_allowed': 'il conto Contanti non è disponibile',
   // Deleting a manual account (H2).

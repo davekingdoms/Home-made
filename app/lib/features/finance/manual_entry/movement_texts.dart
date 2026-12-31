@@ -15,6 +15,11 @@ const optionalTagsValue = 'Facoltativi';
 const noAccountValue = 'Nessun conto';
 const descriptionTitle = 'Descrizione';
 const payerTitle = 'Pagato da';
+const payerPeopleTitle = 'Persone esterne';
+const payerPeopleNote =
+    'Se ha pagato una persona esterna, la spesa conta nel tuo bilancio e in '
+    'Saldi vedi quanto devi restituire.';
+const newPersonOption = 'Nuova persona';
 const payerNote =
     'Se ha pagato un altro membro, la spesa non va su un tuo conto: la '
     'vedrete tu e chi ha pagato.';
@@ -32,6 +37,11 @@ const deleteTransferText =
 const deleteRefundText =
     'Il movimento non conterà più nei conti e nei saldi, e l’anticipo si '
     'riapre per questo importo.';
+const deleteRepaymentText =
+    'Il movimento non conterà più nei conti, e devi di nuovo questi soldi.';
+const deleteDebtText =
+    'La spesa non conterà più nel bilancio e nei saldi, e non risulterà più '
+    'che devi restituire questi soldi.';
 const deletedSnack = 'Movimento eliminato';
 const linkedAccountNote = 'Già collegato: si riconosce da solo';
 const moveToCashLabel = 'Sposta sui miei Contanti';
@@ -61,6 +71,12 @@ String enteredByText(String name) => 'Inserita da $name';
 String otherPayerNote(String name) =>
     'La vedrà anche $name, che può correggerla. Se arriva dalla sua banca, '
     'la uniamo da sola.';
+
+/// "Dovrai restituire 40,00 € a Marta: lo trovi in Saldi. Quando li
+/// restituisci, il pagamento non conta una seconda volta."
+String creditorNote(String name, String amount) =>
+    'Dovrai restituire $amount a $name: lo trovi in Saldi. Quando li '
+    'restituisci, il pagamento non conta una seconda volta.';
 
 /// "Il prelievo arriverà da Banca Alfa: lo collegheremo da solo."
 String withdrawalNote(String account) =>

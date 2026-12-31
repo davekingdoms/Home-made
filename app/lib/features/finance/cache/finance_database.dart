@@ -15,8 +15,9 @@ part 'finance_database.g.dart';
 /// date of the plans and the cancelled ones. Version 10: the category that
 /// took the lines of a merged one. Version 11: the names written by hand,
 /// the times and the notes. Version 12: the PayPal payment made before the
-/// start date.
-const financeCacheVersion = 12;
+/// start date. Version 13: the debts to the people of the address book, what
+/// was given back and the offsets (`docs/spec/debiti.md`).
+const financeCacheVersion = 13;
 
 /// The first version that keeps [PendingOps] across a change of version.
 const _firstVersionWithPendingOps = 2;
@@ -101,7 +102,8 @@ class CachedTransactions extends Table {
   TextColumn get id => text()();
   TextColumn get accountId => text().nullable()();
 
-  /// `bank` or `manual`.
+  /// `bank`, `manual`, or `offset`: the two internal movements of an offset
+  /// with a person, never in the lists.
   TextColumn get source => text()();
   TextColumn get paidByMemberId => text()();
 
@@ -378,6 +380,68 @@ class CachedRepayments extends Table {
   Set<Column<Object>> get primaryKey => {lineId};
 }
 
+/// Expenses a person outside the household paid for the own member
+/// (`debts`): the whole movement is owed.
+@DataClassName('CachedDebt')
+class CachedDebts extends Table {
+  TextColumn get id => text()();
+  TextColumn get transactionId => text()();
+  TextColumn get contactId => text()();
+
+  /// `version`, which goes up at each repayment.
+  IntColumn get version => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// What was given back of the own debts (`debt_repayments`).
+@DataClassName('CachedDebtRepayment')
+class CachedDebtRepayments extends Table {
+  TextColumn get debtId => text()();
+
+  /// The line of the repayment: of one debt only.
+  TextColumn get lineId => text()();
+  IntColumn get amountCents => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {lineId};
+}
+
+/// The settlements with a person, "Pareggia" (`person_settlements`).
+@DataClassName('CachedPersonSettlement')
+class CachedPersonSettlements extends Table {
+  TextColumn get id => text()();
+  TextColumn get contactId => text()();
+  TextColumn get createdAt => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// The lines of the movement that paid the difference of a settlement
+/// (`person_settlement_lines`).
+@DataClassName('CachedPersonSettlementLine')
+class CachedPersonSettlementLines extends Table {
+  TextColumn get lineId => text()();
+  TextColumn get settlementId => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {lineId};
+}
+
+/// The two internal movements that set an advance and a debt against each
+/// other (`debt_offsets`).
+@DataClassName('CachedOffset')
+class CachedOffsets extends Table {
+  TextColumn get refundTransactionId => text()();
+  TextColumn get repaymentTransactionId => text()();
+  TextColumn get settlementId => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {refundTransactionId};
+}
+
 /// Versions of the default shares of the household (`default_share_sets`),
 /// for "Con tutti" also offline.
 @DataClassName('CachedShareSet')
@@ -489,6 +553,11 @@ class CacheEntries extends Table {
     CachedContacts,
     CachedAdvances,
     CachedRepayments,
+    CachedDebts,
+    CachedDebtRepayments,
+    CachedPersonSettlements,
+    CachedPersonSettlementLines,
+    CachedOffsets,
     CachedShareSets,
     CachedShareWeights,
     CacheEntries,

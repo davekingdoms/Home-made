@@ -388,6 +388,7 @@ const kindNames = {
   'settlement': 'Conguaglio',
   'advance': 'Anticipo',
   'refund': 'Rimborso',
+  'repayment': 'Restituzione',
 };
 
 /// Icons of the macro categories of the initial list
@@ -421,6 +422,7 @@ const Map<String, IconData> _kindIcons = {
   'settlement': Symbols.handshake_rounded,
   'saving': Symbols.savings_rounded,
   'refund': Symbols.undo_rounded,
+  'repayment': Symbols.redo_rounded,
 };
 
 /// What the queue says of a line, as a small label of its row.
@@ -485,9 +487,14 @@ List<TransactionItem> inboxItems(
 int inboxCount(FinanceSnapshot snapshot) => inboxItems(snapshot).length;
 
 /// Whether the own member of [snapshot] paid [line], has a share of it or
-/// entered it by hand: the lines of "Tutti", and of the export.
+/// entered it by hand: the lines of "Tutti", and of the export. The internal
+/// movements of an offset with a person are not among them
+/// (`docs/spec/debiti.md`, section 4).
 bool involvesOwnMember(CachedLine line, FinanceSnapshot snapshot) {
   final me = snapshot.memberId;
+  if (snapshot.transactions[line.transactionId]?.source == 'offset') {
+    return false;
+  }
   return line.paidByMemberId == me ||
       snapshot.transactions[line.transactionId]?.enteredByMemberId == me ||
       (snapshot.shares[line.id] ?? const <CachedShare>[]).any(

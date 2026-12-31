@@ -31,6 +31,11 @@ class FinanceSnapshot {
     this.contacts = const {},
     this.advances = const {},
     this.repayments = const [],
+    this.debts = const {},
+    this.debtRepayments = const [],
+    this.personSettlements = const {},
+    this.settlementOfLine = const {},
+    this.offsets = const [],
     this.cancelledPlans = const {},
     this.lineNotes = const {},
   });
@@ -102,6 +107,19 @@ class FinanceSnapshot {
   /// The refunds of those advances.
   final List<CachedRepayment> repayments;
 
+  /// The own debts to the people outside the household, by the id of the
+  /// transaction (`docs/spec/debiti.md`).
+  final Map<String, CachedDebt> debts;
+
+  /// What was given back of those debts.
+  final List<CachedDebtRepayment> debtRepayments;
+
+  /// The settlements with a person ("Pareggia"), by id; which one made a
+  /// line of a movement, and their offsets.
+  final Map<String, CachedPersonSettlement> personSettlements;
+  final Map<String, String> settlementOfLine;
+  final List<CachedOffset> offsets;
+
   /// The same snapshot with other [lines], [shares], [lineTags],
   /// [transactions], [unclassified] and [queued]: the operations waiting to
   /// be sent, applied on top.
@@ -139,6 +157,11 @@ class FinanceSnapshot {
     contacts: contacts,
     advances: advances,
     repayments: repayments,
+    debts: debts,
+    debtRepayments: debtRepayments,
+    personSettlements: personSettlements,
+    settlementOfLine: settlementOfLine,
+    offsets: offsets,
   );
 }
 
@@ -267,6 +290,14 @@ class FinanceCache {
       await _replace(_db.cachedContacts, basics.contacts);
       await _replace(_db.cachedAdvances, basics.advances);
       await _replace(_db.cachedRepayments, basics.repayments);
+      await _replace(_db.cachedDebts, basics.debts);
+      await _replace(_db.cachedDebtRepayments, basics.debtRepayments);
+      await _replace(_db.cachedPersonSettlements, basics.personSettlements);
+      await _replace(
+        _db.cachedPersonSettlementLines,
+        basics.personSettlementLines,
+      );
+      await _replace(_db.cachedOffsets, basics.offsets);
 
       await _merge(
         _db.cachedTransactions,
@@ -443,6 +474,21 @@ class FinanceCache {
           row.lineId: row,
       },
       repayments: await _db.select(_db.cachedRepayments).get(),
+      debts: {
+        for (final row in await _db.select(_db.cachedDebts).get())
+          row.transactionId: row,
+      },
+      debtRepayments: await _db.select(_db.cachedDebtRepayments).get(),
+      personSettlements: {
+        for (final row in await _db.select(_db.cachedPersonSettlements).get())
+          row.id: row,
+      },
+      settlementOfLine: {
+        for (final row
+            in await _db.select(_db.cachedPersonSettlementLines).get())
+          row.lineId: row.settlementId,
+      },
+      offsets: await _db.select(_db.cachedOffsets).get(),
     );
   }
 

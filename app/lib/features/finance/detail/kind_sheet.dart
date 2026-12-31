@@ -9,11 +9,13 @@ import 'package:homemade/features/finance/cache/finance_database.dart';
 import 'package:homemade/features/finance/cache/finance_remote.dart';
 import 'package:homemade/features/finance/classification/line_state.dart';
 import 'package:homemade/features/finance/classification/refusal_texts.dart';
+import 'package:homemade/features/finance/detail/debt_model.dart';
 import 'package:homemade/features/finance/detail/detail_actions.dart'
     show capitalized;
 import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/detail/refund_step.dart';
+import 'package:homemade/features/finance/detail/repayment_step.dart';
 import 'package:homemade/theme/dimens.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -63,12 +65,24 @@ class RefundLinked extends KindChoice {
   const new();
 }
 
+/// The line, or a part of it, gives back what a person outside the household
+/// had paid.
+class RepaymentLinked extends KindChoice {
+  const new();
+}
+
+/// The line paid the difference of a settlement with a person.
+class PersonSettled extends KindChoice {
+  const new();
+}
+
 /// Why a kind cannot be chosen.
 const _notYet = 'Non ancora disponibile';
 const payerOnlyText = 'Solo chi ha pagato';
 const _needsNetwork = 'Serve la connessione';
 const euroOnlyText = 'Solo in euro per ora';
 const _wholeOnly = 'Solo per un movimento con una sola riga, non una rata';
+const _paidByPerson = 'L’ha pagata una persona esterna';
 const _ownAccountOnly = 'Solo per un movimento di un tuo conto';
 
 /// The refusals of `set_manual_settlement` (E5.3).
@@ -85,6 +99,7 @@ enum _Kind {
   saving('Risparmio', Symbols.savings_rounded),
   transfer('Giroconto', Symbols.sync_alt_rounded),
   settlement('Conguaglio', Symbols.handshake_rounded),
+  repayment('Restituzione', Symbols.redo_rounded),
   advance('Anticipo', Symbols.person_add_rounded);
 
   new(this.label, this.icon);
@@ -105,6 +120,7 @@ enum _Kind {
       outgoing
           ? 'Pagamento a un membro per pareggiare'
           : 'Da un membro per pareggiare',
+    repayment => 'Ridai i soldi a chi aveva pagato per te',
     advance => 'Pagato per una persona esterna, che ti rimborserà',
   };
 }
@@ -144,6 +160,7 @@ class _KindSheetState extends ConsumerState<_KindSheet> {
   bool _transfer = false;
   bool _settlement = false;
   bool _refund = false;
+  bool _repayment = false;
 
   @override
   Widget build(BuildContext context) {
@@ -171,6 +188,13 @@ class _KindSheetState extends ConsumerState<_KindSheet> {
         onBack: () => setState(() => _refund = false),
       );
     }
+    if (_repayment) {
+      return RepaymentStep(
+        snapshot: widget.snapshot,
+        line: widget.line,
+        onBack: () => setState(() => _repayment = false),
+      );
+    }
     final line = widget.line.line;
     final outgoing = line.amountCents < 0;
     final owner = widget.detail.owner;
@@ -186,6 +210,7 @@ class _KindSheetState extends ConsumerState<_KindSheet> {
             _Kind.saving,
             _Kind.transfer,
             _Kind.settlement,
+            _Kind.repayment,
             _Kind.advance,
           ]
         : const [
@@ -195,7 +220,24 @@ class _KindSheetState extends ConsumerState<_KindSheet> {
             _Kind.settlement,
             _Kind.saving,
           ];
+    final euro =
+        (widget.detail.transaction?.currency ?? Money.euro) == Money.euro;
+    // An expense that somebody else paid for the own member stays one.
+    final isDebt = widget.snapshot.debts.containsKey(
+      widget.detail.transactionId,
+    );
     String? reason(_Kind kind) => switch (kind) {
+      _Kind.saving ||
+      _Kind.settlement ||
+      _Kind.transfer when isDebt => _paidByPerson,
+      _Kind.repayment when !owner => payerOnlyText,
+      _Kind.repayment when isDebt => _paidByPerson,
+      _Kind.repayment when !euro => euroOnlyText,
+      _Kind.repayment when account == null => _ownAccountOnly,
+      _Kind.repayment when line.installmentPlanId != null => 'Non per una rata',
+      _Kind.repayment when !reachable => _needsNetwork,
+      _Kind.repayment when openDebts(widget.snapshot).isEmpty =>
+        'Nessuno ha pagato qualcosa per te',
       _Kind.advance
           when (widget.detail.transaction?.currency ?? Money.euro) !=
               Money.euro =>
@@ -230,6 +272,7 @@ class _KindSheetState extends ConsumerState<_KindSheet> {
       'transfer' => _Kind.transfer,
       'settlement' => _Kind.settlement,
       'refund' => _Kind.refund,
+      'repayment' => _Kind.repayment,
       _ => null,
     };
     final amount = Money(line.amountCents).format(sign: MoneySign.always);
@@ -282,6 +325,8 @@ class _KindSheetState extends ConsumerState<_KindSheet> {
         setState(() => _settlement = true);
       case _Kind.refund:
         setState(() => _refund = true);
+      case _Kind.repayment:
+        setState(() => _repayment = true);
       case _Kind.advance:
         Navigator.of(context).pop(const AdvanceAsked());
     }
@@ -974,7 +1019,8 @@ String formatShortDate(DateTime date) {
   return '${date.day} ${months[date.month - 1]}';
 }
 
-/// A row with a radio on the left: an account, a movement to link.
+/// A row with a radio on the left: an account, a movement to link. With
+/// [multiple] a box, for more than one choice.
 class RadioRow extends StatelessWidget {
   const new({
     required this.title,
@@ -982,6 +1028,7 @@ class RadioRow extends StatelessWidget {
     required this.onTap,
     this.subtitle,
     this.enabled = true,
+    this.multiple = false,
     super.key,
   });
 
@@ -989,6 +1036,7 @@ class RadioRow extends StatelessWidget {
   final String? subtitle;
   final bool selected;
   final bool enabled;
+  final bool multiple;
   final VoidCallback onTap;
 
   @override
@@ -1014,9 +1062,12 @@ class RadioRow extends StatelessWidget {
                 spacing: AppSpacing.md,
                 children: [
                   Icon(
-                    selected
-                        ? Symbols.radio_button_checked_rounded
-                        : Symbols.radio_button_unchecked_rounded,
+                    switch ((multiple, selected)) {
+                      (true, true) => Symbols.check_box_rounded,
+                      (true, false) => Symbols.check_box_outline_blank_rounded,
+                      (false, true) => Symbols.radio_button_checked_rounded,
+                      (false, false) => Symbols.radio_button_unchecked_rounded,
+                    },
                     color: selected ? scheme.primary : scheme.onSurfaceVariant,
                   ),
                   Expanded(

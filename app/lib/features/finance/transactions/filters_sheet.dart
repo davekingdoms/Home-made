@@ -20,6 +20,7 @@ const _kinds = [
   'settlement',
   'advance',
   'refund',
+  'repayment',
 ];
 
 /// The members of the chips of [snapshot]: the active ones and, when [has]

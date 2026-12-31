@@ -21,11 +21,15 @@ import 'package:homemade/features/finance/classification/refusal_texts.dart';
 import 'package:homemade/features/finance/detail/advance_model.dart';
 import 'package:homemade/features/finance/detail/advance_sheet.dart';
 import 'package:homemade/features/finance/detail/category_sheet.dart';
+import 'package:homemade/features/finance/detail/debt_model.dart';
 import 'package:homemade/features/finance/detail/detail_actions.dart';
 import 'package:homemade/features/finance/detail/detail_links.dart';
 import 'package:homemade/features/finance/detail/detail_model.dart';
 import 'package:homemade/features/finance/detail/detail_parts.dart';
 import 'package:homemade/features/finance/detail/kind_sheet.dart';
+import 'package:homemade/features/finance/detail/repayment_step.dart'
+    show debtRefusal;
+import 'package:homemade/features/finance/detail/settle_sheet.dart';
 import 'package:homemade/features/finance/detail/split_sheet.dart';
 import 'package:homemade/features/finance/detail/tag_sheet.dart';
 import 'package:homemade/features/finance/detail/transfer_suggestion.dart';
@@ -46,6 +50,8 @@ import 'package:homemade/features/finance/savings/piggy_bank_model.dart';
 import 'package:homemade/features/finance/savings/piggy_bank_parts.dart';
 import 'package:homemade/features/finance/savings/piggy_banks_controller.dart';
 import 'package:homemade/features/finance/summary/settlement_expense.dart';
+import 'package:homemade/features/finance/summary/summary_parts.dart'
+    show personPath;
 import 'package:homemade/features/finance/transactions/transaction_list.dart';
 import 'package:homemade/features/finance/transactions/transactions_screen.dart';
 import 'package:homemade/features/finance/transactions/transactions_view.dart';
@@ -196,6 +202,10 @@ class _TransactionDetailScreenState
         await cancelSettlement(context, ref, detail, settlement, _snack);
       case DetailAction.cancelRefund:
         await cancelRefund(context, ref, detail, _snack);
+      case DetailAction.cancelRepayment:
+        await cancelRepayment(context, ref, detail, _snack);
+      case DetailAction.cancelPersonSettlement:
+        await cancelSettlementOf(context, ref, snapshot, detail, _snack);
       case DetailAction.unlinkInvestment:
         await _unlinkInvestment(detail);
       case DetailAction.separate:
@@ -590,6 +600,11 @@ class _TransactionDetailScreenState
     if (choice is RefundLinked) {
       setState(() => _drafts.remove(line.id));
       _snack('Rimborso abbinato');
+      return;
+    }
+    if (choice is RepaymentLinked || choice is PersonSettled) {
+      setState(() => _drafts.remove(line.id));
+      _snack(choice is PersonSettled ? settledSnack : 'Restituzione abbinata');
       return;
     }
     final String kind;
@@ -1350,6 +1365,9 @@ class _TransactionDetailScreenState
     final pending = line.toClassify || _drafts.containsKey(line.id);
     final advance = line.advance;
     final refund = line.refund;
+    final debt = line.id == detail.lines.first.id
+        ? debtOf(snapshot, detail.transactionId)
+        : null;
     final offline =
         !finance.reachable || finance.freshness == FinanceFreshness.offline;
     final editable = !line.linked;
@@ -1416,6 +1434,20 @@ class _TransactionDetailScreenState
             ? () => unawaited(_chooseKind(detail, line, snapshot, title))
             : null,
       ),
+      if (debt != null)
+        DetailEntry(
+          icon: Symbols.person_rounded,
+          title: 'Pagato da',
+          value: debt.name,
+          disabledNote: offline
+              ? needsConnection
+              : debt.open
+              ? oweText(debt)
+              : 'Restituito: ${Money(debt.totalCents).format()}',
+          onTap: offline || debt.repaidCents > 0
+              ? null
+              : () => unawaited(_chooseCreditor(debt, snapshot)),
+        ),
       if (withCategory)
         DetailEntry(
           icon: Symbols.category_rounded,
@@ -1430,7 +1462,10 @@ class _TransactionDetailScreenState
         ),
       ?_piggyBankEntry(detail, line, state, title: title, offline: offline),
       ?_investmentEntry(detail, line, state, offline: offline),
-      if (many && kind != 'transfer' && kind != 'settlement') ...[
+      if (many &&
+          kind != 'transfer' &&
+          kind != 'settlement' &&
+          kind != 'repayment') ...[
         DetailEntry(
           icon: Symbols.group_rounded,
           title: 'Ripartizione',
@@ -1454,7 +1489,7 @@ class _TransactionDetailScreenState
                     name: memberName(snapshot, share.memberId),
                     avatar: avatarName(snapshot, share.memberId),
                     note: share.memberId == line.line.paidByMemberId
-                        ? 'ha pagato'
+                        ? debtPayerNote(debtOf(snapshot, detail.transactionId))
                         : null,
                     amount: Money(share.amountCents).abs().format(),
                   ),
@@ -1490,6 +1525,20 @@ class _TransactionDetailScreenState
         ),
       for (final one in refunds) _refundEntry(snapshot, one),
       if (refund != null) _refundedEntry(snapshot, refund),
+      if (debt != null) ...[
+        for (final one in debtRepaymentsOf(snapshot, debt.debt.id))
+          _movementEntry(
+            snapshot,
+            lineId: one.lineId,
+            label: 'Restituzione',
+            cents: one.amountCents,
+          ),
+        _personEntry('Saldi con ${debt.name}', debt.debt.contactId),
+      ],
+      if (line.repayment case final repayment?)
+        _repaidDebtEntry(snapshot, repayment),
+      if (line.personSettlement?.contactId case final person?)
+        _personEntry('Pareggio con ${contactName(snapshot, person)}', person),
       if (transfer != null)
         _LinkEntry(
           text: _transferText(snapshot, transfer),
@@ -1756,22 +1805,85 @@ class _TransactionDetailScreenState
         : 'Restano ${Money(residual).format()} di $expected';
   }
 
-  /// "Rimborso · 3 dic · 20,00 €" on an advance; a tap opens it.
-  Widget _refundEntry(FinanceSnapshot snapshot, CachedRepayment refund) {
-    final line = snapshot.lines
-        .where((line) => line.id == refund.lineId)
-        .firstOrNull;
+  /// "Pagato da" of an expense of a person outside the household, before
+  /// anything is given back: another person.
+  Future<void> _chooseCreditor(OwedDebt debt, FinanceSnapshot snapshot) async {
+    final person = await showPersonSheet(
+      context,
+      snapshot: snapshot,
+      selected: debt.debt.contactId,
+    );
+    if (person == null || person.id == debt.debt.contactId || !mounted) return;
+    final outcome = await _controller.debtAction(
+      debt.debt,
+      (remote, version) => remote.setDebtContact(
+        debtId: debt.debt.id,
+        version: version,
+        contactId: person.id,
+      ),
+    );
+    if (!mounted) return;
+    _snack(
+      directMessage(outcome, done: 'Persona cambiata', refusal: debtRefusal),
+    );
+  }
+
+  /// [text] to C3 of the person [contactId].
+  Widget _personEntry(String text, String contactId) => _LinkEntry(
+    text: text,
+    onTap: () =>
+        unawaited(GoRouter.of(context).push<void>(personPath(contactId))),
+  );
+
+  /// The movement of a refund or of a repayment, "[label] · 3 dic ·
+  /// 20,00 €"; a tap opens it. An offset is "Pareggio", with nothing to
+  /// open.
+  Widget _movementEntry(
+    FinanceSnapshot snapshot, {
+    required String lineId,
+    required String label,
+    required int cents,
+  }) {
+    final line = snapshot.lines.where((line) => line.id == lineId).firstOrNull;
+    final offset =
+        snapshot.transactions[line?.transactionId]?.source == 'offset';
     return _LinkEntry(
       text: [
-        'Rimborso',
+        if (offset) 'Pareggio' else label,
         if (line != null) shortDayText(line.movementDate),
-        Money(refund.amountCents).format(),
+        Money(cents).format(),
       ].join(' · '),
-      onTap: line == null
+      onTap: line == null || offset
           ? null
           : () => GoRouter.of(context).go(detailPath(line.transactionId)),
     );
   }
+
+  /// "Per la spesa pagata da Marta · 12 nov · Pizzeria di prova" on a
+  /// repayment; a tap opens it.
+  Widget _repaidDebtEntry(FinanceSnapshot snapshot, CachedDebtRepayment one) {
+    final debt = owedDebts(snapshot)
+        .where((owed) => owed.debt.id == one.debtId)
+        .firstOrNull;
+    return _LinkEntry(
+      text: debt == null
+          ? 'Per una spesa pagata da una persona esterna'
+          : 'Per la spesa pagata da ${debt.name} · '
+                '${shortDayText(debt.date)} · ${debtTitle(snapshot, debt)}',
+      onTap: debt == null
+          ? null
+          : () => GoRouter.of(context).go(detailPath(debt.debt.transactionId)),
+    );
+  }
+
+  /// "Rimborso · 3 dic · 20,00 €" on an advance; a tap opens it.
+  Widget _refundEntry(FinanceSnapshot snapshot, CachedRepayment refund) =>
+      _movementEntry(
+        snapshot,
+        lineId: refund.lineId,
+        label: 'Rimborso',
+        cents: refund.amountCents,
+      );
 
   /// "Per l'anticipo a Marta · 12 nov · Pizzeria di prova" on a refund; a
   /// tap opens it.
@@ -1941,6 +2053,8 @@ class _Header extends StatelessWidget {
               : [
                   day,
                   ?account,
+                  if (debtOf(snapshot, detail.transactionId) case final debt?)
+                    'Pagata da ${debt.name}',
                   if (enteredBy != null && enteredBy != snapshot.memberId)
                     enteredByText(memberName(snapshot, enteredBy)),
                 ].join(' · '),

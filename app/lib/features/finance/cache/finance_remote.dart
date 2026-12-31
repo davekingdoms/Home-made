@@ -25,6 +25,11 @@ class FinanceBasics {
     this.contacts = const [],
     this.advances = const [],
     this.repayments = const [],
+    this.debts = const [],
+    this.debtRepayments = const [],
+    this.personSettlements = const [],
+    this.personSettlementLines = const [],
+    this.offsets = const [],
   });
 
   /// The own active member.
@@ -67,6 +72,14 @@ class FinanceBasics {
   /// The advances of the visible lines, with their refunds.
   final List<CachedAdvance> advances;
   final List<CachedRepayment> repayments;
+
+  /// What the own member owes to the people outside the household, what was
+  /// given back, and the settlements with them (`docs/spec/debiti.md`).
+  final List<CachedDebt> debts;
+  final List<CachedDebtRepayment> debtRepayments;
+  final List<CachedPersonSettlement> personSettlements;
+  final List<CachedPersonSettlementLine> personSettlementLines;
+  final List<CachedOffset> offsets;
 }
 
 /// A settlement a movement can be linked to by hand: its id and its date,
@@ -96,7 +109,8 @@ abstract interface class FinanceRemote {
   /// The lines with these [ids], if still visible.
   Future<List<CachedLine>> readLinesById(List<String> ids);
 
-  /// The ids of the visible lines from [from], not deleted.
+  /// The ids of the visible lines from [from], not deleted, alone or with
+  /// their movement.
   Future<List<String>> readVisibleLineIds({required String from});
 
   /// Every visible share.

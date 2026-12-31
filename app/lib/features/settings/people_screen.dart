@@ -17,10 +17,10 @@ import 'package:material_ui/material_ui.dart';
 
 /// Texts of I8 (`docs/spec/impostazioni.md`).
 const peopleTitle = 'Rubrica';
-const peopleSubtitle = 'Persone esterne per gli anticipi';
+const peopleSubtitle = 'Persone esterne per anticipi e debiti';
 const peopleNote =
     'La rubrica è solo tua: serve per gli anticipi a persone esterne alla '
-    'casa.';
+    'casa e per le spese che hanno pagato loro per te.';
 const noPeopleText = 'La rubrica è vuota.';
 const newPersonLabel = 'Nuova persona';
 const mergeLabel = 'Unisci doppioni';
@@ -60,7 +60,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> with ManageWrites {
           builder: (context) => SettingsTextDialog(
             title: 'Nome',
             initial: person.name,
-            help: 'Cambia anche sugli anticipi.',
+            help: 'Cambia anche sugli anticipi e sui debiti.',
             maxLength: personNameLength,
             emptyError: 'Scrivi un nome',
             capitalization: TextCapitalization.words,
@@ -91,7 +91,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> with ManageWrites {
     final id = await showManageChoice(
       context,
       title: mergeLabel,
-      subtitle: 'Gli anticipi di ${person.name} passano a…',
+      subtitle: 'Anticipi e debiti di ${person.name} passano a…',
       icon: Symbols.person_rounded,
       choices: [
         for (final other in active)
@@ -104,10 +104,10 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> with ManageWrites {
       context,
       title: 'Unire «${person.name}» a «${target.name}»?',
       text:
-          'Gli anticipi di ${person.name} passano a ${target.name} e '
-          '${person.name} va tra le archiviate. Gli anticipi non si separano '
-          'più da soli: per spostarne uno cambia la persona da «Rimborsabile '
-          'da terzi».',
+          'Gli anticipi e i debiti di ${person.name} passano a '
+          '${target.name} e ${person.name} va tra le archiviate. Non si '
+          'separano più da soli: per spostarne uno cambia la persona nel '
+          'movimento.',
       confirm: 'Unisci',
     );
     if (!confirmed || !mounted) return;

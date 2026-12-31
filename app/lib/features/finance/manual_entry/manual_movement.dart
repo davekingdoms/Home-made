@@ -39,6 +39,7 @@ class ManualMovement {
     this.toAccountId,
     this.pairId,
     this.paidBy,
+    this.creditorId,
     this.categoryId,
     this.shares,
     Iterable<String> tagIds = const [],
@@ -58,6 +59,7 @@ class ManualMovement {
       toAccountId: json['to_account_id'] as String?,
       pairId: json['pair_id'] as String?,
       paidBy: json['paid_by_member_id'] as String?,
+      creditorId: json['creditor_contact_id'] as String?,
       categoryId: json['category_id'] as String?,
       shares: switch (json['shares']) {
         final Map<String, Object?> shares => ShareChoice.fromJson(shares),
@@ -86,7 +88,8 @@ class ManualMovement {
   final String? time;
 
   /// The own cash or manual account; null for an expense paid by another
-  /// member; the account From of a transfer.
+  /// member or by a person outside the household; the account From of a
+  /// transfer.
   final String? accountId;
 
   /// Transfer only: the account To, and the id of the incoming movement
@@ -96,6 +99,10 @@ class ManualMovement {
 
   /// Who paid, when another member did; null for the own member.
   final String? paidBy;
+
+  /// The person of the own address book who paid for the own member, who
+  /// owes them the money (`docs/spec/debiti.md`).
+  final String? creditorId;
   final String? categoryId;
   final ShareChoice? shares;
 
@@ -125,6 +132,7 @@ class ManualMovement {
       'pair_id': pairId,
     } else ...{
       'paid_by_member_id': paidBy,
+      'creditor_contact_id': ?creditorId,
       'category_id': categoryId,
       'shares': (shares ?? const PayerOnlyShares()).toJson(),
       'tag_ids': tagIds,

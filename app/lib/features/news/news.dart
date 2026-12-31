@@ -37,6 +37,15 @@ class NewsEntry {
 /// repository is public: generic texts, no personal data.
 const newsEntries = <NewsEntry>[
   NewsEntry(
+    number: 38,
+    version: '0.8.0',
+    icon: Symbols.redo_rounded,
+    title: 'Se paga qualcun altro per te',
+    text:
+        'In Pagato da scegli una persona esterna: Saldi ricorda quanto devi. '
+        'Puoi anche pareggiare con i tuoi anticipi.',
+  ),
+  NewsEntry(
     number: 37,
     version: '0.8.0',
     icon: Symbols.undo_rounded,

@@ -304,6 +304,12 @@ FinanceSnapshot snapshotOf({
   List<CachedTag> tags = const [],
   Map<String, List<String>> lineTags = const {},
   Map<String, String> lineNotes = const {},
+  List<CachedContact> contacts = const [],
+  List<CachedDebt> debts = const [],
+  List<CachedDebtRepayment> debtRepayments = const [],
+  List<CachedPersonSettlement> personSettlements = const [],
+  Map<String, String> settlementOfLine = const {},
+  List<CachedOffset> offsets = const [],
 }) {
   final byLine = <String, List<CachedShare>>{};
   for (final share in shares) {
@@ -332,6 +338,12 @@ FinanceSnapshot snapshotOf({
     refreshedAt: DateTime(2031, 12, 6),
     advances: {for (final row in advances) row.lineId: row},
     repayments: repayments,
+    contacts: {for (final row in contacts) row.id: row},
+    debts: {for (final row in debts) row.transactionId: row},
+    debtRepayments: debtRepayments,
+    personSettlements: {for (final row in personSettlements) row.id: row},
+    settlementOfLine: settlementOfLine,
+    offsets: offsets,
   );
 }
 
@@ -380,6 +392,14 @@ class FakeFinanceRemote implements FinanceRemote {
   final contacts = <CachedContact>[];
   final advances = <CachedAdvance>[];
   final repayments = <CachedRepayment>[];
+
+  /// The own debts to those people, what was given back, and the
+  /// settlements with them.
+  final debts = <CachedDebt>[];
+  final debtRepayments = <CachedDebtRepayment>[];
+  final personSettlements = <CachedPersonSettlement>[];
+  final personSettlementLines = <CachedPersonSettlementLine>[];
+  final offsets = <CachedOffset>[];
 
   /// `unclassified_count()`, unless [unclassifiedOf] gives it.
   int get unclassified => unclassifiedOf?.call() ?? _unclassified;
@@ -476,6 +496,11 @@ class FakeFinanceRemote implements FinanceRemote {
       contacts: [...contacts],
       advances: [...advances],
       repayments: [...repayments],
+      debts: [...debts],
+      debtRepayments: [...debtRepayments],
+      personSettlements: [...personSettlements],
+      personSettlementLines: [...personSettlementLines],
+      offsets: [...offsets],
     );
   }
 
@@ -524,7 +549,9 @@ class FakeFinanceRemote implements FinanceRemote {
     _check();
     return [
       for (final row in lines.values)
-        if (row.deletedAt == null && row.movementDate.compareTo(from) >= 0)
+        if (row.deletedAt == null &&
+            transactions[row.transactionId]?.deletedAt == null &&
+            row.movementDate.compareTo(from) >= 0)
           row.id,
     ];
   }
@@ -1177,6 +1204,16 @@ class FakeClassificationRemote implements ClassificationRemote {
       kind: kind,
       categoryId: movement['category_id'] as String?,
     );
+    if (movement['creditor_contact_id'] case final String creditor) {
+      finance.debts.add(
+        CachedDebt(
+          id: 'debt-$id',
+          transactionId: id,
+          contactId: creditor,
+          version: 1,
+        ),
+      );
+    }
     return const OpResult(status: 'ok', version: 1);
   }
 
@@ -1202,14 +1239,11 @@ class FakeClassificationRemote implements ClassificationRemote {
       version: transaction.version + 1,
       updatedAt: _later(),
     );
-    for (final line in [...finance.lines.values]) {
-      if (line.transactionId != transactionId) continue;
-      finance.lines[line.id] = line.copyWith(
-        deletedAt: Value(_later()),
-        version: line.version + 1,
-        updatedAt: _later(),
-      );
-    }
+    // As on the server, the lines stay as they were.
+    finance.debts.removeWhere((debt) => debt.transactionId == transactionId);
+    finance.debtRepayments.removeWhere(
+      (one) => finance.lines[one.lineId]?.transactionId == transactionId,
+    );
     return OpResult(status: 'ok', version: transaction.version + 1);
   }
 
@@ -1727,6 +1761,160 @@ class FakeClassificationRemote implements ClassificationRemote {
       finance.advances[index] = advance.copyWith(expectedCents: back);
     }
     return OpResult(status: 'ok', version: version + 1);
+  }
+
+  /// The debt [id] has a version more, and another person with [contactId].
+  void _touchDebt(String id, {String? contactId}) {
+    final index = finance.debts.indexWhere((one) => one.id == id);
+    final debt = finance.debts[index];
+    finance.debts[index] = debt.copyWith(
+      contactId: contactId,
+      version: debt.version + 1,
+    );
+  }
+
+  @override
+  Future<OpResult> setDebtContact({
+    required String debtId,
+    required int version,
+    required String contactId,
+  }) async {
+    final scripted = await _direct<OpResult>('set_debt_contact', {
+      'debt_id': debtId,
+      'version': version,
+      'contact_id': contactId,
+    });
+    if (scripted != null) return scripted;
+    _touchDebt(debtId, contactId: contactId);
+    return OpResult(status: 'ok', version: version + 1);
+  }
+
+  @override
+  Future<OpResult> waiveDebt({
+    required String debtId,
+    required int version,
+  }) async {
+    final scripted = await _direct<OpResult>('waive_debt', {
+      'debt_id': debtId,
+      'version': version,
+    });
+    if (scripted != null) return scripted;
+    // Nothing given back, enough for the tests: the expense goes away.
+    final debt = finance.debts.firstWhere((one) => one.id == debtId);
+    finance.debts.remove(debt);
+    finance.transactions[debt.transactionId] = finance
+        .transactions[debt.transactionId]!
+        .copyWith(deletedAt: Value(_later()), updatedAt: _later());
+    return OpResult(status: 'ok', version: version + 1);
+  }
+
+  @override
+  Future<OpResult> linkRepayment({
+    required String lineId,
+    required int version,
+    required String debtId,
+    required int amountCents,
+    String? repaymentLineId,
+    Map<String, Object?>? rest,
+  }) async {
+    final scripted = await _direct<OpResult>('link_repayment', {
+      'line_id': lineId,
+      'version': version,
+      'debt_id': debtId,
+      'amount_cents': amountCents,
+      'repayment_line_id': repaymentLineId,
+      'rest': rest,
+    });
+    if (scripted != null) return scripted;
+    if (repaymentLineId != null) {
+      _splitOff(lineId, repaymentLineId, -amountCents);
+      if (rest != null) {
+        _change(
+          lineId,
+          kind: 'expense',
+          categoryId: rest['category_id']! as String,
+        );
+      }
+    }
+    final target = repaymentLineId ?? lineId;
+    _change(target, kind: 'repayment');
+    finance.debtRepayments.add(
+      CachedDebtRepayment(
+        debtId: debtId,
+        lineId: target,
+        amountCents: amountCents,
+      ),
+    );
+    _touchDebt(debtId);
+    return OpResult(status: 'ok', version: finance.lines[target]!.version);
+  }
+
+  @override
+  Future<OpResult> cancelRepayment({
+    required String lineId,
+    required int version,
+  }) async {
+    final scripted = await _direct<OpResult>('cancel_repayment', {
+      'line_id': lineId,
+      'version': version,
+    });
+    if (scripted != null) return scripted;
+    final repayment = finance.debtRepayments.firstWhere(
+      (one) => one.lineId == lineId,
+    );
+    finance.debtRepayments.remove(repayment);
+    _touchDebt(repayment.debtId);
+    _change(lineId);
+    return OpResult(status: 'ok', version: finance.lines[lineId]!.version);
+  }
+
+  @override
+  Future<OpResult> saveCashRepayment({
+    required String id,
+    required String debtId,
+    required int amountCents,
+    required String date,
+  }) async {
+    final scripted = await _direct<OpResult>('save_cash_repayment', {
+      'id': id,
+      'debt_id': debtId,
+      'amount_cents': amountCents,
+      'movement_date': date,
+    });
+    if (scripted != null) return scripted;
+    finance.addMovement(
+      transactionOf(id, cents: -amountCents, date: date, source: 'manual'),
+      kind: 'repayment',
+    );
+    finance.debtRepayments.add(
+      CachedDebtRepayment(
+        debtId: debtId,
+        lineId: 'line-$id',
+        amountCents: amountCents,
+      ),
+    );
+    _touchDebt(debtId);
+    return const OpResult(status: 'ok', version: 1);
+  }
+
+  @override
+  Future<OpResult> settlePerson(Map<String, Object?> settlement) async =>
+      await _direct<OpResult>('settle_person', settlement) ??
+      const OpResult(status: 'ok', version: 1);
+
+  @override
+  Future<OpResult> cancelPersonSettlement(String settlementId) async =>
+      await _direct<OpResult>('cancel_person_settlement', {
+        'settlement_id': settlementId,
+      }) ??
+      const OpResult(status: 'ok', version: 1);
+
+  @override
+  Future<void> moveDebts({required String from, required String to}) async {
+    await _direct<Object>('move_debts', {'from': from, 'to': to});
+    for (final debt in [...finance.debts]) {
+      if (debt.contactId == from) _touchDebt(debt.id, contactId: to);
+    }
   }
 
   @override

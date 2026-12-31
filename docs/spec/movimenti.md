@@ -6,7 +6,7 @@ Specifica della scheda Movimenti (D1), del foglio dei filtri (D2) e del doppio p
 
 ## 1. Dati e cache
 - **Online prima, cache in lettura:** l'app legge da Supabase, salva sul dispositivo (drift) e mostra la cache quando la rete manca. Una cache per account; si cancella quando si esce dall'account o lo si elimina.
-- **Aggiornamento:** all'apertura di Movimenti o dell'hub e con "trascina per aggiornare". Si leggono le righe cambiate dall'ultimo aggiornamento (con un margine) e poi l'elenco degli id visibili dalla propria data di inizio: le righe che non sono più visibili (quota tolta da un altro membro, riga eliminata) **escono dalla cache**. La propria rubrica, gli anticipi delle righe visibili e i loro rimborsi si rileggono per intero a ogni aggiornamento.
+- **Aggiornamento:** all'apertura di Movimenti o dell'hub e con "trascina per aggiornare". Si leggono le righe cambiate dall'ultimo aggiornamento (con un margine) e poi l'elenco degli id visibili dalla propria data di inizio: le righe che non sono più visibili (`visible_line_ids`: quota tolta da un altro membro, riga eliminata, movimento eliminato o unito a un altro) **escono dalla cache**. La propria rubrica, gli anticipi delle righe visibili e i loro rimborsi si rileggono per intero a ogni aggiornamento.
 - **Da classificare:** il numero viene da `unclassified_count()` ed è salvato con la cache; l'elenco segue la stessa regola sui dati salvati.
 - **Ricerca:** sempre sulla cache, anche online.
 - **Scritture:** coda offline delle classificazioni: [`dettaglio.md`](dettaglio.md), sezione 1. I numeri di Da classificare (badge, biscotto dell'hub, segmento) sono quello salvato di `unclassified_count()` meno gli elementi che le operazioni in attesa classificano, mai sotto zero, fino all'aggiornamento successivo.
@@ -126,7 +126,7 @@ Foglio di livello 3, maniglia, titolo **"Filtri"**, scorrimento interno. Si apre
 1. **Ripartizione:** **Personali** (righe Mia) · **Condivise** (righe con una tua quota e almeno un altro membro coinvolto, comprese quelle pagate da altri per te) · **Per altri membri** (pagate da te senza tua quota). Personali + Condivise = tutte le righe con una tua quota, senza sovrapposizioni, come nel Riepilogo.
 2. **Pagato da:** chip dei membri (tu compreso, ex membri come "Ex membro" solo se hanno righe).
 3. **Condivisa con:** chip degli altri membri: righe in cui quel membro ha una quota.
-4. **Tipo:** Spesa, Entrata, Risparmio, Giroconto, Conguaglio (solo con due o più membri), Anticipo, Rimborso.
+4. **Tipo:** Spesa, Entrata, Risparmio, Giroconto, Conguaglio (solo con due o più membri), Anticipo, Rimborso, Restituzione.
 5. **Categoria:** riga "Tutte le categorie ›" → foglio E2 **a scelta multipla** (caselle, macro che seleziona le sue sottocategorie, categorie di spesa e di entrata con le intestazioni, sezione "Archiviate", "Azzera" e "Applica (N)": [`dettaglio.md`](dettaglio.md), E2); scelte mostrate come chip con la "✕".
 6. **Tag:** come Categoria.
 7. **Altro:** interruttori **"Solo detraibili 730"**, **"Solo rimborsabili"** (righe Anticipo), **"Mostra anche fuori dal bilancio"** (predefinito acceso).

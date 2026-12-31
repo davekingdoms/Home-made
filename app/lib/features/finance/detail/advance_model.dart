@@ -119,14 +119,17 @@ class OwedAdvance {
       others.isEmpty ? 'Solo a te' : 'Condiviso con ${joinNames(others)}';
 
   /// Days from the date of the expense to [today].
-  int daysOn(DateTime today) {
-    final day = DateTime.parse(line.movementDate);
-    return DateTime.utc(
-      today.year,
-      today.month,
-      today.day,
-    ).difference(DateTime.utc(day.year, day.month, day.day)).inDays;
-  }
+  int daysOn(DateTime today) => daysSince(line.movementDate, today);
+}
+
+/// Days from [date], `YYYY-MM-DD`, to [today].
+int daysSince(String date, DateTime today) {
+  final day = DateTime.parse(date);
+  return DateTime.utc(
+    today.year,
+    today.month,
+    today.day,
+  ).difference(DateTime.utc(day.year, day.month, day.day)).inDays;
 }
 
 /// The advances, open and closed, the own member is a creditor of; the most

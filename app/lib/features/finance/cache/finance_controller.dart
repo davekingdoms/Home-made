@@ -988,14 +988,15 @@ class FinanceController extends _$FinanceController {
     (_, _) => ref.read(classificationRemoteProvider).setLineNote(lineId, note),
   );
 
-  /// "Unisci doppioni" (I8): the advances of [from] go to [to], then [from]
-  /// is archived.
+  /// "Unisci doppioni" (I8): the advances and the debts of [from] go to [to],
+  /// then [from] is archived.
   Future<OnlineResult> mergeContacts({
     required String from,
     required String to,
   }) => _write((_, _) async {
     final remote = ref.read(classificationRemoteProvider);
     await remote.moveAdvances(from: from, to: to);
+    await remote.moveDebts(from: from, to: to);
     await remote.updateContact(from, archived: true);
   });
 
@@ -1015,6 +1016,59 @@ class FinanceController extends _$FinanceController {
         saved.advances[advance.lineId]?.id == advance.id &&
         !saved.advances[advance.lineId]!.writtenOff,
   );
+
+  /// A direct action on a debt, with its own version as Supabase saved it:
+  /// "Pagato in contanti", "Non devo più restituirli", another person.
+  Future<Direct<OpResult>> debtAction(
+    CachedDebt debt,
+    Future<OpResult> Function(ClassificationRemote remote, int version) call,
+  ) => direct<OpResult>(
+    lineIds: {
+      for (final line in _raw?.lines ?? const <CachedLine>[])
+        if (line.transactionId == debt.transactionId) line.id,
+    },
+    call: (saved) => call(
+      ref.read(classificationRemoteProvider),
+      saved.debts[debt.transactionId]?.version ?? 0,
+    ),
+    outcome: (answer) => answer,
+    stillValid: (saved) => saved.debts[debt.transactionId]?.id == debt.id,
+  );
+
+  /// "Pareggia" with a person: [settlement] is the argument of
+  /// `settle_person`, less the version of the line [lineId] that paid the
+  /// difference.
+  Future<Direct<OpResult>> settlePerson(
+    Map<String, Object?> settlement, {
+    String? lineId,
+  }) => lineId == null
+      ? direct<OpResult>(
+          lineIds: const {},
+          call: (_) =>
+              ref.read(classificationRemoteProvider).settlePerson(settlement),
+          outcome: (answer) => answer,
+        )
+      : lineAction(
+          lineId,
+          (remote, version) => remote.settlePerson({
+            ...settlement,
+            'line_id': lineId,
+            'version': version,
+          }),
+        );
+
+  /// "Annulla il pareggio" of the settlement [id].
+  Future<Direct<OpResult>> cancelPersonSettlement(String id) =>
+      direct<OpResult>(
+        lineIds: {
+          for (final MapEntry(:key, :value)
+              in (_raw?.settlementOfLine ?? const <String, String>{}).entries)
+            if (value == id) key,
+        },
+        call: (_) =>
+            ref.read(classificationRemoteProvider).cancelPersonSettlement(id),
+        outcome: (answer) => answer,
+      );
 
   /// A direct action on the line [lineId], with its version as Supabase
   /// saved it: the advances and the refunds (E4, E5.3, E1.11).

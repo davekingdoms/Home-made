@@ -30,7 +30,7 @@ Barra "Impostazioni" con l'indietro (torna all'hub). Tre gruppi con un titolo e 
 | Finanze | PayPal | "paypal.me/AnnaEsempio" o "Nessun PayPal.Me" | I13 |
 | Finanze | Categorie | "Condivise e personali" | I6 |
 | Finanze | Tag | "Condivisi e personali" | I7 |
-| Finanze | Rubrica | "Persone esterne per gli anticipi" | I8 |
+| Finanze | Rubrica | "Persone esterne per anticipi e debiti" | I8 |
 
 - Nome, foto, nome della casa e numero dei membri sono quelli che legge l'hub; le quote quelle della cache delle Finanze; se I1 si apre prima che l'hub li abbia mai letti, li legge I1. Banche e PayPal.Me si leggono a ogni apertura; senza risposta la riga resta senza sottotitolo.
 - Nella build `dev` in fondo ci sono il gruppo "In sviluppo" e il link all'indice delle schermate.
@@ -117,13 +117,13 @@ Come I6, senza macro.
 
 ## I8 — Rubrica
 
-Le persone esterne alla casa per gli anticipi ([`dettaglio.md`](dettaglio.md), E4). È **personale**: la vede solo il proprietario (`contacts`). L'elenco viene dalla cache delle finanze; ogni modifica vuole la rete (offline righe disattivate e "Serve la connessione").
+Le persone esterne alla casa per gli anticipi ([`dettaglio.md`](dettaglio.md), E4) e per le spese che hanno pagato loro ([`debiti.md`](debiti.md)). È **personale**: la vede solo il proprietario (`contacts`). L'elenco viene dalla cache delle finanze; ogni modifica vuole la rete (offline righe disattivate e "Serve la connessione").
 
-- **Persone**, in ordine alfabetico, e in fondo **"Nuova persona"** (dialogo con il nome, "Solo nella tua rubrica."); vuota: "La rubrica è vuota.". **Archiviate**, se ce ne sono. Nota: "La rubrica è solo tua: serve per gli anticipi a persone esterne alla casa."
+- **Persone**, in ordine alfabetico, e in fondo **"Nuova persona"** (dialogo con il nome, "Solo nella tua rubrica."); vuota: "La rubrica è vuota.". **Archiviate**, se ce ne sono. Nota: "La rubrica è solo tua: serve per gli anticipi a persone esterne alla casa e per le spese che hanno pagato loro per te."
 - Tocco su una persona → foglio con le azioni:
   - **Rinomina:** cambia anche il nome copiato sui suoi anticipi, quello che leggono gli altri membri;
-  - **Unisci doppioni** (con almeno due persone attive): si sceglie chi resta, poi la conferma; gli anticipi passano a chi resta, con il suo nome, e l'altra si archivia. Per spostare un solo anticipo si cambia la persona da E4;
-  - **Archivia:** non compare più in E4; i suoi anticipi restano in Saldi. **Ripristina** la riporta.
+  - **Unisci doppioni** (con almeno due persone attive): si sceglie chi resta, poi la conferma; anticipi, debiti e pareggi (`move_debts`) passano a chi resta, con il suo nome, e l'altra si archivia. Per spostarne uno solo si cambia la persona dal movimento;
+  - **Archivia:** non compare più in E4 né in "Pagato da"; i suoi anticipi e debiti restano in Saldi. **Ripristina** la riporta.
 - Una persona non si elimina.
 
 ## I9 — Sicurezza
