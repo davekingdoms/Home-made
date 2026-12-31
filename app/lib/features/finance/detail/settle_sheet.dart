@@ -77,7 +77,11 @@ class SettleOffer extends StatelessWidget {
   Widget build(BuildContext context) {
     final advances = advancesOf(snapshot, contactId);
     final debts = debtsOf(snapshot, contactId);
-    if (advances.length + debts.length < 2) return const SizedBox.shrink();
+    // An advance that another member marked is with a person of theirs.
+    if (!snapshot.contacts.containsKey(contactId) ||
+        advances.length + debts.length < 2) {
+      return const SizedBox.shrink();
+    }
     final name = contactName(snapshot, contactId);
     final gets = advances.fold(0, (sum, one) => sum + one.residual);
     final gives = debts.fold(0, (sum, one) => sum + one.residual);
@@ -88,7 +92,8 @@ class SettleOffer extends StatelessWidget {
           title: 'Pareggia con $name',
           description: [
             if (gets > 0) 'Ti deve ${Money(gets).format()}',
-            if (gives > 0) 'devi ${Money(gives).format()}',
+            if (gives > 0)
+              '${gets > 0 ? 'devi' : 'Devi'} ${Money(gives).format()}',
           ].join(' · '),
           selected: false,
           enabled: enabled,
@@ -357,6 +362,44 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
       'Con queste voci non devi dare niente a $name: togline qualcuna che '
           'deve a te.',
   };
+}
+
+/// "Annulla il pareggio" of the movement of [detail]: with more than one,
+/// the person chooses which.
+Future<void> cancelSettlementOf(
+  BuildContext context,
+  WidgetRef ref,
+  FinanceSnapshot snapshot,
+  TransactionDetail detail,
+  void Function(String text) snack,
+) async {
+  final paid = <String, int>{};
+  final people = <String, String>{};
+  for (final line in detail.lines) {
+    final settlement = line.personSettlement;
+    if (settlement == null) continue;
+    people[settlement.id] = contactName(snapshot, settlement.contactId);
+    paid[settlement.id] =
+        (paid[settlement.id] ?? 0) + line.line.amountCents.abs();
+  }
+  if (people.isEmpty) return;
+  final id = people.length == 1
+      ? people.keys.single
+      : await showDialog<String>(
+          context: context,
+          builder: (context) => SimpleDialog(
+            title: const Text(settleUndoLabel),
+            children: [
+              for (final MapEntry(:key, :value) in people.entries)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.of(context).pop(key),
+                  child: Text('$value · ${Money(paid[key]!).format()}'),
+                ),
+            ],
+          ),
+        );
+  if (id == null || !context.mounted) return;
+  await cancelPersonSettlement(context, ref, id, snack);
 }
 
 /// "Annulla il pareggio" of the settlement [id], after the confirmation with

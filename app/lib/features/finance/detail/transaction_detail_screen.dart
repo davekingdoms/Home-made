@@ -205,12 +205,7 @@ class _TransactionDetailScreenState
       case DetailAction.cancelRepayment:
         await cancelRepayment(context, ref, detail, _snack);
       case DetailAction.cancelPersonSettlement:
-        final settlement = detail.lines
-            .map((line) => line.personSettlement)
-            .nonNulls
-            .firstOrNull;
-        if (settlement == null) return;
-        await cancelPersonSettlement(context, ref, settlement.id, _snack);
+        await cancelSettlementOf(context, ref, snapshot, detail, _snack);
       case DetailAction.unlinkInvestment:
         await _unlinkInvestment(detail);
       case DetailAction.separate:

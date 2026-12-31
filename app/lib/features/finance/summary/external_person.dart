@@ -411,7 +411,10 @@ class _ExternalPersonScreenState extends ConsumerState<ExternalPersonScreen> {
                         ),
                     ],
                   ),
-                  if (open.isNotEmpty && openOnes.isNotEmpty)
+                  // Also an advance without an own share, which is not in
+                  // the list.
+                  if (openOnes.isNotEmpty &&
+                      advancesOf(snapshot, widget.contactId).isNotEmpty)
                     FilledButton.tonalIcon(
                       style: context.buttonStyles.tonal,
                       onPressed: finance.reachable && _busy == null

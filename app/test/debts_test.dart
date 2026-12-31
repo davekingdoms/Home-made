@@ -879,6 +879,82 @@ void main() {
       expect(server.directCalls.single.$1, 'cancel_person_settlement');
     });
 
+    testWidgets('two on one movement: which one', (tester) async {
+      final finance = _finances(advance: true);
+      _settled(finance);
+      finance
+        ..personSettlements.add(
+          CachedPersonSettlement(
+            id: 's2',
+            contactId: 'dario',
+            createdAt: serverTime(1),
+          ),
+        )
+        ..lines['line-more'] = lineOf(
+          'line-more',
+          transactionId: 'paid',
+          cents: 1000,
+          date: '2031-12-05',
+          kind: 'refund',
+          position: 2,
+        )
+        ..personSettlementLines.add(
+          const CachedPersonSettlementLine(
+            lineId: 'line-more',
+            settlementId: 's2',
+          ),
+        );
+      final server = FakeClassificationRemote(finance);
+      await open(tester, '$transactionsPath/paid', finance, server: server);
+      await menu(tester);
+      await _tap(tester, settleUndoLabel);
+      await _tap(tester, 'Dario · ${_euro(1000)}');
+      await _tap(tester, settleUndoAction);
+      expect(server.directCalls.single.$2, {'settlement_id': 's2'});
+    });
+
+    testWidgets('not for a person of another member', (tester) async {
+      final finance = _finances(advance: true, alone: false)
+        ..advances.clear()
+        ..advances.add(
+          const CachedAdvance(
+            id: 'advance-a1',
+            lineId: 'line-a1',
+            contactId: 'of-bruno',
+            contactName: 'Livia',
+            expectedCents: 10000,
+            writtenOff: false,
+            version: 1,
+          ),
+        )
+        ..addMovement(
+          transactionOf(
+            'a2',
+            cents: -2000,
+            date: '2031-12-02',
+            counterparty: 'Teatro Esempio',
+          ),
+          kind: 'advance',
+        )
+        ..advances.add(
+          const CachedAdvance(
+            id: 'advance-a2',
+            lineId: 'line-a2',
+            contactId: 'of-bruno',
+            contactName: 'Livia',
+            expectedCents: 2000,
+            writtenOff: false,
+            version: 1,
+          ),
+        );
+      await open(tester, '$transactionsPath/in', finance);
+      await _tap(tester, 'Tipo');
+      await _tap(tester, 'Rimborso');
+      await _tap(tester, 'Per un anticipo');
+      await _tap(tester, 'Livia · Cinema Esempio');
+      expect(find.textContaining('Pareggia con'), findsNothing);
+    });
+
     testWidgets('the debt shows the offset, which opens nothing', (
       tester,
     ) async {

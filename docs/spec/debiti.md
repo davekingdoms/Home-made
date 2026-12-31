@@ -29,7 +29,7 @@ Una persona fuori dalla casa, senza app, paga una spesa per un membro, che poi l
 ## 4. Pareggiare i due versi
 La stessa persona può dovere dei soldi (anticipi) e averne da ricevere (debiti). Le voci restano separate finché non si pareggiano a mano, con `settle_person`:
 
-- Si parte da un movimento, in entrata (E5, Rimborso › "Per un anticipo") o in uscita (E5, "Restituzione"): scelta una voce della persona, se ce ne sono altre compare **"Pareggia con Marta"**. Oppure da C3, **"Pareggia"**, senza movimento e solo con voci nei due versi.
+- Si parte da un movimento, in entrata (E5, Rimborso › "Per un anticipo") o in uscita (E5, "Restituzione"): scelta una voce della persona, se ce ne sono altre compare **"Pareggia con Marta"** (non per l'anticipo segnato da un altro membro, che è verso una persona della sua rubrica). Oppure da C3, **"Pareggia"**, senza movimento e solo con voci nei due versi.
 - Il foglio mostra le voci aperte nei due versi, dalla più vecchia e tutte scelte; si può togliere quello che non c'entra. Sotto, quanto si compensa, quanto ha pagato il movimento e l'eventuale resto. Un anticipo condiviso conta per intero, non solo per la propria parte (lo dice una nota). Se le voci scelte non si pareggiano (movimento nel verso sbagliato, un solo lato senza movimento) il tasto resta spento con il motivo.
 - **Esempio:** Marta ha pagato 30 € per Anna, Anna 50 € per Marta; Marta manda 20 €. Anna sceglie l'entrata: si chiudono tutte e due le voci. Nel bilancio resta solo la spesa di 30 €.
 - **Marta manda 25 € e non rivuole i 5 € in più:** la riga si divide e i 5 € sono un'Entrata nel bilancio, con la sua categoria. Se è Anna a dare di più, l'eccedenza è una Spesa.
@@ -45,5 +45,5 @@ La parte pareggiata sono due movimenti interni, uno per verso, senza conto: non 
 - **C3:** le due direzioni, "Da restituire" e "Da ricevere", aperte e chiuse, con le azioni sopra.
 - **C1:** avviso informativo dopo 30 giorni dalla data della spesa, come per gli anticipi ("1 spesa da restituire da più di 30 giorni"). Senza la card del conguaglio, la riga "Persone esterne" · "Devi 40,00 € a Marta".
 - **E1 della spesa:** "Pagata da Marta" sotto l'importo; "Pagato da" con quanto resta; nella ripartizione "ha pagato Marta" sotto il proprio nome; ogni restituzione ("Restituzione · 3 dic · 20,00 €", o "Pareggio · …") e "Saldi con Marta". **E1 della restituzione:** "Per la spesa pagata da Marta · 12 nov · Pizzeria di prova". **E1 del movimento di un pareggio:** "Pareggio con Marta".
-- **Movimenti:** tipo "Restituzione" nella riga e nei filtri. I due movimenti interni di un pareggio non compaiono negli elenchi.
+- **Movimenti:** tipo "Restituzione" nella riga e nei filtri. I due movimenti interni di un pareggio non compaiono negli elenchi di chi pareggia. Con un anticipo condiviso, gli altri membri vedono la loro parte come un Rimborso qualsiasi: spiega perché il saldo tra loro cambia.
 - **I8:** "Unisci doppioni" sposta anche debiti e pareggi (`move_debts`).
